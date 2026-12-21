@@ -1,0 +1,11 @@
+gradle.projectsEvaluated {
+    def web = gradle.rootProject.findProject(':web')
+    if (web == null) return
+    def variant = web.providers.gradleProperty('probeVariant').get()
+    web.tasks.named('generateJavaScript').configure { task ->
+        task.mainClass.set('RenderExecutor')
+        task.classpath.from(web.file('build/render-executor/classes'))
+        task.outputDir.set(web.file("build/render-executor/$variant"))
+        task.targetFileName.set('probe.js')
+    }
+}
