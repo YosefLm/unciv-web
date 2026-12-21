@@ -41,8 +41,13 @@ async function main() {
                     const light = (x, y) => ctx.getImageData(x, y, 1, 1).data[0] > 145;
                     const dark = (x, y) => ctx.getImageData(x, y, 1, 1).data[0] < 100;
                     if (screen === '01-language') {
-                        // Red cross of the English flag, with dark margins.
-                        return light(487, 112) && light(487, 99) && dark(430, 112) && dark(900, 180);
+                        // The flag shifts horizontally with the widest language label.
+                        const strip = ctx.getImageData(400, 112, 140, 1).data;
+                        let red = 0;
+                        for (let i = 0; i < strip.length; i += 4) {
+                            if (strip[i] > 150 && strip[i + 1] < 70 && strip[i + 2] < 100) red++;
+                        }
+                        return red > 25 && dark(380, 112) && dark(900, 180);
                     }
                     if (screen === '02-main-menu') {
                         // White plus on Start new game, below Quickstart.
