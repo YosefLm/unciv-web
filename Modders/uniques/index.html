@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -51,7 +51,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3443,6 +3443,16 @@
 <p>Applicable to: Global</p>
 </details>
 <details class="example">
+<summary>[<abbr title="This indicates a number, usually with a + or - sign, such as `+25` (this kind of parameter is often followed by '%' which is nevertheless not part of the value).">relativeAmount</abbr>]% counterintelligence effectiveness [cityFilter]</summary>
+<p>Example: "[+20]% counterintelligence effectiveness [in all cities]"</p>
+<p>Applicable to: Global</p>
+</details>
+<details class="example">
+<summary>[<abbr title="This indicates a number, usually with a + or - sign, such as `+25` (this kind of parameter is often followed by '%' which is nevertheless not part of the value).">relativeAmount</abbr>]% enemy counterintelligence effectiveness [cityFilter]</summary>
+<p>Example: "[+20]% enemy counterintelligence effectiveness [in all cities]"</p>
+<p>Applicable to: Global</p>
+</details>
+<details class="example">
 <summary>New spies start with [<abbr title="This indicates a whole number, possibly with a + or - sign, such as `2`, `+13`, or `-3`.">amount</abbr>] level(s)</summary>
 <p>Example: "New spies start with [3] level(s)"</p>
 <p>Applicable to: Global</p>
@@ -4163,7 +4173,7 @@
 </details>
 <details class="example">
 <summary>Unbuildable</summary>
-<p>Blocks from being built, possibly by conditional. However it can still appear in the menu and be bought with other means such as Gold or Faith</p>
+<p>Blocks from being built and from the default Gold purchase, possibly by conditional. It is then hidden from the menu, unless a unique allows buying it, such as "Can be purchased with [<abbr title="This is one of the 7 major stats in the game - `Gold`, `Science`, `Production`, `Food`, `Happiness`, `Culture` and `Faith`. Note that the stat names need to be capitalized!">stat</abbr>] [cityFilter]" on the object or a civ's "May buy [buildingFilter] buildings with [<abbr title="This is one of the 7 major stats in the game - `Gold`, `Science`, `Production`, `Food`, `Happiness`, `Culture` and `Faith`. Note that the stat names need to be capitalized!">stat</abbr>] [cityFilter]"; in that case it is shown and can be bought</p>
 <p>Applicable to: Building, Unit, Improvement</p>
 </details>
 <details class="example">
@@ -4440,7 +4450,7 @@
 </details>
 <details class="example">
 <summary>Unbuildable</summary>
-<p>Blocks from being built, possibly by conditional. However it can still appear in the menu and be bought with other means such as Gold or Faith</p>
+<p>Blocks from being built and from the default Gold purchase, possibly by conditional. It is then hidden from the menu, unless a unique allows buying it, such as "Can be purchased with [<abbr title="This is one of the 7 major stats in the game - `Gold`, `Science`, `Production`, `Food`, `Happiness`, `Culture` and `Faith`. Note that the stat names need to be capitalized!">stat</abbr>] [cityFilter]" on the object or a civ's "May buy [buildingFilter] buildings with [<abbr title="This is one of the 7 major stats in the game - `Gold`, `Science`, `Production`, `Food`, `Happiness`, `Culture` and `Faith`. Note that the stat names need to be capitalized!">stat</abbr>] [cityFilter]"; in that case it is shown and can be bought</p>
 <p>Applicable to: Building, Unit, Improvement</p>
 </details>
 <details class="example">
@@ -4908,6 +4918,10 @@
 <p>Applicable to: Unit</p>
 </details>
 <details class="example">
+<summary>Cannot upgrade</summary>
+<p>Applicable to: Unit</p>
+</details>
+<details class="example">
 <summary>Destroys tile improvements when attacking</summary>
 <p>Applicable to: Unit</p>
 </details>
@@ -5366,7 +5380,7 @@
 </details>
 <details class="example">
 <summary>Unbuildable</summary>
-<p>Blocks from being built, possibly by conditional. However it can still appear in the menu and be bought with other means such as Gold or Faith</p>
+<p>Blocks from being built and from the default Gold purchase, possibly by conditional. It is then hidden from the menu, unless a unique allows buying it, such as "Can be purchased with [<abbr title="This is one of the 7 major stats in the game - `Gold`, `Science`, `Production`, `Food`, `Happiness`, `Culture` and `Faith`. Note that the stat names need to be capitalized!">stat</abbr>] [cityFilter]" on the object or a civ's "May buy [buildingFilter] buildings with [<abbr title="This is one of the 7 major stats in the game - `Gold`, `Science`, `Production`, `Food`, `Happiness`, `Culture` and `Faith`. Note that the stat names need to be capitalized!">stat</abbr>] [cityFilter]"; in that case it is shown and can be bought</p>
 <p>Applicable to: Building, Unit, Improvement</p>
 </details>
 <details class="example">
@@ -5748,8 +5762,8 @@
 </details>
 <h2 id="citystate-uniques">CityState uniques</h2>
 <details class="example">
-<summary>Provides military units every ≈[<abbr title="This indicates a positive whole number, larger than zero, a '+' sign is optional.">positiveAmount</abbr>] turns</summary>
-<p>Example: "Provides military units every ≈[3] turns"</p>
+<summary>Provides [baseUnitFilter] units every ≈[<abbr title="This indicates a positive whole number, larger than zero, a '+' sign is optional.">positiveAmount</abbr>] turns</summary>
+<p>Example: "Provides [Melee] units every ≈[3] turns"</p>
 <p>Applicable to: CityState</p>
 </details>
 <details class="example">
@@ -6165,6 +6179,15 @@
 <details class="example">
 <summary>&lt;without [<abbr title="The name of any resource.">resource</abbr>]&gt;</summary>
 <p>Example: "&lt;without [Iron]&gt;"</p>
+<p>Applicable to: Conditional</p>
+</details>
+<details class="example">
+<summary>&lt;if our contribution is the highest&gt;</summary>
+<p>Applicable to: Conditional</p>
+</details>
+<details class="example">
+<summary>&lt;if contribution is above [<abbr title="This indicates a number or a numeric variable.They can be tested in the developer console with `civ checkcountable` - for example, `civ checkcountable &quot;[Iron]+2&quot;`.">countable</abbr>]%&gt;</summary>
+<p>Example: "&lt;if contribution is above [1000]%&gt;"</p>
 <p>Applicable to: Conditional</p>
 </details>
 <details class="example">
