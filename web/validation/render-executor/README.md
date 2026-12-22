@@ -1,15 +1,30 @@
-# Can TeaVM serialize browser callbacks on one suspendable Java worker?
+# Browser callback ordering and suspension
 
-We use a single-worker ThreadPoolExecutor in the Unciv web backend. A frame
-can suspend while waiting for font initialization. If a second callback arrives
-during that wait, we need it to run after the first callback finishes, on the
-same Java worker. Running the frame directly from requestAnimationFrame
-previously left the game on a black screen.
+The browser backend uses one TeaVM worker to run callbacks in order. When a
+frame suspends, input and lifecycle callbacks must wait until it returns.
+If the callback throws, another worker must pick up any work it already queued.
 
-Is there a supported way to get this behavior on the JavaScript target with
-stock TeaVM? We can consider a backend change if a full thread pool is unnecessary.
+See [WebWindow.java](https://github.com/YosefLm/gdx-teavm/blob/c13aa5c34df6f9ab06a464c0c9f7df95c6915677/backends/backend-web/src/main/java/com/github/xpenatan/gdx/teavm/backends/web/dom/impl/WebWindow.java)
+and the [browser tests](https://github.com/YosefLm/gdx-teavm/tree/c13aa5c34df6f9ab06a464c0c9f7df95c6915677/repro/web-window).
+Unciv uses the browser event loop for background jobs. Font setup runs
+inline before atlas loading.
 
-## Minimal Java regression test
+## Checking saves and shutdown
+
+1. Build with `gradle -Pweb :web:test :web:preparePages` and serve
+   `web/build/pages/game` over localhost.
+2. Start a single-player game. Open the developer console with the backtick
+   key and run `game add-spectator`.
+3. Open the console again, run `game remove-spectator` and confirm. The map
+   should return without a spectator. Repeat removal to check that the game
+   reports there is no spectator.
+4. Advance a turn, switch tabs, return and reload. Check that Resume opens
+   the same game and turn.
+
+`WebEventLoopTest` covers queued and suspended jobs, disposal, cleanup
+and starting a new session.
+
+## Previous thread pool experiment
 
 [RenderExecutor.java](RenderExecutor.java) depends only on the JDK.
 It queues two tasks, suspends the first with Thread.sleep, then checks ordering
@@ -17,7 +32,7 @@ and worker identity. It fails if the second runs early, on the wrong thread,
 or fails to complete within three seconds. The sleep models the suspension
 point, not font loading itself.
 
-The corresponding production calls are in
+The earlier backend implementation is in
 [WebWindow.java](https://github.com/YosefLm/gdx-teavm/blob/d2df1013d297a848734e9928c6bfd508ab053657/backends/backend-web/src/main/java/com/github/xpenatan/gdx/teavm/backends/web/dom/impl/WebWindow.java#L21-L58).
 
 ## Reproduction
