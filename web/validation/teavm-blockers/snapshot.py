@@ -19,7 +19,10 @@ chrome = re.search(r'HeadlessChrome/(\d+)', browser['browser'])[1]
 columns = '| JVM | Stock JS (Node) | Fork JS (Node) | Stock Chrome | Fork Chrome |'
 divider = '|---|---|---|---|---|---|'
 labels = {'PASS':'Pass','FAIL':'Fail','MISSING':'Missing API'}
-rows = []
+groups = {heading: [] for heading in (
+    'Fork runtime failures', 'Fork compilation blocked', 'Stock runtime failures',
+    'Stock compilation blocked', 'Both pass', 'Compiler suites')}
+
 evidence = {}
 for i in range(1,48):
     n = f'{i:02}'
@@ -78,8 +81,17 @@ for i in range(1,48):
             if state == 'FAIL':
                 findings.append(f"- **Chrome {chrome}, {t} {code}**  `{item['detail']}`")
         lines.append('| ['+src+']('+src+') | '+' | '.join(summary)+' |')
-        if code == n:
-            rows.append('| ['+n+' · '+title+']('+directory.name+'/case.md) | '+' | '.join(summary)+' |')
+        if i >= 45:
+            group = 'Compiler suites'
+        else:
+            group = 'Both pass'
+            for target in ('fork', 'stock'):
+                states = {evidence[code][key]['status'] for key in (target, target+'_browser')}
+                if 'FAIL' in states or 'MISSING' in states:
+                    group = target.title()+(' runtime failures' if 'FAIL' in states else ' compilation blocked')
+                    break
+        label = {'12b': 'UUID getters (supplemental)', '13b': 'DOS attribute view (supplemental)'}.get(code, title)
+        groups[group].append('| ['+code+' - '+label+']('+directory.name+'/case.md) | '+' | '.join(summary)+' |')
     if findings:
         lines.extend(['',*findings])
     if i >= 45:
@@ -107,5 +119,11 @@ for t, name in zip(targets, ('JVM', 'Stock TeaVM', 'Refreshed fork')):
 for t in ('stock','fork'):
     states = [v[t]['status'] for k,v in browser['cases'].items() if k.isdigit()]
     totals.append(f"Chrome {chrome} ({t}) passed **{states.count('PASS')}/{len(states)}**, with {states.count('FAIL')} runtime failures and {states.count('BLOCKED')} blocked at compilation.")
-index.write_text(intro+'\n\n## Results\n\n'+' '.join(totals)+'\n\n| Case '+columns.replace('JS (Node)', 'Node or JUnit')+'\n'+divider+'\n'+'\n'.join(rows)+'\n',encoding='utf8')
+sections = [intro, '## Results', ' '.join(totals),
+            'Sorted by outcome, then case ID. The two supplemental rows are excluded from totals.']
+for heading, rows in groups.items():
+    if rows:
+        cols = columns.replace('JS (Node)', 'compiler') if heading == 'Compiler suites' else columns
+        sections.extend(['### '+heading, '| Case '+cols+'\n'+divider+'\n'+'\n'.join(rows)])
+index.write_text('\n\n'.join(sections)+'\n', encoding='utf8')
 (root/'results.json').write_text(json.dumps(dict(revisions=refs,browser=browser['browser'],cases=evidence),indent=2)+'\n',encoding='utf8')

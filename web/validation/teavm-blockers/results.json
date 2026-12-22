@@ -1,7 +1,7 @@
 {
   "revisions": {
     "stock": "fc0abd2ce732dc7e1b1cd3753e97915c0ebe66ae",
-    "fork": "ec9d39bd423da12314eb26493d5b9c901b98b2d7"
+    "fork": "0d178940eebf5f08a83bddba0f28091cabf183c3"
   },
   "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
   "cases": {
@@ -169,16 +169,16 @@
         "detail": "Method java.lang.ClassLoader.loadClass(Ljava/lang/String;)Ljava/lang/Class; was not found"
       },
       "fork": {
-        "status": "FAIL",
-        "detail": "JavaError: java.lang.String"
+        "status": "PASS",
+        "detail": ""
       },
       "stock_browser": {
         "status": "BLOCKED",
         "detail": "Method java.lang.ClassLoader.loadClass(Ljava/lang/String;)Ljava/lang/Class; was not found"
       },
       "fork_browser": {
-        "status": "FAIL",
-        "detail": "Error: java.lang.String"
+        "status": "PASS",
+        "detail": ""
       }
     },
     "09": {
@@ -301,16 +301,16 @@
         "detail": "Class java.nio.file.attribute.DosFileAttributes was not found"
       },
       "fork": {
-        "status": "FAIL",
-        "detail": "UnsupportedOperationException while reading DOS attributes"
+        "status": "PASS",
+        "detail": ""
       },
       "stock_browser": {
         "status": "BLOCKED",
         "detail": "Class java.nio.file.attribute.DosFileAttributes was not found"
       },
       "fork_browser": {
-        "status": "FAIL",
-        "detail": "Error: null"
+        "status": "PASS",
+        "detail": ""
       }
     },
     "13b": {

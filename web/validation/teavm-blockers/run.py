@@ -55,6 +55,15 @@ def gradle(cmd, log):
         return subprocess.run([args.gradle,*cmd,"--max-workers=2","--no-daemon","--console=plain","--continue"],
             cwd=repo,stdout=f,stderr=subprocess.STDOUT).returncode
 
+def parse_probe(text, name):
+    # Gradle can print a task again with FAILED after its diagnostics.
+    pattern = r"^> Task :web:probe" + re.escape(name) + r"(?= |$)([^\n]*)(.*?)(?=^> Task |\Z)"
+    blocks = list(re.finditer(pattern, text, re.M | re.S))
+    output = "".join(m[0].split("\nFAILURE:")[0] for m in blocks)
+    failed_task = not blocks or any("FAILED" in m[1] for m in blocks)
+    diagnostic = re.search(r"^(?:Class|Method|Field) .*?was not found",output,re.M)
+    return failed_task, diagnostic, output
+
 failed = False
 def record(target, n, status, detail=""):
     global failed
@@ -81,12 +90,10 @@ for target in args.targets:
         text = log.read_text(encoding="utf8",errors="replace")
         for n in ids:
             name = "Case"+n
-            match = re.search(r"^> Task :web:probe"+name+r"([^\n]*)(.*?)(?=^> Task |\Z)",text,re.M|re.S)
+            failed_task, diagnostic, output = parse_probe(text, name)
             js = folder/name/"case.js"
-            if match:
-                (folder/(name+".compile.log")).write_text(match[0].split("\nFAILURE:")[0][:4000],encoding="utf8")
-            if not match or "FAILED" in match[1] or not js.exists():
-                diagnostic = re.search(r"^(?:Class|Method|Field) .*?was not found",match[2],re.M) if match else None
+            (folder/(name+".compile.log")).write_text(output[:4000],encoding="utf8")
+            if failed_task or not js.is_file() or not js.stat().st_size:
                 record(target,n,"MISSING" if diagnostic else "BUILD ERROR",diagnostic[0] if diagnostic else "See gradle.log")
             else:
                 record(target,n,execute(["node",here/"check.cjs",js,name],folder/(name+".log"),"PASS:"+name))

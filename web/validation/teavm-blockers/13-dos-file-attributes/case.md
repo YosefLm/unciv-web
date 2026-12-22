@@ -15,7 +15,9 @@ deliberately reports an unsupported operation so it remains visible.
 
 Observed in `web/build/extension.log` at `com.unciv.ui.screens.savescreens.LoadOrSaveScreen$Helpers.getLoadExceptionMessage$isReadOnly(LoadOrSaveScreen.kt:212)`.
 
-The [fork filesystem provider](https://github.com/YosefLm/teavm/blob/ec9d39bd423da12314eb26493d5b9c901b98b2d7/classlib/src/main/java/org/teavm/classlib/java/nio/file/impl/TDefaultFileSystemProvider.java#L415-L419) accepts only basic attributes in this overload. It throws `UnsupportedOperationException` for DOS attributes.
+## Fork change
+
+The [virtual filesystem provider](https://github.com/YosefLm/teavm/commit/0d178940eebf5f08a83bddba0f28091cabf183c3) maps the DOS read-only flag to the inverse of virtual file writability. The filesystem does not store DOS archive, hidden or system flags, so these report false. The separate writable DOS attribute view in 13b remains outside this fix.
 
 ## Validation snapshot
 
@@ -23,12 +25,10 @@ Tested against the [pinned toolchains](../README.md#reproduction) in this report
 
 | Probe | JVM | Stock JS (Node) | Fork JS (Node) | Stock Chrome | Fork Chrome |
 |---|---|---|---|---|---|
-| [Case13.java](Case13.java) | Pass | Missing API | Fail | Compile blocked | Fail |
+| [Case13.java](Case13.java) | Pass | Missing API | Pass | Compile blocked | Pass |
 | [Case13b.java](Case13b.java) | Pass | Missing API | Missing API | Compile blocked | Compile blocked |
 
 - **Stock 13**  `Class java.nio.file.attribute.DosFileAttributes was not found`
-- **Fork 13**  `UnsupportedOperationException while reading DOS attributes`
-- **Chrome 159, fork 13**  `Error: null`
 - **Stock 13b**  `Class java.nio.file.attribute.DosFileAttributeView was not found`
 - **Fork 13b**  `Class java.nio.file.attribute.DosFileAttributeView was not found`
 
