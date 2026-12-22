@@ -1,14 +1,29 @@
 package com.unciv.app.web
 
-import kotlinx.coroutines.CoroutineDispatcher
+import com.unciv.utils.EventLoopDispatcher
+import kotlinx.coroutines.Job
 import org.teavm.jso.browser.Window
 import kotlin.coroutines.CoroutineContext
 
-/** Browser timers enqueue callbacks in submission order, independently of rendering.
- * Each dispatch yields to the browser, including continuations posted by a running task.
- */
-internal object WebEventLoop : CoroutineDispatcher() {
+/** Jobs belong to one browser session. A delayed continuation may arrive after disposal. */
+internal class WebEventLoop(
+    private val enqueue: (Runnable) -> Unit = { task -> Window.setTimeout({ task.run() }, 0) }
+) : EventLoopDispatcher() {
+    private val jobs = mutableSetOf<Job>()
+    private var closed = false
+
     override fun dispatch(context: CoroutineContext, block: Runnable) {
-        Window.setTimeout({ block.run() }, 0)
+        val job = context[Job]
+        if (job != null) {
+            if (closed) job.cancel()
+            else if (jobs.add(job)) job.invokeOnCompletion { jobs.remove(job) }
+        }
+        // Cancelled continuations must still run to release resources and complete their jobs.
+        enqueue(block)
+    }
+
+    override fun close() {
+        closed = true
+        jobs.toList().forEach { it.cancel() }
     }
 }

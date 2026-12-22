@@ -145,25 +145,30 @@ suspend fun <T> withNonDaemonThreadPoolContext(block: suspend CoroutineScope.() 
 suspend fun <T> withGLContext(block: suspend CoroutineScope.() -> T): T = withContext(Dispatcher.GL, block)
 
 
+/** Each browser session owns its pending work, including after a game restart. */
+abstract class EventLoopDispatcher : CoroutineDispatcher() {
+    abstract fun close()
+}
+
 /** Wraps one instance of [Dispatchers], ensuring they are alive when used.
  *
  *  [stopThreadPools] is the way to kill them for cleaner app shutdown/pause, but in the Android app lifecycle
  *  we need to be able to recover from that without the actual OS process terminating.
  */
 object Dispatcher {
-    private var eventLoop: CoroutineDispatcher? = null
+    private var eventLoop: (() -> EventLoopDispatcher)? = null
     internal val usesEventLoop get() = eventLoop != null
 
     /** Install from the web launcher before any application code requests a dispatcher. */
-    fun useEventLoop(dispatcher: CoroutineDispatcher) {
+    fun useEventLoop(factory: () -> EventLoopDispatcher) {
         check(!current.isInitialized() && eventLoop == null) { "Dispatcher already initialized" }
-        eventLoop = dispatcher
+        eventLoop = factory
     }
 
-    private var current = lazy { Dispatchers(eventLoop) }
+    private var current = lazy { Dispatchers(eventLoop?.invoke()) }
     private val dispatchers get() = current.value
     private fun ensureInitialized() {
-        if (dispatchers.isStopped()) current = lazy { Dispatchers(eventLoop) }
+        if (dispatchers.isStopped()) current = lazy { Dispatchers(eventLoop?.invoke()) }
     }
 
     val DAEMON: CoroutineDispatcher get() {
@@ -186,7 +191,7 @@ object Dispatcher {
  * All dispatchers here bring the main game loop to a [com.unciv.ui.crashhandling.CrashScreen] if an exception happens.
  */
 @Suppress("PrivatePropertyName", "PropertyName") // Inherited all-caps names from former dev
-private class Dispatchers(eventLoop: CoroutineDispatcher?) {
+private class Dispatchers(private val eventLoop: EventLoopDispatcher?) {
     private val loopDispatcher = eventLoop?.let { CrashHandlingDispatcher(it) }
     private var stopped = false
     private val EXECUTORS = mutableListOf<ExecutorService>()
@@ -202,6 +207,7 @@ private class Dispatchers(eventLoop: CoroutineDispatcher?) {
 
     fun stopThreadPools() {
         stopped = true
+        eventLoop?.close()
         val iterator = EXECUTORS.iterator()
         while (iterator.hasNext()) {
             val executor = iterator.next()

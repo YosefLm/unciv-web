@@ -18,7 +18,7 @@ import com.unciv.utils.Tag
 object WebLauncher {
     @JvmStatic
     fun main(args: Array<String>) {
-        Dispatcher.useEventLoop(WebEventLoop)
+        Dispatcher.useEventLoop { WebEventLoop() }
         Display.platform = WebDisplay()
         Fonts.fontImplementation = WebFont()
         Log.backend = WebLogBackend()
