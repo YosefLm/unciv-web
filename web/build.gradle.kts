@@ -20,6 +20,13 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
+// The fork already supplies these types. Keep them off its classpath.
+if (providers.gradleProperty("webLocalSubstitutions").orNull == "true") {
+    sourceSets.named("main") {
+        java.srcDir("src/vanilla/java")
+    }
+}
+
 dependencies {
     implementation(project(":core"))
     implementation(rootProject.libs.kotlin.reflect)
