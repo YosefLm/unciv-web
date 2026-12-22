@@ -1,0 +1,24 @@
+// One Gradle invocation, one independent TeaVM entry point per case.
+gradle.projectsEvaluated {
+    def web = gradle.rootProject.findProject(':web')
+    if (web == null || !web.file('validation/teavm-blockers').isDirectory()) return
+    def template = web.tasks.named('generateJavaScript').get()
+    def root = web.file('validation/teavm-blockers/build')
+    def variant = web.providers.gradleProperty('probeVariant').get()
+    def probes = web.providers.gradleProperty('probeCases').get().split(',').collect { id ->
+        def name = "Case$id"
+        web.tasks.register("probe$name", template.class.superclass) { probe ->
+            probe.classpath.from(template.classpath, new File(root, 'classes'))
+            probe.daemonClasspath.from(template.daemonClasspath)
+            probe.mainClass.set(name.toString())
+            probe.asyncEnabled.set(true)
+            probe.strict.set(true)
+            probe.obfuscated.set(false)
+            probe.outOfProcess.set(false)
+            probe.optimization.set(template.optimization)
+            probe.outputDir.set(new File(root, "$variant/$name"))
+            probe.targetFileName.set('case.js')
+        }
+    }
+    web.tasks.register('blockerMatrix') { dependsOn(probes) }
+}

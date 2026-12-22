@@ -1,0 +1,1051 @@
+{
+  "revisions": {
+    "stock": "fc0abd2ce732dc7e1b1cd3753e97915c0ebe66ae",
+    "fork": "ec9d39bd423da12314eb26493d5b9c901b98b2d7"
+  },
+  "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+  "cases": {
+    "01": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.util.concurrent.ThreadPoolExecutor was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.util.concurrent.ThreadPoolExecutor was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "02": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Method java.lang.Thread.enumerate([Ljava/lang/Thread;)I was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Method java.lang.Thread.enumerate([Ljava/lang/Thread;)I was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "03": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Method java.lang.Thread.setContextClassLoader(Ljava/lang/ClassLoader;)V was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Method java.lang.Thread.setContextClassLoader(Ljava/lang/ClassLoader;)V was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "04": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Method java.lang.Thread.setContextClassLoader(Ljava/lang/ClassLoader;)V was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Method java.lang.Thread.setContextClassLoader(Ljava/lang/ClassLoader;)V was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "05": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Method java.util.Locale.forLanguageTag(Ljava/lang/String;)Ljava/util/Locale; was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Method java.util.Locale.forLanguageTag(Ljava/lang/String;)Ljava/util/Locale; was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "06": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Method java.lang.ClassLoader.getResources(Ljava/lang/String;)Ljava/util/Enumeration; was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Method java.lang.ClassLoader.getResources(Ljava/lang/String;)Ljava/util/Enumeration; was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "07": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Method java.lang.ClassLoader.getSystemResources(Ljava/lang/String;)Ljava/util/Enumeration; was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Method java.lang.ClassLoader.getSystemResources(Ljava/lang/String;)Ljava/util/Enumeration; was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "08": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Method java.lang.ClassLoader.loadClass(Ljava/lang/String;)Ljava/lang/Class; was not found"
+      },
+      "fork": {
+        "status": "FAIL",
+        "detail": "JavaError: java.lang.String"
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Method java.lang.ClassLoader.loadClass(Ljava/lang/String;)Ljava/lang/Class; was not found"
+      },
+      "fork_browser": {
+        "status": "FAIL",
+        "detail": "Error: java.lang.String"
+      }
+    },
+    "09": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Method java.util.Base64$Encoder.wrap(Ljava/io/OutputStream;)Ljava/io/OutputStream; was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Method java.util.Base64$Encoder.wrap(Ljava/io/OutputStream;)Ljava/io/OutputStream; was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "10": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Method java.util.Base64$Decoder.wrap(Ljava/io/InputStream;)Ljava/io/InputStream; was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Method java.util.Base64$Decoder.wrap(Ljava/io/InputStream;)Ljava/io/InputStream; was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "11": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Method java.nio.charset.Charset.isSupported(Ljava/lang/String;)Z was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Method java.nio.charset.Charset.isSupported(Ljava/lang/String;)Z was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "12": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Method java.util.UUID.<init>(JJ)V was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Method java.util.UUID.<init>(JJ)V was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "12b": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Method java.util.UUID.<init>(JJ)V was not found"
+      },
+      "fork": {
+        "status": "MISSING",
+        "detail": "Method java.util.UUID.getMostSignificantBits()J was not found"
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Method java.util.UUID.<init>(JJ)V was not found"
+      },
+      "fork_browser": {
+        "status": "BLOCKED",
+        "detail": "Method java.util.UUID.getMostSignificantBits()J was not found"
+      }
+    },
+    "13": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.nio.file.attribute.DosFileAttributes was not found"
+      },
+      "fork": {
+        "status": "FAIL",
+        "detail": "UnsupportedOperationException while reading DOS attributes"
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.nio.file.attribute.DosFileAttributes was not found"
+      },
+      "fork_browser": {
+        "status": "FAIL",
+        "detail": "Error: null"
+      }
+    },
+    "13b": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.nio.file.attribute.DosFileAttributeView was not found"
+      },
+      "fork": {
+        "status": "MISSING",
+        "detail": "Class java.nio.file.attribute.DosFileAttributeView was not found"
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.nio.file.attribute.DosFileAttributeView was not found"
+      },
+      "fork_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.nio.file.attribute.DosFileAttributeView was not found"
+      }
+    },
+    "14": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Method java.lang.Package.getSpecificationVersion()Ljava/lang/String; was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Method java.lang.Package.getSpecificationVersion()Ljava/lang/String; was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "15": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Method java.security.SecureRandom.getInstanceStrong()Ljava/security/SecureRandom; was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Method java.security.SecureRandom.getInstanceStrong()Ljava/security/SecureRandom; was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "16": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.util.concurrent.Executors was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.util.concurrent.Executors was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "17": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.util.concurrent.Executors was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.util.concurrent.Executors was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "18": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.util.concurrent.FutureTask was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.util.concurrent.FutureTask was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "19": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.util.concurrent.ScheduledThreadPoolExecutor was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.util.concurrent.ScheduledThreadPoolExecutor was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "20": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.util.concurrent.LinkedBlockingQueue was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.util.concurrent.LinkedBlockingQueue was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "21": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.util.concurrent.locks.LockSupport was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.util.concurrent.locks.LockSupport was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "22": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.util.concurrent.locks.ReentrantReadWriteLock was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.util.concurrent.locks.ReentrantReadWriteLock was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "23": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.util.concurrent.locks.ReentrantReadWriteLock was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.util.concurrent.locks.ReentrantReadWriteLock was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "24": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.util.concurrent.atomic.AtomicReferenceArray was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.util.concurrent.atomic.AtomicReferenceArray was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "25": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "26": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "FAIL",
+        "detail": "JavaError: A new thread has not started"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "FAIL",
+        "detail": "Error: A new thread has not started"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "27": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "FAIL",
+        "detail": "JavaError: Restarting a terminated thread must fail"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "FAIL",
+        "detail": "Error: Restarting a terminated thread must fail"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "28": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.net.SocketException was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.net.SocketException was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "29": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.net.ConnectException was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.net.ConnectException was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "30": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.security.MessageDigest was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.security.MessageDigest was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "31": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "FAIL",
+        "detail": "QuotaExceededError: The requested length exceeds 65,536 bytes"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "FAIL",
+        "detail": "QuotaExceededError: Failed to execute 'getRandomValues' on 'Crypto': The ArrayBufferView's byte length (65537) exceeds the number of bytes of entropy available via this API (65536)."
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "32": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.text.Collator was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.text.Collator was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "33": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Method java.io.File.toPath()Ljava/nio/file/Path; was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Method java.io.File.toPath()Ljava/nio/file/Path; was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "34": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "35": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "FAIL",
+        "detail": "JavaError: null in String.getChars during Path normalization"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "FAIL",
+        "detail": "Error: null"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "36": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "FAIL",
+        "detail": "JavaError: Unexpected package metadata"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "FAIL",
+        "detail": "Error: Unexpected package metadata"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "37": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "38": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "FAIL",
+        "detail": "JavaError: Unexpected decimal affix or output"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "FAIL",
+        "detail": "Error: Unexpected decimal affix or output"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "39": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "FAIL",
+        "detail": "JavaError in Matcher.processReplacement"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "FAIL",
+        "detail": "Error"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "40": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "FAIL",
+        "detail": "JavaError: Kotlin reflection implementation is not found at runtime. Make sure you have kotlin-reflect.jar in the classpath"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "FAIL",
+        "detail": "Error: Kotlin reflection implementation is not found at runtime. Make sure you have kotlin-reflect.jar in the classpath"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "41": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "FAIL",
+        "detail": "JavaError: empty stack"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "FAIL",
+        "detail": "Error: empty stack"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "42": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "43": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "MISSING",
+        "detail": "Class java.util.concurrent.locks.LockSupport was not found"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "BLOCKED",
+        "detail": "Class java.util.concurrent.locks.LockSupport was not found"
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "44": {
+      "jvm": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "stock_browser": {
+        "status": "PASS",
+        "detail": ""
+      },
+      "fork_browser": {
+        "status": "PASS",
+        "detail": ""
+      }
+    },
+    "45": {
+      "stock": {
+        "status": "FAIL",
+        "detail": "java.lang.ArrayIndexOutOfBoundsException: Index -1 out of bounds for length 5"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": "1 tests"
+      }
+    },
+    "46": {
+      "stock": {
+        "status": "PASS",
+        "detail": "2 tests"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": "2 tests"
+      }
+    },
+    "47": {
+      "stock": {
+        "status": "PASS",
+        "detail": "10 tests"
+      },
+      "fork": {
+        "status": "PASS",
+        "detail": "10 tests"
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+gradle.projectsEvaluated {
+    def core = gradle.rootProject.findProject(':core')
+    if (core == null || !core.file('src/main/java/org/teavm').exists()) return
+    def root = new File(core.providers.gradleProperty('caseRoot').get())
+    core.sourceSets.test.java.srcDir(new File(root, '45-dominators'))
+}
