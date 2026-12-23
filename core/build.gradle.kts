@@ -4,6 +4,13 @@ plugins {
     id("kotlin")
 }
 
+dependencies {
+    // Only the platform marker annotation is needed on JVM. Web builds use the TeaVM composite.
+    compileOnly("org.teavm:teavm-interop:0.17.1") {
+        attributes { attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 11) }
+    }
+}
+
 sourceSets {
     main {
         java.srcDir("src/")
