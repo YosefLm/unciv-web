@@ -15,6 +15,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.teavm.interop.PlatformMarker
 import yairm210.purity.annotations.Readonly
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ExecutorService
@@ -191,45 +192,35 @@ object Dispatcher {
  * All dispatchers here bring the main game loop to a [com.unciv.ui.crashhandling.CrashScreen] if an exception happens.
  */
 @Suppress("PrivatePropertyName", "PropertyName") // Inherited all-caps names from former dev
-private class Dispatchers(private val eventLoop: EventLoopDispatcher?) {
-    private val loopDispatcher = eventLoop?.let { CrashHandlingDispatcher(it) }
+private class Dispatchers(eventLoop: EventLoopDispatcher?) {
     private var stopped = false
-    private val EXECUTORS = mutableListOf<ExecutorService>()
+    private val close: () -> Unit
+    val DAEMON: CoroutineDispatcher
+    val NON_DAEMON: CoroutineDispatcher
 
-    /** Runs coroutines on a daemon thread pool. */
-    val DAEMON: CoroutineDispatcher = loopDispatcher ?: createThreadpoolDispatcher("threadpool-daemon-", isDaemon = true)
-
-    /** Runs coroutines on a non-daemon thread pool. */
-    val NON_DAEMON: CoroutineDispatcher = loopDispatcher ?: createThreadpoolDispatcher("threadpool-nondaemon-", isDaemon = false)
+    init {
+        if (isTeaVM()) {
+            val loop = checkNotNull(eventLoop) { "Web launcher must install the event loop first" }
+            DAEMON = CrashHandlingDispatcher(loop)
+            NON_DAEMON = DAEMON
+            close = loop::close
+        } else {
+            val pools = ThreadPools()
+            DAEMON = CrashHandlingDispatcher(pools.create("threadpool-daemon-", isDaemon = true))
+            NON_DAEMON = CrashHandlingDispatcher(pools.create("threadpool-nondaemon-", isDaemon = false))
+            close = pools::close
+        }
+    }
 
     /** Runs coroutines on the GDX GL thread - unused in e.g. ConsoleLauncher */
     val GL: CoroutineDispatcher by lazy { CrashHandlingDispatcher(GLDispatcher(DAEMON)) }
 
     fun stopThreadPools() {
         stopped = true
-        eventLoop?.close()
-        val iterator = EXECUTORS.iterator()
-        while (iterator.hasNext()) {
-            val executor = iterator.next()
-            executor.shutdown()
-            iterator.remove()
-        }
+        close()
     }
 
     @Readonly fun isStopped() = stopped
-
-    private fun createThreadpoolDispatcher(threadPrefix: String, isDaemon: Boolean): CrashHandlingDispatcher {
-        val executor = Executors.newCachedThreadPool(object : ThreadFactory {
-            var n = 0
-            override fun newThread(r: Runnable): Thread {
-                val thread = Thread(r, "${threadPrefix}${n++}")
-                thread.isDaemon = isDaemon
-                return thread
-            }
-        })
-        EXECUTORS.add(executor)
-        return CrashHandlingDispatcher(executor.asCoroutineDispatcher())
-    }
 
     private class CrashHandlingDispatcher(
         private val decoratedDispatcher: CoroutineDispatcher
@@ -261,5 +252,31 @@ private class Dispatchers(private val eventLoop: EventLoopDispatcher?) {
         }
         override fun pause() {}
         override fun resume() {}
+    }
+}
+
+// TeaVM folds this call before resolving the JVM-only thread pool classes.
+@PlatformMarker
+internal fun isTeaVM() = false
+
+private class ThreadPools {
+    private val executors = mutableListOf<ExecutorService>()
+
+    fun create(threadPrefix: String, isDaemon: Boolean): CoroutineDispatcher {
+        val executor = Executors.newCachedThreadPool(object : ThreadFactory {
+            var n = 0
+            override fun newThread(r: Runnable): Thread {
+                val thread = Thread(r, "${threadPrefix}${n++}")
+                thread.isDaemon = isDaemon
+                return thread
+            }
+        })
+        executors.add(executor)
+        return executor.asCoroutineDispatcher()
+    }
+
+    fun close() {
+        executors.forEach { it.shutdown() }
+        executors.clear()
     }
 }
