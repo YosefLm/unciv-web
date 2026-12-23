@@ -256,6 +256,7 @@ private class Dispatchers(eventLoop: EventLoopDispatcher?) {
 }
 
 // TeaVM folds this call before resolving the JVM-only thread pool classes.
+@Suppress("FunctionOnlyReturningConstant") // A Kotlin const would be inlined before TeaVM can replace the call.
 @PlatformMarker
 internal fun isTeaVM() = false
 
