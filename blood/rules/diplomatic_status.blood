@@ -1,0 +1,23 @@
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomaticStatus.kt
+namespace rules
+
+@derive(Copy, Eq)
+pub enum DiplomaticStatus { Peace, Protector, War, DefensivePact }
+
+pub const DIPLOMATIC_STATUS_ENTRIES: [DiplomaticStatus; 4] = [.Peace, .Protector, .War, .DefensivePact]
+
+pub fn DiplomaticStatus.name(v: DiplomaticStatus) -> str {
+    match v {
+        .Peace => "Peace"
+        .Protector => "Protector"
+        .War => "War"
+        .DefensivePact => "DefensivePact"
+    }
+}
+
+pub fn DiplomaticStatus.from_name(name: str) -> Option<DiplomaticStatus> {
+    for v in DIPLOMATIC_STATUS_ENTRIES {
+        if v.name() == name { return .Some(v) }
+    }
+    .None
+}

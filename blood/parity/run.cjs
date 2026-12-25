@@ -1,0 +1,179 @@
+// Original: web/validation/quickstart/run.cjs
+// Original: web/validation/display-options/run.cjs
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { createHash } = require('node:crypto');
+const { createRequire } = require('node:module');
+const load = createRequire(path.resolve(__dirname, '../../web/build/validation/blood/runner.cjs'));
+const { PNG } = load('pngjs');
+const screens = ['01-language', '02-main-menu', '03-world'];
+
+function decode(bytes) {
+    const image = PNG.sync.read(bytes);
+    if (image.depth !== 8) throw Error('Expected an 8-bit screenshot');
+    return image;
+}
+
+function compare(reference, candidate) {
+    const a = decode(reference), b = decode(candidate);
+    if (a.width !== b.width || a.height !== b.height)
+        throw Error(`Dimensions ${a.width}x${a.height} vs ${b.width}x${b.height}`);
+    let first = -1, count = 0;
+    for (let i = 0; i < a.data.length; i++) {
+        if (a.data[i] === b.data[i]) continue;
+        if (first === -1) first = i;
+        count++;
+    }
+    if (count) {
+        const x = Math.floor(first / 4) % a.width, y = Math.floor(first / 4 / a.width);
+        throw Error(`${count} differing bytes, first at (${x},${y}) ${'RGBA'[first % 4]}: ${a.data[first]} vs ${b.data[first]}`);
+    }
+    return createHash('sha256').update(a.data).digest('hex');
+}
+
+// The visual cues identify a screen only. Comparison includes every pixel.
+function ready(image, screen) {
+    const { width, height, data } = image;
+    if (width !== 1280 || height !== 720) throw Error('Expected 1280x720 at DPR 1');
+    const red = (x, y) => data[4 * (x + y * width)];
+    if (screen === '01-language') {
+        let flags = 0;
+        for (let x = 400; x < 540; x++) {
+            const i = 4 * (x + 112 * width);
+            if (data[i] > 150 && data[i + 1] < 70 && data[i + 2] < 100) flags++;
+        }
+        return flags > 25 && red(380, 112) < 100 && red(900, 180) < 100;
+    }
+    if (screen === '02-main-menu')
+        return red(280, 339) > 145 && red(280, 379) > 145 && red(259, 355) > 145
+            && red(300, 355) > 145 && red(260, 337) < 100;
+    return [27, 38, 49].every(y => red(25, y) > 145 && red(40, y) > 145)
+        && red(25, 33) < 100 && red(25, 44) < 100;
+}
+
+async function capture(url, dir, last) {
+    const { chromium } = load('playwright');
+    const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+    const browser = await chromium.launch({
+        executablePath: process.env.CHROME_PATH || (fs.existsSync(chrome) ? chrome : undefined),
+        args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl',
+            '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--force-color-profile=srgb',
+            '--font-render-hinting=none', '--disable-font-subpixel-positioning', '--disable-lcd-text']
+    });
+    try {
+        console.log('Browser', browser.version());
+        fs.mkdirSync(path.dirname(dir), {recursive: true});
+        fs.mkdirSync(dir); // Never mix a failed run with existing captures.
+        const page = await browser.newPage({
+            viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1,
+            locale: 'en-US', timezoneId: 'UTC', reducedMotion: 'reduce'
+        });
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        page.on('console', message => {
+            if (message.type() === 'error' && !message.text().startsWith('SLF4J(W)'))
+                errors.push(message.text());
+        });
+
+        // Original: core/src/com/unciv/logic/GameInfo.kt
+        // Original: core/src/com/unciv/logic/GameStarter.kt
+        // Original: core/src/com/unciv/logic/map/MapParameters.kt
+        // TeaVM inlines randomGameId. Supply identical game and map inputs to both builds
+        // in this browser context only. Leave the clock, crypto and renderer untouched.
+        await page.route('**/app.js', async route => {
+            const response = await route.fetch();
+            let source = await response.text();
+            function fixture(pattern, expected, replacement) {
+                const count = [...source.matchAll(pattern)].length;
+                if (count !== expected) throw Error('Unexpected fixture sites for ' + pattern + ': ' + count);
+                source = source.replace(pattern, () => replacement);
+            }
+            fixture(/\$this\.\$gameId0 = var\$2;(?=\s*\$this\.\$checksum0 = )/g, 1,
+                '$this.$gameId0 = $rt_str("a1120f23-f36f-47a3-b4e2-fdb29fc3baa6"); window.parityGameIds++;');
+            fixture(/\$this\.\$seed = jl_System_currentTimeMillis\(\);/g, 2,
+                '$this.$seed = 1736942400000n; window.paritySeedReads++;');
+            await route.fulfill({response, body: source});
+        });
+        await page.addInitScript(() => {
+            window.paritySeedReads = 0;
+            window.parityGameIds = 0;
+            let state = 12345;
+            Math.random = () => ((state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296);
+        });
+        await page.goto(url, {waitUntil: 'domcontentloaded', timeout: 120000});
+        for (const name of screens) {
+            const deadline = Date.now() + 120000;
+            let previous, stable = 0;
+            while (true) {
+                const bytes = await page.screenshot({timeout: 120000});
+                if (process.env.BLOOD_DIAGNOSTICS) fs.writeFileSync(path.join(dir, 'latest.png'), bytes);
+                const image = decode(bytes);
+                if (errors.length || Date.now() > deadline) {
+                    fs.writeFileSync(path.join(dir, 'failed-' + name + '.png'), bytes);
+                    throw Error(errors.join('\n') || 'No stable image for ' + name);
+                }
+                if (ready(image, name)) {
+                    stable = previous?.equals(image.data) ? stable + 1 : 1;
+                    previous = image.data;
+                    if (stable >= 3) {
+                        const [calls, seeds, ids] = await page.evaluate(() =>
+                            [window.bloodGlyphCalls, window.paritySeedReads, window.parityGameIds]);
+                        if (name === '03-world' && !(seeds > 0 && ids > 0))
+                            throw Error('World was captured without both fixture inputs');
+                        if (process.env.BLOOD_EXPECT_CALLS === '1') {
+                            if (!Number.isSafeInteger(calls) || calls <= 0)
+                                throw Error('No Blood glyph calls recorded on ' + name);
+                            console.log('Cumulative Blood glyph calls:', calls);
+                        } else if (calls !== undefined) {
+                            throw Error('Reference must be unmodified. Use BLOOD_EXPECT_CALLS=1 for the candidate.');
+                        }
+                        fs.writeFileSync(path.join(dir, name + '.png'), bytes);
+                        console.log('Captured', name, 'map seeds', seeds, 'game IDs', ids);
+                        break;
+                    }
+                } else stable = 0;
+                await page.waitForTimeout(600);
+            }
+            if (name === last) break;
+            if (name === '02-main-menu' && process.env.BLOOD_OPTIONS === '1')
+                await require('./options.cjs').captureOptions(page, dir);
+            if (name === '01-language') {
+                await page.mouse.click(640, 112);
+                await page.waitForTimeout(500);
+                await page.mouse.click(1180, 665);
+            } else await page.mouse.click(385, 236);
+        }
+    } finally {
+        await browser.close();
+    }
+}
+
+async function main([mode, left, right, last = screens.at(-1), ...extra]) {
+    if (!left || !right || extra.length || !screens.includes(last) || !['capture', 'compare'].includes(mode))
+        throw Error('Expected capture URL NEW_DIR [LAST_SCREEN] or compare REFERENCE_DIR CANDIDATE_DIR [LAST_SCREEN]');
+    if (mode === 'capture') return capture(left, right, last);
+    if (fs.realpathSync(left) === fs.realpathSync(right)) throw Error('Use two different capture directories');
+    for (const name of screens) {
+        const read = dir => fs.readFileSync(path.join(dir, name + '.png'));
+        try {
+            const a = read(left), b = read(right);
+            if (!ready(decode(a), name)) throw Error('Unexpected reference screen');
+            console.log(name, compare(a, b));
+        } catch (error) {
+            console.error(name, error.message);
+            process.exitCode = 1;
+        }
+        if (name === last) break;
+    }
+    if (process.env.BLOOD_OPTIONS === '1' && last === '03-world')
+        require('./options.cjs').compareOptions(left, right);
+}
+
+module.exports = {compare, PNG};
+
+if (require.main === module) main(process.argv.slice(2)).catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+});

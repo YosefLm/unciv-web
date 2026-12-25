@@ -1,0 +1,128 @@
+// Original: core/src/com/unciv/logic/map/MapSize.kt
+// Original: core/src/com/unciv/logic/map/mapgenerator/MapGenerator.kt
+// Original: core/src/com/unciv/logic/map/MapParameters.kt
+namespace hex
+
+@derive(std.Eq, std.Json)
+pub struct MapSize {
+    pub name: str = ""
+    pub radius: i32 = 0
+    pub width: i32 = 0
+    pub height: i32 = 0
+}
+
+pub struct Predefined {
+    pub size: MapSize
+    pub tech_cost_multiplier: f32 = 1.0
+    pub tech_cost_per_city: f32 = 0.05
+    pub policy_cost_per_city: f32 = 0.1
+}
+
+pub const CUSTOM: str = "Custom"
+pub const AUTO: str = "Auto"
+pub const SIZE_NAMES: [str; 6] = ["Tiny", "Small", "Medium", "Large", "Huge", AUTO]
+
+priv fn size(name: str, radius: i32, width: i32, height: i32) -> MapSize {
+    MapSize { name: name.clone(), radius, width, height }
+}
+
+pub fn predefined(name: str) -> Predefined {
+    match name {
+        "Small" => Predefined { size: size("Small", 15, 33, 21) }
+        "Medium" => Predefined { size: size("Medium", 20, 44, 29), tech_cost_multiplier: 1.1 }
+        "Large" => Predefined {
+            size: size("Large", 30, 66, 43)
+            tech_cost_multiplier: 1.2
+            tech_cost_per_city: 0.0375
+            policy_cost_per_city: 0.075
+        }
+        "Huge" => Predefined {
+            size: size("Huge", 40, 87, 57)
+            tech_cost_multiplier: 1.3
+            tech_cost_per_city: 0.025
+            policy_cost_per_city: 0.05
+        }
+        _ => Predefined { size: size("Tiny", 10, 23, 15) }
+    }
+}
+
+pub fn named_size(name: str) -> MapSize {
+    if name != AUTO { return predefined(name).size }
+    let result = predefined("Medium").size
+    result.name = AUTO
+    result
+}
+
+pub fn custom_radius(radius: i32) -> MapSize {
+    let dimensions = equivalent_rectangle(radius, DEFAULT_RATIO)
+    size(CUSTOM, radius, dimensions.x, dimensions.y)
+}
+
+pub fn custom_rectangle(width: i32, height: i32) -> MapSize {
+    size(CUSTOM, equivalent_radius(width, height), width, height)
+}
+
+pub fn size_label(s: MapSize) -> str {
+    if s.name == CUSTOM { "${s.width}x${s.height}" } else { s.name.clone() }
+}
+
+pub fn predefined_or_smaller(s: MapSize) -> Predefined {
+    if s.name != AUTO && s.name != CUSTOM { return predefined(s.name) }
+    for i in 0..5 {
+        let candidate = predefined(SIZE_NAMES[4 - i])
+        if s.radius >= candidate.size.radius { return candidate }
+    }
+    predefined("Tiny")
+}
+
+pub fn fix_undesired_sizes(mut s: MapSize, wrap: bool) -> Option<str> {
+    if s.name != CUSTOM { return .None }
+    if wrap && s.width % 2 != 0 { s.width -= 1 }
+    let message = if wrap && s.width < 32 {
+        "World wrap requires a minimum width of 32 tiles"
+    } else if s.width < 3 || s.height < 3 || s.radius < 2 {
+        "The provided map dimensions were too small"
+    } else if s.radius > 500 {
+        "The provided map dimensions were too big"
+    } else if s.height * 16 < s.width || s.width * 16 < s.height {
+        "The provided map dimensions had an unacceptable aspect ratio"
+    } else { return .None }
+
+    // Preserve the original priority. Rounding an odd width happens only before this reset.
+    let radius = if s.radius < 2 { 2 }
+        else if s.radius > 500 { 500 }
+        else if wrap && s.radius < 15 { 15 }
+        else { s.radius }
+    s = custom_radius(radius)
+    .Some(message)
+}
+
+@derive(Copy)
+pub struct CivCounts { pub major: i32, pub minor: i32 }
+
+// The caller counts major civilizations and city states. No game info in the editor.
+pub fn resolve_auto_size(mut s: MapSize, game: Option<CivCounts>) fails { std.Malformed } {
+    if s.name != AUTO { return }
+    let .Some(civs) = game else { return }
+    let target = (384 * civs.major - 134 + 60 * civs.minor).to_f64()
+    // Kotlin rejects NaN in roundToInt. Keep the original dimensions on error.
+    if target <= 0.0 { fail std.Malformed { at: 0 } }
+    let height = (target / 1.55).sqrt()
+    s.radius = ((1.0 / 3.0 * target - 1.0 / 12.0).sqrt() + 0.5).round().to_i32()
+    s.height = height.round().to_i32()
+    s.width = (height * 1.55).round().to_i32()
+}
+
+pub fn map_area(s: MapSize, shape: str, wrap: bool) -> i32 {
+    if shape == "Hexagonal" || shape == "Flat Earth Hexagonal" { return tile_count(s.radius) }
+    if wrap && s.width % 2 != 0 { return (s.width - 1) * s.height }
+    s.width * s.height
+}
+
+// MapParameters.numberOfTiles has distinct radius and wrapping rules from getArea.
+pub fn number_of_tiles(s: MapSize, shape: str) -> i32 {
+    if shape == "Hexagonal" || shape == "Flat Earth Hexagonal" {
+        return 1 + 3 * s.radius * (s.radius - 1)
+    }
+    s.width * s.height
+}

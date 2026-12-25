@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/logic/civilization/PlayerType.kt
+namespace rules
+
+@derive(Copy, Eq)
+pub enum PlayerType { AI, Human }
+
+pub const PLAYER_TYPE_ENTRIES: [PlayerType; 2] = [.AI, .Human]
+
+pub fn PlayerType.name(v: PlayerType) -> str {
+    match v {
+        .AI => "AI"
+        .Human => "Human"
+    }
+}
+
+pub fn PlayerType.from_name(name: str) -> Option<PlayerType> {
+    for v in PLAYER_TYPE_ENTRIES {
+        if v.name() == name { return .Some(v) }
+    }
+    .None
+}

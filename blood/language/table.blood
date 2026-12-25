@@ -1,0 +1,37 @@
+// Original: core/src/com/unciv/ui/components/widgets/LanguageTable.kt
+namespace language
+
+// Stable sort comparator. Equal completion levels keep their source order.
+pub fn precedes(a: str, a_pct: CompletionPercentage, b: str, b_pct: CompletionPercentage, system: str) -> bool {
+    if (a == "English") != (b == "English") { return a == "English" }
+    if (a == system) != (b == system) { return a == system }
+    a_pct.tenths > b_pct.tenths
+}
+
+pub fn next_choice(names: [str], selected: str, letter: str) -> Option<str> {
+    if letter.len() == 0 { return .None }
+    let first: Option<str> = .None
+    let take_next = false
+    for i in 0..names.len {
+        if !names[i].starts_with(letter) { continue }
+        if take_next { return .Some(names[i].clone()) }
+        if !first.is_some() { first = .Some(names[i].clone()) }
+        take_next = names[i] == selected
+    }
+    first
+}
+
+test "English, then system language, then descending completion" {
+    assert precedes("English", COMPLETE, "Italian", COMPLETE, "Italian")
+    assert precedes("Italian", ZERO, "Spanish", COMPLETE, "Italian")
+    assert precedes("German", COMPLETE, "Spanish", ZERO, "Italian")
+    assert !precedes("German", COMPLETE, "Spanish", COMPLETE, "Italian")
+}
+
+test "Shortcuts cycle through the English exonyms and wrap" {
+    let names: [str; 4] = ["English", "Romanian", "German", "Russian"]
+    assert next_choice(names, "English", "R") == .Some("Romanian")
+    assert next_choice(names, "Romanian", "R") == .Some("Russian")
+    assert next_choice(names, "Russian", "R") == .Some("Romanian")
+    assert next_choice(names, "English", "Z") == .None
+}

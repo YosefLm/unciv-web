@@ -1,0 +1,70 @@
+// Original: core/src/com/unciv/models/stats/Stat.kt
+// Original: core/src/com/unciv/models/stats/GameResource.kt
+// Original: core/src/com/unciv/ui/components/fonts/Fonts.kt
+// Original: core/src/com/unciv/models/UncivSound.kt
+// Original: core/src/com/unciv/logic/civilization/NotificationIcons.kt
+namespace stats
+
+@derive(Eq, Copy)
+pub enum Stat { Production, Food, Gold, Science, Culture, Happiness, Faith }
+
+pub const ENTRIES: [Stat; 7] = [.Production, .Food, .Gold, .Science, .Culture, .Happiness, .Faith]
+
+pub fn Stat.name(s: Stat) -> str {
+    match s {
+        .Production => "Production",
+        .Food => "Food",
+        .Gold => "Gold",
+        .Science => "Science",
+        .Culture => "Culture",
+        .Happiness => "Happiness",
+        .Faith => "Faith",
+    }
+}
+
+pub fn Stat.from_name(name: str) -> Option<Stat> {
+    for s in ENTRIES {
+        if s.name() == name { return .Some(s) }
+    }
+    .None
+}
+
+pub fn Stat.is_city_wide(s: Stat) -> bool { s is .Production | .Food }
+
+pub fn Stat.usable_to_buy(s: Stat) -> bool { s is .Gold | .Food | .Science | .Culture | .Faith }
+
+pub fn Stat.notification_icon(s: Stat) -> str { "StatIcons/${s.name()}" }
+
+pub fn Stat.purchase_sound(s: Stat) -> str {
+    match s {
+        .Production | .Food | .Happiness => "click",
+        .Gold => "coin",
+        .Science => "chimes",
+        .Culture => "paper",
+        .Faith => "choir",
+    }
+}
+
+pub fn Stat.glyph(s: Stat) -> str {
+    match s {
+        .Production => "⚙",
+        .Food => "⁂",
+        .Gold => "¤",
+        .Science => "⍾",
+        .Culture => "♪",
+        .Happiness => "⌣",
+        .Faith => "☮",
+    }
+}
+
+pub fn Stat.rgb(s: Stat) -> u32 {
+    match s {
+        .Production => 0xc14d00,
+        .Food => 0x24a348,
+        .Gold => 0xffeb7f,
+        .Science => 0x8c9dff,
+        .Culture => 0x8b60ff,
+        .Happiness => 0xffd800,
+        .Faith => 0xcbdfff,
+    }
+}

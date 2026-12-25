@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/logic/battle/BattleConstants.kt
+namespace rules
+
+pub const LANDING_MALUS: i32 = -50
+pub const BOARDING_MALUS: i32 = -50
+pub const ATTACKING_ACROSS_RIVER_MALUS: i32 = -20
+pub const BASE_FLANKING_BONUS: f32 = 10.0
+pub const MISSING_RESOURCES_MALUS: i32 = -25
+pub const EMBARKED_DEFENCE_BONUS: i32 = 100
+pub const FORTIFICATION_BONUS: i32 = 20
+pub const DAMAGE_REDUCTION_WOUNDED_UNIT_RATIO_PERCENTAGE: f32 = 300.0
+pub const DAMAGE_TO_CIVILIAN_UNIT: i32 = 40

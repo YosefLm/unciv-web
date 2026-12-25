@@ -1,0 +1,7 @@
+// Original: web/build.gradle.kts
+Package {
+    name: "glyph"
+    src: "."
+    entry: "glyph.left"
+    ffi: Ffi { symbols: ["glyph_*"] }
+}

@@ -1,0 +1,7 @@
+// Original: core/src/com/unciv/models/stats/Stats.kt
+Package {
+    name: "stats"
+    caps: []
+    entry: "stats.web_sum"
+    ffi: Ffi { symbols: ["stats_*"] }
+}

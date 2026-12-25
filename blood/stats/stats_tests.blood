@@ -1,0 +1,104 @@
+// Original: tests/src/com/unciv/testing/BasicTests.kt
+// Original: tests/src/com/unciv/logic/TranslationTests.kt
+// Original: core/src/com/unciv/models/stats/Stats.kt
+namespace stats
+
+test "statParserWorks" {
+    assert is_stats("+1 Production")
+    assert is_stats("+1 Gold, +2 Production")
+    assert !is_stats("+1 Gold from tree")
+    let parsed = Stats.parse("+1 Gold, +2 Production") ?? ZERO
+    assert parsed == Stats { gold: 1.0, production: 2.0 }
+}
+
+test "reject malformed bonuses and non-ASCII digits" {
+    let bad: Vec<str> = [
+        "", "1 Gold", "+ Gold", "+1 gold", "-1.0 Gold", "+1  Gold", "+1 Gold ",
+        "+1 Gold,+1 Food", "+1 Gold, ", "+1 Gold,  -1 Food", "+１ Gold", "+1 Gold\n",
+    ]
+    for text in bad { assert !is_stats(text) }
+}
+
+test "notification text is stable and translation can insert glyphs" {
+    let values = Stats { production: 1.0, food: -2.0 }
+    assert values.for_notifications() == "+1 Production, -2 Food"
+    assert values.english() == "+1 ⚙Production, -2 ⁂Food"
+    assert values.only_icons(true) == "+1 ⚙, -2 ⁂"
+    assert values.only_icons(false) == "1 ⚙, -2 ⁂"
+    assert (Stats.parse(values.for_notifications()) ?? ZERO) == values
+    assert ZERO.for_notifications() == ""
+}
+
+test "duplicate bonuses combine and fractions truncate after sign selection" {
+    let values = Stats.parse("-2 Food, +1 Gold, +2 Food, +4 Gold") ?? ZERO
+    assert values.nonzero().len() == 1
+    assert values.for_notifications() == "+5 Gold"
+    assert values.times(0.1).for_notifications() == "+0 Gold"
+    assert values.times(-0.1).for_notifications() == "0 Gold"
+}
+
+test "stat fields follow canonical order and preserve all seven single precision weights" {
+    let values = ZERO
+    for key in ENTRIES {
+        values.set(key, 1.0)
+        assert Stat.from_name(key.name()) is .Some(found) && found == key
+    }
+    assert values.nonzero().len() == 7
+    assert values.only_icons(false) == "1 ⚙, 1 ⁂, 1 ¤, 1 ⍾, 1 ♪, 1 ⌣, 1 ☮"
+    values.apply_ranking_weights()
+    assert values == Stats {
+        production: 12.01, food: 14.0, gold: 6.0, science: 9.01,
+        culture: 8.0, happiness: 10.0, faith: 7.0,
+    }
+    assert values.min() == 6.0
+    assert values.max() == 14.0
+}
+
+test "mutable and value operations do not alias sources" {
+    let values = DEFAULT_CITY_CENTER_MINIMUM
+    let copy = values.plus(values)
+    assert copy.sum() == 6.0
+    assert copy.div(2.0) == values
+    assert copy.minus(values) == values
+    values.add_stat(.Food, -5.0)
+    assert values.min() == -3.0
+    assert values.max() == 1.0
+    assert values.sum() == -2.0
+    values.clear()
+    assert values.is_empty()
+    assert copy.sum() == 6.0
+}
+
+test "stat map accumulates by source in insertion order" {
+    let totals = StatMap.new()
+    let city = NamedStats { name: "city", values: DEFAULT_CITY_CENTER_MINIMUM }
+    totals.add(city.to_str(), city.clone_stats())
+    totals.add("tile", ZERO)
+    totals.add("city", city.values)
+    assert totals.sources.len() == 2
+    assert totals.sources.keys_view()[0] == "city"
+    assert totals.sources.get("city")?.sum() == 6.0
+    assert city.values.sum() == 3.0
+}
+
+test "stat scope, resources and display metadata" {
+    assert Stat.Food.is_city_wide()
+    assert Stat.Food.usable_to_buy()
+    assert !Stat.Production.usable_to_buy()
+    assert !Stat.Happiness.is_city_wide()
+    assert !Stat.Happiness.usable_to_buy()
+    assert Stat.Science.rgb() == 0x8c9dff
+    assert Stat.Gold.purchase_sound() == "coin"
+    assert SubStat.StoredFood.icon() == "StatIcons/Food"
+    assert SubStat.GoldenAgePoints.icon() == "StatIcons/Happiness"
+    assert SubStat.from_text("Golden Age points") is .Some(.GoldenAgePoints)
+    assert SubStat.StoredFood.text() == "Stored Food"
+}
+
+test "resource identifiers are distinct from translated substat labels" {
+    assert Stat.Faith.resource_name() == "Faith"
+    assert SubStat.GoldenAgePoints.resource_name() == "GoldenAgePoints"
+    let value = NamedStats { name: "initial" }
+    value.set_name("updated")
+    assert value.get_name() == "updated"
+}

@@ -1,0 +1,23 @@
+// Original: core/src/com/unciv/logic/civilization/diplomacy/CityStatePersonality.kt
+namespace rules
+
+@derive(Copy, Eq)
+pub enum CityStatePersonality { Friendly, Neutral, Hostile, Irrational }
+
+pub const CITY_STATE_PERSONALITY_ENTRIES: [CityStatePersonality; 4] = [.Friendly, .Neutral, .Hostile, .Irrational]
+
+pub fn CityStatePersonality.name(v: CityStatePersonality) -> str {
+    match v {
+        .Friendly => "Friendly"
+        .Neutral => "Neutral"
+        .Hostile => "Hostile"
+        .Irrational => "Irrational"
+    }
+}
+
+pub fn CityStatePersonality.from_name(name: str) -> Option<CityStatePersonality> {
+    for v in CITY_STATE_PERSONALITY_ENTRIES {
+        if v.name() == name { return .Some(v) }
+    }
+    .None
+}

@@ -1,0 +1,43 @@
+// Original: core/src/com/unciv/logic/map/NeighborDirection.kt
+namespace rules
+
+@derive(Copy, Eq)
+pub enum NeighborDirection { TopRight, BottomRight, Bottom, BottomLeft, TopLeft, Top }
+
+pub const NEIGHBOR_DIRECTION_ENTRIES: [NeighborDirection; 6] = [.TopRight, .BottomRight, .Bottom, .BottomLeft, .TopLeft, .Top]
+
+pub fn NeighborDirection.name(v: NeighborDirection) -> str {
+    match v {
+        .TopRight => "TopRight"
+        .BottomRight => "BottomRight"
+        .Bottom => "Bottom"
+        .BottomLeft => "BottomLeft"
+        .TopLeft => "TopLeft"
+        .Top => "Top"
+    }
+}
+
+pub fn NeighborDirection.from_name(name: str) -> Option<NeighborDirection> {
+    for v in NEIGHBOR_DIRECTION_ENTRIES {
+        if v.name() == name { return .Some(v) }
+    }
+    .None
+}
+
+pub fn NeighborDirection.clock_position(v: NeighborDirection) -> i32 {
+    match v {
+        .TopRight => 2
+        .BottomRight => 4
+        .Bottom => 6
+        .BottomLeft => 8
+        .TopLeft => 10
+        .Top => 12
+    }
+}
+
+pub fn NeighborDirection.by_clock_position(hour: i32) -> Option<NeighborDirection> {
+    for v in NEIGHBOR_DIRECTION_ENTRIES {
+        if v.clock_position() == hour { return .Some(v) }
+    }
+    .None
+}

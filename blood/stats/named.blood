@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/models/stats/INamed.kt
+namespace stats
+
+pub trait Named {
+    fn get_name(value: Self) -> str
+    fn set_name(mut value: Self, move name: str)
+}
+
+impl Named for NamedStats {
+    fn get_name(value: NamedStats) -> str { value.name.clone() }
+    fn set_name(mut value: NamedStats, move name: str) { value.name = name }
+}

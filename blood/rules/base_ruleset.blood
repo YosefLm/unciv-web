@@ -1,0 +1,28 @@
+// Original: core/src/com/unciv/models/metadata/BaseRuleset.kt
+namespace rules
+
+@derive(Copy, Eq)
+pub enum BaseRuleset { Civ_V_Vanilla, Civ_V_GnK }
+
+pub const BASE_RULESET_ENTRIES: [BaseRuleset; 2] = [.Civ_V_Vanilla, .Civ_V_GnK]
+
+pub fn BaseRuleset.name(v: BaseRuleset) -> str {
+    match v {
+        .Civ_V_Vanilla => "Civ_V_Vanilla"
+        .Civ_V_GnK => "Civ_V_GnK"
+    }
+}
+
+pub fn BaseRuleset.from_name(name: str) -> Option<BaseRuleset> {
+    for v in BASE_RULESET_ENTRIES {
+        if v.name() == name { return .Some(v) }
+    }
+    .None
+}
+
+pub fn BaseRuleset.full_name(v: BaseRuleset) -> str {
+    match v {
+        .Civ_V_Vanilla => "Civ V - Vanilla"
+        .Civ_V_GnK => "Civ V - Gods & Kings"
+    }
+}

@@ -1,0 +1,48 @@
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+namespace hex
+
+pub fn pretty(p: HexCoord) -> str { "(${p.x},${p.y})" }
+
+pub fn parse_coord(s: str) -> Option<HexCoord> {
+    if !s.starts_with("(") || !s.ends_with(")") { return .None }
+    let comma = s.find(",") ?? return .None
+    let x = std.num.parse_i32(s[1..comma]) ?? return .None
+    let y = std.num.parse_i32(s[comma + 1..s.len() - 1]) ?? return .None
+    .Some(coord(x, y))
+}
+
+@derive(Copy, std.Json)
+priv struct SavedCoord {
+    @std.Json(omit_empty: true) priv x: Option<i32>
+    @std.Json(omit_empty: true) priv y: Option<i32>
+}
+
+priv fn nonzero(n: i32) -> Option<i32> { if n == 0 { .None } else { .Some(n) } }
+
+pub fn encode_coord(p: HexCoord) -> str {
+    std.json.encode(SavedCoord { x: nonzero(p.x), y: nonzero(p.y) })
+}
+
+priv fn component(c: std.json.Cursor, key: str) -> i32 fails { std.json.Bad } {
+    let .Some(v) = c.opt_field(key)? else { return 0 }
+    // Older GDX saves contain boxed java.lang.Float objects.
+    let value = if v.kind()? is .Object { v.field("value")?.as_f64()? } else { v.as_f64()? }
+    value.to_f32().to_i32()
+}
+
+pub fn decode_coord(s: str) -> Option<HexCoord> {
+    let stream = std.json.Cursor.new(s)
+    let .Some(doc) = stream.next_doc() ?? return .None else { return .None }
+    let x = component(doc, "x") ?? return .None
+    let y = component(doc, "y") ?? return .None
+    if !stream.at_end() { return .None }
+    .Some(coord(x, y))
+}
+
+// InlineHexCoord uses two signed halves of the same 32-bit word.
+pub fn pack(p: HexCoord) -> Option<i32> {
+    if p.x < -32768 || p.x > 32767 || p.y < -32768 || p.y > 32767 { return .None }
+    .Some((p.x << 16) | (p.y & 0xffff))
+}
+
+pub fn unpack(bits: i32) -> HexCoord { coord(bits >> 16, (bits << 16) >> 16) }

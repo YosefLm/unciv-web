@@ -1,0 +1,7 @@
+// Original: core/src/com/unciv/ui/screens/LanguagePickerScreen.kt
+Package {
+    name: "language"
+    src: "."
+    entry: "language.picker_width"
+    ffi: Ffi { symbols: ["language_*"] }
+}

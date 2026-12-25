@@ -1,0 +1,5 @@
+// Original: core/src/com/unciv/ui/screens/LanguagePickerScreen.kt
+namespace language
+
+@export("language_width")
+pub fn picker_width(stage_width: f64) -> f64 { stage_width - 60.0 }

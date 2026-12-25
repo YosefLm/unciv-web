@@ -1,0 +1,82 @@
+// Original: core/src/com/unciv/logic/map/MapSize.kt
+// Original: core/src/com/unciv/logic/map/MapParameters.kt
+// Original: tests/src/com/unciv/logic/map/MapGenerationTests.kt
+namespace hex
+
+test "predefined dimensions, copied labels and size modifiers" {
+    assert named_size("Custom") == named_size("Tiny")
+    assert named_size("unknown") == size("Tiny", 10, 23, 15)
+    assert named_size("Small") == size("Small", 15, 33, 21)
+    assert named_size("Medium") == size("Medium", 20, 44, 29)
+    assert named_size("Large") == size("Large", 30, 66, 43)
+    assert named_size("Huge") == size("Huge", 40, 87, 57)
+    assert named_size("Auto") == size("Auto", 20, 44, 29)
+    for name in SIZE_NAMES {
+        let s = named_size(name)
+        assert size_label(s) == name
+        assert fix_undesired_sizes(mut s, true).is_none()
+        assert s == named_size(name)
+        assert (try std.json.decode<MapSize>(std.json.encode(s))).ok() == .Some(s)
+    }
+    let small = predefined_or_smaller(custom_radius(19))
+    assert small.size.name == "Small" && small.tech_cost_multiplier == 1.0
+    assert small.tech_cost_per_city == 0.05 && small.policy_cost_per_city == 0.1
+    let large = predefined_or_smaller(custom_radius(30))
+    assert large.size.name == "Large" && large.tech_cost_multiplier == 1.2
+    assert large.tech_cost_per_city == 0.0375 && large.policy_cost_per_city == 0.075
+    let huge = predefined_or_smaller(custom_radius(41))
+    assert huge.size.name == "Huge" && huge.tech_cost_multiplier == 1.3
+    assert huge.tech_cost_per_city == 0.025 && huge.policy_cost_per_city == 0.05
+    assert predefined_or_smaller(custom_radius(1)).size.name == "Tiny"
+    assert predefined_or_smaller(named_size(AUTO)).tech_cost_multiplier == 1.1
+}
+
+test "custom dimensions preserve silent rounding and fix priority" {
+    let rectangle = custom_rectangle(33, 21)
+    assert size_label(rectangle) == "33x21" && rectangle.name == CUSTOM
+    assert fix_undesired_sizes(mut rectangle, true).is_none()
+    assert rectangle.width == 32 && rectangle.height == 21
+    let tiny = custom_radius(1)
+    assert fix_undesired_sizes(mut tiny, true) == .Some("World wrap requires a minimum width of 32 tiles")
+    assert tiny == custom_radius(2)
+    let invalid = custom_rectangle(1, 1)
+    assert fix_undesired_sizes(mut invalid, false) == .Some("The provided map dimensions were too small")
+    assert invalid == custom_radius(2)
+    let narrow = custom_radius(10)
+    assert fix_undesired_sizes(mut narrow, true).is_some()
+    assert narrow == custom_radius(15) && narrow.width == 33
+    let big = custom_radius(501)
+    assert fix_undesired_sizes(mut big, false) == .Some("The provided map dimensions were too big")
+    assert big == custom_radius(500)
+    let skinny = custom_rectangle(65, 4)
+    let radius = skinny.radius
+    assert fix_undesired_sizes(mut skinny, false) == .Some("The provided map dimensions had an unacceptable aspect ratio")
+    assert skinny == custom_radius(radius)
+    let exact = custom_rectangle(64, 4)
+    assert fix_undesired_sizes(mut exact, false).is_none()
+}
+
+test "Auto dimensions recompute from civilization counts only when game info exists" {
+    let s = named_size(AUTO)
+    assert (try resolve_auto_size(mut s, .None)).is_ok()
+    assert s == named_size(AUTO)
+    assert (try resolve_auto_size(mut s, .Some(CivCounts { major: 4, minor: 0 }))).is_ok()
+    assert s == size(AUTO, 22, 47, 30)
+    assert (try resolve_auto_size(mut s, .Some(CivCounts { major: 4, minor: 8 }))).is_ok()
+    assert s == size(AUTO, 26, 54, 35)
+    assert (try resolve_auto_size(mut s, .Some(CivCounts { major: 0, minor: 0 }))).is_err()
+    assert s == size(AUTO, 26, 54, 35)
+    let fixed = named_size("Tiny")
+    assert (try resolve_auto_size(mut fixed, .Some(CivCounts { major: 4, minor: 0 }))).is_ok()
+    assert fixed == named_size("Tiny")
+}
+
+test "rectangular wrap and hex area follow MapParameters distinct counting conventions" {
+    let s = named_size("Tiny")
+    assert map_area(s, "Rectangular", true) == 330
+    assert map_area(s, "Rectangular", false) == 345
+    assert number_of_tiles(s, "Rectangular") == 345
+    assert map_area(s, "Hexagonal", true) == 331
+    assert map_area(s, "Flat Earth Hexagonal", false) == 331
+    assert number_of_tiles(s, "Hexagonal") == 271
+}

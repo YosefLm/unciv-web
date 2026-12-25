@@ -1,0 +1,120 @@
+// Original: tests/src/com/unciv/logic/map/HexmathTests.kt
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+namespace hex
+
+test "100 rings map bijectively into contiguous intervals" {
+    assert zero_based_index(ZERO) == 0
+    let seen: Set<i32> = Set.new()
+    for i in 1..=100 {
+        let r = i.to_i32()
+        let points = ring(ZERO, r, 100, false)
+        assert points.len() == 6 * i
+        for p in points {
+            assert distance(p, ZERO) == r
+            let index = zero_based_index(p)
+            assert index >= tile_count(r - 1) && index < tile_count(r)
+            assert seen.insert(index)
+        }
+    }
+    assert seen.len() == 30300
+}
+
+test "neighbors have a unique index in each tile block" {
+    let seen: Set<i32> = Set.new()
+    for p in disk(ZERO, 10, false) {
+        for h in 1..=6 {
+            let hour = 2 * h.to_i32()
+            let neighbor = plus(p, clock_coord(hour))
+            assert distance(p, neighbor) == 1
+            assert seen.insert(neighbor_index(zero_based_index(p), hour))
+        }
+    }
+    assert seen.len() == 6 * tile_count(10).to_u64()
+}
+
+test "clock order, seam omissions and nested disks" {
+    let p = coord(-5, 3)
+    let points = ring(p, 1, 1, false)
+    let hours: [i32; 6] = [6, 12, 8, 2, 10, 4]
+    for i in 0..6 {
+        assert minus(points[i], p) == clock_coord(hours[i])
+        assert redblob_index(minus(points[i], p)) == 1 + i.to_i32()
+    }
+    assert clock_coord(0) == clock_coord(12)
+    assert clock_coord(1) == ZERO
+    assert clock_world(0).x == 0.0
+    assert clock_world(2).x == -1.5
+    assert disk(p, -1, false).is_empty()
+    assert ring(p, -1, 2, false).is_empty()
+    assert ring(p, 1, 1, true).len() == 4
+    assert ring(p, 2, 2, true).len() == 9
+    assert disk(p, 2, true).len() == 16
+    assert disk(p, 2, false).len() == 19
+}
+
+test "JVM world projection axis bytes and cubic rounding" {
+    let d = hex_to_world(coord(1, 0))
+    let a = hex_to_world(coord(0, 1))
+    assert d.x.to_bits() == 0xbfc00000 && d.y.to_bits() == 0x3f5db3d4
+    assert a.x.to_bits() == 0x3fc00000 && a.y.to_bits() == 0x3f5db3d6
+    let mixed = hex_to_world(coord(123, -17))
+    assert mixed.x.to_bits() == 0xc3520001 && mixed.y.to_bits() == 0x42b798ed
+    for p in disk(ZERO, 10, false) {
+        assert to_coord(round_hex(world_to_hex(hex_to_world(p)))) == p
+        assert to_coord(from_lat_long(latitude(p), longitude(p))) == p
+    }
+    assert to_coord(round_hex(vector(0.5, 0.5))) == ZERO
+    assert to_coord(round_hex(vector(1.5, 1.5))) == coord(2, 2)
+    assert to_coord(round_hex(vector(-1.5, -1.5))) == coord(-2, -2)
+    let v = world_from_lat_long(vector(2.0, 0.0), 3.0)
+    assert v.x == -9.0 && v.y == 0.0
+}
+
+test "map dimensions, negative wrapping and distances to edges" {
+    assert hex_count(-1) == 0
+    assert hex_count(2) == 19
+    assert hex_distance(1, 2, 3, 0) == 4
+    assert enclosing_count(2, 2) == 19
+    assert equivalent_rectangle(2, DEFAULT_RATIO) == coord(5, 3)
+    assert equivalent_radius(5, 3) == 2
+    assert radius_for_area(0) == 0.0
+    assert from_column_row(-3, 2) == coord(4, 1)
+    assert column(coord(4, 1)) == -3
+    assert row(coord(-4, -1)) == -2
+    assert to_coord(unwrapped_nearest_to(coord(-9, 0), ZERO, 5)) == coord(-4, -5)
+    assert rectangular_edge_distance(coord(3, -2), 10, 12, false) == 0
+    assert rectangular_edge_distance(coord(3, -2), 10, 12, true) == 5
+    assert hex_edge_distance(coord(3, -2), 5, false) == 0
+    assert hex_edge_distance(coord(3, -2), 5, true) == 2
+    assert hex_edge_distance(coord(-2, 3), 5, true) == 3
+}
+
+test "compact JSON, boxed legacy floats, omitted zero values and invalid inputs" {
+    assert encode_coord(coord(-42, 42)) == "{\"x\":-42,\"y\":42}"
+    assert encode_coord(ZERO) == "{}"
+    assert decode_coord("{\"x\":{\"class\":\"java.lang.Float\",\"value\":23},\"y\":{\"class\":\"java.lang.Float\",\"value\":-23}}") == .Some(coord(23, -23))
+    assert decode_coord("{\"y\":-3.75}") == .Some(coord(0, -3))
+    assert decode_coord("{}{}").is_none()
+    assert decode_coord("{\"x\":{}}").is_none()
+    assert decode_coord("[]").is_none()
+    assert parse_coord("(1,2,3)").is_none()
+    assert parse_coord("(1,2147483648)").is_none()
+    assert parse_coord("(3)").is_none()
+    for p in disk(ZERO, 4, false) {
+        assert decode_coord(encode_coord(p)) == .Some(p)
+        assert parse_coord(pretty(p)) == .Some(p)
+        assert to_coord(to_vector(p)) == p
+    }
+}
+
+test "signed inline coordinates preserve both boundaries" {
+    let limits: [i32; 5] = [-32768, -1, 0, 1, 32767]
+    for x in limits {
+        for y in limits {
+            let p = coord(x, y)
+            assert unpack(pack(p) ?? 0) == p
+        }
+    }
+    assert pack(coord(-32769, 0)).is_none()
+    assert pack(coord(0, 32768)).is_none()
+}

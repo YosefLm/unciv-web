@@ -1,0 +1,104 @@
+// Original: core/src/com/unciv/ui/components/MayaCalendar.kt
+namespace calendar
+
+pub const NOTIFICATION_ICON: str = "MayaCalendar/Maya"
+pub const TUN: str = "ම"
+pub const KATUN: str = "ඹ"
+pub const BAKTUN: str = "ය"
+pub const ZERO: i32 = 0x2170
+pub const NINETEEN: i32 = 0x2183
+
+pub struct Symbol { pub glyph: str, pub icon: str }
+
+priv fn digit(value: i32) -> str {
+    let b = std.text.Builder.with_capacity(3)
+    b.push_char(std.text.Char((ZERO + value).to_u32()))
+    b.finish()
+}
+
+pub fn digit_icon(code: i32) -> str { "MayaCalendar/${code - ZERO}" }
+
+pub fn all_symbols() -> Vec<Symbol> {
+    let symbols: Vec<Symbol> = [
+        Symbol { glyph: TUN, icon: "MayaCalendar/Tun" },
+        Symbol { glyph: KATUN, icon: "MayaCalendar/Katun" },
+        Symbol { glyph: BAKTUN, icon: "MayaCalendar/Baktun" },
+    ]
+    for code in ZERO..=NINETEEN {
+        symbols.push(Symbol { glyph: digit(code - ZERO), icon: digit_icon(code) })
+    }
+    symbols
+}
+
+pub fn to_maya_numerals(value: i32) -> str {
+    let residue = value
+    let result: str = ""
+    loop {
+        result = "${digit(residue % 20)}$result"
+        residue /= 20
+        if residue == 0 { break }
+    }
+    result
+}
+
+/// Match Kotlin Int overflow and signed division toward zero, including the
+/// partial negative tun just before the Long Count's epoch.
+@overflow(wrap)
+pub fn total_tuns(year: i32) -> i32 {
+    let shifted = year + 3000
+    let days = shifted * 365 + shifted / 4 + (36000 + 5040 + 240 + 11)
+    if days >= 0 { days / 360 } else { 13 * 20 * 20 + days / 360 }
+}
+
+@derive(Copy, Eq)
+pub struct MayaYear {
+    pub baktuns: i32,
+    pub katuns: i32,
+    pub tuns: i32,
+}
+
+pub fn MayaYear.from_year(year: i32) -> MayaYear {
+    let total = total_tuns(year)
+    let katuns = total / 20
+    MayaYear { baktuns: katuns / 20, katuns: katuns % 20, tuns: total % 20 }
+}
+
+pub fn MayaYear.to_str(y: MayaYear) -> str {
+    "${digit(y.baktuns)}$BAKTUN${digit(y.katuns)}$KATUN${digit(y.tuns)}$TUN"
+}
+
+pub fn is_new_cycle(year: i32, previous_year: i32) -> bool {
+    MayaYear.from_year(year).baktuns != MayaYear.from_year(previous_year).baktuns
+}
+
+pub struct TurnControl { pub ai: bool = false, pub full_auto: bool = false }
+
+/// Supply the civilization's Great Person trigger and automation callbacks.
+pub fn start_turn_for_maya(year: i32, previous_year: i32, control: TurnControl,
+                           trigger: () -> (), choose: () -> ()) {
+    if !is_new_cycle(year, previous_year) { return }
+    trigger()
+    if control.ai || control.full_auto { choose() }
+}
+
+pub struct MayaPopup {
+    pub name: str = "MayaCalendar",
+    pub heading: str = "The Mayan Long Count",
+    pub explanation: str = "Your scientists and theologians have devised a systematic approach to measuring long time spans - the Long Count. During the festivities whenever the current b'ak'tun ends, a Great Person will join you.",
+    pub comparison: str,
+    pub date: str,
+    pub breakdown: str,
+}
+
+pub fn popup_text(year: i32, translate: str -> str) -> MayaPopup {
+    let usual = to_year_text(year, false, translate)
+    let y = MayaYear.from_year(year)
+    MayaPopup {
+        comparison: "While the rest of the world calls the current year [$usual], in the Maya Calendar that is:",
+        date: y.to_str(),
+        breakdown: "[${y.baktuns}] b'ak'tun, [${y.katuns}] k'atun, [${y.tuns}] tun",
+    }
+}
+
+@export("maya_tuns")
+pub fn maya_tuns(year: i32) -> i32 { total_tuns(year) }

@@ -1,0 +1,133 @@
+// Original: core/src/com/unciv/models/stats/Stats.kt
+namespace stats
+
+/// Kotlin clone() is a value copy here. Only mut receivers change their caller.
+@derive(Copy, Eq)
+pub struct Stats {
+    pub production: f32 = 0.0,
+    pub food: f32 = 0.0,
+    pub gold: f32 = 0.0,
+    pub science: f32 = 0.0,
+    pub culture: f32 = 0.0,
+    pub happiness: f32 = 0.0,
+    pub faith: f32 = 0.0,
+}
+
+pub const ZERO: Stats = Stats {}
+pub const DEFAULT_CITY_CENTER_MINIMUM: Stats = Stats { food: 2.0, production: 1.0 }
+
+pub fn Stats.get(s: Stats, key: Stat) -> f32 {
+    match key {
+        .Production => s.production,
+        .Food => s.food,
+        .Gold => s.gold,
+        .Science => s.science,
+        .Culture => s.culture,
+        .Happiness => s.happiness,
+        .Faith => s.faith,
+    }
+}
+
+pub fn Stats.set(mut s: Stats, key: Stat, value: f32) {
+    match key {
+        .Production => { s.production = value },
+        .Food => { s.food = value },
+        .Gold => { s.gold = value },
+        .Science => { s.science = value },
+        .Culture => { s.culture = value },
+        .Happiness => { s.happiness = value },
+        .Faith => { s.faith = value },
+    }
+}
+
+pub fn Stats.is_empty(s: Stats) -> bool { s == ZERO }
+
+pub fn Stats.clear(mut s: Stats) { s = ZERO }
+
+pub fn Stats.add_stat(mut s: Stats, key: Stat, value: f32) {
+    let updated = value + s.get(key)
+    s.set(key, updated)
+}
+
+pub fn Stats.add(mut s: Stats, other: Stats) {
+    for key in ENTRIES {
+        let updated = s.get(key) + other.get(key)
+        s.set(key, updated)
+    }
+}
+
+pub fn Stats.plus(s: Stats, other: Stats) -> Stats {
+    let result = s
+    result.add(other)
+    result
+}
+
+pub fn Stats.minus(s: Stats, other: Stats) -> Stats { s.plus(other.times(-1.0)) }
+
+pub fn Stats.times_in_place(mut s: Stats, factor: f32) {
+    for key in ENTRIES {
+        let updated = s.get(key) * factor
+        s.set(key, updated)
+    }
+}
+
+pub fn Stats.times(s: Stats, factor: f32) -> Stats {
+    let result = s
+    result.times_in_place(factor)
+    result
+}
+
+pub fn Stats.div(s: Stats, divisor: f32) -> Stats { s.times(1.0 / divisor) }
+
+pub fn Stats.apply_ranking_weights(mut s: Stats) {
+    s.production *= 12.01
+    s.food *= 14.0
+    s.gold *= 6.0
+    s.science *= 9.01
+    s.culture *= 8.0
+    s.happiness *= 10.0
+    s.faith *= 7.0
+}
+
+@derive(Copy, Eq)
+pub struct StatValuePair { pub key: Stat, pub value: f32 }
+
+pub fn Stats.nonzero(s: Stats) -> Vec<StatValuePair> {
+    let result: Vec<StatValuePair> = []
+    for key in ENTRIES {
+        let value = s.get(key)
+        if value != 0.0 { result.push(StatValuePair { key, value }) }
+    }
+    result
+}
+
+pub fn Stats.sum(s: Stats) -> f32 {
+    s.production + s.food + s.gold + s.science + s.culture + s.happiness + s.faith
+}
+
+pub fn Stats.min(s: Stats) -> f32 {
+    let result = s.production
+    for key in ENTRIES {
+        let value = s.get(key)
+        if value < result { result = value }
+    }
+    result
+}
+
+pub fn Stats.max(s: Stats) -> f32 {
+    let result = s.production
+    for key in ENTRIES {
+        let value = s.get(key)
+        if value > result { result = value }
+    }
+    result
+}
+
+pub struct StatMap { pub sources: Map<str, Stats> }
+
+pub fn StatMap.new() -> StatMap { StatMap { sources: Map.new() } }
+
+pub fn StatMap.add(mut m: StatMap, source: str, values: Stats) {
+    let updated = if m.sources.lookup(source) is .Some(existing) { existing.plus(values) } else { values }
+    m.sources.insert(source.clone(), updated)
+}

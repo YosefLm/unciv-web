@@ -1,0 +1,31 @@
+// Original: web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt
+namespace glyph;
+
+@export("glyph_left")
+pub fn left(bearing: f64) -> f64 {
+    if bearing >= 0.0 { -bearing } else { 0.0 }
+}
+
+@export("glyph_extent")
+pub fn extent(value: f64) -> f64 {
+    if value <= 1.0 { 1.0 } else { std.f64.ceil(value) }
+}
+
+@export("glyph_right")
+pub fn right(advance: f64, ink: f64) -> f64 {
+    if advance > ink { advance } else { ink }
+}
+
+@export("glyph_baseline")
+pub fn baseline(ascent: f64, leading: f64) -> f64 {
+    std.f64.ceil(ascent + leading)
+}
+
+// Shared font bounds use the sample when font-wide metrics are unavailable.
+@export("glyph_metric")
+pub fn metric(font: f64, sample: f64) -> f64 {
+    if font.is_finite() && font > sample { font } else { sample }
+}
+
+@export("glyph_round")
+pub fn round_metric(value: f64) -> f64 { std.f64.ceil(value) }

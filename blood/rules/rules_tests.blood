@@ -1,0 +1,30 @@
+// Original: core/src/com/unciv/logic/map/NeighborDirection.kt
+// Original: core/src/com/unciv/models/metadata/BaseRuleset.kt
+// Original: core/src/com/unciv/models/ruleset/tile/TerrainType.kt
+// Original: core/src/com/unciv/models/ruleset/tile/ResourceType.kt
+// Original: core/src/com/unciv/logic/civilization/diplomacy/CityStatePersonality.kt
+namespace rules
+
+test "Map directions are keyed by even clock hours only" {
+    for d in NEIGHBOR_DIRECTION_ENTRIES {
+        assert NeighborDirection.by_clock_position(d.clock_position()) == .Some(d)
+    }
+    assert NeighborDirection.by_clock_position(0) == .None
+    assert NeighborDirection.by_clock_position(5) == .None
+}
+
+test "Save identifiers preserve spelling and case" {
+    assert BaseRuleset.Civ_V_GnK.full_name() == "Civ V - Gods & Kings"
+    assert CityStatePersonality.from_name("Irrational") == .Some(.Irrational)
+    assert CityStatePersonality.from_name("irrational") == .None
+    assert PlayerType.AI.name() == "AI"
+    assert DiplomaticStatus.from_name("DefensivePact") == .Some(.DefensivePact)
+}
+
+test "Terrain categories and resource colors" {
+    assert TerrainType.Land.is_base_terrain()
+    assert TerrainType.Water.is_base_terrain()
+    assert !TerrainType.NaturalWonder.is_base_terrain()
+    assert !TerrainType.TerrainFeature.is_base_terrain()
+    assert ResourceType.Strategic.color() == "#c14d00"
+}

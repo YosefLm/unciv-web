@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/ui/components/YearTextUtil.kt
+namespace calendar
+
+@overflow(wrap)
+pub fn year_key(year: i32, uses_maya: bool) -> str {
+    if uses_maya { return MayaYear.from_year(year).to_str() }
+    if year < 0 { "[${-year}] BC" } else { "[$year] AD" }
+}
+
+pub fn to_year_text(year: i32, uses_maya: bool, translate: str -> str) -> str {
+    translate(year_key(year, uses_maya))
+}

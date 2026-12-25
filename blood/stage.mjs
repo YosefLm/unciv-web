@@ -1,0 +1,85 @@
+// Original: web/build.gradle.kts
+// Original: web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+// Original: core/src/com/unciv/ui/components/MayaCalendar.kt
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+
+const build = fileURLToPath(new URL('../web/build/', import.meta.url));
+const input = path.join(build, 'dist/js/webapp');
+const output = path.join(build, 'blood/site');
+let app = fs.readFileSync(path.join(input, 'app.js'), 'utf8');
+function replaceOne(pattern, value) {
+    const matches = [...app.matchAll(pattern)];
+    assert.equal(matches.length, 1, 'Unexpected TeaVM output for ' + pattern);
+    app = app.replace(pattern, value);
+}
+
+const modules = {};
+for (const name of ['glyph', 'hex', 'stats', 'calendar', 'language']) {
+    const bytes = fs.readFileSync(path.join(build, 'blood', name + '.wasm'));
+    modules[name] = bytes.toString('base64');
+}
+
+// Keep Canvas text measurement and drawing on the same browser backend.
+for (const axis of ['Ascent', 'Descent']) {
+    const font = 'm.fontBoundingBox' + axis;
+    const actual = 'm.actualBoundingBox' + axis;
+    replaceOne(new RegExp('const raw' + axis + ' = Number\\.isFinite.+?;', 'g'),
+        'const raw' + axis + ' = uncivBlood.glyph_metric(' + font + ', ' + actual + ');');
+}
+replaceOne(/Math\.ceil\(rawAscent\)/g, 'uncivBlood.glyph_round(rawAscent)');
+replaceOne(/Math\.ceil\(rawDescent\)/g, 'uncivBlood.glyph_round(rawDescent)');
+replaceOne(/const left = Math\.min\(0,\s*-m\.actualBoundingBoxLeft\);/g,
+    'window.bloodGlyphCalls++; const left = uncivBlood.glyph_left(m.actualBoundingBoxLeft);');
+replaceOne(/Math\.max\(m\.width, m\.actualBoundingBoxRight\)/g,
+    'uncivBlood.glyph_right(m.width, m.actualBoundingBoxRight)');
+replaceOne(/Math\.max\(1, Math\.ceil\(right - left\)\)/g, 'uncivBlood.glyph_extent(right - left)');
+replaceOne(/const baseline = Math\.ceil\((var\$\d+) \+ (var\$\d+)\);/g,
+    'const baseline = uncivBlood.glyph_baseline($1, $2);');
+replaceOne(/(var\$\d+) = Math\.max\(1, Math\.ceil\(\1\)\);/g,
+    '$1 = uncivBlood.glyph_extent($1);');
+
+// Retain TeaVM null checks and suspension bookkeeping.
+replaceOne(/if \(\$size >= 0\)\s+return 1 \+ \(\$rt_imul\(6 \* \$size [^;]+;\s+return 0;/g,
+    'return uncivBlood.hex_count($size);');
+replaceOne(/(\$destination\.\$y\d*;\s+)(var\$\d+) = \2 - (var\$\d+) \| 0;\s+(var\$\d+) = \4 - (var\$\d+) \| 0;\s+return \$rt_imul\(\2, \4\)[^;]+;/g,
+    '$1return uncivBlood.hex_distance($2, $4, $3, $5);');
+
+// Original: core/src/com/unciv/models/stats/Stats.kt
+const fields = '$this.$production, $this.$food, $this.$gold, $this.$science, $this.$culture, $this.$happiness, $this.$faith';
+replaceOne(/return \$this\.\$production \+ \$this\.\$food \+ \$this\.\$gold \+ \$this\.\$science \+ \$this\.\$culture \+ \$this\.\$happiness \+ \$this\.\$faith;/g,
+    'return uncivBlood.stats_sum(' + fields + ');');
+replaceOne(/var\$1 = \$this\.\$production === 0\.0 \? 1 : 0;\s+return var\$1 && [^;]+\$this\.\$faith === 0\.0 \? 1 : 0\) \? 1 : 0;/g,
+    'return uncivBlood.stats_empty(' + fields + ');');
+replaceOne(/\$year = \$year \+ 3000 \| 0;\s+\$mayaDays = [^;]+41291 \| 0;\s+\$totalTuns = [^;]+;/g,
+    '$totalTuns = uncivBlood.maya_tuns($year);');
+// Original: core/src/com/unciv/ui/screens/LanguagePickerScreen.kt
+// Original: core/src/com/unciv/models/translations/CompletionPercentage.kt
+replaceOne(/(var\$10 = )(cbgss_Stage_getWidth\(\$rt_nullCheck\(var\$3\.\$stage\)\)) - 60\.0;/g,
+    '$1uncivBlood.language_width($2);');
+replaceOne(/990 <= var\$4 \? \(var\$4 < 1000 \? 1 : 0\) : 0/g,
+    'uncivBlood.language_fraction(var$4)');
+const boot = `
+window.bloodGlyphCalls = 0;
+const uncivBlood = (() => {
+    const api = {};
+    for (const [name, data] of Object.entries(${JSON.stringify(modules)})) {
+        const bin = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+        const exports = new WebAssembly.Instance(new WebAssembly.Module(bin)).exports;
+        exports.__wasm_call_ctors?.();
+        for (const [key, fn] of Object.entries(exports))
+            if (/^(glyph|hex|stats|maya|language)_/.test(key)) api[key] = fn;
+    }
+    return Object.freeze(api);
+})();
+`;
+const api = vm.runInNewContext(boot + 'uncivBlood', {window: {}, atob});
+for (const [, symbol] of app.matchAll(/uncivBlood\.(\w+)/g)) assert.equal(typeof api[symbol], 'function');
+new vm.Script(boot + app);
+fs.cpSync(input, output, {recursive: true});
+fs.writeFileSync(path.join(output, 'app.js'), boot + app);
+console.log(output);

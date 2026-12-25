@@ -1,0 +1,231 @@
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+namespace hex
+
+@derive(Copy, std.Eq)
+pub struct HexCoord { pub x: i32, pub y: i32 }
+
+@derive(Copy)
+pub struct Vector2 { pub x: f32, pub y: f32 }
+
+pub const ZERO: HexCoord = HexCoord { x: 0, y: 0 }
+
+pub fn coord(x: i32, y: i32) -> HexCoord { HexCoord { x, y } }
+pub fn vector(x: f32, y: f32) -> Vector2 { Vector2 { x, y } }
+pub fn plus(a: HexCoord, b: HexCoord) -> HexCoord { coord(a.x + b.x, a.y + b.y) }
+pub fn minus(a: HexCoord, b: HexCoord) -> HexCoord { coord(a.x - b.x, a.y - b.y) }
+pub fn times(a: HexCoord, k: i32) -> HexCoord { coord(a.x * k, a.y * k) }
+pub fn to_vector(a: HexCoord) -> Vector2 { vector(a.x.to_f32(), a.y.to_f32()) }
+pub fn to_coord(a: Vector2) -> HexCoord { coord(a.x.to_i32(), a.y.to_i32()) }
+
+@overflow(wrap)
+pub fn tile_count(size: i32) -> i32 {
+    if size < 0 { 0 } else { 1 + 6 * size * (size + 1) / 2 }
+}
+
+pub fn radius_for_area(tiles: i32) -> f32 {
+    if tiles < 1 { 0.0 } else { ((12.0f32 * tiles.to_f32() - 3.0).sqrt() - 3.0) / 6.0 }
+}
+
+pub const DEFAULT_RATIO: f32 = 0.65
+
+pub fn equivalent_rectangle(size: i32, ratio: f32) -> HexCoord {
+    if size < 0 { return ZERO }
+    let width = (tile_count(size).to_f32() / ratio).sqrt().round().to_i32()
+    coord(width, (width.to_f32() * ratio).round().to_i32())
+}
+
+pub fn equivalent_radius(width: i32, height: i32) -> i32 {
+    radius_for_area(width * height).round().to_i32()
+}
+
+pub fn latitude(p: HexCoord) -> i32 { p.x + p.y }
+pub fn longitude(p: HexCoord) -> i32 { p.x - p.y }
+pub fn row(p: HexCoord) -> i32 { latitude(p) / 2 }
+pub fn column(p: HexCoord) -> i32 { -longitude(p) }
+
+pub fn from_column_row(col: i32, r: i32) -> HexCoord {
+    let twice = r * 2 + col.abs() % 2
+    coord((twice - col) / 2, (twice + col) / 2)
+}
+
+pub fn from_lat_long(lat: i32, lon: i32) -> Vector2 {
+    let y = (lat - lon).to_f32() / 2.0
+    vector(lon.to_f32() + y, y)
+}
+
+pub fn world_from_lat_long(v: Vector2, radius: f32) -> Vector2 {
+    vector(v.x * radius * 1.5 * -1.0, v.y * radius * 3.0f32.sqrt() * 0.5)
+}
+
+pub fn unwrapped_nearest_to(p: HexCoord, reference: HexCoord, radius: i32) -> Vector2 {
+    let base = longitude(reference) - radius
+    let width = 2 * radius
+    // Kotlin mod is nonnegative for a positive modulus.
+    let offset = (longitude(p) - base) % width
+    from_lat_long(latitude(p), base + (if offset < 0 { offset + width } else { offset }))
+}
+
+pub fn vector_for_angle(angle: f32) -> Vector2 {
+    vector(angle.to_f64().sin().to_f32(), angle.to_f64().cos().to_f32())
+}
+
+priv fn axis(hour: i32, units: i32) -> Vector2 {
+    // Preserve JVM float conversion points. The two axes have different Y bits.
+    let angle = (std.f64.TAU * (hour.to_f32() / 12.0).to_f64()).to_f32()
+    let v = vector_for_angle(angle)
+    let scale = 3.0f64.sqrt().to_f32() * units.to_f32()
+    vector(v.x * scale, v.y * scale)
+}
+
+pub fn hex_to_world(p: HexCoord) -> Vector2 {
+    let d = axis(10, p.x)
+    let a = axis(2, p.y)
+    vector(d.x + a.x, d.y + a.y)
+}
+
+pub fn world_to_hex(p: Vector2) -> Vector2 {
+    let d = axis(10, 1)
+    let a = axis(2, 1)
+    let det = d.x * a.y - d.y * a.x
+    vector((p.x * a.y - p.y * a.x) / det, (p.y * d.x - p.x * d.y) / det)
+}
+
+pub fn round_hex(p: Vector2) -> Vector2 {
+    let x = p.y - p.x
+    let y = p.x
+    let z = -p.y
+    let rx = x.round_ties_even()
+    let ry = y.round_ties_even()
+    let rz = z.round_ties_even()
+    let dx = (rx - x).abs()
+    let dy = (ry - y).abs()
+    let dz = (rz - z).abs()
+    if dx > dy && dx > dz { return vector(ry, -rz) }
+    if dy > dz { return vector(-rx - rz, -rz) }
+    vector(ry, -(-rx - ry))
+}
+
+// Preserve JVM signed Int multiplication even for coordinates outside normal maps.
+@overflow(wrap)
+pub fn distance(origin: HexCoord, destination: HexCoord) -> i32 {
+    let dx = origin.x - destination.x
+    let dy = origin.y - destination.y
+    let x = if dx < 0 { -dx } else { dx }
+    let y = if dy < 0 { -dy } else { dy }
+    if dx * dy >= 0 { std.num.max(x, y) } else { x + y }
+}
+
+pub fn clock_coord(hour: i32) -> HexCoord {
+    match hour {
+        0 | 12 => coord(1, 1)
+        2 => coord(0, 1)
+        4 => coord(-1, 0)
+        6 => coord(-1, -1)
+        8 => coord(0, -1)
+        10 => coord(1, 0)
+        _ => ZERO
+    }
+}
+
+pub fn clock_world(hour: i32) -> Vector2 {
+    // The screen-space offset points inward and does not alias 0 to 12.
+    let p = clock_coord(hour)
+    if hour == 0 || p == ZERO { return vector(0.0, 0.0) }
+    hex_to_world(times(p, -1))
+}
+
+priv fn append_ring(mut out: Vec<HexCoord>, origin: HexCoord, radius: i32, seam: bool) {
+    if radius < 0 { return }
+    if radius == 0 {
+        out.push(origin)
+        return
+    }
+    let p = minus(origin, coord(radius, radius))
+    let twice = times(origin, 2)
+    // From six o'clock, walk three sides, alternating with their opposite tiles.
+    let steps: [HexCoord; 3] = [coord(1, 0), coord(1, 1), coord(0, 1)]
+    for side in 0..3 {
+        let delta = steps[side]
+        for i in 0..radius.to_u64() {
+            out.push(p)
+            if !seam || side == 0 || (side == 2 && i != 0) {
+                out.push(minus(twice, p))
+            }
+            p = plus(p, delta)
+        }
+    }
+}
+
+pub fn ring(origin: HexCoord, radius: i32, max_distance: i32, wrap: bool) -> Vec<HexCoord> {
+    let result: Vec<HexCoord> = []
+    append_ring(mut result, origin, radius, wrap && radius == max_distance)
+    result
+}
+
+pub fn disk(origin: HexCoord, radius: i32, wrap: bool) -> Vec<HexCoord> {
+    let result: Vec<HexCoord> = []
+    if radius < 0 { return result }
+    for r in 0..=radius.to_u64() { append_ring(mut result, origin, r.to_i32(), wrap && r.to_i32() == radius) }
+    result
+}
+
+pub fn rectangular_edge_distance(p: HexCoord, width: i32, height: i32, wrap: bool) -> i32 {
+    let top = height / 2 - row(p)
+    let bottom = (latitude(p) - 1) / 2 + (height - 1) / 2
+    let vertical = std.num.min(top, bottom)
+    if wrap { return vertical }
+    let left = width / 2 - longitude(p)
+    let right = (width - 1) / 2 - column(p)
+    std.num.min(vertical, std.num.min(left, right))
+}
+
+pub fn hex_edge_distance(p: HexCoord, radius: i32, wrap: bool) -> i32 {
+    if !wrap || p == ZERO || (p.x < 0 && p.y < 0) || (p.x > 0 && p.y > 0) {
+        return radius - distance(p, ZERO)
+    }
+    if p.x > 0 {
+        return std.num.min(distance(p, coord(radius, 0)), distance(p, coord(0, -radius)))
+    }
+    std.num.min(distance(p, coord(1, radius)), distance(p, coord(-radius, -1)))
+}
+
+pub fn zero_based_index(p: HexCoord) -> i32 {
+    if p == ZERO { return 0 }
+    let r = distance(p, ZERO)
+    let start = tile_count(r - 1)
+    let offset = if r == p.y { p.x }
+        else if r == p.x { r + 1 + p.y }
+        else if r == -p.x { 2 * r + 1 - p.y }
+        else if r == -p.y { 3 * r + 2 - p.x }
+        else if r == p.x - p.y { 4 * r + 1 + p.x }
+        else { 5 * r + p.y }
+    start + offset
+}
+
+pub fn redblob_index(p: HexCoord) -> i32 {
+    if p == ZERO { return 0 }
+    let r = distance(p, ZERO)
+    let points = ring(ZERO, r, r, false)
+    for i in 0..points.len() {
+        if points[i] == p { return tile_count(r - 1) + i.to_i32() }
+    }
+    tile_count(r - 1) - 1
+}
+
+// The caller resolves the clock position on the tile map, including world wrap.
+pub fn neighbor_index(tile_index: i32, clock_position: i32) -> i32 {
+    tile_index * 6 + clock_position / 2 - 1
+}
+
+
+@export("hex_count")
+pub fn hex_count(size: i32) -> i32 { tile_count(size) }
+
+@export("hex_distance")
+pub fn hex_distance(x1: i32, y1: i32, x2: i32, y2: i32) -> i32 {
+    distance(coord(x1, y1), coord(x2, y2))
+}
+
+// The cdylib entry must reach both exports.
+@export("hex_enclosing_count")
+pub fn enclosing_count(x: i32, y: i32) -> i32 { hex_count(hex_distance(0, 0, x, y)) }

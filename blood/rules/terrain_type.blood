@@ -1,0 +1,32 @@
+// Original: core/src/com/unciv/models/ruleset/tile/TerrainType.kt
+namespace rules
+
+@derive(Copy, Eq)
+pub enum TerrainType { Land, Water, TerrainFeature, NaturalWonder }
+
+pub const TERRAIN_TYPE_ENTRIES: [TerrainType; 4] = [.Land, .Water, .TerrainFeature, .NaturalWonder]
+
+pub fn TerrainType.name(v: TerrainType) -> str {
+    match v {
+        .Land => "Land"
+        .Water => "Water"
+        .TerrainFeature => "TerrainFeature"
+        .NaturalWonder => "NaturalWonder"
+    }
+}
+
+pub fn TerrainType.from_name(name: str) -> Option<TerrainType> {
+    for v in TERRAIN_TYPE_ENTRIES {
+        if v.name() == name { return .Some(v) }
+    }
+    .None
+}
+
+pub fn TerrainType.is_base_terrain(v: TerrainType) -> bool {
+    match v {
+        .Land => true
+        .Water => true
+        .TerrainFeature => false
+        .NaturalWonder => false
+    }
+}

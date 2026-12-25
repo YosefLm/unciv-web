@@ -1,0 +1,56 @@
+// Original: core/src/com/unciv/models/translations/CompletionPercentage.kt
+namespace language
+
+@derive(Copy, Eq)
+pub struct CompletionPercentage { priv tenths: i32 }
+
+pub const COMPLETE: CompletionPercentage = CompletionPercentage { tenths: 1000 }
+pub const ZERO: CompletionPercentage = CompletionPercentage { tenths: 0 }
+
+pub fn CompletionPercentage.of(translated: i32, total: i32) -> CompletionPercentage {
+    if total <= 0 || translated >= total { return COMPLETE }
+    if translated <= 0 { return ZERO }
+    CompletionPercentage { tenths: (translated.to_i64() * 1000 / total.to_i64()).to_i32() }
+}
+
+pub fn CompletionPercentage.parse(text: str) -> Option<CompletionPercentage> {
+    let t = text.trim()
+    let dot = t.find(".") ?? t.len()
+    let whole = std.num.parse_i32(t[0..dot]) ?? return .None
+    if whole < 0 || whole > 100 { return .None }
+    let fraction = 0i32
+    if dot < t.len() {
+        if dot + 1 == t.len() { return .None }
+        let c = t.byte(dot + 1)
+        if c < '0' || c > '9' { return .None }
+        fraction = c.to_i32() - 48
+    }
+    let tenths = whole * 10 + fraction
+    if tenths > 1000 { return .None }
+    .Some(CompletionPercentage { tenths })
+}
+
+pub fn CompletionPercentage.whole(p: CompletionPercentage) -> i32 { p.tenths / 10 }
+pub fn CompletionPercentage.file(p: CompletionPercentage) -> str { "${p.whole()}.${p.tenths % 10}" }
+pub fn CompletionPercentage.display(p: CompletionPercentage) -> str {
+    if show_fraction(p.tenths) { p.file() } else { "${p.whole()}" }
+}
+
+test "Completion never rounds a missing translation up to 100 percent" {
+    assert CompletionPercentage.of(99999, 100000).display() == "99.9"
+    assert CompletionPercentage.of(99, 100).display() == "99.0"
+    assert CompletionPercentage.of(3, 0).display() == "100"
+    assert CompletionPercentage.of(0, 7) == ZERO
+    assert CompletionPercentage.parse(" 98 ") == .Some(CompletionPercentage.of(98, 100))
+    assert CompletionPercentage.parse("98.29") == .Some(CompletionPercentage.of(982, 1000))
+    assert CompletionPercentage.parse("100.1") == .None
+    assert CompletionPercentage.parse("10.") == .None
+    assert CompletionPercentage.parse("99.中") == .None
+}
+
+@export("language_fraction")
+pub fn fraction_visible(tenths: i32) -> i32 {
+    if show_fraction(tenths) { 1 } else { 0 }
+}
+
+priv fn show_fraction(tenths: i32) -> bool { tenths >= 990 && tenths < 1000 }

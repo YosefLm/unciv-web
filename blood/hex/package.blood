@@ -1,0 +1,8 @@
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+Package {
+    name: "hex"
+    src: "."
+    caps: []
+    entry: "hex.enclosing_count"
+    ffi: Ffi { symbols: ["hex_*"] }
+}

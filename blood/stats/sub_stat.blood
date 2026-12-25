@@ -1,0 +1,27 @@
+// Original: core/src/com/unciv/models/stats/SubStat.kt
+namespace stats
+
+@derive(Copy, Eq)
+pub enum SubStat { GoldenAgePoints, StoredFood }
+
+pub fn SubStat.text(s: SubStat) -> str {
+    match s {
+        .GoldenAgePoints => "Golden Age points",
+        .StoredFood => "Stored Food",
+    }
+}
+
+pub fn SubStat.from_text(text: str) -> Option<SubStat> {
+    match text {
+        "Golden Age points" => .Some(.GoldenAgePoints),
+        "Stored Food" => .Some(.StoredFood),
+        _ => .None,
+    }
+}
+
+pub fn SubStat.icon(s: SubStat) -> str {
+    match s {
+        .GoldenAgePoints => Stat.Happiness.notification_icon(),
+        .StoredFood => Stat.Food.notification_icon(),
+    }
+}

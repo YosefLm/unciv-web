@@ -1,0 +1,62 @@
+// Original: core/src/com/unciv/ui/components/MayaCalendar.kt
+// Original: core/src/com/unciv/ui/components/YearTextUtil.kt
+namespace calendar
+
+test "Maya year uses Kotlin truncation before and after epoch" {
+    assert maya_tuns(-4000) == 4301
+    assert maya_tuns(-3115) == 5199
+    assert maya_tuns(-3114) == 5200
+    assert maya_tuns(-3113) == 0
+    assert maya_tuns(-3112) == 1
+    assert maya_tuns(-3000) == 114
+    assert maya_tuns(0) == 3158
+    assert maya_tuns(2012) == 5199
+    assert maya_tuns(2013) == 5200
+    assert maya_tuns(2050) == 5238
+}
+
+test "year keys retain exact glyphs and AD starts at zero" {
+    assert year_key(-4000, true) == "ⅺයⅿඹⅱම"
+    assert year_key(-3113, true) == "ⅰයⅰඹⅰම"
+    assert year_key(2012, true) == "ⅼයↃඹↃම"
+    assert year_key(2013, true) == "ⅽයⅰඹⅰම"
+    assert year_key(-3000, false) == "[3000] BC"
+    assert year_key(0, false) == "[0] AD"
+    assert year_key(1800, false) == "[1800] AD"
+    assert to_year_text(1800, false, { s => s.replace("[", "").replace("]", "") }) == "1800 AD"
+}
+
+test "all symbols retain original font registration order" {
+    let symbols = all_symbols()
+    assert symbols.len() == 23
+    assert symbols[0].glyph == "ම"
+    assert symbols[1].glyph == "ඹ"
+    assert symbols[2].glyph == "ය"
+    assert symbols[3].glyph == "ⅰ"
+    assert symbols[3].icon == "MayaCalendar/0"
+    assert symbols[22].glyph == "Ↄ"
+    assert symbols[22].icon == "MayaCalendar/19"
+    assert to_maya_numerals(0) == "ⅰ"
+    assert to_maya_numerals(19) == "Ↄ"
+    assert to_maya_numerals(20) == "ⅱⅰ"
+    assert to_maya_numerals(419) == "ⅱⅰↃ"
+}
+
+test "Long Count popup receives translated year embedded in its comparison key" {
+    let popup = popup_text(2050, { s => s.replace("[", "").replace("]", "") })
+    assert popup.comparison == "While the rest of the world calls the current year [2050 AD], in the Maya Calendar that is:"
+    assert popup.breakdown == "[13] b'ak'tun, [1] k'atun, [18] tun"
+    assert popup.date == "ⅽයⅱඹↂම"
+}
+
+test "only a new cycle triggers a Great Person and automation controls choice" {
+    let triggers: i32 = 0
+    let choices: i32 = 0
+    start_turn_for_maya(2012, 2011, TurnControl { ai: true }, { => triggers += 1 }, { => choices += 1 })
+    assert triggers == 0 && choices == 0
+    start_turn_for_maya(2013, 2012, TurnControl {}, { => triggers += 1 }, { => choices += 1 })
+    assert triggers == 1 && choices == 0
+    start_turn_for_maya(2013, 2012, TurnControl { ai: true }, { => triggers += 1 }, { => choices += 1 })
+    start_turn_for_maya(2013, 2012, TurnControl { full_auto: true }, { => triggers += 1 }, { => choices += 1 })
+    assert triggers == 3 && choices == 2
+}

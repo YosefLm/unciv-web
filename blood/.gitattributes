@@ -1,0 +1,3 @@
+# Original: .gitattributes
+*.sh text eol=lf
+*.blood text eol=lf

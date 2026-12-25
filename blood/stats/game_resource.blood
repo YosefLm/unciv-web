@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/models/stats/GameResource.kt
+namespace stats
+
+pub trait GameResource {
+    fn resource_name(value: Self) -> str
+}
+
+impl GameResource for Stat {
+    fn resource_name(value: Stat) -> str { value.name() }
+}
+
+// Enum.name is distinct from the translated key in SubStat.text.
+impl GameResource for SubStat {
+    fn resource_name(value: SubStat) -> str {
+        match value {
+            .GoldenAgePoints => "GoldenAgePoints",
+            .StoredFood => "StoredFood",
+        }
+    }
+}

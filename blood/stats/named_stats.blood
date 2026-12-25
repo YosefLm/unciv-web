@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/models/stats/NamedStats.kt
+// Original: core/src/com/unciv/models/stats/INamed.kt
+namespace stats
+
+pub struct NamedStats {
+    pub name: str,
+    pub values: Stats = Stats {},
+}
+
+pub fn NamedStats.to_str(s: NamedStats) -> str { s.name.clone() }
+
+pub fn NamedStats.clone_stats(s: NamedStats) -> Stats { s.values }

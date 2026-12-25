@@ -1,0 +1,28 @@
+// Original: web/validation/quickstart/run.cjs
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {compare, PNG} = require('./run.cjs');
+
+const pixels = Buffer.from([100, 101, 102, 255, 10, 20, 30, 40]);
+const encode = (data, width = 2, filterType = 0) =>
+    PNG.sync.write({width, height: 2 / width, data}, {filterType});
+
+test('comparison uses decoded RGBA independent of PNG compression', () => {
+    const a = encode(pixels), b = encode(pixels, 2, 4);
+    assert.notDeepEqual(a, b);
+    assert.match(compare(a, b), /^[0-9a-f]{64}$/);
+});
+test('rejects different dimensions even with the same raw bytes', () => {
+    assert.throws(() => compare(encode(pixels), encode(pixels, 1)), /Dimensions/);
+});
+test('rejects any one-byte change including alpha', () => {
+    for (let i = 0; i < pixels.length; i++) {
+        const changed = Buffer.from(pixels);
+        changed[i]--;
+        assert.throws(() => compare(encode(pixels), encode(changed)),
+            {message: `1 differing bytes, first at (${i >> 2},0) ${'RGBA'[i % 4]}: ${pixels[i]} vs ${changed[i]}`});
+    }
+});
+test('rejects truncated image data', () => {
+    assert.throws(() => compare(encode(pixels), encode(pixels).subarray(0, 25)));
+});

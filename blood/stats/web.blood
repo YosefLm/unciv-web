@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/models/stats/Stats.kt
+// TeaVM performs these operations on JS Numbers. Keep intermediate precision.
+namespace stats
+
+@export("stats_sum")
+pub fn web_sum(production: f64, food: f64, gold: f64, science: f64,
+               culture: f64, happiness: f64, faith: f64) -> f64 {
+    production + food + gold + science + culture + happiness + faith
+}
+
+@export("stats_empty")
+pub fn web_empty(production: f64, food: f64, gold: f64, science: f64,
+                 culture: f64, happiness: f64, faith: f64) -> i32 {
+    if production == 0.0 && food == 0.0 && gold == 0.0 && science == 0.0
+        && culture == 0.0 && happiness == 0.0 && faith == 0.0 { 1 } else { 0 }
+}

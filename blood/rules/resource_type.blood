@@ -1,0 +1,30 @@
+// Original: core/src/com/unciv/models/ruleset/tile/ResourceType.kt
+namespace rules
+
+@derive(Copy, Eq)
+pub enum ResourceType { Luxury, Strategic, Bonus }
+
+pub const RESOURCE_TYPE_ENTRIES: [ResourceType; 3] = [.Luxury, .Strategic, .Bonus]
+
+pub fn ResourceType.name(v: ResourceType) -> str {
+    match v {
+        .Luxury => "Luxury"
+        .Strategic => "Strategic"
+        .Bonus => "Bonus"
+    }
+}
+
+pub fn ResourceType.from_name(name: str) -> Option<ResourceType> {
+    for v in RESOURCE_TYPE_ENTRIES {
+        if v.name() == name { return .Some(v) }
+    }
+    .None
+}
+
+pub fn ResourceType.color(v: ResourceType) -> str {
+    match v {
+        .Luxury => "#ffd800"
+        .Strategic => "#c14d00"
+        .Bonus => "#a8c3c9"
+    }
+}
