@@ -118,11 +118,12 @@ pub fn DiacriticSupport.remap_diacritics(mut d: DiacriticSupport, text: str) -> 
 }
 
 pub fn Translations.create_translations(mut t: Translations, language: str, data: Map<str, str>, no_diacritics: bool) -> DiacriticSupport fails { std.Overflow } {
-    let support = DiacriticSupport.from_translations(data)
+    let support = if no_diacritics { DiacriticSupport.new(false, 33, 0xffee, "", "", "") } else { DiacriticSupport.from_translations(data) }
     t.language = language.clone()
     for (key, value) in data.entries() {
-        if support.enabled && !no_diacritics { t.add(key, support.remap_diacritics(value)?) }
-        else { t.add(key, value) }
+        let hash_key = translation_key(key)
+        let result = if support.enabled { support.remap_diacritics(value)? } else { value.clone() }
+        let _ = t.entries.insert(hash_key, Entry { original: key.clone(), result })
     }
     support
 }

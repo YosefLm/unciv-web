@@ -1,0 +1,88 @@
+// Original: core/src/com/unciv/models/translations/TranslationFileReader.kt
+// Original: core/src/com/unciv/models/translations/Translations.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+namespace translations
+
+pub trait TranslationInput {
+    fn next_line(mut source: Self) -> Option<str>
+    fn close(mut source: Self)
+}
+
+// Fs.read_text owns and closes the file handle. This buffered reader owns the decoded text.
+pub struct TranslationBuffer {
+    pub text: str
+    pub offset: u64 = 0
+}
+
+impl TranslationInput for TranslationBuffer {
+    fn next_line(mut source: TranslationBuffer) -> Option<str> {
+        let start = source.offset
+        if start >= source.text.len() { return .None }
+        let end = start
+        while end < source.text.len() && source.text.byte(end) != 10 && source.text.byte(end) != 13 { end += 1 }
+        source.offset = end
+        if end < source.text.len() {
+            source.offset += 1
+            if source.text.byte(end) == 13 && source.offset < source.text.len() && source.text.byte(source.offset) == 10 {
+                source.offset += 1
+            }
+        }
+        .Some(source.text[start..end].clone())
+    }
+    fn close(mut source: TranslationBuffer) { source.text = ""; source.offset = 0 }
+}
+
+pub const COMMENT_UNIQUE: str = "Comment [comment]"
+
+pub fn read_translation<R: TranslationInput>(mut source: R) -> Map<str, str> {
+    defer source.close()
+    let translations: Map<str, str> = Map.new()
+    let first = true
+    loop {
+        let raw = source.next_line() ?? break
+        let line = if first && raw.starts_with("﻿") { raw[3..raw.len()].clone() } else { raw.clone() }
+        first = false
+        if is_comment_line(line) { continue }
+        let offset = line.find(KEY_VALUE_SEPARATOR) ?? continue
+        let value = line[offset + KEY_VALUE_SEPARATOR.len()..line.len()].clone()
+        if value.is_empty() { continue }
+        let key = line[0..offset].clone().replace("\\n", "\n")
+        let _ = translations.insert(key, if value == "\"\"" { "" } else { value.replace("\\n","\n") })
+    }
+    let _ = translations.insert(COMMENT_UNIQUE.clone(), "[comment]")
+    translations
+}
+
+pub fn read_translation_file(path: str) -> Map<str,str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let source = TranslationBuffer { text: std.sys.Fs.read_text(path)? }
+    read_translation(mut source)
+}
+
+// Each table holds one language, keeping the original placeholder names for translation.
+pub fn read_all_languages_translation(root: str) -> Vec<Translations>
+    needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let tables: Vec<Translations> = []
+    let first_names: Map<str, str> = Map.new()
+    for language in supported_languages() {
+        let path = "$root/$language.properties"
+        if !std.sys.Fs.exists(path)? { continue }
+        let translations = read_translation_file(path)?
+        let table = Translations.new()
+        table.language = language.clone()
+        for (key, value) in translations.entries() {
+            let hash_key = translation_key(key)
+            if first_names.lookup(hash_key).is_none() {
+                let _ = first_names.insert(hash_key.clone(), key.clone())
+            }
+            let original = first_names.lookup(hash_key) ?? key.clone()
+            let _ = table.entries.insert(hash_key, Entry { original, result: value.clone() })
+        }
+        tables.push(table)
+    }
+    tables
+}
+
+
+fn translation_key(key: str) -> str {
+    if key.contains("[") && !key.contains("<") { placeholder_text(key) } else { key.clone() }
+}

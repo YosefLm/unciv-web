@@ -1,0 +1,167 @@
+// Original: tests/src/com/unciv/logic/TranslationTests.kt
+namespace translations
+
+priv fn load_translations() -> Vec<Translations> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    read_all_languages_translation("../../android/assets/jsons/translations")?
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#translationsLoad
+test "translationsLoad" {
+    let tables = provide { std.sys.SystemFs } { load_translations()? }
+    let entries: u64 = 0
+    for table in tables { entries += table.entries.len() }
+    assert entries > 0
+}
+
+priv struct CountingReader { reader: TranslationBuffer, close_calls: u64 = 0 }
+
+impl TranslationInput for CountingReader {
+    fn next_line(mut source: CountingReader) -> Option<str> { source.reader.next_line() }
+    fn close(mut source: CountingReader) {
+        source.close_calls += 1
+        source.reader.close()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#translationFileReaderClosesOnceWithOrWithoutBom
+test "translationFileReaderClosesOnceWithOrWithoutBom" {
+    for bom in ["", "﻿"] {
+        let file = CountingReader { reader: TranslationBuffer { text: "${bom}First = uno\n# comment\nCafé = 東京\n" } }
+        let result = read_translation(mut file)
+        assert result.len() == 3
+        assert result.lookup("First") == .Some("uno")
+        assert result.lookup("Café") == .Some("東京")
+        assert result.lookup(COMMENT_UNIQUE) == .Some("[comment]")
+        assert file.close_calls == 1
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#wordBoundaryTranslationIsFormattedCorrectly
+test "wordBoundaryTranslationIsFormattedCorrectly" {
+    let tables = provide { std.sys.SystemFs } { load_translations()? }
+    let found = false
+    for table in tables {
+        let entry = table.entries.lookup("\" \"") ?? continue
+        found = true
+        let translation = entry.result
+        if translation.is_empty() { continue }
+        assert translation.starts_with("\"")
+        assert translation.ends_with("\"")
+        let quotes: u64 = 0
+        for i in 0..translation.len() { if translation.byte(i) == '"' { quotes += 1 } }
+        assert quotes == 2
+    }
+    assert found
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#allStringsTranslate
+test "allStringsTranslate" {
+    let tables = provide { std.sys.SystemFs } { load_translations()? }
+    for table in tables {
+        for entry in table.entries.values_view() {
+            let _ = table.tr(entry.original)
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#allPlaceholderKeysMatchEntry
+test "allPlaceholderKeysMatchEntry" {
+    let tables = provide { std.sys.SystemFs } { load_translations()? }
+    for table in tables {
+        for (key, entry) in table.entries.entries() {
+            if !key.contains("[") || key.contains("<") { continue }
+            assert key == placeholder_text(entry.original)
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#noTwoPlaceholdersAreTheSame
+test "noTwoPlaceholdersAreTheSame" {
+    let tables = provide { std.sys.SystemFs } { load_translations()? }
+    for table in tables {
+        for entry in table.entries.values_view() { assert_unique_params(entry.original) }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#allTranslationsHaveNoExtraPlaceholders
+test "allTranslationsHaveNoExtraPlaceholders" {
+    let tables = provide { std.sys.SystemFs } { load_translations()? }
+    let valid = true
+    for table in tables {
+        for (key, entry) in table.entries.entries() {
+            if entry.result == key { continue }
+            let params = placeholder_parameters(entry.original)
+            for param in placeholder_parameters(entry.result) {
+                if !params.contains(param) { valid = false }
+            }
+        }
+    }
+    assert valid
+}
+
+priv fn renamed_placeholder_fix(original: Vec<str>, output: str) -> Option<str> {
+    let actual = placeholder_parameters(output)
+    if original.len() != actual.len() { return .None }
+    let missing: Vec<str> = []
+    let extra: Vec<str> = []
+    for name in original { if !actual.contains(name) { missing.push(name.clone()) } }
+    for name in actual { if !original.contains(name) { extra.push(name.clone()) } }
+    if missing.len() != 1 || extra.len() != 1 { return .None }
+    let old = "[${extra[0]}]"
+    if output.split(old).len() != 2 { return .None }
+    .Some(output.replace(old, "[${missing[0]}]"))
+}
+
+priv struct Fix { key: str, before: str, after: str }
+
+// Confine the original test's in-place repair to a private fixture copy.
+priv fn repair(language: str, fixes: Vec<Fix>) needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError, std.Malformed } {
+    let dir = std.r#test.TempDir.with_prefix("TranslationTests")?
+    defer std.r#test.TempDir.close_quiet(move dir)
+    let path = std.r#test.TempDir.join(dir, "$language.properties")?
+    let content = std.sys.Fs.read_text("../../android/assets/jsons/translations/$language.properties")?
+    std.sys.Fs.write(path, std.bytes.of_str(content))?
+    let lines = std.sys.Fs.read_text(path)?.split("\n")
+    for i in 0..lines.len() {
+        let line = lines[i].clone()
+        for fix in fixes {
+            let key = fix.key.replace("\n", "\\n")
+            let prefix = "$key$KEY_VALUE_SEPARATOR"
+            if !line.starts_with(prefix) { continue }
+            let ending = if line.ends_with("\r") { "\r" } else { "" }
+            let before = fix.before.replace("\n", "\\n")
+            if line == "$prefix$before$ending" {
+                let after = fix.after.replace("\n", "\\n")
+                lines[i] = "$prefix$after$ending"
+            }
+            break
+        }
+    }
+    std.sys.Fs.write(path, std.bytes.of_str(std.text.join(lines, "\n")))?
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#allTranslationsHaveCorrectPlaceholders
+test "allTranslationsHaveCorrectPlaceholders" {
+    let tables = provide { std.sys.SystemFs } { load_translations()? }
+    let valid = true
+    for table in tables {
+        let fixes: Vec<Fix> = []
+        for (key, entry) in table.entries.entries() {
+            let output = entry.result
+            if output == key { continue }
+            let params = placeholder_parameters(entry.original)
+            for param in params {
+                if output.contains(param) { continue }
+                valid = false
+                if renamed_placeholder_fix(params, output) is .Some(fixed) {
+                    fixes.push(Fix { key: entry.original.clone(), before: output.clone(), after: fixed.clone() })
+                }
+                break
+            }
+        }
+        if !fixes.is_empty() {
+            provide { std.sys.SystemFs, std.sys.SystemEnv } { repair(table.language, fixes)? }
+        }
+    }
+    assert valid
+}

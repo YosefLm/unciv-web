@@ -19,16 +19,7 @@ test "iconSuppressionFlagsAffectOnlyTheirIconTypes" {
 // KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#diacriticsSilentForEnglish
 test "diacriticsSilentForEnglish" {
     provide { std.sys.SystemFs } {
-        let text = std.sys.Fs.read_text("../../android/assets/jsons/translations/English.properties")?
-        let english: Map<str, str> = Map.new()
-        for raw in text.split("\n") {
-            let line = if raw.ends_with("\r") { raw[0..raw.len() - 1].clone() } else { raw.clone() }
-            if is_comment_line(line) { continue }
-            let offset = line.find(KEY_VALUE_SEPARATOR) ?? continue
-            let value = line[offset + KEY_VALUE_SEPARATOR.len()..line.len()].clone()
-            if value.is_empty() { continue }
-            let _ = english.insert(line[0..offset].clone().replace("\\n","\n"), if value == "\"\"" { "" } else { value.replace("\\n","\n") })
-        }
+        let english = read_translation_file("../../android/assets/jsons/translations/English.properties")?
         assert !DiacriticSupport.from_translations(english).enabled
     }
 }
