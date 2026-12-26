@@ -25,6 +25,10 @@ pub fn Terrain.is_coast(t: Terrain) -> bool {
 pub struct Tile {
     pub position: hex.HexCoord
     pub terrain: Terrain
+    pub features: Vec<Terrain> = []
+    pub bottom_left: bool = false
+    pub bottom: bool = false
+    pub bottom_right: bool = false
     pub owner: Option<u64> = .None
     pub center: bool = false
     pub working_city: Option<hex.HexCoord> = .None
@@ -93,14 +97,50 @@ pub fn TerrainGrid.matches(grid: TerrainGrid, i: u64, filter: str, viewer: u64) 
             }
             false
         }
+        "River" => grid.adjacent_to_river(i)
+        "Fresh Water" => grid.adjacent_to(i, "Fresh water", viewer)
+        "Featureless" => tile.features.is_empty()
         "Unowned" => tile.owner == .None
         "your" => tile.owner == .Some(viewer)
         "worked" => tile.working_city != .None
         "unimproved" => tile.improvement == .None || tile.pillaged
         "improved" => tile.improvement != .None && !tile.pillaged
         "pillaged" => tile.pillaged || tile.road_pillaged
-        _ => t.name == filter || t.uniques.contains(filter) ||
+        _ => tile.has_terrain(filter) ||
             (!tile.pillaged && tile.improvement == .Some(filter.clone())) ||
             (!tile.road_pillaged && tile.road == .Some(filter.clone()))
     }
+}
+
+priv fn Tile.has_terrain(tile: Tile, filter: str) -> bool {
+    if tile.terrain.name == filter || tile.terrain.uniques.contains(filter) { return true }
+    for feature in tile.features {
+        if feature.name == filter || feature.uniques.contains(filter) { return true }
+    }
+    false
+}
+
+pub fn TerrainGrid.adjacent_to_river(grid: TerrainGrid, i: u64) -> bool {
+    let tile = grid.tiles[i]
+    // Stored edges count even if their opposite tile is beyond the map.
+    if tile.bottom_left || tile.bottom || tile.bottom_right { return true }
+    for hour in [2i32, 10, 12] {
+        let p = hex.plus(tile.position, hex.clock_coord(hour))
+        let .Some(id) = grid.index(p) else { continue }
+        let neighbor = grid.tiles[id]
+        if hour == 2 && neighbor.bottom_left { return true }
+        if hour == 10 && neighbor.bottom_right { return true }
+        if hour == 12 && neighbor.bottom { return true }
+    }
+    false
+}
+
+pub fn TerrainGrid.adjacent_to(grid: TerrainGrid, i: u64, filter: str, viewer: u64) -> bool {
+    if filter == "River" { return grid.adjacent_to_river(i) }
+    if filter == "Fresh water" && grid.adjacent_to_river(i) { return true }
+    for p in hex.ring(grid.tiles[i].position, 1, 1, false) {
+        let .Some(j) = grid.index(p) else { continue }
+        if grid.matches(j, filter, viewer) { return true }
+    }
+    false
 }

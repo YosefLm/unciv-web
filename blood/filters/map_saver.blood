@@ -1,0 +1,94 @@
+// Original: core/src/com/unciv/logic/files/MapSaver.kt
+// Original: core/src/com/unciv/logic/map/TileMap.kt
+// Original: core/src/com/unciv/logic/map/tile/Tile.kt
+namespace filters
+
+@derive(std.Json)
+priv struct SavedPosition { x: i32 = 0, y: i32 = 0 }
+
+@derive(std.Json)
+priv struct SavedTile {
+    position: SavedPosition = SavedPosition {}
+    baseTerrain: str
+    terrainFeatures: Vec<str> = []
+    hasBottomLeftRiver: bool = false
+    hasBottomRiver: bool = false
+    hasBottomRightRiver: bool = false
+    improvement: Option<str> = .None
+    improvementIsPillaged: bool = false
+}
+
+@derive(std.Json)
+pub struct SavedMap { priv tileList: Vec<SavedTile> }
+
+priv fn number_literal(atom: str) -> bool {
+    let _ = std.num.parse_f64(atom) ?? return false
+    true
+}
+
+// The GDX minimal writer omits quotes around keys and strings, including
+// names with interior spaces. Leave strings that were already quoted intact.
+priv fn map_json(raw: str) -> str {
+    let text = basics.normalize_json(raw)
+    let out: str = ""
+    let i: u64 = 0
+    while i < text.len() {
+        let start = i
+        let c = text.byte(i)
+        i += 1
+        if c <= 32 || c == '{' || c == '}' || c == ':' || c == ',' || c == '[' || c == ']' {
+            out.push(text[start..i])
+            continue
+        }
+        if c == '"' {
+            while i < text.len() {
+                let ch = text.byte(i)
+                i += 1
+                if ch == '"' { break }
+                if ch == 92 && i < text.len() { i += 1 }
+            }
+            out.push(text[start..i])
+            continue
+        }
+        while i < text.len() {
+            let ch = text.byte(i)
+            if ch == ':' || ch == ',' || ch == ']' || ch == '}' || ch == 10 || ch == 13 { break }
+            i += 1
+        }
+        let atom = text[start..i].trim_end()
+        let key = i < text.len() && text.byte(i) == ':'
+        if !key && (atom == "true" || atom == "false" || atom == "null" || number_literal(atom)) {
+            out.push(atom)
+        } else {
+            out.push(std.json.encode(atom))
+        }
+    }
+    out
+}
+
+pub fn SavedMap.from_string(data: str) -> SavedMap fails { std.json.Bad } {
+    let raw = storage.FileConversions.unzip(data.trim()) ?? data.clone()
+    std.json.decode<SavedMap>(map_json(raw))?
+}
+
+// Resolve base terrain and feature references for a non-wrapping tile map.
+pub fn SavedMap.terrain_grid(map: SavedMap, terrains: Vec<Terrain>) -> Option<TerrainGrid> {
+    let lookup: Map<str, u64> = Map.new()
+    for i in 0..terrains.len() { lookup.insert(terrains[i].name.clone(), i) }
+    let grid = TerrainGrid { terrains: terrains.clone() }
+    for saved in map.tileList {
+        let base = lookup.lookup(saved.baseTerrain) ?? return .None
+        let tile = Tile {
+            position: hex.coord(saved.position.x, saved.position.y),
+            terrain: terrains[base].clone(), bottom: saved.hasBottomRiver,
+            bottom_left: saved.hasBottomLeftRiver, bottom_right: saved.hasBottomRightRiver,
+            improvement: saved.improvement.clone(), pillaged: saved.improvementIsPillaged
+        }
+        for name in saved.terrainFeatures {
+            let id = lookup.lookup(name) ?? return .None
+            tile.features.push(terrains[id].clone())
+        }
+        grid.tiles.push(tile)
+    }
+    .Some(grid)
+}

@@ -1,0 +1,32 @@
+// Original: tests/src/com/unciv/logic/map/FreshWaterTests.kt
+namespace filters
+
+// KotlinTest: tests/src/com/unciv/logic/map/FreshWaterTests.kt#isAdjacentToFreshWater
+test "isAdjacentToFreshWater" {
+    let saved = "H4sIAAAAAAAA/52SwU7DMAyGX6UPkB5WxMVHBhOHSqCBdpl6CKqh1tKmit3REvXdSdVb17GIS6Qkn//f+WNf6/ZVO12joGPwMrQIT3Urgwo3b/SD4J0uqWPI1DeVUsG9qpC+KoE71YQ62HYsth7Vh2bcdwYZBbZ0Tg5Jmhx0Q8boUQkZzIkFjn7i3tE5TQ08BtrJqHxrmYRsA76HdKOGsMyKf5ITeJuLEosR6qOYqM7TbHpjtkYqmbc71NI5ZDi+aCYuFgqTwKI+1yfk1TAjjZ7DZy19Npc+8eXXrBfQbWbuIy7auKnoo1yvJFdpfrASxj7HT9nTGR2I63Dli1YbuYxuZ6wtk9aEQy4i5ecZ+o/BWIy/FE5uFvkDAAA="
+    let adjacent: Vec<hex.HexCoord> = [hex.coord(-1,-1), hex.coord(1,1), hex.coord(-1,-2), hex.coord(1,2), hex.coord(2,0), hex.coord(-2,0), hex.coord(2,1), hex.coord(-2,-1)]
+    provide { std.sys.SystemFs } {
+        let raw = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Vanilla/Terrains.json")?
+        let terrains = std.json.decode<Vec<Terrain>>(basics.normalize_json(raw))?
+        let map = SavedMap.from_string(saved)?
+        let .Some(grid) = map.terrain_grid(terrains) else { assert false; return }
+        assert grid.tiles.len() == 19
+        for i in 0..grid.tiles.len() {
+            let fresh = grid.adjacent_to(i, "Fresh water", std.u64.MAX)
+            let expected = adjacent.contains(grid.tiles[i].position)
+            assert !(fresh && !expected)
+            assert !(!fresh && expected)
+        }
+    }
+}
+
+test "plain maps resolve each river edge from both sides and preserve off-map edges" {
+    let raw = "{\"tileList\":[{\"baseTerrain\":\"Dry\",\"hasBottomRiver\":true,\"hasBottomRightRiver\":true,\"hasBottomLeftRiver\":true},{position:{x:-1,y:-1},baseTerrain:Dry},{position:{x:-1},baseTerrain:Dry},{position:{y:-1},baseTerrain:Dry},{position:{x:5},baseTerrain:Dry,hasBottomRiver:true}]}"
+    let map = SavedMap.from_string(raw)?
+    let .Some(grid) = map.terrain_grid([Terrain { name: "Dry", r#type: "Land" }]) else { assert false; return }
+    assert grid.tiles.len() == 5
+    for i in 0..grid.tiles.len() {
+        assert grid.adjacent_to(i, "River", std.u64.MAX)
+        assert grid.matches(i, "Fresh Water", std.u64.MAX)
+    }
+}

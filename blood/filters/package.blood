@@ -4,6 +4,7 @@ Package {
     caps: []
     test_caps: [.Fs]
     deps: [
+        Dep { name: "storage", source: .Path { path: "../storage" } },
         Dep { name: "basics", source: .Path { path: "../basics" } },
         Dep { name: "hex", source: .Path { path: "../hex" }, allow_ffi: true }
     ]
