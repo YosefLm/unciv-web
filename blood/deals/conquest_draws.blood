@@ -1,0 +1,41 @@
+// Original: core/src/com/unciv/logic/city/managers/CityConquestFunctions.kt
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+namespace deals
+
+// kotlin.random.Random(Int) XorWow warm-up as in holidays/draws.blood.
+pub struct CaptureDraws {
+    priv x: i32, priv y: i32, priv z: i32, priv w: i32, priv v: i32, priv addend: i32
+}
+
+@overflow(wrap)
+pub fn CaptureDraws.next(mut r: CaptureDraws) -> i32 {
+    let x = r.x ^ ((r.x >> 2) & 0x3fffffff)
+    r.x = r.y
+    r.y = r.z
+    r.z = r.w
+    r.w = r.v
+    r.v = x ^ (x << 1) ^ r.w ^ (r.w << 4)
+    r.addend += 362437
+    r.v + r.addend
+}
+
+@overflow(wrap)
+pub fn capture_seed(seed: i32) -> CaptureDraws {
+    let y = seed >> 31
+    let r = CaptureDraws {
+        x: seed, y, z: 0, w: 0, v: seed ^ -1
+        addend: (seed << 10) ^ ((y >> 4) & 0x0fffffff)
+    }
+    for _ in 0..64 { let _ = r.next() }
+    r
+}
+
+// Capture draws use only bounds 40 and 100. Reject the tail of the
+// unsigned 31-bit interval as in Kotlin Random.nextInt(until).
+pub fn CaptureDraws.bounded(mut r: CaptureDraws, bound: i32) -> i32 {
+    assert bound == 40 || bound == 100
+    let n = (r.next() >> 1) & 0x7fffffff
+    let limit = (2147483648i64 / bound.to_i64()) * bound.to_i64()
+    while n.to_i64() >= limit { n = (r.next() >> 1) & 0x7fffffff }
+    n % bound
+}

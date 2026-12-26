@@ -17,60 +17,6 @@ priv fn meet(first: Civilization, second: Civilization) {
     first.diplomacy_functions.make_civilizations_meet(second)
 }
 
-// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should change opinions when liberating city
-test "should change opinions when liberating city" {
-    let test_game = TestGame.new()
-    let a = armed_civ(test_game)
-    let b = armed_civ(test_game)
-    let c = armed_civ(test_game)
-    let d = armed_civ(test_game)
-    test_game.make_hexagonal_map(4)
-    meet(a, b)
-    meet(a, c)
-    meet(c, b)
-    meet(a, d)
-    meet(b, d)
-    meet(c, d)
-    test_game.game_info.current_player_civ = armed_civ(test_game)
-    test_game.game_info.current_player = test_game.game_info.current_player_civ.civ_id
-    let b_city = test_game.add_city_with_population(b, test_game.get_tile(coord(0, 0)), 2)
-    test_game.add_city(b, test_game.get_tile(coord(1, 1)))
-    b_city.puppet_city(c)
-    b_city.liberate_city(a)
-    let a_opinion_of_b = a.get_diplomacy_manager(b).opinion_of_other_civ()
-    let b_opinion_of_a = b.get_diplomacy_manager(a).opinion_of_other_civ()
-    let c_opinion_of_a = c.get_diplomacy_manager(a).opinion_of_other_civ()
-    let d_opinion_of_a = d.get_diplomacy_manager(a).opinion_of_other_civ()
-    assert a_opinion_of_b == 0.0f32
-    assert b_opinion_of_a == 66.0f32
-    assert c_opinion_of_a == 0.0f32
-    assert d_opinion_of_a == 6.0f32
-}
-
-// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should change opinions when conquering city
-test "should change opinions when conquering city" {
-    let test_game = TestGame.new()
-    let a = armed_civ(test_game)
-    let b = armed_civ(test_game)
-    let c = armed_civ(test_game)
-    let d = armed_civ(test_game)
-    test_game.make_hexagonal_map(4)
-    meet(a, b)
-    meet(a, c)
-    meet(c, b)
-    test_game.game_info.current_player_civ = armed_civ(test_game)
-    test_game.game_info.current_player = test_game.game_info.current_player_civ.civ_id
-    let b_city = test_game.add_city_with_population(b, test_game.get_tile(coord(0, 0)), 2)
-    test_game.add_city(b, test_game.get_tile(coord(1, 1)))
-    b_city.puppet_city(a)
-    let a_opinion_of_b = a.get_diplomacy_manager(b).opinion_of_other_civ()
-    let b_opinion_of_a = b.get_diplomacy_manager(a).opinion_of_other_civ()
-    let c_opinion_of_a = c.get_diplomacy_manager(a).opinion_of_other_civ()
-    assert a_opinion_of_b == 0.0f32
-    assert b_opinion_of_a == -85.0f32
-    assert c_opinion_of_a == -8.0f32
-}
-
 // KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should degrade influence in city state when sharing religion on next turn
 test "should degrade influence in city state when sharing religion on next turn" {
     let test_game = TestGame.new()
@@ -138,42 +84,4 @@ test "should give science for research agreement" {
     assert !(b.get_diplomacy_manager(a).has_flag(DiplomacyFlags.ResearchAgreement))
     assert a.tech.science_from_research_agreements == expected_science_per_turn_civ_a * turns
     assert b.tech.science_from_research_agreements == expected_science_per_turn_civ_a * turns
-}
-
-// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#liberating city-state keeps third-party influence and applies Civ5 liberator formula
-test "liberating city-state keeps third-party influence and applies Civ5 liberator formula" {
-    let test_game = TestGame.new()
-    let a = armed_civ(test_game)
-    let b = armed_civ(test_game)
-    let c = armed_civ(test_game)
-    let d = armed_civ(test_game)
-    test_game.make_hexagonal_map(4)
-    let city_state = armed_state(test_game, "Militaristic", .None)
-    let liberator = armed_civ(test_game)
-    let conqueror = armed_civ(test_game)
-    let ally = armed_civ(test_game)
-    let rival = armed_civ(test_game)
-    meet(liberator, city_state)
-    meet(conqueror, city_state)
-    meet(ally, city_state)
-    meet(rival, city_state)
-    meet(liberator, conqueror)
-    meet(liberator, ally)
-    meet(liberator, rival)
-    test_game.game_info.current_player_civ = armed_civ(test_game)
-    test_game.game_info.current_player = test_game.game_info.current_player_civ.civ_id
-    let cs_city = test_game.add_city_with_population(city_state, test_game.get_tile(coord(0, 0)), 2)
-    city_state.get_diplomacy_manager(ally).set_influence(93.0f32)
-    city_state.get_diplomacy_manager(rival).set_influence(-20.0f32)
-    city_state.get_diplomacy_manager(liberator).set_influence(19.0f32)
-    cs_city.puppet_city(conqueror)
-    assert city_state.is_defeated()
-    assert (city_state.get_diplomacy_manager(ally).get_influence() - (93.0f32)).abs() <= 0.01f32
-    assert (city_state.get_diplomacy_manager(rival).get_influence() - (-20.0f32)).abs() <= 0.01f32
-    cs_city.liberate_city(liberator)
-    assert !(city_state.is_defeated())
-    assert cs_city.civ == city_state
-    assert (city_state.get_diplomacy_manager(ally).get_influence() - (93.0f32)).abs() <= 0.01f32
-    assert (city_state.get_diplomacy_manager(rival).get_influence() - (-20.0f32)).abs() <= 0.01f32
-    assert (city_state.get_diplomacy_manager(liberator).get_influence() - (198.0f32)).abs() <= 0.01f32
 }

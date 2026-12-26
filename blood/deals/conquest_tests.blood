@@ -1,0 +1,213 @@
+// Original: tests/src/com/unciv/logic/city/CityConquestFunctionsTest.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace deals
+
+priv struct ConquestFixture {
+    priv game: TradeGame
+    priv attacker: u64
+    priv defender: u64
+    priv target: u64
+    priv conquest: Conquest
+}
+
+priv fn add_nation(mut game: TradeGame, uniques: Vec<str>) -> u64 {
+    let index = game.civilizations.len()
+    let id = "Nation-$index"
+    game.civ_index.insert(id.clone(), index)
+    game.civilizations.push(TradingCivilization { civ_id: id, uniques: uniques.clone() })
+    index
+}
+
+priv fn conquest_fixture() -> ConquestFixture {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(3) }
+    let attacker = add_nation(mut game, [])
+    let defender = add_nation(mut game, [])
+    let target = game.found_city(defender, hex.ZERO, 10)
+    let conquest = Conquest.new(game, target)
+    let current = add_nation(mut game, [])
+    game.current_player = game.civilizations[current].civ_id.clone()
+    ConquestFixture { game, attacker, defender, target, conquest }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityConquestFunctionsTest.kt#should change owner upon capture
+test "should change owner upon capture" {
+    let f = conquest_fixture()
+    f.conquest.puppet_city(mut f.game, f.attacker)
+    assert f.game.cities[f.target].owner == f.attacker
+    assert f.game.cities[f.target].previous_owner == f.game.civilizations[f.defender].civ_id
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityConquestFunctionsTest.kt#should plunder gold upon capture
+test "should plunder gold upon capture" {
+    let f = conquest_fixture()
+    for _ in 0..20 {
+        f.game.turns = 50
+        let treasury = f.game.civilizations[f.attacker].gold
+        f.game.civilizations[f.attacker].add_gold(-treasury)
+        if f.game.cities[f.target].owner != f.defender {
+            f.conquest.puppet_city(mut f.game, f.defender)
+            f.game.cities[f.target].population = 10
+            f.game.cities[f.target].turn_acquired = 0
+        }
+        f.conquest.puppet_city(mut f.game, f.attacker)
+        assert f.game.civilizations[f.attacker].gold >= 120 && f.game.civilizations[f.attacker].gold < 160
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityConquestFunctionsTest.kt#should plunder more gold the more people live in the captured city
+test "should plunder more gold the more people live in the captured city" {
+    let f = conquest_fixture()
+    let large = f.game.found_city(f.defender, hex.coord(1, 0), 20)
+    let small = f.game.found_city(f.defender, hex.coord(0, 1), 5)
+    let other = add_nation(mut f.game, [])
+    f.game.turns = 50
+    let capture_large = Conquest.new(f.game, large)
+    capture_large.puppet_city(mut f.game, f.attacker)
+    let capture_small = Conquest.new(f.game, small)
+    capture_small.puppet_city(mut f.game, other)
+    assert f.game.civilizations[f.attacker].gold > f.game.civilizations[other].gold
+    assert f.game.civilizations[f.attacker].gold >= 220 && f.game.civilizations[f.attacker].gold < 260
+    assert f.game.civilizations[other].gold >= 70 && f.game.civilizations[other].gold < 110
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityConquestFunctionsTest.kt#should plunder more gold with building uniques upon capture
+test "should plunder more gold with building uniques upon capture" {
+    let f = conquest_fixture()
+    let building = Building { name: "Building-0", uniques: ["[+100]% Gold given to enemy if city is captured"] }
+    let second = f.game.found_city(f.defender, hex.coord(1, 0), 10)
+    f.game.cities[second].build(building)
+    let other = add_nation(mut f.game, [])
+    f.game.turns = 50
+    let capture_second = Conquest.new(f.game, second)
+    capture_second.puppet_city(mut f.game, other)
+    f.conquest.puppet_city(mut f.game, f.attacker)
+    assert f.game.civilizations[f.attacker].gold < f.game.civilizations[other].gold
+    assert f.game.civilizations[f.attacker].gold >= 120 && f.game.civilizations[f.attacker].gold < 160
+    assert f.game.civilizations[other].gold >= 240 && f.game.civilizations[other].gold < 320
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityConquestFunctionsTest.kt#a Burial Tomb equivalent should only apply per city
+test "a Burial Tomb equivalent should only apply per city" {
+    let f = conquest_fixture()
+    let defender = add_nation(mut f.game, ["[+50]% Gold given to enemy if city is captured <in this city>"])
+    let tomb = Building { name: "Burial Tomb", uniques: ["[+100]% Gold given to enemy if city is captured <in this city>"] }
+    let last = f.target
+    for hour in [2i32, 4, 6, 8, 10, 12] {
+        let pos = hex.times(hex.clock_coord(hour), 3)
+        last = f.game.found_city(defender, pos, 4)
+        f.game.cities[last].build(tomb.clone())
+    }
+    let conquest = Conquest.new(f.game, last)
+    f.game.turns = 50
+    conquest.puppet_city(mut f.game, f.attacker)
+    assert f.game.civilizations[f.attacker].gold >= 60 * 3 && f.game.civilizations[f.attacker].gold <= 99 * 3
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityConquestFunctionsTest.kt#should never destroy global wonders upon capture
+test "should never destroy global wonders upon capture" {
+    let f = conquest_fixture()
+    let wonders: Vec<str> = []
+    for i in 0..20 {
+        let wonder = Building { name: "Wonder-$i", kind: .Wonder, uniques: ["Science gained from research agreements [$i]%"] }
+        wonders.push(wonder.name.clone())
+        f.game.cities[f.target].build(wonder)
+    }
+    f.conquest.puppet_city(mut f.game, f.attacker)
+    for name in wonders { assert f.game.cities[f.target].contains(name) }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityConquestFunctionsTest.kt#should always destroy national wonders upon capture
+test "should always destroy national wonders upon capture" {
+    let f = conquest_fixture()
+    let wonders: Vec<str> = []
+    for i in 0..20 {
+        let wonder = Building { name: "Building-$i", kind: .NationalWonder }
+        wonders.push(wonder.name.clone())
+        f.game.cities[f.target].build(wonder)
+    }
+    f.conquest.puppet_city(mut f.game, f.attacker)
+    for name in wonders { assert !f.game.cities[f.target].contains(name) }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityConquestFunctionsTest.kt#should kill population upon capture
+test "should kill population upon capture" {
+    let f = conquest_fixture()
+    let large = f.game.found_city(f.defender, hex.coord(1, 0), 20)
+    let small = f.game.found_city(f.defender, hex.coord(0, 1), 5)
+    f.conquest.puppet_city(mut f.game, f.attacker)
+    let capture_large = Conquest.new(f.game, large)
+    capture_large.puppet_city(mut f.game, f.attacker)
+    let capture_small = Conquest.new(f.game, small)
+    capture_small.puppet_city(mut f.game, f.attacker)
+    assert f.game.cities[f.target].population == 5
+    assert f.game.cities[large].population == 10
+    assert f.game.cities[small].population == 2
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityConquestFunctionsTest.kt#should never reduce population below 1 upon capture
+test "should never reduce population below 1 upon capture" {
+    let f = conquest_fixture()
+    let smallest = f.game.found_city(f.defender, hex.coord(1, 0), 1)
+    let capture_smallest = Conquest.new(f.game, smallest)
+    capture_smallest.puppet_city(mut f.game, f.attacker)
+    assert f.game.cities[smallest].population == 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityConquestFunctionsTest.kt#should set city in resistance upon capture
+test "should set city in resistance upon capture" {
+    let f = conquest_fixture()
+    f.conquest.puppet_city(mut f.game, f.attacker)
+    assert f.game.cities[f.target].resistance > 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityConquestFunctionsTest.kt#should relocate capital to largest upon city moving
+test "should relocate capital to largest upon city moving" {
+    let f = conquest_fixture()
+    let small = f.game.found_city(f.defender, hex.coord(1, 0), 5)
+    let large = f.game.found_city(f.defender, hex.coord(0, 1), 8)
+    f.conquest.move_to_civ(mut f.game, f.attacker)
+    assert f.game.cities[large].capital
+    assert !f.game.cities[small].capital
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityConquestFunctionsTest.kt#should remove free buildings upon city moving
+test "should remove free buildings upon city moving" {
+    let f = conquest_fixture()
+    let donor = add_nation(mut f.game, ["Gain a free [Monument] [in all cities]"])
+    let second = f.game.found_city(donor, hex.coord(0, 1), 10)
+    let capture_second = Conquest.new(f.game, second)
+    capture_second.move_to_civ(mut f.game, f.attacker)
+    assert !f.game.cities[second].contains("Monument")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityConquestFunctionsTest.kt#should give free buildings upon city moving
+test "should give free buildings upon city moving" {
+    let f = conquest_fixture()
+    let recipient = add_nation(mut f.game, ["Gain a free [Monument] [in all cities]"])
+    f.conquest.move_to_civ(mut f.game, recipient)
+    assert f.game.cities[f.target].contains("Monument")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityConquestFunctionsTest.kt#should annex city
+test "should annex city" {
+    let f = conquest_fixture()
+    f.conquest.puppet_city(mut f.game, f.attacker)
+    f.conquest.annex_city(mut f.game)
+    assert !f.game.cities[f.target].puppet
+}
+
+// JVM Kotlin stdlib 2.4.20 Random(seed), weighted sums of 10,000
+// alternating nextInt(40) and nextInt(100) calls for five tile seeds.
+test "Tile-based plunder and destruction draws match Kotlin Random" {
+    let seeds = [0i32, 31, 1, -3, -96]
+    let sums = [1727986110i64, 1718299084, 1725970712, 1747909886, 1735782749]
+    for i in 0..5 {
+        let rng = capture_seed(seeds[i])
+        let sum = 0i64
+        for j in 0..10000 {
+            let draw = rng.bounded(if j % 2 == 0 { 40 } else { 100 })
+            sum += (j.to_i64() + 1) * draw.to_i64()
+        }
+        assert sum == sums[i]
+    }
+}

@@ -1,0 +1,95 @@
+// Original: core/src/com/unciv/logic/city/managers/CityConquestFunctions.kt
+// Original: core/src/com/unciv/logic/civilization/Civilization.kt
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyManager.kt
+namespace deals
+
+priv fn TradeGame.city_score(game: TradeGame, index: u64, liberation: bool) -> f32 {
+    let city = game.cities[index]
+    let owner = if liberation { city.founder } else { city.owner }
+    let total = if liberation { city.population } else { 0 }
+    for i in game.civilizations[owner].cities { total += game.cities[i].population }
+    10.0 + (city.population.to_f32() * 100.0 / total.to_f32() + 0.5).floor()
+}
+
+pub fn TradeGame.conquest_penalty(mut game: TradeGame, index: u64, attacker: u64) {
+    let old = game.cities[index].owner
+    let from = game.civilizations[old].civ_id.clone()
+    let to = game.civilizations[attacker].civ_id.clone()
+    let aggro = game.city_score(index, false)
+    let retaking = game.cities[index].founder == attacker
+    if !game.contact(to, from).is_some() { assert game.meet(to, from) }
+    let .Some(victim) = game.contact(from, to) else { assert false; return }
+    if !retaking { victim.add_modifier(mut game, "CapturedOurCities", -aggro) }
+    let cost = (aggro / 10.0 + 0.5).floor()
+    for i in 0..game.civilizations.len() {
+        if !game.civilizations[i].major() || game.civilizations[i].defeated() { continue }
+        let id = game.civilizations[i].civ_id.clone()
+        let other = game.contact(id, to) ?? continue
+        if game.contact(id, from) is .Some(relation) {
+            if relation.status(game) == .War {
+                other.add_modifier(mut game, "SharedEnemy", cost)
+                continue
+            }
+        }
+        if !retaking { other.add_modifier(mut game, "WarMongerer", -cost) }
+    }
+}
+
+priv fn DiplomacyManager.reset_after_resurrection(mut manager: DiplomacyManager) {
+    manager.modifiers.clear()
+    manager.gift_modifier = 0.0
+    manager.denouncement_turns = 0
+    manager.friendship_turns = 0
+    manager.pact_turns = 0
+}
+
+pub fn TradeGame.liberation_respect(mut game: TradeGame, index: u64, liberator: u64) {
+    let old = game.cities[index].owner
+    let founder = game.cities[index].founder
+    let from = game.civilizations[founder].civ_id.clone()
+    let to = game.civilizations[liberator].civ_id.clone()
+    let respect = game.city_score(index, true)
+    if !game.contact(from, to).is_some() { assert game.meet(from, to) }
+    let .Some(pair) = game.contact(from, to) else { assert false; return }
+    if game.civilizations[founder].major() {
+        if game.civilizations[founder].defeated() {
+            for i in 0..game.civilizations[founder].diplomacy.len() {
+                let id = game.civilizations[founder].diplomacy[i].other_civ.clone()
+                let side = game.contact(from, id) ?? continue
+                if side.status(game) == .War { side.make_peace(mut game) }
+                game.civilizations[founder].diplomacy[i].reset_after_resurrection()
+                game.civilizations[side.partner].diplomacy[side.reciprocal].reset_after_resurrection()
+            }
+        }
+        pair.add_modifier(mut game, "CapturedOurCities", respect)
+        let exchange = TradeLogic.new(from, to)
+        assert exchange.current_trade.our_offers.add(offer(OPEN_BORDERS, .Agreement, 1, game.speed))
+        assert exchange.accept_recurring_trade(mut game)
+    } else {
+        let best = -60.0f32
+        for manager in game.civilizations[founder].diplomacy {
+            let i = game.civ_index.lookup(manager.other_civ) ?? continue
+            if i == liberator || !game.civilizations[i].major() || game.civilizations[i].defeated() { continue }
+            if manager.effective_influence() > best { best = manager.effective_influence() }
+        }
+        let previous = pair.influence(game)
+        let value = (if best > previous { best } else { previous }) + 105.0
+        pair.set_influence(mut game, if value < 60.0 { 60.0 } else { value })
+        for i in 0..game.civilizations[founder].diplomacy.len() {
+            let id = game.civilizations[founder].diplomacy[i].other_civ.clone()
+            let side = game.contact(from, id) ?? continue
+            if side.status(game) != .War || game.civilizations[side.partner].defeated() { continue }
+            let treaty = TradeLogic.new(from, id)
+            assert treaty.current_trade.our_offers.add(offer(PEACE, .Treaty, 1, game.speed))
+            assert treaty.current_trade.their_offers.add(offer(PEACE, .Treaty, 1, game.speed))
+            assert treaty.accept_recurring_trade(mut game)
+            side.make_peace(mut game)
+        }
+    }
+    let bonus = (respect / 10.0 + 0.5).floor()
+    for i in 0..game.civilizations.len() {
+        if i == old || !game.civilizations[i].major() || game.civilizations[i].defeated() { continue }
+        let other = game.contact(game.civilizations[i].civ_id, to) ?? continue
+        other.add_modifier(mut game, "LiberatedCity", bonus)
+    }
+}

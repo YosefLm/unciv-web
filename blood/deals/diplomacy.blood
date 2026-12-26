@@ -64,7 +64,8 @@ pub struct TradingCivilization {
     pub civ_id: str
     pub units: Vec<ContactUnit> = []
     pub held_original_capital: bool = false
-    pub cities: Vec<City> = []
+    pub cities: Vec<u64> = []
+    pub uniques: Vec<str> = []
     pub spectator: bool = false
     pub barbarian: bool = false
     pub minor_civs_attacked: i32 = 0
@@ -88,6 +89,9 @@ pub fn TradingCivilization.manager_index(civ: TradingCivilization, other: str) -
 // The GameInfo fields used by recurring major-civilization trades. This layer
 // includes gold transfers and diplomatic gifts. UI notifications are separate.
 pub struct TradeGame {
+    pub turns: i32 = 0
+    pub current_player: str = ""
+    pub cities: Vec<Settlement> = []
     pub constants: mods.ModConstants = mods.ModConstants {}
     pub speed: Speed
     pub tile_map: hex.RouteMap

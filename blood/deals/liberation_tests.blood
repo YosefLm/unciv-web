@@ -1,0 +1,125 @@
+// Original: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace deals
+
+priv fn armed_nation(mut game: TradeGame, state: Option<str>) -> u64 {
+    let index = game.civilizations.len()
+    let id = "Nation-$index"
+    game.civ_index.insert(id.clone(), index)
+    game.civilizations.push(TradingCivilization { civ_id: id, units: [ContactUnit { name: "Warrior" }], state_type: state.clone() })
+    index
+}
+
+priv fn meet_pair(mut game: TradeGame, first: u64, second: u64) {
+    let a = game.civilizations[first].civ_id.clone()
+    let b = game.civilizations[second].civ_id.clone()
+    assert game.meet(a, b)
+}
+
+priv fn relation(game: TradeGame, a: u64, b: u64) -> Option<Contact> {
+    game.contact(game.civilizations[a].civ_id, game.civilizations[b].civ_id)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should change opinions when liberating city
+test "should change opinions when liberating city" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed_nation(mut game, .None)
+    let b = armed_nation(mut game, .None)
+    let c = armed_nation(mut game, .None)
+    let d = armed_nation(mut game, .None)
+    meet_pair(mut game, a, b)
+    meet_pair(mut game, a, c)
+    meet_pair(mut game, c, b)
+    meet_pair(mut game, a, d)
+    meet_pair(mut game, b, d)
+    meet_pair(mut game, c, d)
+    let player = armed_nation(mut game, .None)
+    game.current_player = game.civilizations[player].civ_id.clone()
+    let b_city = game.found_city(b, hex.ZERO, 2)
+    let _ = game.found_city(b, hex.coord(1, 1), 1)
+    let capture = Conquest.new(game, b_city)
+    capture.puppet_city(mut game, c)
+    let liberation = Conquest.new(game, b_city)
+    liberation.liberate_city(mut game, a)
+    let .Some(a_to_b) = relation(game, a, b) else { assert false; return }
+    let a_opinion_of_b = a_to_b.opinion(game)
+    let .Some(b_to_a) = relation(game, b, a) else { assert false; return }
+    let b_opinion_of_a = b_to_a.opinion(game)
+    let .Some(c_to_a) = relation(game, c, a) else { assert false; return }
+    let c_opinion_of_a = c_to_a.opinion(game)
+    let .Some(d_to_a) = relation(game, d, a) else { assert false; return }
+    let d_opinion_of_a = d_to_a.opinion(game)
+    assert a_opinion_of_b == 0.0f32
+    assert b_opinion_of_a == 66.0f32
+    assert c_opinion_of_a == 0.0f32
+    assert d_opinion_of_a == 6.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should change opinions when conquering city
+test "should change opinions when conquering city" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed_nation(mut game, .None)
+    let b = armed_nation(mut game, .None)
+    let c = armed_nation(mut game, .None)
+    let _ = armed_nation(mut game, .None)
+    meet_pair(mut game, a, b)
+    meet_pair(mut game, a, c)
+    meet_pair(mut game, c, b)
+    let player = armed_nation(mut game, .None)
+    game.current_player = game.civilizations[player].civ_id.clone()
+    let b_city = game.found_city(b, hex.ZERO, 2)
+    let _ = game.found_city(b, hex.coord(1, 1), 1)
+    let capture = Conquest.new(game, b_city)
+    capture.puppet_city(mut game, a)
+    let .Some(a_to_b) = relation(game, a, b) else { assert false; return }
+    let a_opinion_of_b = a_to_b.opinion(game)
+    let .Some(b_to_a) = relation(game, b, a) else { assert false; return }
+    let b_opinion_of_a = b_to_a.opinion(game)
+    let .Some(c_to_a) = relation(game, c, a) else { assert false; return }
+    let c_opinion_of_a = c_to_a.opinion(game)
+    assert a_opinion_of_b == 0.0f32
+    assert b_opinion_of_a == -85.0f32
+    assert c_opinion_of_a == -8.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#liberating city-state keeps third-party influence and applies Civ5 liberator formula
+test "liberating city-state keeps third-party influence and applies Civ5 liberator formula" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let _ = armed_nation(mut game, .None)
+    let _ = armed_nation(mut game, .None)
+    let _ = armed_nation(mut game, .None)
+    let _ = armed_nation(mut game, .None)
+    let city_state = armed_nation(mut game, .Some("Militaristic"))
+    let liberator = armed_nation(mut game, .None)
+    let conqueror = armed_nation(mut game, .None)
+    let ally = armed_nation(mut game, .None)
+    let rival = armed_nation(mut game, .None)
+    meet_pair(mut game, liberator, city_state)
+    meet_pair(mut game, conqueror, city_state)
+    meet_pair(mut game, ally, city_state)
+    meet_pair(mut game, rival, city_state)
+    meet_pair(mut game, liberator, conqueror)
+    meet_pair(mut game, liberator, ally)
+    meet_pair(mut game, liberator, rival)
+    let player = armed_nation(mut game, .None)
+    game.current_player = game.civilizations[player].civ_id.clone()
+    let cs_city = game.found_city(city_state, hex.ZERO, 2)
+    let .Some(city_state_to_ally) = relation(game, city_state, ally) else { assert false; return }
+    city_state_to_ally.set_influence(mut game, 93.0f32)
+    let .Some(city_state_to_rival) = relation(game, city_state, rival) else { assert false; return }
+    city_state_to_rival.set_influence(mut game, -20.0f32)
+    let .Some(city_state_to_liberator) = relation(game, city_state, liberator) else { assert false; return }
+    city_state_to_liberator.set_influence(mut game, 19.0f32)
+    let capture = Conquest.new(game, cs_city)
+    capture.puppet_city(mut game, conqueror)
+    assert game.civilizations[city_state].defeated()
+    assert (city_state_to_ally.influence(game) - (93.0f32)).abs() <= 0.01f32
+    assert (city_state_to_rival.influence(game) - (-20.0f32)).abs() <= 0.01f32
+    let liberation = Conquest.new(game, cs_city)
+    liberation.liberate_city(mut game, liberator)
+    assert !(game.civilizations[city_state].defeated())
+    assert game.cities[cs_city].owner == city_state
+    assert (city_state_to_ally.influence(game) - (93.0f32)).abs() <= 0.01f32
+    assert (city_state_to_rival.influence(game) - (-20.0f32)).abs() <= 0.01f32
+    assert (city_state_to_liberator.influence(game) - (198.0f32)).abs() <= 0.01f32
+}

@@ -1,0 +1,189 @@
+// Original: core/src/com/unciv/logic/city/managers/CityConquestFunctions.kt
+// Original: core/src/com/unciv/logic/city/managers/CityFounder.kt
+// Original: core/src/com/unciv/logic/city/City.kt
+// Original: core/src/com/unciv/logic/civilization/Civilization.kt
+// Original: core/src/com/unciv/models/ruleset/Building.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+namespace deals
+
+@derive(Copy, Eq)
+pub enum BuildingType { Building, Wonder, NationalWonder }
+
+pub struct Building {
+    pub name: str
+    pub kind: BuildingType = .Building
+    pub uniques: Vec<str> = []
+    pub free: bool = false
+}
+
+pub struct Settlement {
+    pub owner: u64
+    pub founder: u64
+    pub location: hex.HexCoord
+    pub previous_owner: str = ""
+    pub population: i32
+    pub turn_acquired: i32
+    pub capital: bool = false
+    pub puppet: bool = false
+    pub resistance: i32 = 0
+    pub buildings: Vec<Building> = []
+}
+
+pub fn Settlement.contains(city: Settlement, name: str) -> bool {
+    for building in city.buildings { if building.name == name { return true } }
+    false
+}
+
+pub fn Settlement.build(mut city: Settlement, move building: Building) {
+    if !city.contains(building.name) { city.buildings.push(building) }
+}
+
+priv fn Settlement.apply_free_buildings(mut city: Settlement, nation: TradingCivilization) {
+    let prefix = "Gain a free ["
+    let suffix = "] [in all cities]"
+    for unique in nation.uniques {
+        if unique.starts_with(prefix) && unique.ends_with(suffix) {
+            let name = unique[prefix.len()..unique.len() - suffix.len()]
+            city.build(Building { name: name.clone(), free: true })
+        }
+    }
+}
+
+// Settlement indices remain stable when a city changes hands.
+pub fn TradeGame.found_city(mut game: TradeGame, owner: u64, location: hex.HexCoord, population: i32) -> u64 {
+    assert game.tile_map.tile_list.contains(location)
+    for city in game.cities { assert city.location != location }
+    assert population >= 1
+    let capital = game.civilizations[owner].cities.is_empty()
+    let city = Settlement { owner, founder: owner, location, population, turn_acquired: game.turns, capital }
+    city.apply_free_buildings(game.civilizations[owner])
+    let index = game.cities.len()
+    game.cities.push(city)
+    game.civilizations[owner].cities.push(index)
+    if capital { game.civilizations[owner].held_original_capital = true }
+    index
+}
+
+pub struct Conquest { pub index: u64, priv draws: CaptureDraws }
+
+@overflow(wrap)
+pub fn Conquest.new(game: TradeGame, index: u64) -> Conquest {
+    let position = game.cities[index].location
+    Conquest { index, draws: capture_seed(position.x * 31 + position.y) }
+}
+
+priv fn gold_factor(text: str, attacker: bool) -> f32 {
+    let prefix = if attacker { "Receive [" } else { "[" }
+    let suffix = if attacker { "]% Gold from Barbarian encampments and pillaging Cities" } else { "]% Gold given to enemy if city is captured" }
+    let base = text.replace(" <in this city>", "")
+    if !base.starts_with(prefix) || !base.ends_with(suffix) { return 1.0 }
+    let raw = base[prefix.len()..base.len() - suffix.len()]
+    let number = if raw.starts_with("+") { raw[1..] } else { raw }
+    let percentage = std.num.parse_i32(number) ?? return 1.0
+    1.0 + percentage.to_f32() / 100.0
+}
+
+priv fn Conquest.plunder(mut capture: Conquest, game: TradeGame, attacker: u64) -> i32 {
+    let city = game.cities[capture.index]
+    let base = 20 + 10 * city.population + capture.draws.bounded(40)
+    let age = game.turns - city.turn_acquired
+    let turns = if age <= 0 { 0 } else if age >= 50 { 50 } else { age }
+    let local = 1.0f32
+    for text in game.civilizations[city.owner].uniques { local *= gold_factor(text, false) }
+    for index in game.civilizations[city.owner].cities {
+        for building in game.cities[index].buildings {
+            for text in building.uniques {
+                if index != capture.index && text.ends_with(" <in this city>") { continue }
+                local *= gold_factor(text, false)
+            }
+        }
+    }
+    let conquering = 1.0f32
+    for text in game.civilizations[attacker].uniques { conquering *= gold_factor(text, true) }
+    (base.to_f32() * (turns.to_f32() / 50.0) * local * conquering).to_i32()
+}
+
+priv fn Conquest.destroy_buildings(mut capture: Conquest, mut city: Settlement) {
+    let kept: Vec<Building> = []
+    for b in city.buildings {
+        if b.kind == .Wonder || b.uniques.contains("Never destroyed when the city is captured") ||
+            b.uniques.contains("Indicates the capital city") || b.uniques.contains("Moves to new capital when capital changes") {
+            kept.push(b.clone())
+        } else if !b.uniques.contains("Destroyed when the city is captured") && capture.draws.bounded(100) >= 34 {
+            kept.push(b.clone())
+        }
+    }
+    city.buildings = kept
+}
+
+priv fn TradeGame.relocate_capital(mut game: TradeGame, from: u64) {
+    let best: Option<u64> = .None
+    for index in game.civilizations[from].cities {
+        if best is .Some(previous) {
+            let old = game.cities[previous]
+            let candidate = game.cities[index]
+            if old.puppet != candidate.puppet {
+                if !old.puppet { continue }
+            } else if candidate.population <= old.population { continue }
+        }
+        best = .Some(index)
+    }
+    if best is .Some(i) {
+        game.cities[i].capital = true
+        game.cities[i].puppet = false
+    }
+}
+
+pub fn Conquest.move_to_civ(capture: Conquest, mut game: TradeGame, recipient: u64) {
+    let i = capture.index
+    let from = game.cities[i].owner
+    assert from != recipient
+    for j in 0..game.civilizations[from].cities.len() {
+        if game.civilizations[from].cities[j] == i {
+            let _ = game.civilizations[from].cities.try_remove(j)
+            break
+        }
+    }
+    if game.cities[i].capital { game.relocate_capital(from) }
+    game.cities[i].capital = game.civilizations[recipient].cities.is_empty()
+    game.civilizations[recipient].cities.push(i)
+    game.cities[i].owner = recipient
+    game.cities[i].previous_owner = game.civilizations[from].civ_id.clone()
+    game.cities[i].turn_acquired = game.turns
+    let kept: Vec<Building> = []
+    for building in game.cities[i].buildings {
+        if building.free { continue }
+        if building.kind == .NationalWonder && !building.uniques.contains("Never destroyed when the city is captured") { continue }
+        kept.push(building.clone())
+    }
+    game.cities[i].buildings = kept
+    game.cities[i].apply_free_buildings(game.civilizations[recipient])
+}
+
+priv fn Conquest.capture(mut conquest: Conquest, mut game: TradeGame, attacker: u64, recipient: u64) {
+    let i = conquest.index
+    let gold = conquest.plunder(game, attacker)
+    game.civilizations[attacker].add_gold(gold)
+    let retaken = game.cities[i].previous_owner == game.civilizations[recipient].civ_id && game.cities[i].resistance > 0
+    conquest.destroy_buildings(mut game.cities[i])
+    conquest.move_to_civ(mut game, recipient)
+    if game.cities[i].population > 1 { game.cities[i].population /= 2 }
+    game.cities[i].resistance = if !retaken && game.cities[i].founder != recipient { game.cities[i].population } else { 0 }
+}
+
+pub fn Conquest.puppet_city(mut conquest: Conquest, mut game: TradeGame, attacker: u64) {
+    game.conquest_penalty(conquest.index, attacker)
+    conquest.capture(mut game, attacker, attacker)
+    game.cities[conquest.index].puppet = true
+}
+
+pub fn Conquest.liberate_city(mut conquest: Conquest, mut game: TradeGame, liberator: u64) {
+    let founder = game.cities[conquest.index].founder
+    game.liberation_respect(conquest.index, liberator)
+    conquest.capture(mut game, liberator, founder)
+    game.cities[conquest.index].puppet = false
+}
+
+pub fn Conquest.annex_city(conquest: Conquest, mut game: TradeGame) {
+    game.cities[conquest.index].puppet = false
+}
