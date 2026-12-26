@@ -104,3 +104,48 @@ test "an AI civ does not prefer a victory it may not achieve" {
     assert game.preferred(Civilization {}) == [NEUTRAL]
     assert game.preferred(Civilization { human: true }) == [GOAL]
 }
+
+priv fn errors_for(validator: basics.VictoryValidator, unique: str) -> Vec<basics.Issue> fails { std.json.Bad } {
+    let game = game_with_victory([unique.clone()], false)?
+    let errors: Vec<basics.Issue> = []
+    for issue in game.unique_errors(validator) {
+        if issue.text.contains(GOAL) { errors.push(issue.clone()) }
+    }
+    errors
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt#victory uniques are validated
+test "victory uniques are validated" {
+    provide { std.sys.SystemFs } {
+        let declarations = std.sys.Fs.read_text("../basics/unique-types.tsv")?
+        let nations = basics.rules(std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Nations.json")?)?
+        let validator = basics.VictoryValidator.new(declarations, nations)
+        assert errors_for(validator, HUMAN_ONLY)?.is_empty()
+        assert errors_for(validator, "Will not be chosen for new games")?.is_empty()
+        let warning = false
+        for issue in errors_for(validator, "Cannot be hurried")? {
+            if (issue.severity == .Warning || issue.severity == .Error) && issue.text.contains("is not allowed on its target type") {
+                warning = true
+            }
+        }
+        assert warning
+        let invalid = false
+        for issue in errors_for(validator, "Only available <for [Bogus] Civilizations>")? {
+            if issue.text.contains("Bogus") { invalid = true }
+        }
+        assert invalid
+    }
+}
+
+test "victory filters validate nation names and negated terms independently of target warnings" {
+    provide { std.sys.SystemFs } {
+        let declarations = std.sys.Fs.read_text("../basics/unique-types.tsv")?
+        let nations = basics.rules(std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Nations.json")?)?
+        let validator = basics.VictoryValidator.new(declarations, nations)
+        assert errors_for(validator, "Only available <for [{Rome} {non-[AI player]}] Civilizations>")?.is_empty()
+        let issues = errors_for(validator, "Only available <for [non-[Missing nation]] Civilizations>")?
+        assert issues.len() == 1
+        assert issues[0].severity == .WarningOptionsOnly
+        assert issues[0].text.contains("which does not fit parameter type civFilter")
+    }
+}

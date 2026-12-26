@@ -5,8 +5,8 @@
 namespace basics
 
 @derive(std.Eq)
-enum Severity { OK, Warning, Error }
-struct Issue { severity: Severity, text: str }
+pub enum Severity { OK, WarningOptionsOnly, Warning, Error }
+pub struct Issue { pub severity: Severity, pub text: str }
 struct RuleEntry {
     name: str, source: str, origin: str = "", replaces: Option<str> = .None,
     unique_to: str = "", uniques: Vec<str> = []
@@ -87,7 +87,7 @@ fn Catalog.declaration(catalog: Catalog, name: str) -> Option<Kind> {
     .None
 }
 
-priv fn clause_params(text: str) -> Vec<str> {
+fn clause_params(text: str) -> Vec<str> {
     let values: Vec<str> = []
     let depth: u64 = 0
     let start: u64 = 0
@@ -122,7 +122,7 @@ fn ValidationRules.unique_errors(r: ValidationRules, catalog: Catalog) -> Vec<Is
             let unique = catalog.unique(text, name)
             let .Some(kind) = catalog.declaration(unique.kind) else { continue }
             let prefix = "$origin: ($source) $name's unique \"$text\""
-            if source == "Personality" && !kind.accepted_by(source) {
+            if (source == "Personality" || source == "Victory") && !kind.accepted_by(source) {
                 errors.push(Issue { severity: .Warning, text: "$prefix is not allowed on its target type" })
             }
             if !resources.contains(unique.kind) { continue }

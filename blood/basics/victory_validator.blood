@@ -1,0 +1,57 @@
+// Original: core/src/com/unciv/models/ruleset/validation/RulesetValidator.kt
+// Original: core/src/com/unciv/models/ruleset/validation/UniqueValidator.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueParameterType.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+// Original: core/src/com/unciv/Constants.kt
+namespace basics
+
+pub struct VictoryValidator {
+    priv catalog: Catalog
+    priv known_civs: Set<str>
+}
+
+pub fn VictoryValidator.new(declarations: str, nations: Vec<Rule>) -> VictoryValidator {
+    let terms: Set<str> = Set.new()
+    for term in ["AI player", "Human player", "Open Borders", "Friendly", "Hostile", "Known",
+                 "City-States", "City-State", "Major", "All", "all"] {
+        let _ = terms.insert(term.clone())
+    }
+    for nation in nations {
+        let _ = terms.insert(nation.name.clone())
+        for tag in nation.uniques { let _ = terms.insert(placeholder(tag)) }
+    }
+    VictoryValidator { catalog: parse_catalog(declarations), known_civs: terms }
+}
+
+// Run the target and modifier passes, including civilization-filter parameters
+// of conditional and trigger clauses. A negated filter still has to be known.
+pub fn VictoryValidator.check(v: VictoryValidator, name: str, uniques: Vec<str>, single_filters: str -> Vec<str>) -> Vec<Issue> {
+    let rule = RuleEntry { name: name.clone(), source: "Victory", uniques: uniques.clone() }
+    let ruleset = ValidationRules { objects: [rule] }
+    let errors = ruleset.unique_errors(v.catalog)
+    for text in uniques {
+        let prefix = "(Victory) $name's unique \"$text\""
+        for issue in v.catalog.modifier_and_stat_errors(text, "Victory") {
+            errors.push(Issue { severity: issue.severity.clone(), text: "$prefix: ${issue.text}" })
+        }
+        let unique = v.catalog.unique(text, "Victory")
+        for clause in unique.modifiers {
+            let .Some(decl) = v.catalog.declaration(clause.kind) else { continue }
+            let types = parameter_type_map(decl.text, v.catalog.parameters)
+            let params = clause_params(clause.text)
+            for i in 0..types.len() {
+                if !types[i].contains("civFilter") || i >= params.len() { continue }
+                let param = params[i]
+                for term in single_filters(param) {
+                    if v.known_civs.contains(term) { continue }
+                    errors.push(Issue {
+                        severity: .WarningOptionsOnly,
+                        text: "$prefix contains modifier \"${clause.text}\". This contains the parameter \"$param\" which does not fit parameter type civFilter !"
+                    })
+                    break
+                }
+            }
+        }
+    }
+    errors
+}

@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/models/ruleset/validation/RulesetValidator.kt
+// Original: core/src/com/unciv/models/ruleset/Victory.kt
+namespace victory
+
+pub fn VictoryRules.unique_errors(game: VictoryRules, validator: basics.VictoryValidator) -> Vec<basics.Issue> {
+    let errors: Vec<basics.Issue> = []
+    for goal in game.victories {
+        for issue in validator.check(goal.name, goal.uniques, filters.MultiFilter.get_all_single_filters) {
+            errors.push(issue.clone())
+        }
+    }
+    errors
+}

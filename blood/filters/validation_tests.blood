@@ -1,0 +1,25 @@
+// Original: tests/src/com/unciv/logic/MultiFilterTests.kt
+namespace filters
+
+// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#test a complete Unique with a complex multi-filter is parsed and validated correctly
+test "test a complete Unique with a complex multi-filter is parsed and validated correctly" {
+    provide { std.sys.SystemFs } {
+        let validator = load_filters()?
+        let errors = validator.extension_errors("Only available <if [Colosseum] is constructed in all [non-[{non-[Resisting]} {non-[Razing]} {non-[Coastal]}]] cities>", MultiFilter.get_all_single_filters)
+        assert errors.is_empty()
+    }
+}
+
+priv fn load_filters() -> basics.CityBuildingFilters needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let catalog = std.sys.Fs.read_text("../basics/unique-types.tsv")?
+    let buildings = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Buildings.json")?
+    basics.CityBuildingFilters.new(catalog, basics.rules(buildings)?)
+}
+
+test "nested invalid filter and missing building are both detected" {
+    provide { std.sys.SystemFs } {
+        let validator = load_filters()?
+        let errors = validator.extension_errors("Only available <if [AbsentBuilding] is constructed in all [non-[{Coastal} {non-[AbsentCity]}]] cities>", MultiFilter.get_all_single_filters)
+        assert errors.len() == 2
+    }
+}

@@ -1,0 +1,47 @@
+// Original: core/src/com/unciv/models/ruleset/validation/UniqueValidator.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueParameterType.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+namespace basics
+
+pub struct CityBuildingFilters {
+    priv catalog: Catalog
+    priv cities: Vec<str>
+    priv buildings: Set<str>
+}
+
+pub fn CityBuildingFilters.new(data: str, buildings: Vec<Rule>) -> CityBuildingFilters {
+    let cities: Vec<str> = ["in this city", "in all cities", "in your cities", "Your", "in all coastal cities", "Coastal", "in capital", "Capital", "in all non-occupied cities", "Non-occupied", "in all cities with a world wonder", "in all cities connected to capital", "in all cities with a garrison", "Garrisoned", "in all cities in which the majority religion is a major religion", "in all cities in which the majority religion is an enhanced religion", "in non-enemy foreign cities", "in enemy cities", "Enemy", "in foreign cities", "Foreign", "in annexed cities", "Annexed", "in puppeted cities", "Puppeted", "in resisting cities", "Resisting", "in cities being razed", "Razing", "in holy cities", "Holy", "in City-State cities", "in cities following this religion", "in cities following our religion", "All", "all"]
+    let names: Set<str> = Set.new()
+    for name in ["Building", "Buildings", "Wonder", "Wonders", "National Wonder", "National", "World Wonder", "World", "International Project", "Gold", "Production", "Science", "Food", "Culture", "Faith", "Happiness", "All", "all"] {
+        let _ = names.insert(name.clone())
+    }
+    for entry in buildings {
+        let _ = names.insert(entry.name.clone())
+        for tag in entry.uniques { let _ = names.insert(placeholder(tag)) }
+    }
+    CityBuildingFilters { catalog: parse_catalog(data), cities, buildings: names }
+}
+
+// Extension mods may refer to external rulesets. Unknown filter terms still
+// qualify as possible filtering uniques and produce a warning.
+pub fn CityBuildingFilters.extension_errors(v: CityBuildingFilters, text: str, split: str -> Vec<str>) -> Vec<Issue> {
+    let errors = v.catalog.modifier_and_stat_errors(text, "")
+    let unique = v.catalog.unique(text, "")
+    for clause in unique.modifiers {
+        let .Some(decl) = v.catalog.declaration(clause.kind) else { continue }
+        let types = parameter_type_map(decl.text, v.catalog.parameters)
+        let args = clause_params(clause.text)
+        for i in 0..types.len() {
+            if i >= args.len() { break }
+            let city = types[i].contains("cityFilter")
+            let building = types[i].contains("buildingFilter")
+            if !city && !building { continue }
+            for term in split(args[i]) {
+                if (city && v.cities.contains(term)) || (building && v.buildings.contains(term)) { continue }
+                errors.push(Issue { severity: .WarningOptionsOnly, text: "Unknown filter $term in $text" })
+                break
+            }
+        }
+    }
+    errors
+}
