@@ -1,0 +1,100 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/LineChart.kt
+namespace charts
+
+// This chart retains civilization IDs. The game supplies the rest of the
+// civilization and its colors when drawing the chart.
+pub struct Civilization { pub id: str }
+
+pub fn Civilization.new(id: str) -> Civilization {
+    Civilization { id: id.clone() }
+}
+
+// The victory screen uses DataPoint<Int> for turns and ranking values.
+pub struct DataPoint { pub x: i32, pub y: i32, pub civ: Civilization }
+
+pub fn DataPoint.new(x: i32, y: i32, civ: Civilization) -> DataPoint {
+    DataPoint { x, y, civ: civ.clone() }
+}
+
+pub struct DataPoints { pub values: Vec<DataPoint> }
+
+pub fn DataPoints.new() -> DataPoints { DataPoints { values: [] } }
+
+pub fn DataPoints.add(mut points: DataPoints, point: DataPoint) {
+    points.values.push(point.clone())
+}
+
+pub struct LineChart { pub viewing_civ: Civilization }
+
+pub fn LineChart.new(civ: Civilization) -> LineChart {
+    LineChart { viewing_civ: civ.clone() }
+}
+
+priv const MAX_LABELS: i32 = 10
+
+// ceil(log10(abs(value))).coerceIn(2,3) selects a grid of 10 or 100.
+// Kotlin abs(Int.MIN_VALUE) remains negative and log10(NaN).toInt() is 0.
+priv fn grid(value: i32) -> f64 {
+    if value == -2147483648 || (value >= -100 && value <= 100) { 10.0 } else { 100.0 }
+}
+
+priv fn rounded(value: i32, up: bool) -> i32 {
+    if value == 0 { return 0 }
+    let scale = grid(value)
+    let units = value.to_f64() / scale
+    let bound = (if up { units.ceil() } else { units.floor() }) * scale
+    if bound >= 2147483647.0 { return 2147483647 }
+    if bound <= -2147483648.0 { return -2147483648 }
+    bound.to_i32()
+}
+
+@overflow(wrap)
+priv fn magnitude(value: i32) -> i32 {
+    if value < 0 { -value } else { value }
+}
+
+// The negative and positive halves use independent spacing when one
+// side fits into a single interval. Both halves share the origin.
+@overflow(wrap)
+pub fn LineChart.generate_labels(_chart: LineChart, data: DataPoints, y_axis: bool) -> Vec<i32> {
+    if data.values.is_empty() { return [0] }
+    let low: i32 = 2147483647
+    let high: i32 = -2147483648
+    for point in data.values {
+        let value = if y_axis { point.y } else { point.x }
+        if value < low { low = value }
+        if value > high { high = value }
+    }
+    let minimum = rounded(low, false)
+    let maximum = rounded(high, true)
+    let positive = (maximum.to_f32() / MAX_LABELS.to_f32()).ceil().to_i32()
+    let labels: Vec<i32> = []
+    if minimum < 0 {
+        let negative = (-minimum.to_f32() / MAX_LABELS.to_f32()).ceil().to_i32()
+        let step = if positive > negative { positive } else { negative }
+        let first = (minimum.to_f64() / step.to_f64()).floor().to_i32()
+        let last = (maximum.to_f64() / step.to_f64()).ceil().to_i32()
+        let left = if magnitude(first) < 2 { magnitude(minimum) } else { step }
+        let right = if magnitude(last) < 2 { magnitude(maximum) } else { step }
+        let i = first
+        while i < 0 {
+            labels.push(i * left)
+            i += 1
+        }
+        while i <= last {
+            labels.push(i * right)
+            i += 1
+        }
+    } else if maximum != 0 {
+        let start = if minimum < positive { 0 } else { minimum }
+        let step = ((maximum - start).to_f32() / MAX_LABELS.to_f32()).ceil().to_i32()
+        let i: i32 = 0
+        while i <= MAX_LABELS {
+            labels.push(start + i * step)
+            i += 1
+        }
+    } else {
+        return [0, 1]
+    }
+    labels
+}

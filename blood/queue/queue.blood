@@ -1,0 +1,92 @@
+// Original: core/src/com/unciv/utils/LongPriorityQueue.kt
+namespace queue
+
+// Default ascending long comparator. The backing buffer persists across clear().
+pub struct LongPriorityQueue {
+    priv data: Vec<i64>
+    priv count: u64 = 0
+}
+
+pub fn LongPriorityQueue.new(capacity: u64) -> LongPriorityQueue {
+    let data: Vec<i64> = []
+    while data.len() < capacity { data.push(0) }
+    LongPriorityQueue { data }
+}
+
+pub fn LongPriorityQueue.clear(mut q: LongPriorityQueue) { q.count = 0 }
+pub fn LongPriorityQueue.size(q: LongPriorityQueue) -> u64 { q.count }
+pub fn LongPriorityQueue.peek(q: LongPriorityQueue) -> Option<i64> {
+    if q.count == 0 { .None } else { .Some(q.data[0]) }
+}
+
+priv fn bubble_up(mut q: LongPriorityQueue, start: u64) {
+    let i = start
+    while i > 0 {
+        let parent = (i - 1) / 2
+        if q.data[parent] < q.data[i] { break }
+        let tmp = q.data[i]
+        q.data[i] = q.data[parent]
+        q.data[parent] = tmp
+        i = parent
+    }
+}
+
+priv fn append_value(mut q: LongPriorityQueue, value: i64) {
+    if q.count == q.data.len() { q.data.push(value) }
+    else { q.data[q.count] = value }
+    q.count += 1
+}
+
+pub fn LongPriorityQueue.add(mut q: LongPriorityQueue, value: i64) {
+    append_value(mut q, value)
+    bubble_up(mut q, q.count - 1)
+}
+
+pub fn LongPriorityQueue.add_all(mut q: LongPriorityQueue, values: [i64]) -> bool {
+    let i = q.count
+    for v in values { append_value(mut q, v) }
+    while i < q.count {
+        bubble_up(mut q, i)
+        i += 1
+    }
+    false
+}
+
+pub fn LongPriorityQueue.poll(mut q: LongPriorityQueue) -> i64 {
+    assert q.count > 0
+    let top = q.data[0]
+    let i = 0u64
+    while true {
+        let left = i * 2 + 1
+        let right = left + 1
+        if left >= q.count { break }
+        if right >= q.count {
+            q.data[i] = q.data[left]
+            break
+        }
+        let next = if q.data[left] <= q.data[right] { left } else { right }
+        q.data[i] = q.data[next]
+        i = next
+    }
+    q.count -= 1
+    if i != q.count {
+        q.data[i] = q.data[q.count]
+        bubble_up(mut q, i)
+    }
+    top
+}
+
+// Snapshot the occupied prefix in heap order, without sorting or polling.
+pub fn LongPriorityQueue.iterator(q: LongPriorityQueue) -> Vec<i64> {
+    let out: Vec<i64> = []
+    let i = 0u64
+    while i < q.count {
+        out.push(q.data[i])
+        i += 1
+    }
+    out
+}
+
+pub fn LongPriorityQueue.stream(q: LongPriorityQueue) -> Vec<i64> {
+    q.iterator()
+}

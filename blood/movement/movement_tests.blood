@@ -11,14 +11,14 @@ fn close(value: f32, target: f32) -> bool {
 
 // KotlinTest: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt#testRoundtripIntegerMovements
 test "testRoundtripIntegerMovements" {
-    for i in [0, 1, 5, 10, 50, -1, -5, -50] {
-        assert FixedPointMovement.from_int(i).to_float().round_to_int() == i
+    for i in [0i32, 1, 5, 10, 50, -1, -5, -50] {
+        assert (FixedPointMovement.from_int(i).to_float() + 0.5).floor().to_i32() == i
     }
 }
 
 // KotlinTest: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt#testRoundtripHalfMovements
 test "testRoundtripHalfMovements" {
-    for n in [0.5, 1.5, 2.5, 5.5, 10.5, -0.5, -1.5, -10.5] {
+    for n in [0.5f32, 1.5, 2.5, 5.5, 10.5, -0.5, -1.5, -10.5] {
         assert movement(n).to_float() == n
     }
 }
@@ -99,7 +99,27 @@ test "testMultiplicationKnownValues" {
 
 // KotlinTest: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt#testRepresentativePrimeBitsFloatRoundtrip
 test "testRepresentativePrimeBitsFloatRoundtrip" {
-    for bits in [2, 3, 5, 7, 11, 13, 29, 31, 61, 127, 257, 509, 1021, 2047, 4093, 8191] {
+    for bits in [2i32, 3, 5, 7, 11, 13, 29, 31, 61, 127, 257, 509, 1021, 2047, 4093, 8191] {
         assert movement(FixedPointMovement.from_bits(bits).to_float()).bits == bits
     }
+}
+
+// Extra checks cover both bit widths in RouteNode and PrioritizedNode.
+test "Every packed movement roundtrips" {
+    for i in 0..16384 {
+        let m = FixedPointMovement.from_bits(i.to_i32())
+        assert FixedPointMovement.from_movement(m.to_float()) == m
+    }
+}
+
+test "Raw bits, negative rounding and overloaded arithmetic" {
+    assert FPM_ONE.minus(FPM_POINT_FIVE) == FPM_POINT_FIVE
+    assert FPM_ONE.minus_int(1) == FPM_ZERO
+    assert FPM_ONE.minus_float(0.5) == FPM_POINT_FIVE
+    assert movement(-0.05).bits == -1
+    assert FPM_ONE.times_float(0.5).bits == 450
+    assert FPM_ONE.divide_float(2.0).bits == 450
+    assert FixedPointMovement.from_bits(1).to_string() == "FPM{1/30=0.033333335}"
+    assert FPM_ONE.to_string() == "FPM{30/30=1.0}"
+    assert FPM_POINT_FIVE.to_string() == "FPM{15/30=0.5}"
 }

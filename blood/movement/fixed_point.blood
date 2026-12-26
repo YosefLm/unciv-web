@@ -1,0 +1,117 @@
+// Original: core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
+namespace movement
+
+@derive(Copy, Eq, Hash)
+pub struct FixedPointMovement { pub bits: i32 }
+
+priv const BASE: i32 = 30
+pub const FPM_ZERO: FixedPointMovement = FixedPointMovement { bits: 0 }
+pub const FPM_POINT_FIVE: FixedPointMovement = FixedPointMovement { bits: 15 }
+pub const FPM_ONE: FixedPointMovement = FixedPointMovement { bits: 30 }
+
+pub fn FixedPointMovement.from_bits(bits: i32) -> FixedPointMovement {
+    FixedPointMovement { bits }
+}
+
+@overflow(wrap)
+pub fn FixedPointMovement.from_int(value: i32) -> FixedPointMovement {
+    FixedPointMovement.from_bits(value * BASE)
+}
+
+// Kotlin Float.toInt truncates toward zero, saturates out of range and maps NaN to 0.
+priv fn kotlin_int(value: f32) -> i32 {
+    if value != value { return 0 }
+    if value >= 2147483648.0 { return 2147483647 }
+    if value <= -2147483648.0 { return -2147483648 }
+    value.to_i32()
+}
+
+pub fn FixedPointMovement.from_movement(value: f32) -> FixedPointMovement {
+    let extra = kotlin_int(value * 60.0)
+    FixedPointMovement.from_bits((extra >> 1) + (extra & 1))
+}
+
+pub fn FixedPointMovement.to_float(m: FixedPointMovement) -> f32 { m.bits.to_f32() / 30.0 }
+
+@overflow(wrap)
+pub fn FixedPointMovement.plus(m: FixedPointMovement, other: FixedPointMovement) -> FixedPointMovement {
+    FixedPointMovement.from_bits(m.bits + other.bits)
+}
+
+pub fn FixedPointMovement.plus_int(m: FixedPointMovement, value: i32) -> FixedPointMovement {
+    m.plus(FixedPointMovement.from_int(value))
+}
+
+pub fn FixedPointMovement.plus_float(m: FixedPointMovement, value: f32) -> FixedPointMovement {
+    m.plus(FixedPointMovement.from_movement(value))
+}
+
+@overflow(wrap)
+pub fn FixedPointMovement.minus(m: FixedPointMovement, other: FixedPointMovement) -> FixedPointMovement {
+    FixedPointMovement.from_bits(m.bits - other.bits)
+}
+
+pub fn FixedPointMovement.minus_int(m: FixedPointMovement, value: i32) -> FixedPointMovement {
+    m.minus(FixedPointMovement.from_int(value))
+}
+
+pub fn FixedPointMovement.minus_float(m: FixedPointMovement, value: f32) -> FixedPointMovement {
+    m.minus(FixedPointMovement.from_movement(value))
+}
+
+@overflow(wrap)
+pub fn FixedPointMovement.times(m: FixedPointMovement, other: FixedPointMovement) -> FixedPointMovement {
+    FixedPointMovement.from_bits((m.bits.to_i64() * other.bits.to_i64() / 30).to_i32())
+}
+
+@overflow(wrap)
+pub fn FixedPointMovement.times_int(m: FixedPointMovement, value: i32) -> FixedPointMovement {
+    FixedPointMovement.from_bits(m.bits * value)
+}
+
+// The Kotlin Float overloads rescale raw bits through fpmFromMovement.
+pub fn FixedPointMovement.times_float(m: FixedPointMovement, value: f32) -> FixedPointMovement {
+    FixedPointMovement.from_movement(m.bits.to_f32() * value)
+}
+
+@overflow(wrap)
+pub fn FixedPointMovement.divide(m: FixedPointMovement, other: FixedPointMovement) -> FixedPointMovement {
+    FixedPointMovement.from_bits((m.bits.to_i64() * 30 / other.bits.to_i64()).to_i32())
+}
+
+pub fn FixedPointMovement.divide_int(m: FixedPointMovement, value: i32) -> FixedPointMovement {
+    FixedPointMovement.from_bits((m.bits.to_i64() / value.to_i64()).to_i32())
+}
+
+pub fn FixedPointMovement.divide_float(m: FixedPointMovement, value: f32) -> FixedPointMovement {
+    FixedPointMovement.from_movement(m.bits.to_f32() / value)
+}
+
+pub fn FixedPointMovement.compare(m: FixedPointMovement, other: FixedPointMovement) -> i32 {
+    if m.bits < other.bits { -1 } else if m.bits > other.bits { 1 } else { 0 }
+}
+
+pub fn FixedPointMovement.compare_int(m: FixedPointMovement, value: i32) -> i32 {
+    m.compare(FixedPointMovement.from_int(value))
+}
+
+pub fn FixedPointMovement.compare_float(m: FixedPointMovement, value: f32) -> i32 {
+    m.compare(FixedPointMovement.from_movement(value))
+}
+
+pub fn FixedPointMovement.coerce_at_least(m: FixedPointMovement, low: FixedPointMovement) -> FixedPointMovement {
+    if m.bits < low.bits { low } else { m }
+}
+
+pub fn FixedPointMovement.coerce_at_most(m: FixedPointMovement, high: FixedPointMovement) -> FixedPointMovement {
+    if m.bits > high.bits { high } else { m }
+}
+
+pub fn FixedPointMovement.coerce_in(m: FixedPointMovement, low: FixedPointMovement, high: FixedPointMovement) -> FixedPointMovement {
+    assert low.bits <= high.bits
+    m.coerce_at_least(low).coerce_at_most(high)
+}
+
+pub fn FixedPointMovement.to_string(m: FixedPointMovement) -> str {
+    "FPM{${m.bits}/30=${m.to_float()}}"
+}

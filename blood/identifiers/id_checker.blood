@@ -1,0 +1,140 @@
+// Original: core/src/com/unciv/logic/IdChecker.kt
+// Original: core/src/com/unciv/utils/StringExtensions.kt
+// Original: core/src/com/unciv/logic/multiplayer/FriendList.kt
+namespace identifiers
+
+@derive(Copy)
+pub struct IdChecker {}
+@derive(Eq)
+pub struct Friend { pub name: str, pub player_id: str }
+
+pub const UNCIV_URL_PREFIX: str = "https://yairm210.github.io/Unciv/"
+
+priv fn upper(b: u8) -> u8 {
+    if b >= 'a' && b <= 'z' { return b - 32 }
+    b
+}
+
+priv fn starts_ignore_case(text: str, prefix: str) -> bool {
+    if text.len() < prefix.len() { return false }
+    for i in 0..prefix.len() {
+        if upper(text.byte(i)) != upper(prefix.byte(i)) { return false }
+    }
+    true
+}
+
+pub fn IdChecker.is_game_deep_link(url: str) -> bool {
+    starts_ignore_case(url, "${UNCIV_URL_PREFIX}G/")
+}
+
+pub fn IdChecker.is_friend_deep_link(url: str) -> bool {
+    starts_ignore_case(url, "${UNCIV_URL_PREFIX}P/")
+}
+
+@overflow(wrap)
+pub fn IdChecker.get_check_digit(uuid: str) -> Option<i32> {
+    let text = uuid.trim()
+    let sum = 0i32
+    for i in 0..text.len() {
+        let b = upper(text.byte(text.len() - 1 - i))
+        if b != '-' && !(b >= '0' && b <= '9') && !(b >= 'A' && b <= 'Z') { return .None }
+        let digit = b.to_i32() - 48
+        if i % 2 == 0 { sum += 2 * digit - (digit / 5) * 9 }
+        else { sum += digit }
+    }
+    if sum < 0 { sum = -sum }
+    .Some((10 - ((sum + 10) % 10)) % 10)
+}
+
+priv fn hex(b: u8) -> Option<u8> {
+    if b >= '0' && b <= '9' { return .Some(b - '0') }
+    let c = upper(b)
+    if c >= 'A' && c <= 'F' { return .Some(c - 'A' + 10) }
+    .None
+}
+
+// UUID.fromString also accepts nonstandard widths when each of the five
+// groups parses as a signed positive Long. The caller already checked length.
+priv fn uuid_valid(text: str) -> bool {
+    let parts = text.split("-")
+    if parts.len() != 5 { return false }
+    for part in parts {
+        let first = if part.starts_with("+") { 1u64 } else { 0u64 }
+        if first == part.len() { return false }
+        let n = 0u64
+        for i in first..part.len() {
+            let d = hex(part.byte(i)) ?? return false
+            if n > 576460752303423487 { return false }
+            n = n * 16 + d.to_u64()
+        }
+    }
+    true
+}
+
+priv fn checked_id(raw: str, prefix: str) -> Option<str> {
+    let text = trim_wrappers(raw)
+    if text.len() == 36 && uuid_valid(text) { return .Some(text) }
+    if text.len() != 40 || !starts_ignore_case(text, prefix) { return .None }
+    if !text.is_char_boundary(2) || !text.is_char_boundary(38) { return .None }
+    let short = text[2..38]
+    let digit = IdChecker.get_check_digit(short) ?? return .None
+    if digit + 48 != text.byte(39).to_i32() || !uuid_valid(short) { return .None }
+    .Some(short.clone())
+}
+
+priv fn decoded(value: str, plus_space: bool) -> Option<str> {
+    let out = std.bytes.Bytes.new()
+    let i = 0u64
+    while i < value.len() {
+        let b = value.byte(i)
+        if b == '%' {
+            if i + 2 >= value.len() { return .None }
+            let hi = hex(value.byte(i + 1)) ?? return .None
+            let lo = hex(value.byte(i + 2)) ?? return .None
+            out.push_byte(hi * 16 + lo)
+            i += 3
+        } else {
+            if plus_space && b == '+' { out.push_byte(' ') }
+            else { out.push_byte(b) }
+            i += 1
+        }
+    }
+    .Some(out.to_str() ?? return .None)
+}
+
+priv fn friend_from_url(url: str, prefix: str) -> Option<Friend> {
+    let end = url.find("#") ?? url.len()
+    let tail = url[UNCIV_URL_PREFIX.len()..end]
+    let query = tail.find("?") ?? tail.len()
+    let parts = tail[0..query].clone().split("/")
+    if parts.len() != 2 { return .None }
+    let kind = decoded(parts[0], false) ?? return .None
+    if kind.len() != 1 || !starts_ignore_case(kind, prefix) { return .None }
+    let raw = decoded(parts[1], false) ?? return .None
+    let player_id = checked_id(raw, prefix) ?? return .None
+    let name: str = ""
+    if query < tail.len() {
+        for param in tail[query + 1..tail.len()].clone().split("&") {
+            let sep = param.find("=") ?? continue
+            let key = decoded(param[0..sep], true) ?? return .None
+            if key != "name" { continue }
+            name = decoded(param[sep + 1..param.len()], true) ?? return .None
+            break
+        }
+    }
+    .Some(Friend { name, player_id })
+}
+
+priv fn parse(raw: str, prefix: str) -> Option<Friend> {
+    let text = trim_wrappers(raw)
+    if starts_ignore_case(text, UNCIV_URL_PREFIX) { return friend_from_url(text, prefix) }
+    let player_id = checked_id(text, prefix) ?? return .None
+    .Some(Friend { name: "", player_id: player_id })
+}
+
+pub fn IdChecker.check_and_return_player_uuid(raw: str) -> Option<Friend> { parse(raw, "P") }
+
+pub fn IdChecker.check_and_return_uui_id(raw: str) -> Option<str> {
+    let game = parse(raw, "G") ?? return .None
+    .Some(game.player_id)
+}

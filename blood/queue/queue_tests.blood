@@ -6,8 +6,8 @@ const ORDER: [i64; 8] = [0,1,2,3,4,5,6,7]
 fn check_permutations(bulk: bool) {
     let queue = LongPriorityQueue.new(8)
     let values = ORDER
-    let counts: [i32; 8] = [0,0,0,0,0,0,0,0]
-    let checked = 0
+    let counts: [u64; 8] = [0,0,0,0,0,0,0,0]
+    let checked: i32 = 0
     while true {
         queue.clear()
         if bulk { queue.add_all(values) }
@@ -15,7 +15,7 @@ fn check_permutations(bulk: bool) {
         assert queue.size() == 8
         for expected in ORDER { assert queue.poll() == expected }
         checked += 1
-        let i = 1
+        let i: u64 = 1
         while i < 8 && counts[i] == i {
             counts[i] = 0
             i += 1
@@ -40,12 +40,12 @@ test "addOneAtATimeThenPopAllIsOrdered" { check_permutations(false) }
 test "iteratorIteratesAllElements" {
     let queue = LongPriorityQueue.new(16)
     queue.add_all(ORDER)
-    assert queue.iterator().to_array() == ORDER
+    assert queue.iterator() == [0,1,2,3,4,5,6,7]
 }
 
 // KotlinTest: tests/src/com/unciv/utils/LongPriorityQueueTest.kt#streamIteratesAllElements
 test "streamIteratesAllElements" {
     let queue = LongPriorityQueue.new(16)
     queue.add_all(ORDER)
-    assert queue.stream().to_array() == ORDER
+    assert queue.stream() == [0,1,2,3,4,5,6,7]
 }

@@ -34,3 +34,11 @@ Source links refer to the original [fork revision](https://github.com/YosefLm/un
 ## B007 · Defensive pact assertion checks the same direction twice
 
 [DefensivePactTests](tests/src/com/unciv/logic/civilization/DefensivePactTests.kt) repeats the check from B to A on both sides of an OR in “Civs with Defensive Pacts are called in”. Preserved for parity in the [civilization tests](blood/pending/civilization).
+
+## B008 · Float movement operations scale the packed value twice
+
+[FixedPointMovement.kt lines 47 and 53](https://github.com/YosefLm/unciv-web/blob/0e86d0865585e269b1a9498ce88ea579792104a1/core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt#L47-L53) passes an operation on raw bits into the movement constructor. Starting at 1.0, multiplying by 0.5f or dividing by 2.0f yields 450 bits, or 15.0. [Blood preserves these overloads](blood/movement/fixed_point.blood).
+
+## B009 · Removing a queue value ignores the requested value
+
+[LongPriorityQueue.remove](core/src/com/unciv/utils/LongPriorityQueue.kt) fills the root hole whenever the queue is nonempty. It never checks the requested value. Deferred until the removal API is translated. The current [Blood queue](blood/queue/queue.blood) covers insertion, polling and heap-order snapshots.

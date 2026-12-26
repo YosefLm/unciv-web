@@ -111,8 +111,9 @@ if args.index:
     missing = case_links.keys() - methods.keys()
     if missing:
         raise SystemExit(f"Unknown original tests: {missing}")
+    active_packages = set(re.search(r"for pkg in ([^;]+);", (ROOT / "blood/test.sh").read_text())[1].split())
     runnable = {key for key, targets in case_links.items()
-                if any(not t.startswith("blood/pending/") for t in targets)}
+                if any(t.split("/")[1] in active_packages for t in targets)}
     print(f"{len(runnable)} in active packages, {len(case_links.keys() - runnable)} pending dependencies, {len(methods) - len(case_links)} unmapped")
     with index.with_name("test-index.csv").open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
