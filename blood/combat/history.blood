@@ -65,7 +65,7 @@ pub fn start_recording(game: u64, target_game: u64, turn: i32, move attacker: Pa
 }
 
 @derive(Copy)
-pub enum Effect { Snapshot, Damage(i32), Capture, Withdrawal }
+pub enum Effect { Snapshot, Affected, Destruction, Damage(i32), Capture, Withdrawal }
 
 pub fn Recorder.record(mut r: Recorder, game: u64, move unit: Participant, effect: Effect) -> bool {
     if r.game != game { return false }
@@ -81,7 +81,7 @@ pub fn Recorder.record(mut r: Recorder, game: u64, move unit: Participant, effec
         .Damage(amount) => { r.event.participants[index].damage += amount }
         .Capture => { r.event.participants[index].outcome = .Some(.Captured) }
         .Withdrawal => { r.event.participants[index].outcome = .Some(.Withdrew) }
-        .Snapshot => {}
+        .Snapshot | .Affected | .Destruction => {}
     }
     true
 }

@@ -1,0 +1,111 @@
+// Original: core/src/com/unciv/logic/map/mapunit/MapUnit.kt
+// Original: core/src/com/unciv/logic/map/mapunit/UnitUpgradeManager.kt
+// Original: core/src/com/unciv/logic/map/mapunit/movement/UnitMovement.kt
+// Original: core/src/com/unciv/logic/civilization/managers/UnitManager.kt
+// Original: core/src/com/unciv/logic/map/TileMap.kt
+// Original: core/src/com/unciv/logic/GameInfo.kt
+namespace combat
+
+// Handles index the lifetime of a single MapUnit object. Replacements receive
+// a fresh handle but keep the stable game ID used in combat history.
+pub struct MapUnit {
+    pub id: i32
+    pub owner: str
+    pub name: str
+    pub instance_name: Option<str> = .None
+    pub position: Position
+    pub health: i32 = 100
+    pub destroyed: bool = false
+    pub doubled_healing: bool = false
+    pub movement: i32 = 2
+    pub attacks_this_turn: i32 = 0
+}
+
+pub struct CombatMap {
+    pub instance: u64
+    pub save_id: str
+    pub turn: i32 = 0
+    pub tiles: Vec<Position>
+    pub units: Vec<MapUnit> = []
+    pub next_id: i32 = 1
+    pub civs: Vec<str> = []
+}
+
+pub fn CombatMap.hexagonal(instance: u64, save_id: str, radius: i32) -> CombatMap {
+    let tiles: Vec<Position> = []
+    for tile in hex.disk(hex.ZERO, radius, false) { tiles.push(Position { x: tile.x, y: tile.y }) }
+    CombatMap { instance, save_id: save_id.clone(), tiles }
+}
+
+pub fn CombatMap.add_unit(mut m: CombatMap, name: str, owner: str, position: Position) -> u64 {
+    assert m.tiles.contains(position)
+    let handle = m.units.len()
+    m.units.push(MapUnit { id: m.next_id, owner: owner.clone(), name: name.clone(), position })
+    m.next_id += 1
+    handle
+}
+
+pub fn CombatMap.live(m: CombatMap, owner: str, id: i32) -> Option<u64> {
+    for h in 0..m.units.len() {
+        let u = m.units[h]
+        if !u.destroyed && u.owner == owner && u.id == id { return .Some(h) }
+    }
+    .None
+}
+
+pub fn CombatMap.unit_at(m: CombatMap, position: Position) -> Option<u64> {
+    for h in 0..m.units.len() {
+        if !m.units[h].destroyed && m.units[h].position == position { return .Some(h) }
+    }
+    .None
+}
+
+pub fn MapUnit.destroy(mut u: MapUnit) { u.movement = 0; u.destroyed = true }
+
+pub fn MapUnit.take_damage(mut u: MapUnit, amount: i32) {
+    u.health = std.num.clamp(u.health - amount, 0, 100)
+    if u.health == 0 { u.destroy() }
+}
+
+pub fn MapUnit.heal_by(mut u: MapUnit, amount: i32) {
+    let multiplier = if u.doubled_healing { 2 } else { 1 }
+    u.health = std.num.min(100, u.health + amount * multiplier)
+}
+
+pub fn MapUnit.captured_by(mut u: MapUnit, owner: str) {
+    u.owner = owner.clone()
+    u.movement = 0
+}
+
+// One step across clear land.
+pub fn CombatMap.move_adjacent(mut m: CombatMap, h: u64, dest: Position) -> bool {
+    if !m.tiles.contains(dest) || m.unit_at(dest).is_some() { return false }
+    let old = m.units[h].position
+    if m.units[h].destroyed || m.units[h].movement <= 0 { return false }
+    if hex.distance(hex.coord(old.x, old.y), hex.coord(dest.x, dest.y)) != 1 { return false }
+    m.units[h].position = dest
+    m.units[h].movement -= 1
+    true
+}
+
+// The standard free upgrade on a passable tile destroys the original object
+// before placing its successor at the same coordinates with copied statistics.
+pub fn CombatMap.free_upgrade(mut m: CombatMap, h: u64, rules: Vec<basics.Rule>, requested: str) -> Option<u64> {
+    if m.units[h].destroyed { return .None }
+    let valid = false
+    let exists = false
+    for rule in rules {
+        if rule.name == m.units[h].name && rule.upgradesTo == .Some(requested.clone()) { valid = true }
+        if rule.name == requested { exists = true }
+    }
+    if !valid || !exists { return .None }
+    let successor = MapUnit {
+        id: m.units[h].id, name: requested.clone(), owner: m.units[h].owner.clone(),
+        position: m.units[h].position, instance_name: m.units[h].instance_name.clone(),
+        health: m.units[h].health, movement: 0
+    }
+    m.units[h].destroy()
+    let index = m.units.len()
+    m.units.push(successor)
+    .Some(index)
+}

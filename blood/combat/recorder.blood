@@ -1,0 +1,74 @@
+// Original: core/src/com/unciv/logic/battle/AttackRecorder.kt
+// Original: core/src/com/unciv/logic/battle/AttackParticipant.kt
+// Original: core/src/com/unciv/logic/battle/AttackEvent.kt
+namespace combat
+
+pub struct AttackRecorder { priv state: Option<Recorder>, priv handles: Map<i32, u64> }
+
+@derive(Copy, Eq)
+pub enum RecordStatus { Recorded, WrongGame, Finished }
+
+pub struct AlreadyFinished {}
+pub struct MissingResolution {}
+
+priv fn snapshot(u: MapUnit) -> Participant {
+    let visible: Set<str> = Set.new()
+    let _ = visible.insert(u.owner.clone())
+    Participant {
+        id: u.id, owner: u.owner.clone(), name: u.name.clone(), instance_name: u.instance_name.clone(),
+        position: u.position, health_before: u.health, visible_to: visible
+    }
+}
+
+pub fn AttackRecorder.start(m: CombatMap, attacker: u64, target_game: u64, target: Position) -> Option<AttackRecorder> {
+    if m.instance != target_game || !m.tiles.contains(target) { return .None }
+    let source = m.units[attacker]
+    let observers = [Observer { civ: source.owner.clone(), sees_attacker: true,
+        sees_target_tile: false, sees_target_unit: false }]
+    let recorder = start_recording(m.instance, target_game, m.turn, snapshot(source), target, observers) ?? return .None
+    let handles: Map<i32,u64> = Map.new()
+    let _ = handles.insert(source.id, attacker)
+    .Some(AttackRecorder { state: .Some(recorder), handles })
+}
+
+pub fn AttackRecorder.report(mut r: AttackRecorder, m: CombatMap, h: u64, effect: Effect) -> RecordStatus {
+    let active = r.state.take() ?? return .Finished
+    if active.game != m.instance {
+        r.state = .Some(active)
+        return .WrongGame
+    }
+    let unit = m.units[h]
+    let ignored = if effect is .Damage(n) { n <= 0 } else { false }
+    if !ignored {
+        let _ = r.handles.insert(unit.id, h)
+        let _ = active.record(m.instance, snapshot(unit), effect)
+    }
+    r.state = .Some(active)
+    .Recorded
+}
+
+priv fn current_unit(m: CombatMap, handles: Map<i32,u64>, id: i32) -> FinalUnit {
+    assert handles.lookup(id).is_some()
+    let h = handles.lookup(id) ?? 0
+    let original = m.units[h]
+    let successor = m.live(original.owner, id)
+    let final_slot = successor ?? h
+    FinalUnit { id, owner: original.owner.clone(), health: m.units[final_slot].health, alive: successor.is_some() }
+}
+
+priv fn finish_recording(mut r: AttackRecorder, m: CombatMap, resolution: Option<AttackResolution>) -> AttackEvent fails { AlreadyFinished } {
+    let .Some(active) = r.state.take() else { fail AlreadyFinished {} }
+    assert active.game == m.instance
+    let handles = std.mem.take(mut r.handles)
+    active.finish(resolution, { id => current_unit(m, handles, id) })
+}
+
+pub fn AttackRecorder.complete(mut r: AttackRecorder, m: CombatMap, resolution: Option<AttackResolution>) -> AttackEvent
+    fails { AlreadyFinished, MissingResolution } {
+    if resolution.is_none() { fail MissingResolution {} }
+    finish_recording(mut r, m, resolution)?
+}
+
+pub fn AttackRecorder.finish_incomplete(mut r: AttackRecorder, m: CombatMap) -> AttackEvent fails { AlreadyFinished } {
+    finish_recording(mut r, m, .None)?
+}

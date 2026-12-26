@@ -1,0 +1,306 @@
+// Original: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt
+// Original: tests/src/com/unciv/testing/AttackRecorderTestHelper.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace combat
+
+priv const ARCHER: u64 = 0
+priv const WARRIOR: u64 = 1
+priv const SOURCE: Position = Position { x: 0, y: 0 }
+priv const TARGET: Position = Position { x: 1, y: 0 }
+
+priv fn encounter() -> CombatMap {
+    let m = CombatMap.hexagonal(1, "test", 4)
+    m.civs = ["A", "B"]
+    assert m.add_unit("Archer", "A", SOURCE) == ARCHER
+    assert m.add_unit("Warrior", "B", TARGET) == WARRIOR
+    m
+}
+
+priv fn recorder(m: CombatMap) -> Option<AttackRecorder> {
+    AttackRecorder.start(m, ARCHER, m.instance, TARGET)
+}
+
+priv fn deal_damage(mut r: AttackRecorder, mut m: CombatMap, h: u64, amount: i32) {
+    assert r.report(m, h, .Damage(amount)) == .Recorded
+    m.units[h].take_damage(amount)
+}
+
+priv fn assert_released(r: AttackRecorder) {
+    // The event and game instance token live together in state.
+    assert r.state.is_none()
+    assert r.handles.is_empty()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#explicit damage and healing retain cumulative HP loss rather than net damage
+test "explicit damage and healing retain cumulative HP loss rather than net damage" {
+    let m = encounter()
+    m.units[WARRIOR].health = 60
+    let .Some(r) = recorder(m) else { assert false; return }
+    assert r.report(m, WARRIOR, .Snapshot) == .Recorded
+    deal_damage(mut r, mut m, WARRIOR, 10)
+    assert r.report(m, WARRIOR, .Affected) == .Recorded
+    m.units[WARRIOR].heal_by(80)
+    deal_damage(mut r, mut m, WARRIOR, 7)
+    let event = r.complete(m, .Some(.Completed))?
+    assert event.participants.len() == 2
+    let record = event.participants[1]
+    assert record.health_before == 60
+    assert m.units[WARRIOR].health == 93
+    assert record.health_after == .Some(93)
+    assert record.damage == 17
+    assert record.outcome == .Some(.Survived)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#reported actual HP loss stays distinct from the raw overkill amount
+test "reported actual HP loss stays distinct from the raw overkill amount" {
+    let m = encounter()
+    m.units[WARRIOR].health = 5
+    let .Some(r) = recorder(m) else { assert false; return }
+    assert r.report(m, WARRIOR, .Damage(5)) == .Recorded
+    m.units[WARRIOR].take_damage(500)
+    let event = r.complete(m, .Some(.Completed))?
+    assert event.participants.len() == 2
+    let record = event.participants[1]
+    assert m.units[WARRIOR].destroyed
+    assert m.live("B", m.units[WARRIOR].id).is_none()
+    assert record.health_before == 5
+    assert record.health_after == .Some(0)
+    assert record.damage == 5
+    assert record.outcome == .Some(.Destroyed)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#explicit destruction retains positive HP without inventing damage
+test "explicit destruction retains positive HP without inventing damage" {
+    let m = encounter()
+    m.units[WARRIOR].health = 60
+    let .Some(r) = recorder(m) else { assert false; return }
+    assert r.report(m, WARRIOR, .Destruction) == .Recorded
+    m.units[WARRIOR].destroy()
+    let event = r.complete(m, .Some(.Completed))?
+    assert event.participants.len() == 2
+    let record = event.participants[1]
+    assert m.units[WARRIOR].destroyed
+    assert record.id == m.units[WARRIOR].id
+    assert record.health_before == 60
+    assert record.health_after == .Some(60)
+    assert record.damage == 0
+    assert record.outcome == .Some(.Destroyed)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#healing alone records the affected unit before its HP changes
+test "healing alone records the affected unit before its HP changes" {
+    let m = encounter()
+    m.units[WARRIOR].health = 60
+    let .Some(r) = recorder(m) else { assert false; return }
+    assert r.report(m, WARRIOR, .Affected) == .Recorded
+    m.units[WARRIOR].heal_by(50)
+    let event = r.complete(m, .Some(.Completed))?
+    assert event.participants.len() == 2
+    let record = event.participants[1]
+    assert record.id == m.units[WARRIOR].id
+    assert record.health_before == 60
+    assert record.health_after == .Some(100)
+    assert record.damage == 0
+    assert record.outcome == .Some(.Survived)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#zero and negative damage do not invent HP loss or additional targets
+test "zero and negative damage do not invent HP loss or additional targets" {
+    let m = encounter()
+    m.units[ARCHER].health = 60
+    let .Some(r) = recorder(m) else { assert false; return }
+    deal_damage(mut r, mut m, ARCHER, 0)
+    deal_damage(mut r, mut m, ARCHER, -9)
+    deal_damage(mut r, mut m, WARRIOR, 0)
+    let event = r.complete(m, .Some(.Completed))?
+    assert event.participants[0].health_after == .Some(69)
+    assert event.participants[0].damage == 0
+    assert event.participants.len() == 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#overlapping recorders attribute only their explicit effects
+test "overlapping recorders attribute only their explicit effects" {
+    let m = encounter()
+    let .Some(outer) = recorder(m) else { assert false; return }
+    deal_damage(mut outer, mut m, ARCHER, 2)
+    let .Some(inner) = recorder(m) else { assert false; return }
+    deal_damage(mut inner, mut m, ARCHER, 3)
+    deal_damage(mut outer, mut m, ARCHER, 5)
+    m.units[ARCHER].take_damage(7)
+    m.units[WARRIOR].take_damage(11)
+    let first = inner.complete(m, .Some(.Completed))?
+    deal_damage(mut outer, mut m, ARCHER, 11)
+    let second = outer.complete(m, .Some(.Completed))?
+    assert first.participants[0].damage == 3
+    assert first.participants[0].health_after == .Some(83)
+    assert second.participants[0].damage == 18
+    assert second.participants[0].health_after == .Some(72)
+    assert first.participants.len() == 1
+    assert second.participants.len() == 1
+    assert m.units[WARRIOR].health == 89
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#intended target is retained once even when it receives no damage
+test "intended target is retained once even when it receives no damage" {
+    let m = encounter()
+    let .Some(r) = recorder(m) else { assert false; return }
+    assert r.report(m, WARRIOR, .Snapshot) == .Recorded
+    assert r.report(m, WARRIOR, .Snapshot) == .Recorded
+    let event = r.complete(m, .Some(.Completed))?
+    assert event.participants.len() == 2
+    let record = event.participants[1]
+    assert record.id == m.units[WARRIOR].id
+    assert record.health_before == 100
+    assert record.health_after == .Some(100)
+    assert record.damage == 0
+    assert record.outcome == .Some(.Survived)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#another game with identical save and unit IDs is rejected before mutation
+test "another game with identical save and unit IDs is rejected before mutation" {
+    let m = encounter()
+    let other = CombatMap.hexagonal(2, m.save_id, 4)
+    other.civs = ["A"]
+    let h = other.add_unit("Archer", "A", SOURCE)
+    other.units[h].health = 60
+    assert m.units[ARCHER].id == other.units[h].id
+    let .Some(r) = recorder(m) else { assert false; return }
+    assert AttackRecorder.start(m, ARCHER, other.instance, TARGET).is_none()
+    for amount in [0i32, -9, 9] { assert r.report(other, h, .Damage(amount)) == .WrongGame }
+    for action in [Effect.Affected, .Destruction, .Snapshot, .Withdrawal] {
+        assert r.report(other, h, action) == .WrongGame
+    }
+    assert other.units[h].health == 60
+    assert other.live("A", other.units[h].id) == .Some(h)
+    assert other.unit_at(SOURCE) == .Some(h)
+    deal_damage(mut r, mut m, ARCHER, 2)
+    let event = r.complete(m, .Some(.Completed))?
+    assert event.participants[0].damage == 2
+    assert event.participants.len() == 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#finished recorder rejects reuse before unit changes and releases live state
+test "finished recorder rejects reuse before unit changes and releases live state" {
+    let m = encounter()
+    let .Some(r) = recorder(m) else { assert false; return }
+    deal_damage(mut r, mut m, ARCHER, 7)
+    let event = r.complete(m, .Some(.Completed))?
+    for amount in [0i32, -3, 3] { assert r.report(m, ARCHER, .Damage(amount)) == .Finished }
+    assert r.report(m, ARCHER, .Affected) == .Finished
+    assert r.report(m, ARCHER, .Destruction) == .Finished
+    assert r.report(m, WARRIOR, .Snapshot) == .Finished
+    assert r.report(m, WARRIOR, .Withdrawal) == .Finished
+    assert !finish_succeeded(mut r, m, .Some(.Completed), true)
+    assert (try r.finish_incomplete(m)).is_err()
+    assert m.units[ARCHER].health == 93
+    assert !m.units[ARCHER].destroyed
+    assert m.live("A", m.units[ARCHER].id) == .Some(ARCHER)
+    assert event.participants[0].health_after == .Some(93)
+    assert event.participants[0].damage == 7
+    assert_released(r)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#incomplete finalization preserves partial effects without rolling them back
+test "incomplete finalization preserves partial effects without rolling them back" {
+    let m = encounter()
+    let .Some(r) = recorder(m) else { assert false; return }
+    assert r.report(m, WARRIOR, .Snapshot) == .Recorded
+    deal_damage(mut r, mut m, WARRIOR, 7)
+    assert !finish_succeeded(mut r, m, .None, false)
+    let event = r.finish_incomplete(m)?
+    assert r.report(m, WARRIOR, .Damage(3)) == .Finished
+    m.units[WARRIOR].take_damage(11)
+    assert m.units[WARRIOR].health == 82
+    assert event.resolution == .None
+    assert event.participants.len() == 2
+    assert event.participants[1].health_after == .Some(93)
+    assert event.participants[1].damage == 7
+    assert event.participants[1].outcome == .Some(.Survived)
+    assert_released(r)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#final health follows an unreported upgrade by stable ID without rewriting original identity
+test "final health follows an unreported upgrade by stable ID without rewriting original identity" {
+    let m = encounter()
+    m.units[ARCHER].health = 63
+    m.units[ARCHER].instance_name = .Some("Original archers")
+    let .Some(r) = recorder(m) else { assert false; return }
+    deal_damage(mut r, mut m, ARCHER, 4)
+    let rules = provide { std.sys.SystemFs } {
+        basics.rules(std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Units.json")?)?
+    }
+    assert m.free_upgrade(ARCHER, rules, "Composite Bowman").is_some()
+    let .Some(next) = m.live("A", m.units[ARCHER].id) else { assert false; return }
+    m.units[next].instance_name = .Some("New composite bowmen")
+    m.units[next].take_damage(9)
+    let event = r.complete(m, .Some(.Completed))?
+    let record = event.participants[0]
+    assert next != ARCHER
+    assert m.units[next].name == "Composite Bowman"
+    assert record.id == m.units[ARCHER].id
+    assert record.name == "Archer"
+    assert record.instance_name == .Some("Original archers")
+    assert record.health_before == 63
+    assert record.health_after == .Some(50)
+    assert record.damage == 4
+    assert record.outcome == .Some(.Survived)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#recording APIs do not apply damage healing destruction or movement themselves
+test "recording APIs do not apply damage healing destruction or movement themselves" {
+    let m = encounter()
+    m.units[WARRIOR].health = 60
+    let .Some(r) = recorder(m) else { assert false; return }
+    assert r.report(m, WARRIOR, .Snapshot) == .Recorded
+    assert r.report(m, ARCHER, .Damage(7)) == .Recorded
+    assert r.report(m, WARRIOR, .Affected) == .Recorded
+    assert r.report(m, WARRIOR, .Destruction) == .Recorded
+    assert m.units[ARCHER].health == 100
+    assert m.units[WARRIOR].health == 60
+    assert !m.units[WARRIOR].destroyed
+    assert m.units[ARCHER].position == SOURCE
+    assert m.units[WARRIOR].position == TARGET
+    assert m.units[ARCHER].attacks_this_turn == 0
+    assert m.live("B", m.units[WARRIOR].id) == .Some(WARRIOR)
+    let event = r.complete(m, .Some(.Completed))?
+    assert event.participants[0].damage == 7
+    assert event.participants[0].health_after == .Some(100)
+    assert event.participants.len() == 2
+    assert event.participants[1].outcome == .Some(.Survived)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#capture and explicit withdrawal retain the participant's original owner and tile
+test "capture and explicit withdrawal retain the participant's original owner and tile" {
+    let m = encounter()
+    let .Some(r) = recorder(m) else { assert false; return }
+    assert r.report(m, WARRIOR, .Snapshot) == .Recorded
+    let owner = m.units[WARRIOR].owner.clone()
+    m.units[WARRIOR].captured_by("A")
+    let event = r.complete(m, .Some(.Completed))?
+    assert event.participants.len() == 2
+    let captured = event.participants[1]
+    assert captured.owner == owner
+    assert captured.id == m.units[WARRIOR].id
+    assert captured.outcome == .Some(.Captured)
+    assert captured.damage == 0
+    let h = m.add_unit("Warrior", "B", Position { x: 2, y: 0 })
+    let position = m.units[h].position
+    let .Some(withdrawal) = AttackRecorder.start(m, ARCHER, m.instance, position) else { assert false; return }
+    assert withdrawal.report(m, h, .Snapshot) == .Recorded
+    assert m.move_adjacent(h, Position { x: 2, y: 1 })
+    assert withdrawal.report(m, h, .Withdrawal) == .Recorded
+    let withdrawn = withdrawal.complete(m, .Some(.Withdrawn))?
+    assert withdrawn.participants.len() == 2
+    assert withdrawn.resolution == .Some(.Withdrawn)
+    assert withdrawn.participants[1].position == position
+    assert withdrawn.participants[1].outcome == .Some(.Withdrew)
+    assert withdrawn.participants[1].damage == 0
+}
+
+priv fn finish_succeeded(mut r: AttackRecorder, m: CombatMap, resolution: Option<AttackResolution>, closed: bool) -> bool {
+    let _ = r.complete(m, resolution) catch {
+        AlreadyFinished {} => { assert closed; return false }
+        MissingResolution {} => { assert !closed; return false }
+    }
+    true
+}
