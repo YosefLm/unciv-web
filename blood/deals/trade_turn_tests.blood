@@ -10,6 +10,8 @@ priv struct Nation { priv name: str }
 @derive(std.Json)
 priv struct RuleSpeed {
     priv name: str
+    priv modifier: f32 = 1.0
+    priv goldGiftModifier: f32 = 1.0
     priv peaceDealDuration: i32 = 10
     priv dealDuration: i32 = 30
 }
@@ -24,7 +26,7 @@ priv fn nation(nations: Vec<Nation>, name: str, human: bool) -> Option<TradingCi
 priv fn simulation_speed(speeds: Vec<RuleSpeed>) -> Option<Speed> {
     for entry in speeds {
         if entry.name == "Standard" {
-            return .Some(Speed { peace: entry.peaceDealDuration, deal: entry.dealDuration })
+            return .Some(Speed { peace: entry.peaceDealDuration, deal: entry.dealDuration, modifier: entry.modifier, gold_gift_modifier: entry.goldGiftModifier })
         }
     }
     .None

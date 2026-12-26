@@ -11,6 +11,9 @@ namespace deals
 pub struct DiplomacyManager {
     pub other_civ: str
     pub trades: Vec<Trade> = []
+    pub at_war: bool = false
+    pub gift_modifier: f32 = 0.0
+    pub other_opinion: f32 = 0.0
     pub has_open_borders: bool = false
 }
 
@@ -55,6 +58,8 @@ pub fn DiplomacyManager.next_turn_trades(mut manager: DiplomacyManager, allied: 
 
 pub struct TradingCivilization {
     pub civ_id: str
+    pub gold: i32 = 0
+    pub gold_per_turn: f32 = 0.0
     pub human: bool = false
     pub ally: Option<str> = .None
     pub diplomacy: Vec<DiplomacyManager> = []
@@ -68,8 +73,9 @@ pub fn TradingCivilization.manager_index(civ: TradingCivilization, other: str) -
 }
 
 // The GameInfo fields used by recurring major-civilization trades. This layer
-// excludes instantaneous transfers, gift evaluation and UI notifications.
+// includes gold transfers and diplomatic gifts. UI notifications are separate.
 pub struct TradeGame {
+    pub constants: mods.ModConstants = mods.ModConstants {}
     pub speed: Speed
     pub tile_map: hex.RouteMap
     pub civilizations: Vec<TradingCivilization> = []

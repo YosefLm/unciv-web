@@ -1,0 +1,172 @@
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyManager.kt
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyTurnManager.kt
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DeclareWar.kt
+// Original: core/src/com/unciv/logic/civilization/Civilization.kt
+// Original: core/src/com/unciv/logic/trade/TradeEvaluation.kt
+// Original: core/src/com/unciv/logic/trade/TradeLogic.kt
+// Original: core/src/com/unciv/models/ModConstants.kt
+namespace deals
+
+// A pair of indices into the game's append-only major civ and contact lists.
+// Both directions access the same ledgers when gifts are netted.
+@derive(Copy)
+pub struct Contact {
+    pub owner: u64
+    pub partner: u64
+    pub direct: u64
+    pub reciprocal: u64
+}
+
+pub fn TradeGame.contact(game: TradeGame, a: str, b: str) -> Option<Contact> {
+    let owner = game.civ_index.lookup(a) ?? return .None
+    let partner = game.civ_index.lookup(b) ?? return .None
+    let direct = game.civilizations[owner].manager_index(b) ?? return .None
+    let reciprocal = game.civilizations[partner].manager_index(a) ?? return .None
+    .Some(Contact { owner, partner, direct, reciprocal })
+}
+
+pub fn Contact.reverse(c: Contact) -> Contact {
+    Contact { owner: c.partner, partner: c.owner, direct: c.reciprocal, reciprocal: c.direct }
+}
+
+pub fn TradingCivilization.inflation(civ: TradingCivilization) -> f64 {
+    let gold = if civ.gold_per_turn < 1.0 { 1.0 } else { civ.gold_per_turn.to_f64() }
+    1000.0 / (std.f64.pow(gold, 1.2) + 1660.0) + 0.4
+}
+
+priv fn clamp_gold(value: i64) -> i32 {
+    if value > 2147483647 { return 2147483647 }
+    if value < -2147483648 { return -2147483648 }
+    value.to_i32()
+}
+
+pub fn TradingCivilization.add_gold(mut civ: TradingCivilization, change: i32) {
+    civ.gold = clamp_gold(civ.gold.to_i64() + change.to_i64())
+}
+
+pub fn Contact.gold_gifts(c: Contact, game: TradeGame) -> i32 {
+    let amount = game.civilizations[c.owner].diplomacy[c.direct].gift_modifier
+    let raw = amount * game.speed.gold_gift_modifier * 100.0
+    (raw.to_f64() / game.civilizations[c.owner].inflation()).to_i32()
+}
+
+pub fn Contact.receive_gold_gifts(c: Contact, mut game: TradeGame, gold: i32) {
+    let value = gold.to_f64() * game.civilizations[c.owner].inflation() /
+        (game.speed.gold_gift_modifier * 100.0).to_f64()
+    game.civilizations[c.owner].diplomacy[c.direct].gift_modifier += value.to_f32()
+}
+
+pub fn Contact.gift_gold(c: Contact, mut game: TradeGame, gold: i32, pure: bool) {
+    let multiplier = if pure { game.constants.gold_gift_multiplier } else { game.constants.gold_gift_trade_multiplier }
+    let current = ((gold.to_f32() * multiplier).to_f64() + 0.5).floor().to_i32()
+    let other = c.reverse().gold_gifts(game)
+    if other > current {
+        c.reverse().receive_gold_gifts(mut game, -current)
+    } else {
+        game.civilizations[c.partner].diplomacy[c.reciprocal].gift_modifier = 0.0
+        c.receive_gold_gifts(mut game, current - other)
+    }
+}
+
+priv fn DiplomacyManager.major_relationship(manager: DiplomacyManager) -> hex.RelationshipLevel {
+    let opinion = manager.other_opinion + manager.gift_modifier
+    if opinion <= -80.0 { return .Unforgivable }
+    if opinion <= -40.0 || manager.at_war { return .Enemy }
+    if opinion <= -15.0 { return .Competitor }
+    if opinion >= 80.0 { return .Ally }
+    if opinion >= 40.0 { return .Friend }
+    if opinion >= 15.0 { return .Favorable }
+    .Neutral
+}
+
+priv fn DiplomacyManager.decay_gifts(mut manager: DiplomacyManager, scale: f32, speed: f32) {
+    let gift = manager.gift_modifier
+    if gift == 0.0 { return }
+    let rate: f32 = match manager.major_relationship() {
+        .Ally => 1.0
+        .Friend => 1.5
+        .Favorable => 2.0
+        .Competitor => 5.0
+        .Enemy => 7.5
+        .Unforgivable => 10.0
+        _ => 2.5
+    }
+    let loss = rate * scale
+    let magnitude = if gift < 0.0 { -gift } else { gift }
+    let proportional = magnitude * loss / 100.0
+    let amount = if proportional < loss / 5.0 { loss / 5.0 } else { proportional }
+    let adjusted: f32 = 0.67 * amount / speed
+    if adjusted >= magnitude { manager.gift_modifier = 0.0 }
+    else if gift > 0.0 { manager.gift_modifier -= adjusted }
+    else { manager.gift_modifier += adjusted }
+}
+
+pub fn Contact.next_trade_turn(c: Contact, mut game: TradeGame) {
+    let allied = game.civilizations[c.owner].ally == .Some(game.civilizations[c.partner].civ_id.clone())
+    game.civilizations[c.owner].diplomacy[c.direct].next_turn_trades(allied)
+    game.civilizations[c.owner].diplomacy[c.direct].decay_gifts(
+        game.constants.gold_gift_degradation_multiplier, game.speed.modifier)
+}
+
+pub fn Contact.war_trade_effects(c: Contact, mut game: TradeGame) {
+    for side in [c, c.reverse()] {
+        game.civilizations[side.owner].diplomacy[side.direct].trades.clear()
+        game.civilizations[side.owner].diplomacy[side.direct].at_war = true
+        game.civilizations[side.owner].diplomacy[side.direct].update_has_open_borders(false)
+    }
+    game.civilizations[c.partner].diplomacy[c.reciprocal].gift_modifier = 0.0
+}
+
+pub fn TradingCivilization.available_gold(civ: TradingCivilization, speed: Speed) -> TradeOffer {
+    offer("Gold", .Gold, civ.gold, speed)
+}
+
+@overflow(wrap)
+priv fn gold_cost(list: TradeOffersList) -> Option<i64> {
+    let sum = 0i64
+    for item in list.offers {
+        if item.kind == .Gold { sum += item.amount.to_i64() }
+        else if item.kind == .Gold_Per_Turn { sum += (item.amount * item.duration * 4 / 5).to_i64() }
+        else { return .None }
+    }
+    .Some(sum)
+}
+
+// The gold and GPT branches do not apply inflation to trade costs. Refuse
+// other assets until their valuation functions can contribute to the sum.
+pub fn Contact.gold_acceptability(c: Contact, game: TradeGame, t: Trade, include_gifts: bool) -> Option<i32> {
+    let theirs = gold_cost(t.their_offers) ?? return .None
+    let ours = gold_cost(t.our_offers) ?? return .None
+    let level = game.civilizations[c.owner].diplomacy[c.direct].major_relationship()
+    if level == .Enemy { ours = ours * 3 / 2 }
+    if level == .Unforgivable { ours *= 2 }
+    let gift = if include_gifts { c.gold_gifts(game) } else { 0 }
+    .Some(clamp_gold(theirs - ours + gift.to_i64()))
+}
+
+@overflow(wrap)
+priv fn transfer_gold(mut game: TradeGame, c: Contact, list: TradeOffersList) {
+    for item in list.offers {
+        if item.kind != .Gold { continue }
+        game.civilizations[c.partner].add_gold(item.amount)
+        game.civilizations[c.owner].add_gold(-item.amount)
+    }
+}
+
+pub fn TradeLogic.accept_gold_trade(logic: TradeLogic, mut game: TradeGame, apply_gifts: bool) -> bool {
+    let c = game.contact(logic.us, logic.them) ?? return false
+    let t = logic.current_trade
+    let reverse = t.reverse()
+    let ours = c.gold_acceptability(game, t, false) ?? return false
+    let theirs = c.reverse().gold_acceptability(game, reverse, false) ?? return false
+    game.civilizations[c.owner].diplomacy[c.direct].trades.push(t.clone())
+    game.civilizations[c.partner].diplomacy[c.reciprocal].trades.push(reverse.clone())
+    if apply_gifts && ours > theirs {
+        c.gift_gold(mut game, ours - (if theirs > 0 { theirs } else { 0 }), t.our_offers.len() == 0)
+    } else if apply_gifts && theirs > ours {
+        c.reverse().gift_gold(mut game, theirs - (if ours > 0 { ours } else { 0 }), t.their_offers.len() == 0)
+    }
+    transfer_gold(mut game, c.reverse(), t.their_offers)
+    transfer_gold(mut game, c, t.our_offers)
+    true
+}

@@ -1,0 +1,242 @@
+// Original: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace deals
+
+priv struct Gifts {
+    priv game: TradeGame
+    priv a: str
+    priv b: str
+    priv ab: Contact
+    priv ba: Contact
+}
+
+priv fn add_civ(mut game: TradeGame) -> str {
+    let id = "Nation-${game.civilizations.len()}"
+    game.civ_index.insert(id.clone(), game.civilizations.len())
+    game.civilizations.push(TradingCivilization { civ_id: id.clone() })
+    id
+}
+
+priv fn gifts() -> Option<Gifts> {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap { tile_list: [] } }
+    let a = add_civ(mut game)
+    let b = add_civ(mut game)
+    assert game.meet(a, b)
+    game.constants.gold_gift_multiplier = 1.0
+    game.constants.gold_gift_trade_multiplier = 1.0
+    game.constants.gold_gift_degradation_multiplier = 1.0
+    let ab = game.contact(a, b) ?? return .None
+    .Some(Gifts { game, a, b, ab, ba: ab.reverse() })
+}
+
+priv fn offer_all_gold(f: Gifts) -> TradeLogic {
+    let logic = TradeLogic.new(f.a, f.b)
+    let gold = f.game.civilizations[f.ab.owner].available_gold(f.game.speed)
+    assert logic.current_trade.our_offers.add(gold)
+    logic
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt#Gold Gift Recieve Test
+test "Gold Gift Recieve Test" {
+    let .Some(f) = gifts() else { assert false; return }
+    assert f.ab.gold_gifts(f.game) == 0
+    assert f.ba.gold_gifts(f.game) == 0
+    f.ab.receive_gold_gifts(mut f.game, 10)
+    assert f.ab.gold_gifts(f.game) > 0
+    assert f.ba.gold_gifts(f.game) == 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt#Gold Gift Test
+test "Gold Gift Test" {
+    let .Some(f) = gifts() else { assert false; return }
+    assert f.ab.gold_gifts(f.game) == 0
+    assert f.ba.gold_gifts(f.game) == 0
+    f.ab.gift_gold(mut f.game, 10, true)
+    assert f.ab.gold_gifts(f.game) > 0
+    assert f.ba.gold_gifts(f.game) == 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt#Gifted Gold Disapears
+test "Gifted Gold Disapears" {
+    let .Some(f) = gifts() else { assert false; return }
+    f.ab.receive_gold_gifts(mut f.game, 10)
+    let before = f.ab.gold_gifts(f.game)
+    assert before > 0
+    f.ab.next_trade_turn(mut f.game)
+    let after = f.ab.gold_gifts(f.game)
+    assert before > after
+    assert after >= 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt#Gifted Gold is reduced less than 10 percent
+test "Gifted Gold is reduced less than 10 percent" {
+    let .Some(f) = gifts() else { assert false; return }
+    f.ab.receive_gold_gifts(mut f.game, 1000)
+    let before = f.ab.gold_gifts(f.game)
+    assert before > 0
+    f.ab.next_trade_turn(mut f.game)
+    let after = f.ab.gold_gifts(f.game)
+    assert before > after
+    assert after.to_f64() >= before.to_f64() * 0.9
+    assert after >= 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt#Gold gifted is lost during war
+test "Gold gifted is lost during war" {
+    let .Some(f) = gifts() else { assert false; return }
+    f.ab.receive_gold_gifts(mut f.game, 1000)
+    f.ba.receive_gold_gifts(mut f.game, 1000)
+    assert f.ab.gold_gifts(f.game) > 0
+    assert f.ba.gold_gifts(f.game) > 0
+    f.ba.war_trade_effects(mut f.game)
+    assert f.ab.gold_gifts(f.game) == 0
+    assert f.ba.gold_gifts(f.game) > 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt#Gifting gold reduces previous gifts taken
+test "Gifting gold reduces previous gifts taken" {
+    let .Some(f) = gifts() else { assert false; return }
+    f.ab.gift_gold(mut f.game, 1000, true)
+    f.ba.gift_gold(mut f.game, 500, true)
+    assert f.ab.gold_gifts(f.game) > 0
+    assert f.ab.gold_gifts(f.game) < 1000
+    assert f.ba.gold_gifts(f.game) == 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt#Excess gold from a trade become a gift
+test "Excess gold from a trade become a gift" {
+    let .Some(f) = gifts() else { assert false; return }
+    f.game.civilizations[f.ab.owner].add_gold(1000)
+    assert f.ba.gold_gifts(f.game) == 0
+    let logic = offer_all_gold(f)
+    assert (f.ba.gold_acceptability(f.game, logic.current_trade.reverse(), false) ?? 0) > 0
+    assert logic.accept_gold_trade(mut f.game, true)
+    assert f.ab.gold_gifts(f.game) == 0
+    assert f.ba.gold_gifts(f.game) > 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt#Can ask for 90 percent of gold gift back again a turn later
+test "Can ask for 90 percent of gold gift back again a turn later" {
+    let .Some(f) = gifts() else { assert false; return }
+    f.game.civilizations[f.ab.owner].add_gold(1000)
+    let logic = offer_all_gold(f)
+    assert logic.accept_gold_trade(mut f.game, true)
+    f.ba.next_trade_turn(mut f.game)
+    let refund = TradeLogic.new(f.a, f.b)
+    assert refund.current_trade.their_offers.add(offer("Gold", .Gold, 900, f.game.speed))
+    // The Kotlin assertion evaluates the original offer here.
+    assert (f.ba.gold_acceptability(f.game, logic.current_trade.reverse(), false) ?? 0) > 0
+    assert refund.accept_gold_trade(mut f.game, true)
+    assert f.ba.gold_gifts(f.game) >= 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt#Gold gifted impact trade acceptability
+test "Gold gifted impact trade acceptability" {
+    let .Some(f) = gifts() else { assert false; return }
+    f.game.civilizations[f.ab.owner].add_gold(1000)
+    let logic = offer_all_gold(f)
+    assert (f.ba.gold_acceptability(f.game, logic.current_trade, true) ?? 0) < 0
+    assert logic.accept_gold_trade(mut f.game, true)
+    let second = TradeLogic.new(f.a, f.b)
+    assert (f.ba.gold_acceptability(f.game, second.current_trade.reverse(), true) ?? 0) > 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt#Gold gifted uses pure gold multiplier constant
+test "Gold gifted uses pure gold multiplier constant" {
+    let .Some(f) = gifts() else { assert false; return }
+    f.game.civilizations[f.ab.owner].add_gold(1000)
+    f.game.constants.gold_gift_multiplier = 0.5
+    f.game.constants.gold_gift_trade_multiplier = 0.0
+    let logic = offer_all_gold(f)
+    assert logic.accept_gold_trade(mut f.game, true)
+    assert f.ba.gold_gifts(f.game) == 500
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt#Gold gifted uses gold multiplier constant
+test "Gold gifted uses gold multiplier constant" {
+    let .Some(f) = gifts() else { assert false; return }
+    f.game.civilizations[f.ab.owner].add_gold(1000)
+    f.game.civilizations[f.ba.owner].add_gold(500)
+    f.game.constants.gold_gift_multiplier = 0.0
+    f.game.constants.gold_gift_trade_multiplier = 0.5
+    let logic = offer_all_gold(f)
+    assert logic.current_trade.their_offers.add(f.game.civilizations[f.ba.owner].available_gold(f.game.speed))
+    assert logic.accept_gold_trade(mut f.game, true)
+    assert f.ba.gold_gifts(f.game) == 250
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt#Gifted Gold Disapears using gold gift degradation multiplier constant
+test "Gifted Gold Disapears using gold gift degradation multiplier constant" {
+    let .Some(f) = gifts() else { assert false; return }
+    let c = add_civ(mut f.game)
+    assert f.game.meet(c, f.a)
+    let .Some(ca) = f.game.contact(c, f.a) else { assert false; return }
+    f.game.constants.gold_gift_degradation_multiplier = 1.0
+    f.ab.receive_gold_gifts(mut f.game, 100)
+    ca.receive_gold_gifts(mut f.game, 100)
+    assert f.ab.gold_gifts(f.game) > 0
+    assert ca.gold_gifts(f.game) > 0
+    f.ab.next_trade_turn(mut f.game)
+    f.game.constants.gold_gift_degradation_multiplier = 10.0
+    ca.next_trade_turn(mut f.game)
+    assert ca.gold_gifts(f.game) < f.ab.gold_gifts(f.game)
+}
+
+priv fn zero_degradation(amount: i32) {
+    let .Some(f) = gifts() else { assert false; return }
+    f.game.constants.gold_gift_degradation_multiplier = 0.0
+    f.ab.receive_gold_gifts(mut f.game, amount)
+    let before = f.ab.gold_gifts(f.game)
+    assert before > 0
+    f.ab.next_trade_turn(mut f.game)
+    assert before == f.ab.gold_gifts(f.game)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt#Gifted Gold doesn't disapear when gold gift degradation multiplier constant is set to 0
+test "Gifted Gold doesn't disapear when gold gift degradation multiplier constant is set to 0" {
+    zero_degradation(1000)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt#Gifted Gold doesn't disapear when gold gift degradation multiplier constant is set to 0 with low gold
+test "Gifted Gold doesn't disapear when gold gift degradation multiplier constant is set to 0 with low gold" {
+    zero_degradation(10)
+}
+
+test "Gold transfers conserve both treasuries and optionally suppress gifts" {
+    let .Some(f) = gifts() else { assert false; return }
+    f.game.civilizations[f.ab.owner].add_gold(1000)
+    f.game.civilizations[f.ba.owner].add_gold(125)
+    let logic = offer_all_gold(f)
+    assert logic.current_trade.their_offers.add(f.game.civilizations[f.ba.owner].available_gold(f.game.speed))
+    assert logic.accept_gold_trade(mut f.game, false)
+    assert f.game.civilizations[f.ab.owner].gold == 125
+    assert f.game.civilizations[f.ba.owner].gold == 1000
+    assert f.ba.gold_gifts(f.game) == 0
+    assert f.ab.gold_gifts(f.game) == 0
+}
+
+test "Gold valuation discounts future income and declines unsupported mixed assets before mutating" {
+    let .Some(f) = gifts() else { assert false; return }
+    f.game.civilizations[f.ab.owner].add_gold(20)
+    let logic = offer_all_gold(f)
+    assert logic.current_trade.their_offers.add(offer("Gold per turn", .Gold_Per_Turn, 2, f.game.speed))
+    assert f.ab.gold_acceptability(f.game, logic.current_trade, true) == .Some(28)
+    assert logic.current_trade.our_offers.add(offer("Silk", .Luxury_Resource, 1, f.game.speed))
+    assert !logic.accept_gold_trade(mut f.game, true)
+    assert f.game.civilizations[f.ab.owner].gold == 20
+    assert f.game.civilizations[f.ab.owner].diplomacy[f.ab.direct].trades.is_empty()
+}
+
+test "Income changes affect gift value and both stockpile limits saturate" {
+    let .Some(f) = gifts() else { assert false; return }
+    f.ab.receive_gold_gifts(mut f.game, 500)
+    let normal = f.ab.gold_gifts(f.game)
+    f.game.civilizations[f.ab.owner].gold_per_turn = 1000.0
+    assert f.ab.gold_gifts(f.game) > normal
+    let civ = TradingCivilization { civ_id: "Rome", gold: 2147483646 }
+    civ.add_gold(20)
+    assert civ.gold == 2147483647
+    civ.gold = -2147483647
+    civ.add_gold(-10)
+    assert civ.gold == -2147483648
+}

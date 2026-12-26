@@ -8,6 +8,7 @@ for pkg in hex stats calendar language rules research combat city backend counte
     expected=$(awk '/^test "/ { n++ } END { print n+0 }' "$pkg"/*.blood)
     result=$(case "$pkg" in
         hex|movement|bindings|saves|basics|filters|stats|translations|storage|deals|victory) (cd "$pkg" && "${BLOOD:-blood}" test -k "$pkg.") ;;
+        mod_constants) (cd "$pkg" && "${BLOOD:-blood}" test -k "mods.") ;;
         *) (cd "$pkg" && "${BLOOD:-blood}" test) ;;
     esac) || { echo "$result" >&2; exit 1; }
     echo "$result"

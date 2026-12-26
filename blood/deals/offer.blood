@@ -11,7 +11,7 @@ pub const OPEN_BORDERS: str = "Open Borders"
 pub const EMBASSY: str = "Accept Embassy"
 
 @derive(Copy)
-pub struct Speed { pub peace: i32 = 10, pub deal: i32 = 30 }
+pub struct Speed { pub peace: i32 = 10, pub deal: i32 = 30, pub modifier: f32 = 1.0, pub gold_gift_modifier: f32 = 1.0 }
 
 @derive(Eq, std.Json)
 pub struct TradeOffer {
