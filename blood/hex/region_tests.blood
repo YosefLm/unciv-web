@@ -1,0 +1,144 @@
+// Original: tests/src/com/unciv/logic/civilization/ExploredRegionTests.kt
+namespace hex
+
+priv fn region_point(lon: i32, lat: i32) -> HexCoord {
+    let l = if ((lon + lat) & 1) == 0 { lon } else { lon + 1 }
+    coord((lat + l) / 2, (lat - l) / 2)
+}
+
+priv fn new_region(wrap: bool) -> ExploredRegion {
+    let p = MapParameters.new(0)
+    if wrap {
+        p.shape = "Rectangular"
+        p.size = custom_rectangle(20, 10)
+        p.world_wrap = true
+    }
+    let r = ExploredRegion.new()
+    r.set_map_parameters(p)
+    r
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/ExploredRegionTests.kt#emptyRegionContainsNothing
+test "emptyRegionContainsNothing" {
+    let r = new_region(false)
+    assert r.is_empty()
+    assert !r.is_position_in_region(region_point(0, 0))
+    assert !r.is_position_in_region(region_point(4, 0))
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/ExploredRegionTests.kt#singleTileRegionIsOneColumnWide
+test "singleTileRegionIsOneColumnWide" {
+    let r = new_region(false)
+    r.expand_to_include(region_point(3, 1), .None)
+    assert r.is_position_in_region(region_point(3, 1))
+    assert !r.is_position_in_region(region_point(5, 1))
+    assert !r.is_position_in_region(region_point(3, 3))
+    assert r.get_width() == 1 && r.get_height() == 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/ExploredRegionTests.kt#nonWrapRegionIsBoundingBoxOfAddedTiles
+test "nonWrapRegionIsBoundingBoxOfAddedTiles" {
+    // Recorded with Kotlin 2.4.20 Random(42), 50 pairs of nextInt(-10, 11).
+    let tiles: [HexCoord; 50] = [
+        region_point(10, -4), region_point(10, -2), region_point(3, 8), region_point(6, 4),
+        region_point(3, 2), region_point(-6, 6), region_point(-9, -2), region_point(7, 9),
+        region_point(8, -3), region_point(6, 6), region_point(-7, -4), region_point(8, 7),
+        region_point(4, 9), region_point(7, 6), region_point(-9, -9), region_point(-10, 7),
+        region_point(-8, 6), region_point(-8, -4), region_point(-10, -6), region_point(-8, -6),
+        region_point(5, 7), region_point(2, 7), region_point(10, 0), region_point(6, -10),
+        region_point(2, -1), region_point(1, -4), region_point(1, -3), region_point(-1, -3),
+        region_point(-2, 5), region_point(-2, 9), region_point(6, -5), region_point(7, -4),
+        region_point(-10, -7), region_point(10, -1), region_point(-7, 6), region_point(-4, -6),
+        region_point(-1, 8), region_point(0, 3), region_point(-10, 2), region_point(0, -10),
+        region_point(4, 5), region_point(7, -4), region_point(8, -4), region_point(-4, 8),
+        region_point(10, 7), region_point(1, 9), region_point(-2, 3), region_point(0, -3),
+        region_point(-3, 3), region_point(-9, 4),
+    ]
+    let r = new_region(false)
+    let west = 100
+    let east = -100
+    let north = -100
+    let south = 100
+    for tile in tiles {
+        if tile == ZERO { continue }
+        r.expand_to_include(tile, .None)
+        if longitude(tile) < west { west = longitude(tile) }
+        if longitude(tile) > east { east = longitude(tile) }
+        if latitude(tile) < south { south = latitude(tile) }
+        if latitude(tile) > north { north = latitude(tile) }
+    }
+    for tile in tiles {
+        if tile != ZERO { assert r.is_position_in_region(tile) }
+    }
+    assert r.get_width() == east - west + 1
+    assert r.get_height() == north - south + 1
+    assert !r.is_position_in_region(region_point(east + 2, north))
+    assert !r.is_position_in_region(region_point(west, north + 2))
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/ExploredRegionTests.kt#firstTileMarksRegionDirty
+test "firstTileMarksRegionDirty" {
+    let r = new_region(false)
+    r.calculate_stage_coords(1000.0, 1000.0)
+    r.mark_minimap_updated()
+    r.expand_to_include(region_point(1, 1), .None)
+    assert r.should_recalculate_coords()
+    assert r.should_update_minimap()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/ExploredRegionTests.kt#rebuildFromDiscardsOldStateAndMarksDirty
+test "rebuildFromDiscardsOldStateAndMarksDirty" {
+    let r = new_region(false)
+    r.expand_to_include(region_point(-8, 4), .None)
+    r.expand_to_include(region_point(8, -4), .None)
+    r.calculate_stage_coords(1000.0, 1000.0)
+    r.mark_minimap_updated()
+    assert !(r.should_recalculate_coords() || r.should_update_minimap())
+    r.rebuild_from(MapParameters.new(0), [region_point(1, 1)])
+    assert r.get_width() == 1 && r.get_height() == 1
+    assert !r.is_position_in_region(region_point(-8, 4))
+    assert r.should_recalculate_coords()
+    assert r.should_update_minimap()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/ExploredRegionTests.kt#cloneIsIndependent
+test "cloneIsIndependent" {
+    let r = new_region(false)
+    r.expand_to_include(region_point(0, 2), .None)
+    let copy = r.saved_copy()
+    r.expand_to_include(region_point(6, 2), .None)
+    assert copy.get_width() == 1 && copy.get_height() == 1
+    assert !copy.is_position_in_region(region_point(6, 2))
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/ExploredRegionTests.kt#worldWrapRegionCrossesEastEdge
+test "worldWrapRegionCrossesEastEdge" {
+    let r = new_region(true)
+    r.expand_to_include(region_point(8, 0), .None)
+    r.expand_to_include(region_point(10, 0), .None)
+    assert r.is_position_in_region(region_point(10, 0))
+    assert r.is_position_in_region(region_point(8, 0))
+    assert !r.is_position_in_region(region_point(0, 0))
+    assert r.get_width() == 3 && r.get_height() == 1
+    r.expand_to_include(region_point(-8, 0), .None)
+    assert r.is_position_in_region(region_point(-8, 0))
+    assert r.is_position_in_region(region_point(10, 0))
+    assert !r.is_position_in_region(region_point(0, 0))
+    assert !r.is_position_in_region(region_point(-6, 0))
+    assert r.get_width() == 5 && r.get_height() == 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/ExploredRegionTests.kt#worldWrapRegionCrossesWestEdge
+test "worldWrapRegionCrossesWestEdge" {
+    let r = new_region(true)
+    r.expand_to_include(region_point(-7, 1), .None)
+    r.expand_to_include(region_point(-9, 1), .None)
+    assert r.is_position_in_region(region_point(-9, 1))
+    assert !r.is_position_in_region(region_point(1, 1))
+    assert r.get_width() == 3 && r.get_height() == 1
+    r.expand_to_include(region_point(9, 1), .None)
+    assert r.is_position_in_region(region_point(9, 1))
+    assert r.is_position_in_region(region_point(-9, 1))
+    assert !r.is_position_in_region(region_point(1, 1))
+    assert r.get_width() == 5 && r.get_height() == 1
+}

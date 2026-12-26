@@ -1,0 +1,125 @@
+// Original: core/src/com/unciv/logic/civilization/ExploredRegion.kt
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+// Original: core/src/com/unciv/ui/components/tilegroups/TileGroupMap.kt
+namespace hex
+
+pub struct ExploredRegion {
+    priv west: i32 = 0
+    priv east: i32 = 0
+    priv north: i32 = 0
+    priv south: i32 = 0
+    priv radius: i32 = 0
+    priv wrap: bool = false
+    priv even: bool = false
+    priv rectangular: bool = false
+    priv dirty: bool = true
+    priv minimap: bool = true
+    pub restrict_x: bool = false
+    pub left: f32 = 0.0
+    pub right: f32 = 0.0
+    pub top: f32 = 0.0
+    pub bottom: f32 = 0.0
+    pub rect_x: f32 = 0.0
+    pub rect_y: f32 = 0.0
+    pub width: f32 = 0.0
+    pub height: f32 = 0.0
+}
+
+pub fn ExploredRegion.new() -> ExploredRegion { ExploredRegion {} }
+pub fn ExploredRegion.saved_copy(r: ExploredRegion) -> ExploredRegion {
+    ExploredRegion { west: r.west, east: r.east, north: r.north, south: r.south }
+}
+pub fn ExploredRegion.set_map_parameters(mut r: ExploredRegion, p: MapParameters) {
+    r.wrap = p.world_wrap
+    r.even = r.wrap
+    if p.shape == "Rectangular" {
+        r.radius = p.size.width / 2
+        r.even = r.even || p.size.width % 2 == 0
+        r.rectangular = true
+    } else { r.radius = p.size.radius }
+}
+pub fn ExploredRegion.is_empty(r: ExploredRegion) -> bool {
+    r.west == 0 && r.east == 0 && r.south == 0 && r.north == 0
+}
+pub fn ExploredRegion.expand_to_include(mut r: ExploredRegion, point: HexCoord, explorer: Option<HexCoord>) {
+    let x = longitude(point)
+    let y = latitude(point)
+    if r.is_empty() {
+        r.east = x
+        r.west = x
+        r.north = y
+        r.south = y
+    } else {
+        let changed = false
+        if r.east >= r.west {
+            if x > r.east {
+                r.east = if r.wrap && x == r.radius { -r.radius } else { x }
+                changed = true
+            } else if x < r.west {
+                r.west = if r.wrap && x == 1 - r.radius { r.radius + 1 } else { x }
+                changed = true
+            }
+        } else if x < r.west && x > r.east {
+            let right = r.west - x
+            let left = x - r.east
+            if explorer is .Some(position) {
+                let origin = longitude(position)
+                right = if origin < 0 && r.west > 0 { 2 * r.radius + origin - r.west } else { (origin - r.west).abs() }
+                left = if origin > 0 && r.east < 0 { 2 * r.radius - origin + r.east } else { (r.east - origin).abs() }
+            }
+            if right > left { r.east = x } else { r.west = x }
+            changed = true
+        }
+        if y > r.north { r.north = y; changed = true }
+        if y < r.south { r.south = y; changed = true }
+        if !changed { return }
+    }
+    r.dirty = true
+    r.minimap = true
+}
+pub fn ExploredRegion.is_position_in_region(r: ExploredRegion, point: HexCoord) -> bool {
+    let x = longitude(point)
+    let y = latitude(point)
+    if r.is_empty() || y > r.north || y < r.south { return false }
+    if r.east >= r.west { x <= r.east && x >= r.west } else { x <= r.east || x >= r.west }
+}
+pub fn ExploredRegion.get_width(r: ExploredRegion) -> i32 {
+    let span = r.east - r.west
+    if span < 0 { 2 * r.radius + span + 1 } else { span + 1 }
+}
+pub fn ExploredRegion.get_height(r: ExploredRegion) -> i32 { r.north - r.south + 1 }
+pub fn ExploredRegion.should_recalculate_coords(r: ExploredRegion) -> bool { r.dirty }
+pub fn ExploredRegion.should_update_minimap(r: ExploredRegion) -> bool { r.minimap }
+pub fn ExploredRegion.mark_minimap_updated(mut r: ExploredRegion) { r.minimap = false }
+pub fn ExploredRegion.minimap_left(r: ExploredRegion, tile_size: f32) -> f32 {
+    (r.east.to_f32() + 1.0) * tile_size * -0.75
+}
+pub fn ExploredRegion.calculate_stage_coords(mut r: ExploredRegion, max_x: f32, max_y: f32) {
+    r.dirty = false
+    r.restrict_x = r.west - r.east != 1
+    let a = world_from_lat_long(vector(r.east.to_f32(), r.north.to_f32()), 40.0)
+    let b = world_from_lat_long(vector(r.west.to_f32(), r.south.to_f32()), 40.0)
+    let x = if r.even { (max_x + 50.0 + 4.0) * 0.5 } else { max_x * 0.5 }
+    let y = if r.rectangular { max_y * 0.5 + 12.5 } else { max_y * 0.5 }
+    r.left = x + a.x
+    r.right = x + b.x
+    if r.left > max_x { r.left = 10.0 }
+    if r.right < 0.0 { r.right = max_x - 10.0 }
+    r.top = y - a.y
+    r.bottom = y - b.y
+    let offset = 40.0 * (3.0f32).sqrt() * 0.5
+    r.rect_x = r.left - 40.0
+    r.rect_y = max_y - r.bottom - offset * 0.5
+    r.width = r.get_width().to_f32() * 40.0 * 1.5
+    r.height = r.get_height().to_f32() * offset
+}
+pub fn ExploredRegion.rebuild_from(mut r: ExploredRegion, p: MapParameters, points: Vec<HexCoord>) {
+    r.set_map_parameters(p)
+    r.east = 0
+    r.west = 0
+    r.north = 0
+    r.south = 0
+    for point in points { r.expand_to_include(point, .None) }
+    r.dirty = true
+    r.minimap = true
+}
