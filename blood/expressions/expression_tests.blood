@@ -46,3 +46,13 @@ test "unary square root and signed binary operators" {
     assert Parser.eval("-5 % 3").value() == 1.0
     assert Parser.eval("max(1)") == failure(.InvalidFunctionArity)
 }
+
+// KotlinTest: tests/src/com/unciv/uniques/ExpressionTests.kt#testExpressionsWithCountables
+test "testExpressionsWithCountables" {
+    let center = hex.coord(0, 0)
+    let map = hex.disk(center, 2, false)
+    let context = GameContext {}
+    context.found_city(map, center)
+    assert matches_value(Parser.eval_in("√[[Your] Cities]", context).value(), 1.0)
+    assert matches_value(Parser.eval_in("[Owned [worked] Tiles] / [Owned [unimproved] Tiles] * 100", context).value(), 100.0 / 6.0)
+}

@@ -10,6 +10,7 @@ pub enum Issue {
 }
 
 pub struct Parser {
+    priv context: Option<GameContext> = .None
     priv text: str
     priv pos: u64 = 0
     priv error: Issue = .None
@@ -59,7 +60,23 @@ priv fn Parser.operand(mut p: Parser) -> f64 {
         p.pos += 1
         return n
     }
-    if b == '[' { return p.reject(.NeedsContext) }
+    if b == '[' {
+        let .Some(context) = p.context else { return p.reject(.NeedsContext) }
+        let first = p.pos + 1
+        let depth = 1i32
+        p.pos = first
+        while p.pos < p.text.len() {
+            let ch = p.peek()
+            p.pos += 1
+            if ch == '[' { depth += 1 }
+            if ch != ']' { continue }
+            depth -= 1
+            if depth != 0 { continue }
+            let .Some(value) = context.amount(p.text[first..p.pos - 1]) else { return p.reject(.UnknownIdentifier) }
+            return value.to_f64()
+        }
+        return p.reject(.UnmatchedBraces)
+    }
     let start = p.pos
     if digit(b) || b == '.' {
         while digit(p.peek()) || p.peek() == '.' { p.pos += 1 }
@@ -121,6 +138,14 @@ priv fn Parser.expression(mut p: Parser, minimum: i32) -> f64 {
 }
 
 pub fn Parser.eval(text: str) -> Evaluation {
+    evaluate(text, .None)
+}
+
+pub fn Parser.eval_in(text: str, context: GameContext) -> Evaluation {
+    evaluate(text, .Some(context.clone()))
+}
+
+priv fn evaluate(text: str, context: Option<GameContext>) -> Evaluation {
     let depth = 0i32
     for i in 0..text.len() {
         if text.byte(i) == '[' { depth += 1 }
@@ -131,7 +156,7 @@ pub fn Parser.eval(text: str) -> Evaluation {
         }
     }
     if depth != 0 { return failure(.UnmatchedBraces) }
-    let parser = Parser { text: text.clone() }
+    let parser = Parser { text: text.clone(), context: context.clone() }
     let number = parser.expression(0)
     if parser.error != .None { return failure(parser.error) }
     if parser.peek() == ')' { return failure(.UnmatchedParentheses) }

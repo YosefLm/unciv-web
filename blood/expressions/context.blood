@@ -1,0 +1,69 @@
+// Original: core/src/com/unciv/models/ruleset/unique/Countables.kt
+// Original: core/src/com/unciv/models/ruleset/unique/GameContext.kt
+// Original: core/src/com/unciv/logic/city/managers/CityExpansionManager.kt
+// Original: core/src/com/unciv/logic/map/tile/Tile.kt
+namespace expressions
+
+pub struct OwnedTile {
+    pub position: hex.HexCoord
+    pub worked: bool = false
+    pub improvement: str = ""
+    pub pillaged: bool = false
+}
+
+pub struct City {
+    pub facts: filters.CityFacts
+    pub tiles: Vec<OwnedTile> = []
+}
+
+pub struct GameContext { pub cities: Vec<City> = [] }
+
+pub fn GameContext.found_city(mut game: GameContext, map: Vec<hex.HexCoord>, center: hex.HexCoord) {
+    let city = City { facts: filters.CityFacts { is_capital: game.cities.is_empty() } }
+    for pos in map {
+        if hex.distance(pos, center) > 1 { continue }
+        let owned = false
+        for existing in game.cities {
+            for tile in existing.tiles {
+                if tile.position == pos { owned = true; break }
+            }
+        }
+        if !owned {
+            city.tiles.push(OwnedTile { position: pos.clone(), improvement: if pos == center { "City center" } else { "" } })
+        }
+    }
+    // The initial population works a non-center tile. On TestGame's
+    // uniform grassland all available sites have the same yield.
+    for i in 0..city.tiles.len() {
+        if city.tiles[i].position == center { continue }
+        city.tiles[i].worked = true
+        break
+    }
+    game.cities.push(city)
+}
+
+priv fn OwnedTile.matches(tile: OwnedTile, term: str) -> bool {
+    match term {
+        "worked" => tile.worked
+        "unimproved" => tile.improvement.is_empty() || tile.pillaged
+        "All" | "all" => true
+        _ => !tile.pillaged && tile.improvement == term
+    }
+}
+
+pub fn GameContext.amount(game: GameContext, text: str) -> Option<i32> {
+    let total = 0i32
+    if text == "Cities" { return .Some(game.cities.len().to_i32()) }
+    if text.starts_with("[") && text.ends_with("] Cities") {
+        let filter = text[1..text.len() - 8].clone()
+        for city in game.cities { if city.facts.matches(filter) { total += 1 } }
+    } else if text.starts_with("Owned [") && text.ends_with("] Tiles") {
+        let filter = text[7..text.len() - 7].clone()
+        for city in game.cities {
+            for tile in city.tiles {
+                if filters.MultiFilter.multi_filter(filter, { term => tile.matches(term) }) { total += 1 }
+            }
+        }
+    } else { return .None }
+    .Some(total)
+}

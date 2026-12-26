@@ -1,2 +1,5 @@
 // Original: tests/src/com/unciv/uniques/ExpressionTests.kt
-Package { name: "expressions", caps: [] }
+Package { name: "expressions", caps: [], deps: [
+    Dep { name: "filters", source: .Path { path: "../filters" } },
+    Dep { name: "hex", source: .Path { path: "../hex" }, allow_ffi: true }
+] }
