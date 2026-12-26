@@ -140,18 +140,6 @@ test "allPlaceholderKeysMatchEntry" {
     }
 }
 
-// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#allTemplatesHaveUniqueKeys
-test "allTemplatesHaveUniqueKeys" {
-    let .Some(lines) = TranslationFileReader.read_templates() else { return }
-    let seen: Map<str, bool> = Map.new()
-    for line in lines {
-        if is_comment_line(line) { continue }
-        let key = placeholder_text(line)
-        assert seen.lookup(key).is_none()
-        seen.insert(key, true)
-    }
-}
-
 priv fn assert_unique_params(text: str) {
     let seen: Vec<str> = []
     for param in placeholder_parameters(text) {
@@ -160,28 +148,9 @@ priv fn assert_unique_params(text: str) {
     }
 }
 
-// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#allTemplatesHaveUniquePlaceholders
-test "allTemplatesHaveUniquePlaceholders" {
-    let .Some(lines) = TranslationFileReader.read_templates() else { return }
-    for line in lines {
-        if !is_comment_line(line) { assert_unique_params(line) }
-    }
-}
-
 // KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#noTwoPlaceholdersAreTheSame
 test "noTwoPlaceholdersAreTheSame" {
     for entry in load_translations().values() { assert_unique_params(entry.entry) }
-}
-
-// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#allTemplatesEndWithASpace
-test "allTemplatesEndWithASpace" {
-    let .Some(lines) = TranslationFileReader.read_templates() else { return }
-    for line in lines {
-        if is_comment_line(line) { continue }
-        assert !line.ends_with(KEY_VALUE_SEPARATOR.trim_end())
-        assert line.contains(KEY_VALUE_SEPARATOR)
-        assert line.ends_with(KEY_VALUE_SEPARATOR)
-    }
 }
 
 // KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#allStringsTranslate

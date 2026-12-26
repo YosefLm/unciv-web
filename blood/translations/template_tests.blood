@@ -1,0 +1,52 @@
+// Original: tests/src/com/unciv/logic/TranslationTests.kt
+// Original: core/src/com/unciv/models/translations/TranslationFileReader.kt
+namespace translations
+
+priv fn read_templates() -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let text = std.sys.Fs.read_text("../../android/assets/jsons/translations/template.properties")?
+    let lines: Vec<str> = []
+    for line in text.split("\n") {
+        if line.ends_with("\r") { lines.push(line[0..line.len() - 1].clone()) }
+        else { lines.push(line.clone()) }
+    }
+    lines
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#allTemplatesHaveUniqueKeys
+test "allTemplatesHaveUniqueKeys" {
+    let lines = provide { std.sys.SystemFs } { read_templates()? }
+    let seen: Map<str, bool> = Map.new()
+    for line in lines {
+        if is_comment_line(line) { continue }
+        let key = placeholder_text(line)
+        assert seen.lookup(key).is_none()
+        let _ = seen.insert(key, true)
+    }
+}
+
+priv fn assert_unique_params(text: str) {
+    let seen: Vec<str> = []
+    for param in placeholder_parameters(text) {
+        assert !seen.contains(param)
+        seen.push(param.clone())
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#allTemplatesHaveUniquePlaceholders
+test "allTemplatesHaveUniquePlaceholders" {
+    let lines = provide { std.sys.SystemFs } { read_templates()? }
+    for line in lines {
+        if !is_comment_line(line) { assert_unique_params(line) }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#allTemplatesEndWithASpace
+test "allTemplatesEndWithASpace" {
+    let lines = provide { std.sys.SystemFs } { read_templates()? }
+    for line in lines {
+        if is_comment_line(line) { continue }
+        assert !line.ends_with(" =")
+        assert line.contains(KEY_VALUE_SEPARATOR)
+        assert line.ends_with(KEY_VALUE_SEPARATOR)
+    }
+}
