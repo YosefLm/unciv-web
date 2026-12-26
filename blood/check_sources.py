@@ -46,6 +46,9 @@ for name in sorted(added):
             links[ref].append(name)
         if ref not in originals:
             errors.append(f"{name} refers to missing file {ref}")
+for key, targets in case_links.items():
+    if len(targets) != 1:
+        errors.append(f"Multiple translations of {key}: {targets}")
 if errors:
     raise SystemExit("\n".join(errors))
 print(f"Verified original references in {len(added)} files at {BASE}")

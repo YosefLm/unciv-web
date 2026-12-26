@@ -45,3 +45,11 @@ Source links refer to the original [fork revision](https://github.com/YosefLm/un
 ## B010 · Victory fixture assumes insertion order
 
 [The Blood entry point test](blood/victory/availability_tests.blood#L90) checks the first victory by name and separately checks enabled membership. [The original](tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt) checks ruleset membership independently of order. The current single-victory fixture passes. Revisit when integrating the full ruleset. The [validation case](blood/pending/ruleset/availability_tests.blood) is tracked separately as pending.
+
+## B011 · Conditional validation covers a subset of errors
+
+[TranslationTests](tests/src/com/unciv/logic/TranslationTests.kt) runs the full validator. [The Blood test](blood/translations/conditional_tests.blood) checks conditional syntax and unknown types, so unexpected errors from other validator passes can go undetected. Ordering checks read properties directly. Recheck loaded locales after full ruleset integration.
+
+## B012 · Generated object names in validation tests
+
+[The validator fixtures](blood/basics/validator_tests.blood) assign replacement and resource names directly. [The Kotlin tests](tests/src/com/unciv/uniques/RulesetValidatorTests.kt) create objects through TestGame. Revisit identity and default values when the TestGame factories are available.
