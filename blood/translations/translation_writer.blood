@@ -1,0 +1,217 @@
+// Original: core/src/com/unciv/models/translations/TranslationFileWriter.kt
+// Original: core/src/com/unciv/models/ruleset/RulesetCache.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueParameterType.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+namespace translations
+
+pub struct TranslationWriter {
+    priv templates: Map<str, str>
+    priv kinds: Map<str, str>
+    priv names: Map<str, str>
+}
+
+pub struct TranslationSection {
+    pub name: str
+    pub lines: Map<str, str>
+}
+
+priv fn read_asset(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    quote_keys(basics.normalize_json(std.sys.Fs.read_text(path)?))
+}
+
+priv fn add_name(mut writer: TranslationWriter, item: std.json.Cursor, kind: str) fails { std.json.Bad } {
+    let name = item.opt_str("name")? ?? return
+    if writer.names.lookup(name).is_none() { let _ = writer.names.insert(name.clone(), kind.clone()) }
+}
+
+// Load the tables used to infer parameter names from the bundled ruleset.
+pub fn TranslationWriter.load(base: str) -> TranslationWriter
+    needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let writer = TranslationWriter { templates: Map.new(), kinds: Map.new(), names: Map.new() }
+    let source = std.sys.Fs.read_text("../basics/unique-types.tsv")?
+    for line in source.split("\n") {
+        if !line.starts_with("type\t") { continue }
+        let fields = line.split("\t")
+        let key = placeholder_text(fields[2])
+        let _ = writer.templates.insert(key.clone(), fields[2].clone())
+        let _ = writer.kinds.insert(key, fields[1].clone())
+    }
+    let files = ["Units","TileImprovements","TileResources","Techs","UnitPromotions","Buildings","UnitTypes","Terrains"]
+    let types = ["unit","improvementName","resource","tech","promotion","buildingFilter","unitType","tileFilter"]
+    for i in 0..files.len() {
+        let path = "$base/${files[i]}.json"
+        if !std.sys.Fs.exists(path)? { continue }
+        let text = read_asset(path)?
+        let doc = std.json.Cursor.new(text)
+        loop {
+            let .Some(item) = doc.next_elem()? else { break }
+            if files[i] == "Techs" {
+                let children = item.field("techs")?
+                loop {
+                    let .Some(tech) = children.next_elem()? else { break }
+                    add_name(mut writer, tech, types[i])?
+                }
+            } else { add_name(mut writer, item, types[i])? }
+        }
+    }
+    writer
+}
+
+priv fn TranslationWriter.guess(writer: TranslationWriter, param: str) -> str {
+    if (try std.num.parse_i32(param)).ok().is_some() { return "amount" }
+    if stats.Stat.from_name(param).is_some() { return "stat" }
+    if writer.names.lookup(param) is .Some(kind) { return kind.clone() }
+    if stats.is_stats(param) { return "stats" }
+    "param"
+}
+
+priv fn submit(mut section: TranslationSection, text: str) {
+    if text.is_empty() { return }
+    if text.contains("{") {
+        let groups = pairs(text, '{', true)
+        if !groups.inside.is_empty() {
+            for child in groups.inside { submit(mut section, child) }
+            return
+        }
+    }
+    let _ = section.lines.insert(text.clone(), "")
+}
+
+priv fn submit_unique(mut section: TranslationSection, writer: TranslationWriter, text: str) {
+    let key = placeholder_text(text)
+    let kind = writer.kinds.lookup(key) ?? ""
+    if hidden_unique(kind) || text.contains("<hidden from users>") { return }
+    let children = pairs(text, '<', false)
+    for child in children.inside { submit_unique(mut section, writer, child) }
+    let body = remove_conditionals(text)
+    let params = placeholder_parameters(body)
+    if params.is_empty() { submit(mut section, body); return }
+    if kind == "Comment" {
+        let inner = params[0]
+        if writer.kinds.lookup(placeholder_text(inner)).is_some() { submit_unique(mut section, writer, inner) }
+        else { submit(mut section, inner) }
+        return
+    }
+    let template = writer.templates.lookup(key) ?? body.clone()
+    let names: Vec<str> = []
+    let placeholders = placeholder_parameters(template)
+    for i in 0..params.len() {
+        let name = if !kind.is_empty() && i < placeholders.len() { placeholders[i].clone() } else { writer.guess(params[i]) }
+        if name == "param" || name == "comment" { submit(mut section, params[i]) }
+        let candidate = name.clone()
+        let suffix: i32 = 2
+        while names.contains(candidate) { candidate = "$name$suffix"; suffix += 1 }
+        names.push(candidate)
+    }
+    if fill_placeholders(template, names) is .Ok(result) { submit(mut section, result) }
+}
+
+priv fn extract(mut section: TranslationSection, writer: TranslationWriter, value: std.json.Cursor, owner: str, field: str)
+    fails { std.json.Bad } {
+    let node = value
+    match node.kind()? {
+        .Str => {
+            let text = node.as_str()?
+            if text.is_empty() { return }
+            if default_field(owner, field) { let _ = section.lines.insert(text.clone(), text.clone()) }
+            else if parameter_field(owner, field) { submit_unique(mut section, writer, text) }
+            else { submit(mut section, text) }
+        }
+        .Array => {
+            loop {
+                let .Some(child) = node.next_elem()? else { break }
+                extract(mut section, writer, child, owner, field)?
+            }
+        }
+        .Object => {
+            let class_name = match field {
+                "civilopediaText" => "FormattedLine"
+                "techs" => "Technology"
+                "policies" => "Policy"
+                _ => owner.clone()
+            }
+            loop {
+                let .Some(entry) = node.next_field()? else { break }
+                let name = entry.key_str()?
+                if excluded_field(class_name, name) { continue }
+                if entry.value.kind()? is .Object { continue }
+                extract(mut section, writer, entry.value, class_name, name)?
+            }
+        }
+        _ => {}
+    }
+}
+
+pub fn TranslationWriter.generate(writer: TranslationWriter, folder: str) -> Vec<TranslationSection>
+    needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let sections: Vec<TranslationSection> = []
+    for file in RULESET_FILES {
+        let path = "$folder/$file.json"
+        if !std.sys.Fs.exists(path)? { continue }
+        let text = read_asset(path)?
+        let cursor = std.json.Cursor.new(text)
+        let section = TranslationSection { name: file.clone(), lines: Map.new() }
+        extract(mut section, writer, cursor, ruleset_class(file), "")?
+        sections.push(section)
+    }
+    sections
+}
+
+priv fn append_translation(mut out: str, key: str, value: str, translated: bool) {
+    out.push(key.replace("\n","\\n"))
+    out.push(KEY_VALUE_SEPARATOR)
+    if translated && value.is_empty() { out.push("\"\"") }
+    else { out.push(value.replace("\n","\\n")) }
+    out.push("\n")
+}
+
+priv fn autocorrect(key: str, value: str) -> str {
+    if !value.contains("[") { return value.clone() }
+    let source = placeholder_parameters(key)
+    let target = placeholder_parameters(value)
+    let missing: Vec<str> = []
+    let extra: Vec<str> = []
+    for parameter in source { if !target.contains(parameter) { missing.push(parameter.clone()) } }
+    for parameter in target { if !source.contains(parameter) { extra.push(parameter.clone()) } }
+    if missing.len() != 1 || extra.len() != 1 { return value.clone() }
+    value.replace("[${extra[0]}]", "[${missing[0]}]")
+}
+
+pub fn TranslationWriter.write_mod_language(writer: TranslationWriter, folder: str, table: Translations, base_table: Translations)
+    needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let sections = writer.generate("$folder/jsons")?
+    let path = "$folder/jsons/translations/${table.language}.properties"
+    let out: str = ""
+    let seen: Map<str,bool> = Map.new()
+    for section in sections {
+        out.push("#################### ${section.name} ####################\n\n")
+        for (key, fallback) in section.lines.entries() {
+            let hash = placeholder_text(key)
+            if seen.lookup(hash).is_some() { continue }
+            let _ = seen.insert(hash.clone(), true)
+            if table.entries.lookup(hash) is .Some(entry) {
+                append_translation(mut out, key, autocorrect(key, entry.result), true)
+            } else if base_table.entries.lookup(hash).is_none() {
+                if fallback.is_empty() && key != CONDITIONAL_ORDERING_KEY { out.push(" # Requires translation!\n") }
+                append_translation(mut out, key, fallback, !fallback.is_empty())
+            }
+        }
+        out.push("\n")
+    }
+    if std.sys.Fs.exists(path)? {
+        let old = read_translation_file(path)?
+        let header = true
+        for (key, value) in old.entries() {
+            let hash = placeholder_text(key)
+            if seen.lookup(hash).is_some() || table.entries.lookup(hash).is_none() { continue }
+            if header {
+                out.push("\n#################### Possibly unused ####################\n")
+                out.push("# These were found in the original translation file, but not as required translation from the json scan.\n\n")
+                header = false
+            }
+            append_translation(mut out, key, value, true)
+        }
+        let _ = std.sys.Fs.copy_file(path, "$path.bak")?
+    }
+    std.sys.Fs.write(path, std.bytes.of_str(out))?
+}

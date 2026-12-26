@@ -190,3 +190,53 @@ test "allUnitActionsHaveTemplate" {
     }
     assert failures == 0
 }
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#translationsFromJSONsCanBeGenerated
+test "translationsFromJSONsCanBeGenerated" {
+    provide { std.sys.SystemFs } {
+        let writer = TranslationWriter.load("../../android/assets/jsons/Civ V - Gods & Kings")?
+        let sections = writer.generate("../../android/assets/jsons/Civ V - Vanilla")?
+        let size: u64 = 0
+        for section in sections { size += section.lines.len() }
+        assert size > 0
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#Generated translation file keeps newlines in keys and intentionally empty values on roundtrip
+test "Generated translation file keeps newlines in keys and intentionally empty values on roundtrip" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let writer = TranslationWriter.load("../../android/assets/jsons/Civ V - Gods & Kings")?
+        let language = "Klingon"
+        let dir = std.r#test.TempDir.with_prefix("unciv-translations-")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let folder = std.r#test.TempDir.path(dir)
+        std.sys.Fs.make_dir_all("$folder/jsons/translations")?
+        std.sys.Fs.write("$folder/jsons/Buildings.json", std.bytes.of_str("[{\"name\":\"Translated\"},{\"name\":\"Translated as nothing\"},{\"name\":\"Not translated yet\"}]"))?
+        let path = "$folder/jsons/translations/$language.properties"
+        std.sys.Fs.write(path, std.bytes.of_str("Translated = mughta'\nTranslated as nothing = \"\"\nUnused with [param] = [param] lo'be'lu'\nUnused\\nwith newline = lo'be'lu'\\nchu'\nUnused translated as nothing = \"\""))?
+        let original = read_translation_file(path)?
+        assert original.lookup("Translated as nothing") == .Some("")
+        let table = Translations.new()
+        let _ = table.create_translations(language, original, true)?
+        writer.write_mod_language(folder, table, Translations.new())?
+        assert std.sys.Fs.read_text(path)?.split("\n").contains("Not translated yet = ")
+        let result = read_translation_file(path)?
+        assert original.len() == result.len()
+        for (key, value) in original.entries() { assert result.lookup(key) == .Some(value.clone()) }
+    }
+}
+
+test "Vanilla sections include linked technologies, buildings and nation cities" {
+    provide { std.sys.SystemFs } {
+        let writer = TranslationWriter.load("../../android/assets/jsons/Civ V - Gods & Kings")?
+        let sections = writer.generate("../../android/assets/jsons/Civ V - Vanilla")?
+        assert sections.len() == 19
+        let found: u64 = 0
+        for section in sections {
+            if section.name == "Techs" { assert section.lines.lookup("Agriculture").is_some(); found += 1 }
+            if section.name == "Buildings" { assert section.lines.lookup("Granary").is_some(); found += 1 }
+            if section.name == "Nations" { assert section.lines.lookup("Rome") == .Some("Rome"); found += 1 }
+        }
+        assert found == 3
+    }
+}

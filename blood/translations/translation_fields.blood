@@ -1,0 +1,174 @@
+// Original: core/src/com/unciv/models/translations/TranslationFileWriter.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+namespace translations
+
+// JSON asset types supported by TranslationFileWriter.getJavaClassByName.
+const RULESET_FILES: [str; 25] = [
+    "Beliefs",
+    "Buildings",
+    "CityStateTypes",
+    "Difficulties",
+    "Eras",
+    "Events",
+    "GlobalUniques",
+    "UnitNameGroups",
+    "Nations",
+    "Personalities",
+    "Policies",
+    "Quests",
+    "Religions",
+    "Ruins",
+    "Specialists",
+    "Speeds",
+    "Techs",
+    "Terrains",
+    "TileImprovements",
+    "TileResources",
+    "Tutorials",
+    "UnitPromotions",
+    "Units",
+    "UnitTypes",
+    "VictoryTypes",
+]
+
+fn ruleset_class(name: str) -> str {
+    match name {
+        "Beliefs" => "Belief"
+        "Buildings" => "Building"
+        "CityStateTypes" => "CityStateType"
+        "Difficulties" => "Difficulty"
+        "Eras" => "Era"
+        "Events" => "Event"
+        "GlobalUniques" => "GlobalUniques"
+        "UnitNameGroups" => "UnitNameGroup"
+        "Nations" => "Nation"
+        "Personalities" => "Personality"
+        "Policies" => "PolicyBranch"
+        "Quests" => "Quest"
+        "Religions" => "String"
+        "Ruins" => "RuinReward"
+        "Specialists" => "Specialist"
+        "Speeds" => "Speed"
+        "Techs" => "TechColumn"
+        "Terrains" => "Terrain"
+        "TileImprovements" => "TileImprovement"
+        "TileResources" => "TileResource"
+        "Tutorials" => "Tutorial"
+        "UnitPromotions" => "Promotion"
+        "Units" => "BaseUnit"
+        "UnitTypes" => "UnitType"
+        "VictoryTypes" => "Victory"
+        _ => ""
+    }
+}
+
+fn excluded_field(owner: str, field: str) -> bool {
+    if field == "aiFreeTechs" { return true }
+    if field == "aiFreeUnits" { return true }
+    if field == "attackSound" { return true }
+    if field == "building" { return true }
+    if field == "cannotBeBuiltWith" { return true }
+    if field == "cultureBuildings" { return true }
+    if field == "excludedDifficulties" { return true }
+    if field == "improvement" { return true }
+    if field == "improvingTech" { return true }
+    if field == "obsoleteTech" { return true }
+    if field == "occursOn" { return true }
+    if field == "prerequisites" { return true }
+    if field == "promotions" { return true }
+    if field == "providesFreeBuilding" { return true }
+    if field == "replaces" { return true }
+    if field == "requiredBuilding" { return true }
+    if field == "requiredBuildingInAllCities" { return true }
+    if field == "requiredNearbyImprovedResources" { return true }
+    if field == "requiredResource" { return true }
+    if field == "requiredTech" { return true }
+    if field == "requires" { return true }
+    if field == "revealedBy" { return true }
+    if field == "startBias" { return true }
+    if field == "techRequired" { return true }
+    if field == "terrainsCanBeBuiltOn" { return true }
+    if field == "terrainsCanBeFoundOn" { return true }
+    if field == "turnsInto" { return true }
+    if field == "uniqueTo" { return true }
+    if field == "upgradesTo" { return true }
+    if field == "link" { return true }
+    if field == "icon" { return true }
+    if field == "extraImage" { return true }
+    if field == "color" { return true }
+    if owner == "RuinReward" && field == "uniques" { return true }
+    if owner == "TerrainType" && field == "name" { return true }
+    if owner == "CityStateType" && field == "friendBonusUniques" { return true }
+    if owner == "CityStateType" && field == "allyBonusUniques" { return true }
+    if owner == "Era" && field == "citySound" { return true }
+    if field == "keyShortcut" { return true }
+    if field == "originRuleset" { return true }
+    false
+}
+
+fn default_field(owner: str, field: str) -> bool {
+    if owner == "Nation" && field == "cities" { return true }
+    if owner == "Nation" && field == "spyNames" { return true }
+    if owner == "UnitNameGroup" && field == "unitNames" { return true }
+    false
+}
+
+fn parameter_field(owner: str, field: str) -> bool {
+    if field == "uniques" { return true }
+    if owner == "Promotion" && field == "name" { return true }
+    if field == "promotions" { return true }
+    if field == "milestones" { return true }
+    if owner == "FormattedLine" && field == "text" { return true }
+    false
+}
+
+fn hidden_unique(kind: str) -> bool {
+    match kind {
+        "AutomationPrimaryAction" => true
+        "CannotBeBarbarian" => true
+        "NaturalWonderNeighborCount" => true
+        "NaturalWonderNeighborsRange" => true
+        "NaturalWonderSmallerLandmass" => true
+        "NaturalWonderLargerLandmass" => true
+        "NaturalWonderLatitude" => true
+        "NaturalWonderGroups" => true
+        "NaturalWonderConvertNeighbors" => true
+        "OverrideFertility" => true
+        "AddFertility" => true
+        "RegionRequirePercentSingleType" => true
+        "RegionRequirePercentTwoTypes" => true
+        "RegionRequireFirstLessThanSecond" => true
+        "IgnoreBaseTerrainForRegion" => true
+        "RegionExtraResource" => true
+        "BlocksResources" => true
+        "ChangesTerrain" => true
+        "HasQuality" => true
+        "NoNaturalGeneration" => true
+        "TileGenerationConditions" => true
+        "OccursInChains" => true
+        "OccursInGroups" => true
+        "MajorStrategicFrequency" => true
+        "ExcludedFromMapEditor" => true
+        "NotShownOnWorldScreen" => true
+        "ResourceWeighting" => true
+        "MinorDepositWeighting" => true
+        "LuxuryWeightingForCityStates" => true
+        "LuxurySpecialPlacement" => true
+        "ResourceFrequency" => true
+        "AiWillSellAt" => true
+        "AiWillBuyAt" => true
+        "IsBarbarianCampEquivalent" => true
+        "PersonalityAiWeight" => true
+        "ConditionalTutorialsEnabled" => true
+        "ConditionalTutorialCompleted" => true
+        "PlaySound" => true
+        "GetLeaderTitle" => true
+        "ChooseMusic" => true
+        "AiChoiceWeight" => true
+        "UnitActionPriority" => true
+        "HiddenFromCivilopedia" => true
+        "ShowsWhenUnbuilable" => true
+        "CivilopediaLink" => true
+        _ => false
+    }
+}

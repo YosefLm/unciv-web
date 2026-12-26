@@ -13,27 +13,3 @@ fn translation_game() -> UncivGame {
     for key in data.keys() { game.translations.insert(key, data.entry(key)) }
     game
 }
-
-// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#translationsFromJSONsCanBeGenerated
-test "translationsFromJSONsCanBeGenerated" {
-    RulesetCache.load_without_mods()
-    assert TranslationFileWriter.generated_strings_size() > 0
-}
-
-// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#Generated translation file keeps newlines in keys and intentionally empty values on roundtrip
-test "Generated translation file keeps newlines in keys and intentionally empty values on roundtrip" {
-    RulesetCache.load_without_mods()
-    let language = "Klingon"
-    let folder = TestFiles.temp_directory("unciv-translations-")
-    defer { folder.delete_directory() }
-    folder.child("jsons/Buildings.json").write_utf8("[{\"name\":\"Translated\"},{\"name\":\"Translated as nothing\"},{\"name\":\"Not translated yet\"}]")
-    let file = folder.child("jsons/translations/Klingon.properties")
-    file.write_utf8("Translated = mughta'\nTranslated as nothing = \"\"\nUnused with [param] = [param] lo'be'lu'\nUnused\\nwith newline = lo'be'lu'\\nchu'\nUnused translated as nothing = \"\"")
-    let original = TranslationFileReader.read(file)
-    assert original.get("Translated as nothing") == .Some("")
-    let data = Translations.new()
-    data.create_translations(language, original, true)
-    TranslationFileWriter.generate_translation_files(data, folder, Translations.new())
-    assert file.read_utf8().split("\n").contains("Not translated yet = ")
-    assert original == TranslationFileReader.read(file)
-}
