@@ -1,0 +1,31 @@
+// Original: tests/src/com/unciv/logic/TutorialTranslationTests.kt
+namespace translations
+
+// KotlinTest: tests/src/com/unciv/logic/TutorialTranslationTests.kt#tutorialsFileIsDeSerializable
+test "tutorialsFileIsDeSerializable" {
+    provide { std.sys.SystemFs } {
+        let _ = load_tutorials("../../android/assets/jsons", "Civ V - Gods & Kings")?
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TutorialTranslationTests.kt#tutorialsFileCoversAllTriggers
+test "tutorialsFileCoversAllTriggers" {
+    provide { std.sys.SystemFs } {
+        let entries = load_tutorials("../../android/assets/jsons", "Civ V - Gods & Kings")?
+        for trigger in TutorialTrigger.entries() {
+            let name = trigger.value.replace("_", " ").trim_start()
+            assert entries.contains(name)
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TutorialTranslationTests.kt#tutorialsAllHaveText
+test "tutorialsAllHaveText" {
+    provide { std.sys.SystemFs } {
+        let entries = load_tutorials("../../android/assets/jsons", "Civ V - Gods & Kings")?
+        for tutorial in entries.values_view() {
+            let steps = tutorial.steps ?? []
+            assert !steps.is_empty() || !tutorial.civilopedia_text.is_empty()
+        }
+    }
+}

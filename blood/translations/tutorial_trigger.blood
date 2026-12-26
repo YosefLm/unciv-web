@@ -1,0 +1,57 @@
+// Original: core/src/com/unciv/models/TutorialTrigger.kt
+namespace translations
+
+pub struct TutorialTrigger {
+    pub name: str
+    pub value: str
+}
+
+pub fn TutorialTrigger.is_civilopedia(trigger: TutorialTrigger) -> bool {
+    !trigger.value.starts_with("_")
+}
+
+pub fn TutorialTrigger.entries() -> Vec<TutorialTrigger> {
+    [
+        TutorialTrigger { name: "Introduction", value: "Introduction" },
+        TutorialTrigger { name: "NewGame", value: "New_Game" },
+        TutorialTrigger { name: "SlowStart", value: "_Slow_Start" },
+        TutorialTrigger { name: "CultureAndPolicies", value: "Culture_and_Policies" },
+        TutorialTrigger { name: "Happiness", value: "Happiness" },
+        TutorialTrigger { name: "Unhappiness", value: "Unhappiness" },
+        TutorialTrigger { name: "GoldenAge", value: "Golden_Age" },
+        TutorialTrigger { name: "RoadsAndRailroads", value: "Roads_and_Railroads" },
+        TutorialTrigger { name: "VictoryTypes", value: "Victory_Types" },
+        TutorialTrigger { name: "EnemyCity", value: "Enemy_City" },
+        TutorialTrigger { name: "LuxuryResource", value: "Luxury_Resource" },
+        TutorialTrigger { name: "StrategicResource", value: "Strategic_Resource" },
+        TutorialTrigger { name: "EnemyCityNeedsConqueringWithMeleeUnit", value: "_EnemyCityNeedsConqueringWithMeleeUnit" },
+        TutorialTrigger { name: "AfterConquering", value: "After_Conquering" },
+        TutorialTrigger { name: "BarbarianEncountered", value: "_BarbarianEncountered" },
+        TutorialTrigger { name: "OtherCivEncountered", value: "_OtherCivEncountered" },
+        TutorialTrigger { name: "InjuredUnits", value: "Injured_Units" },
+        TutorialTrigger { name: "Workers", value: "Workers" },
+        TutorialTrigger { name: "Embarking", value: "Embarking" },
+        TutorialTrigger { name: "IdleUnits", value: "Idle_Units" },
+        TutorialTrigger { name: "ContactMe", value: "Contact_Me" },
+        TutorialTrigger { name: "Pillaging", value: "Pillaging" },
+        TutorialTrigger { name: "Experience", value: "Experience" },
+        TutorialTrigger { name: "Combat", value: "Combat" },
+        TutorialTrigger { name: "ResearchAgreements", value: "Research_Agreements" },
+        TutorialTrigger { name: "CityStates", value: "City-States" },
+        TutorialTrigger { name: "NaturalWonders", value: "Natural_Wonders" },
+        TutorialTrigger { name: "CityExpansion", value: "City_Expansion" },
+        TutorialTrigger { name: "GreatPeople", value: "Great_People" },
+        TutorialTrigger { name: "RemovingTerrainFeatures", value: "Removing_Terrain_Features" },
+        TutorialTrigger { name: "Keyboard", value: "Keyboard" },
+        TutorialTrigger { name: "WorldScreen", value: "World_Screen" },
+        TutorialTrigger { name: "Faith", value: "Faith" },
+        TutorialTrigger { name: "Religion", value: "Religion" },
+        TutorialTrigger { name: "Religion_inside_cities", value: "Religion_inside_cities" },
+        TutorialTrigger { name: "SpreadingReligion", value: "Spreading_Religion" },
+        TutorialTrigger { name: "Inquisitors", value: "Inquisitors" },
+        TutorialTrigger { name: "MayanCalendar", value: "Maya_Long_Count_calendar_cycle" },
+        TutorialTrigger { name: "WeLoveTheKingDay", value: "We_Love_The_King_Day" },
+        TutorialTrigger { name: "CityTileBlockade", value: "City_Tile_Blockade" },
+        TutorialTrigger { name: "CityBlockade", value: "City_Blockade" }
+    ]
+}

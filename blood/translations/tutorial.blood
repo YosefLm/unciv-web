@@ -1,0 +1,91 @@
+// Original: core/src/com/unciv/models/ruleset/Tutorial.kt
+// Original: core/src/com/unciv/models/ruleset/Ruleset.kt
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/FormattedLine.kt
+namespace translations
+
+@derive(std.Json)
+pub struct FormattedLine {
+    pub text: str = ""
+    pub link: str = ""
+    pub icon: str = ""
+    pub extraImage: str = ""
+    pub imageSize: Option<f32> = .None
+    pub size: Option<i32> = .None
+    pub header: i32 = 0
+    pub indent: i32 = 0
+    pub padding: Option<f32> = .None
+    pub color: str = ""
+    pub separator: bool = false
+    pub starred: bool = false
+    pub centered: bool = false
+    pub iconCrossed: bool = false
+}
+
+@derive(std.Json)
+pub struct Tutorial {
+    pub name: str = ""
+    pub category: Option<str> = .None
+    pub steps: Option<Vec<str>> = .None
+    pub uniques: Vec<str> = []
+    @std.Json(rename: "civilopediaText") pub civilopedia_text: Vec<FormattedLine> = []
+}
+
+pub fn Tutorial.make_link(t: Tutorial) -> str { "Tutorial/${t.name}" }
+pub fn Tutorial.sub_category(t: Tutorial) -> str {
+    let category = t.category ?? ""
+    if category.is_empty() { "Tutorials" } else { category.clone() }
+}
+
+// LibGDX accepts bare keys (see the Embassies entry). Preserve quoted
+// strings, including escaped quotes and colons in prose or URLs.
+priv fn quote_keys(text: str) -> str {
+    let out: str = ""
+    let start: u64 = 0
+    let i: u64 = 0
+    while i < text.len() {
+        let ch = text.byte(i)
+        i += 1
+        if ch == '"' {
+            while i < text.len() {
+                let current = text.byte(i)
+                i += 1
+                if current == '"' { break }
+                if current == 92 && i < text.len() { i += 1 }
+            }
+            continue
+        }
+        if ch != '{' && ch != ',' { continue }
+        while i < text.len() && text.byte(i) <= 32 { i += 1 }
+        let begin = i
+        while i < text.len() {
+            let c = text.byte(i)
+            if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && c != '_' { break }
+            i += 1
+        }
+        if begin == i { continue }
+        let end = i
+        while i < text.len() && text.byte(i) <= 32 { i += 1 }
+        if i < text.len() && text.byte(i) == ':' {
+            out.push(text[start..begin])
+            out.push("\"")
+            out.push(text[begin..end])
+            out.push("\"")
+            start = end
+        }
+    }
+    out.push(text[start..text.len()])
+    out
+}
+
+pub fn load_tutorials(root: str, base: str) -> Map<str, Tutorial> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let result: Map<str, Tutorial> = Map.new()
+    for path in ["$root/Tutorials.json", "$root/$base/Tutorials.json"] {
+        if !std.sys.Fs.exists(path)? { continue }
+        let text = std.sys.Fs.read_text(path)?
+        let tutorials = std.json.decode<Vec<Tutorial>>(quote_keys(basics.normalize_json(text)))?
+        for tutorial in tutorials {
+            let _ = result.insert(tutorial.name.clone(), tutorial.clone())
+        }
+    }
+    result
+}
