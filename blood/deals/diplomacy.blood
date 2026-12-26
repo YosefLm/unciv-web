@@ -13,6 +13,8 @@ pub struct DiplomacyManager {
     pub trades: Vec<Trade> = []
     pub status: rules.DiplomaticStatus = .Peace
     pub influence: f32 = 0.0
+    pub pact_turns: i32 = 0
+    pub friendship_turns: i32 = 0
     pub denouncement_turns: i32 = 0
     pub modifiers: Map<str, f32> = Map.new()
     pub gift_modifier: f32 = 0.0
@@ -70,6 +72,7 @@ pub struct TradingCivilization {
     pub personality: rules.CityStatePersonality = .Neutral
     pub gold: i32 = 0
     pub gold_per_turn: f32 = 0.0
+    pub loyalty: f32 = 5.0
     pub human: bool = false
     pub ally: Option<str> = .None
     pub diplomacy: Vec<DiplomacyManager> = []

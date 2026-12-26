@@ -32,16 +32,3 @@ test "DiplomacyAction does not retain a Civilization or previous GameInfo after 
     assert found
     assert previous.is_expired()
 }
-
-// KotlinTest: tests/src/com/unciv/logic/civilization/DiplomacyActionTest.kt#DiplomacyAction preserves target civ ID and showTrade across JSON round-trip
-test "DiplomacyAction preserves target civ ID and showTrade across JSON round-trip" {
-    let game = TestGame.new()
-    game.make_hexagonal_map(1)
-    let other = game.add_civ()
-    let action = DiplomacyAction.new(other, true)
-    let notification = Notification.new("Trade", [], [action], .Trade)
-    let restored = Notification.decode(notification.encode())
-    let diplomacy = restored.actions.single().as_diplomacy()
-    assert diplomacy.other_civ_name == other.civ_id
-    assert diplomacy.show_trade
-}

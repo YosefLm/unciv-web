@@ -2,6 +2,7 @@
 // Original: core/src/com/unciv/logic/GameInfo.kt
 // Original: core/src/com/unciv/logic/files/UncivFiles.kt
 // Original: core/src/com/unciv/logic/map/TileMap.kt
+// Original: core/src/com/unciv/logic/civilization/Civilization.kt
 namespace saves
 
 pub const CURRENT_COMPATIBILITY_NUMBER: i32 = 4
@@ -50,6 +51,7 @@ pub struct SavedCity {
 
 @derive(std.Json)
 pub struct SavedCivilization {
+    @std.Json(rename: "civID", omit_empty: true) pub civ_id: str = ""
     @std.Json(rename: "civName") pub name: str = ""
     pub cities: Vec<SavedCity> = []
     pub gold: i32 = 0

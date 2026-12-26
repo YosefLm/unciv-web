@@ -1,0 +1,119 @@
+// Original: tests/src/com/unciv/logic/civilization/DefensivePactTests.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace deals
+
+priv fn armed_civ(mut game: TradeGame) -> str {
+    let id = "Nation-${game.civilizations.len()}"
+    game.civ_index.insert(id.clone(), game.civilizations.len())
+    game.civilizations.push(TradingCivilization { civ_id: id.clone(), units: [ContactUnit { name: "Warrior" }] })
+    id
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/DefensivePactTests.kt#Civs with Defensive Pacts are called in
+test "Civs with Defensive Pacts are called in" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap { tile_list: [] } }
+    let a = armed_civ(mut game)
+    let b = armed_civ(mut game)
+    let c = armed_civ(mut game)
+    assert game.meet(a, b)
+    let .Some(ab) = game.contact(a, b) else { assert false; return }
+    assert game.meet(a, c)
+    let .Some(ac) = game.contact(a, c) else { assert false; return }
+    assert game.meet(b, c)
+    let .Some(bc) = game.contact(b, c) else { assert false; return }
+    ab.sign_defensive_pact(mut game, 100)
+    assert ab.status(game) == .DefensivePact && ab.reverse().status(game) == .DefensivePact
+    ac.reverse().declare_war(mut game, .Direct)
+    assert bc.reverse().status(game) == .War && ac.reverse().status(game) == .War
+    assert bc.status(game) == .War && ac.status(game) == .War
+    assert ab.reverse().status(game) == .DefensivePact || ab.reverse().status(game) == .DefensivePact
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/DefensivePactTests.kt#Defensive Pact cancel when attacking
+test "Defensive Pact cancel when attacking" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap { tile_list: [] } }
+    let a = armed_civ(mut game)
+    let b = armed_civ(mut game)
+    let c = armed_civ(mut game)
+    assert game.meet(a, b)
+    let .Some(ab) = game.contact(a, b) else { assert false; return }
+    assert game.meet(a, c)
+    let .Some(ac) = game.contact(a, c) else { assert false; return }
+    assert game.meet(b, c)
+    ab.sign_defensive_pact(mut game, 100)
+    ac.declare_war(mut game, .Direct)
+    assert !(ab.status(game) == .DefensivePact)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/DefensivePactTests.kt#Defensive Pact timeout
+test "Defensive Pact timeout" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap { tile_list: [] } }
+    let a = armed_civ(mut game)
+    let b = armed_civ(mut game)
+    let c = armed_civ(mut game)
+    assert game.meet(a, b)
+    let .Some(ab) = game.contact(a, b) else { assert false; return }
+    assert game.meet(a, c)
+    assert game.meet(b, c)
+    ab.sign_defensive_pact(mut game, 1)
+    assert ab.status(game) == .DefensivePact
+    ab.next_diplomacy_turn(mut game)
+    ab.reverse().next_diplomacy_turn(mut game)
+    assert !(ab.status(game) == .DefensivePact || ab.reverse().status(game) == .DefensivePact)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/DefensivePactTests.kt#Breaking Defensive Pact
+test "Breaking Defensive Pact" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap { tile_list: [] } }
+    let a = armed_civ(mut game)
+    let b = armed_civ(mut game)
+    let c = armed_civ(mut game)
+    assert game.meet(a, b)
+    let .Some(ab) = game.contact(a, b) else { assert false; return }
+    assert game.meet(a, c)
+    assert game.meet(b, c)
+    ab.sign_defensive_pact(mut game, 100)
+    ab.declare_war(mut game, .Direct)
+    assert ab.reverse().modifier(game, "BetrayedDefensivePact").is_some()
+    assert ab.modifier(game, "DefensivePact").is_some()
+    assert !(ab.reverse().modifier(game, "DefensivePact").is_some())
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/DefensivePactTests.kt#Breaking Defensive Pact with friends
+test "Breaking Defensive Pact with friends" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap { tile_list: [] } }
+    let a = armed_civ(mut game)
+    let b = armed_civ(mut game)
+    let c = armed_civ(mut game)
+    assert game.meet(a, b)
+    let .Some(ab) = game.contact(a, b) else { assert false; return }
+    assert game.meet(a, c)
+    let .Some(ac) = game.contact(a, c) else { assert false; return }
+    assert game.meet(b, c)
+    let .Some(bc) = game.contact(b, c) else { assert false; return }
+    ab.sign_defensive_pact(mut game, 100)
+    bc.sign_friendship(mut game)
+    ab.declare_war(mut game, .Direct)
+    assert ac.reverse().modifier(game, "BetrayedDefensivePact").is_some()
+}
+
+test "A defensive response keeps both sides of the pact and does not chain" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap { tile_list: [] } }
+    let a = armed_civ(mut game)
+    let b = armed_civ(mut game)
+    let attacker = armed_civ(mut game)
+    let distant = armed_civ(mut game)
+    assert game.meet(a, b)
+    assert game.meet(a, attacker)
+    assert game.meet(b, distant)
+    let .Some(ab) = game.contact(a, b) else { assert false; return }
+    let .Some(bd) = game.contact(b, distant) else { assert false; return }
+    let .Some(ca) = game.contact(attacker, a) else { assert false; return }
+    ab.sign_defensive_pact(mut game, 30)
+    bd.sign_defensive_pact(mut game, 30)
+    ca.declare_war(mut game, .Direct)
+    assert ab.status(game) == .DefensivePact && ab.reverse().status(game) == .DefensivePact
+    let .Some(cb) = game.contact(attacker, b) else { assert false; return }
+    assert cb.status(game) == .War && cb.reverse().status(game) == .War
+    assert !game.contact(attacker, distant).is_some()
+}

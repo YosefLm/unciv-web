@@ -66,7 +66,7 @@ priv struct Payload {
 
 @derive(std.Json)
 priv struct SavedNotification {
-    @std.Json(rename: "class") priv class_name: str = "com.unciv.logic.civilization.Notification"
+    @std.Json(rename: "class", omit_empty: true) priv class_name: str = "com.unciv.logic.civilization.Notification"
     @std.Json(omit_empty: true) priv category: Option<NotificationCategory> = .None
     @std.Json(omit_empty: true) priv text: str = ""
     @std.Json(omit_empty: true) priv icons: Vec<str> = []
@@ -114,28 +114,49 @@ priv fn load_action(key: str, d: Payload) -> Option<NotificationAction> {
     }
 }
 
+priv fn save_notification(n: Notification) -> SavedNotification {
+    let item = SavedNotification { text: n.text.clone(), icons: n.icons.clone() }
+    if n.category != .General { item.category = .Some(n.category) }
+    for action in n.actions { item.actions.push(save_action(action)) }
+    item
+}
+
+priv fn load_notification(item: SavedNotification) -> Notification {
+    let n = Notification.new(item.text, item.icons, [], item.category ?? .General)
+    for wrapper in item.actions {
+        for (key, payload) in wrapper.entries() {
+            if load_action(key, payload) is .Some(action) { n.actions.push(action) }
+        }
+    }
+    n
+}
+
+// A standalone notification has a known root type. GDX only adds a class
+// tag for items in an untyped list.
+pub fn Notification.encode(n: Notification) -> str {
+    let item = save_notification(n)
+    item.class_name = ""
+    std.json.encode(item)
+}
+
+pub fn Notification.decode(data: str) -> Option<Notification> {
+    let saved = std.json.decode<SavedNotification>(data) ?? return .None
+    .Some(load_notification(saved))
+}
+
+pub fn NotificationAction.diplomacy(civ: SavedCivilization, show_trade: bool) -> NotificationAction {
+    .Diplomacy(civ.civ_id.clone(), show_trade)
+}
+
 pub fn encode_notifications(values: Vec<Notification>) -> str {
     let saved: Vec<SavedNotification> = []
-    for n in values {
-        let item = SavedNotification { text: n.text.clone(), icons: n.icons.clone() }
-        if n.category != .General { item.category = .Some(n.category) }
-        for action in n.actions { item.actions.push(save_action(action)) }
-        saved.push(item)
-    }
+    for n in values { saved.push(save_notification(n)) }
     std.json.encode(saved)
 }
 
 pub fn decode_notifications(data: str) -> Option<Vec<Notification>> {
     let saved = std.json.decode<Vec<SavedNotification>>(data) ?? return .None
     let result: Vec<Notification> = []
-    for item in saved {
-        let n = Notification.new(item.text, item.icons, [], item.category ?? .General)
-        for wrapper in item.actions {
-            for (key, payload) in wrapper.entries() {
-                if load_action(key, payload) is .Some(action) { n.actions.push(action) }
-            }
-        }
-        result.push(n)
-    }
+    for item in saved { result.push(load_notification(item)) }
     .Some(result)
 }

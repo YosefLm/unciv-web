@@ -57,7 +57,7 @@ pub fn Contact.set_modifier(c: Contact, mut game: TradeGame, name: str, value: f
     game.civilizations[c.owner].diplomacy[c.direct].modifiers.insert(name.clone(), value)
 }
 
-priv fn Contact.add_modifier(c: Contact, mut game: TradeGame, name: str, amount: f32) {
+pub fn Contact.add_modifier(c: Contact, mut game: TradeGame, name: str, amount: f32) {
     let current = c.modifier(game, name) ?? 0.0
     c.set_modifier(mut game, name, current + amount)
 }
@@ -147,7 +147,7 @@ pub fn Contact.add_influence(c: Contact, mut game: TradeGame, delta: f32) {
     c.set_influence(mut game, value)
 }
 
-priv fn DiplomacyManager.revert(mut manager: DiplomacyManager, key: str, amount: f32, speed: f32) {
+pub fn DiplomacyManager.revert(mut manager: DiplomacyManager, key: str, amount: f32, speed: f32) {
     let current = manager.modifiers.lookup(key) ?? return
     let adjusted = 0.67f32 * amount / speed
     if current <= adjusted && current >= -adjusted { let _ = manager.modifiers.shift_remove(key) }
@@ -162,6 +162,7 @@ pub fn Contact.next_diplomacy_turn(c: Contact, mut game: TradeGame) {
     game.civilizations[c.owner].diplomacy[c.direct].revert("DenouncedOurEnemies", 0.25, speed)
     game.civilizations[c.owner].diplomacy[c.direct].revert("DenouncedOurAllies", 0.25, speed)
     c.next_trade_turn(mut game)
+    c.next_treaty_turn(mut game)
     if game.civilizations[c.owner].diplomacy[c.direct].denouncement_turns > 0 {
         game.civilizations[c.owner].diplomacy[c.direct].denouncement_turns -= 1
     }
@@ -187,7 +188,14 @@ pub fn Contact.declare_war(c: Contact, mut game: TradeGame, cause: WarCause) {
             game.civilizations[c.owner].minor_civs_attacked += 1
         }
     }
+    c.cancel_offensive_pacts(mut game)
     c.war_trade_effects(mut game)
+    if cause is .Direct {
+        if game.civilizations[c.partner].major() && !game.civilizations[c.owner].state_type.is_some() {
+            c.call_pact_allies(mut game)
+        }
+    }
+    c.break_treaties(mut game)
 }
 
 pub fn Contact.make_peace(c: Contact, mut game: TradeGame) {

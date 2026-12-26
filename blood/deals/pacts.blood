@@ -1,0 +1,161 @@
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyManager.kt
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyTurnManager.kt
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DeclareWar.kt
+// Original: core/src/com/unciv/models/ruleset/nation/Personality.kt
+namespace deals
+
+pub const PACT: str = "DefensivePact"
+pub const FRIENDSHIP: str = "DeclarationOfFriendship"
+
+pub fn Contact.status(c: Contact, game: TradeGame) -> rules.DiplomaticStatus {
+    game.civilizations[c.owner].diplomacy[c.direct].status
+}
+
+priv fn Contact.remove_modifier(c: Contact, mut game: TradeGame, key: str) {
+    let _ = game.civilizations[c.owner].diplomacy[c.direct].modifiers.shift_remove(key)
+}
+
+priv fn Contact.recompute_alliances(c: Contact, mut game: TradeGame, pact: bool) {
+    let friends = if pact { "SignedDefensivePactWithOurAllies" } else { "DeclaredFriendshipWithOurAllies" }
+    let enemies = if pact { "SignedDefensivePactWithOurEnemies" } else { "DeclaredFriendshipWithOurEnemies" }
+    c.remove_modifier(mut game, friends)
+    c.remove_modifier(mut game, enemies)
+    let common = c.common_known(game)
+    for id in common {
+        let their = game.contact(game.civilizations[c.partner].civ_id, id) ?? continue
+        if pact {
+            if game.civilizations[their.owner].diplomacy[their.direct].pact_turns <= 0 { continue }
+        } else {
+            if game.civilizations[their.partner].diplomacy[their.reciprocal].friendship_turns <= 0 { continue }
+        }
+        let ours = game.contact(game.civilizations[c.owner].civ_id, id) ?? continue
+        match ours.relationship(game) {
+            .Unforgivable => c.add_modifier(mut game, enemies, -15.0)
+            .Enemy => c.add_modifier(mut game, enemies, if pact { -10.0 } else { -5.0 })
+            .Friend => c.add_modifier(mut game, friends, if pact { 2.0 } else { 5.0 })
+            .Ally => c.add_modifier(mut game, friends, if pact { 5.0 } else { 15.0 })
+            _ => {}
+        }
+    }
+}
+
+pub fn Contact.sign_defensive_pact(c: Contact, mut game: TradeGame, duration: i32) {
+    for side in [c, c.reverse()] {
+        side.set_modifier(mut game, PACT, 10.0)
+        game.civilizations[side.owner].diplomacy[side.direct].pact_turns = duration
+        game.civilizations[side.owner].diplomacy[side.direct].status = .DefensivePact
+    }
+    let common = c.common_known(game)
+    for id in common {
+        let third = game.contact(id, game.civilizations[c.owner].civ_id) ?? continue
+        third.recompute_alliances(mut game, true)
+    }
+}
+
+pub fn Contact.sign_friendship(c: Contact, mut game: TradeGame) {
+    for side in [c, c.reverse()] {
+        side.set_modifier(mut game, FRIENDSHIP, 35.0)
+        game.civilizations[side.owner].diplomacy[side.direct].friendship_turns = game.speed.deal
+    }
+    let common = c.common_known(game)
+    for id in common {
+        for partner in [c.owner, c.partner] {
+            let third = game.contact(id, game.civilizations[partner].civ_id) ?? continue
+            third.recompute_alliances(mut game, false)
+        }
+    }
+}
+
+pub fn Contact.next_treaty_turn(c: Contact, mut game: TradeGame) {
+    let speed = game.speed.modifier
+    game.civilizations[c.owner].diplomacy[c.direct].revert("BetrayedDefensivePact", 0.0625, speed)
+    game.civilizations[c.owner].diplomacy[c.direct].revert("BetrayedDeclarationOfFriendship", 0.125, speed)
+    c.recompute_alliances(mut game, false)
+    c.recompute_alliances(mut game, true)
+    if game.civilizations[c.owner].diplomacy[c.direct].friendship_turns > 0 {
+        game.civilizations[c.owner].diplomacy[c.direct].friendship_turns -= 1
+    } else {
+        game.civilizations[c.owner].diplomacy[c.direct].revert(FRIENDSHIP, 0.5, speed)
+    }
+    if game.civilizations[c.owner].diplomacy[c.direct].pact_turns > 0 {
+        game.civilizations[c.owner].diplomacy[c.direct].pact_turns -= 1
+        if game.civilizations[c.owner].diplomacy[c.direct].pact_turns == 0 {
+            game.civilizations[c.owner].diplomacy[c.direct].status = .Peace
+        }
+    } else {
+        game.civilizations[c.owner].diplomacy[c.direct].revert(PACT, 1.0, speed)
+    }
+}
+
+priv fn DiplomacyManager.cancel_pact(mut manager: DiplomacyManager) {
+    manager.pact_turns = 0
+    for i in 0..manager.trades.len() {
+        if manager.trades[i].our_offers.has_name(DEFENCE) {
+            let _ = manager.trades.try_remove(i)
+            return
+        }
+    }
+}
+
+// Leave the flag for the civ being attacked in place until break_treaties
+// applies the specific betrayal penalty to that partner.
+pub fn Contact.cancel_offensive_pacts(c: Contact, mut game: TradeGame) {
+    for i in 0..game.civilizations[c.owner].diplomacy.len() {
+        if game.civilizations[c.owner].diplomacy[i].status != .DefensivePact { continue }
+        let id = game.civilizations[c.owner].diplomacy[i].other_civ.clone()
+        let pair = game.contact(game.civilizations[c.owner].civ_id, id) ?? continue
+        pair.make_peace(mut game)
+        if pair.partner == c.partner { continue }
+        game.civilizations[c.owner].diplomacy[i].cancel_pact()
+        game.civilizations[pair.partner].diplomacy[pair.reciprocal].cancel_pact()
+    }
+}
+
+// Only a direct attack triggers these calls. Defensive pact wars never
+// recursively draw in the ally's allies.
+pub fn Contact.call_pact_allies(c: Contact, mut game: TradeGame) {
+    let attacker = game.civilizations[c.owner].civ_id.clone()
+    let defender = game.civilizations[c.partner].civ_id.clone()
+    let allies: Vec<str> = []
+    for relation in game.civilizations[c.partner].diplomacy {
+        if relation.status != .DefensivePact { continue }
+        let i = game.civ_index.lookup(relation.other_civ) ?? continue
+        if game.civilizations[i].defeated() { continue }
+        if game.contact(relation.other_civ, attacker) is .Some(existing) {
+            if existing.status(game) == .War { continue }
+        }
+        allies.push(relation.other_civ.clone())
+    }
+    for id in allies {
+        if !game.contact(attacker, id).is_some() { let _ = game.meet(attacker, id) }
+        let pair = game.contact(attacker, id) ?? continue
+        pair.declare_war(mut game, .DefensivePactWar(defender.clone()))
+    }
+}
+
+pub fn Contact.break_treaties(c: Contact, mut game: TradeGame) {
+    let pact = game.civilizations[c.owner].diplomacy[c.direct].pact_turns > 0
+    let friends = game.civilizations[c.owner].diplomacy[c.direct].friendship_turns > 0
+    for side in [c, c.reverse()] {
+        game.civilizations[side.owner].diplomacy[side.direct].pact_turns = 0
+        game.civilizations[side.owner].diplomacy[side.direct].friendship_turns = 0
+    }
+    if !pact && !friends { return }
+    if pact { c.reverse().remove_modifier(mut game, PACT) }
+    if friends { c.reverse().remove_modifier(mut game, FRIENDSHIP) }
+    for i in 0..game.civilizations.len() {
+        if game.civilizations[i].spectator || game.civilizations[i].defeated() { continue }
+        let pair = game.contact(game.civilizations[i].civ_id, game.civilizations[c.owner].civ_id) ?? continue
+        let factor: f32 = 1.0 + (game.civilizations[i].loyalty / 5.0 - 1.0) * 0.3
+        if friends {
+            let change: f32 = if i == c.partner { -40.0 } else { -20.0 }
+            pair.add_modifier(mut game, "BetrayedDeclarationOfFriendship", change * factor)
+        }
+        if pact {
+            let change: f32 = if i == c.partner { -20.0 } else { -10.0 }
+            pair.add_modifier(mut game, "BetrayedDefensivePact", change * factor)
+        }
+        pair.remove_modifier(mut game, "DeclaredFriendshipWithOurAllies")
+        pair.remove_modifier(mut game, "SignedDefensivePactWithOurAllies")
+    }
+}

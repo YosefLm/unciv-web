@@ -1,0 +1,28 @@
+// Original: tests/src/com/unciv/logic/civilization/DiplomacyActionTest.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace saves
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/DiplomacyActionTest.kt#DiplomacyAction preserves target civ ID and showTrade across JSON round-trip
+test "DiplomacyAction preserves target civ ID and showTrade across JSON round-trip" {
+    let tiles: Vec<SavedTile> = []
+    for coord in hex.RouteMap.hexagonal(1).tile_list {
+        tiles.push(SavedTile { position: SavedLocation { x: coord.x, y: coord.y } })
+    }
+    let game = SavedGame { civilizations: [], map: SavedMap { tiles } }
+    let id = "Nation-${game.civilizations.len()}"
+    game.civilizations.push(SavedCivilization { civ_id: id.clone(), name: id.clone() })
+    let action = NotificationAction.diplomacy(game.civilizations[0], true)
+    let notification = Notification.new("Trade", [], [action], .Trade)
+    let .Some(restored) = Notification.decode(notification.encode()) else { assert false; return }
+    assert restored.actions.len() == 1
+    let .Diplomacy(name, show_trade) = restored.actions[0] else { assert false; return }
+    assert name == game.civilizations[0].civ_id
+    assert show_trade
+}
+
+test "A direct notification encodes civID independently of the nation name" {
+    let other = SavedCivilization { civ_id: "Rome-2", name: "Rome" }
+    let action = NotificationAction.diplomacy(other, true)
+    let n = Notification.new("Trade", [], [action], .Trade)
+    assert n.encode() == "{\"category\":\"Trade\",\"text\":\"Trade\",\"actions\":[{\"DiplomacyAction\":{\"otherCivName\":\"Rome-2\",\"showTrade\":true}}]}"
+}

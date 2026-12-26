@@ -1,6 +1,12 @@
 // Original: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt
 namespace civilization
 
+priv fn armed_civ(game: TestGame) -> Civilization {
+    let civ = game.add_civ()
+    game.add_unit("Warrior", civ, .None)
+    civ
+}
+
 priv fn armed_state(game: TestGame, kind: str, tile: Option<Tile>) -> Civilization {
     let state = game.add_city_state(kind)
     game.add_unit("Warrior", state, tile)
