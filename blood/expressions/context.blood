@@ -12,12 +12,17 @@ pub struct GameContext {
 }
 
 pub fn GameContext.found_city(mut game: GameContext, center: hex.HexCoord, improvements: Vec<basics.Rule>) {
-    game.grid.found_city(game.owner, center, 1)
+    game.found_with_population(center, improvements, 1)
+}
+
+pub fn GameContext.found_with_population(mut game: GameContext, center: hex.HexCoord, improvements: Vec<basics.Rule>, population: i32) {
+    game.grid.found_city(game.owner, center, population)
     let .Some(index) = game.grid.index(center) else { assert false; return }
     for rule in improvements {
         if rule.name == "City center" { game.grid.tiles[index].improvement = .Some(rule.name.clone()) }
     }
-    game.cities.push(filters.CityFacts { is_capital: game.cities.is_empty() })
+    let coastal = game.grid.matches(index, "Coastal", game.owner)
+    game.cities.push(filters.CityFacts { is_capital: game.cities.is_empty(), is_coastal: coastal })
 }
 
 pub fn GameContext.amount(game: GameContext, text: str) -> Option<i32> {
