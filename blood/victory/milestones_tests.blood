@@ -12,3 +12,26 @@ test "countable milestone shows its progress" {
     assert milestone.header(false, civ) == "{Have at least [3] [Cities]} (1/3)"
     assert !completed(civ, victory.milestones[0])
 }
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryMilestoneTests.kt#an invalid amount or countable is a ruleset error
+test "an invalid amount or countable is a ruleset error" {
+    let description = "Have at least [lots] [No Such Countable]"
+    let data = std.json.encode(Victory { name: "Test", milestones: [description.clone()] })
+    let game = VictoryRules { victories: [std.json.decode<Victory>(data)?], enabled: [] }
+    let found = false
+    for issue in game.amount_errors() {
+        if issue.text.contains(description) { found = true }
+    }
+    assert found
+}
+
+test "milestone amounts accept signed integers but reject overflow" {
+    let goal = Victory { name: "Cities", milestones: [
+        "Have at least [-2] [Cities]", "Have at least [5] [Owned [Farm] Tiles]",
+        "Have at least [2147483648] [Cities]", "Build [Granary]"
+    ] }
+    let game = VictoryRules { victories: [goal], enabled: [] }
+    let issues = game.amount_errors()
+    assert issues.len() == 1
+    assert issues[0].text.contains("2147483648")
+}

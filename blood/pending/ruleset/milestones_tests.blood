@@ -35,12 +35,3 @@ test "milestones of a countable victory can be completed in any order" {
     assert farm_milestone.has_been_completed_by(civ)
     assert civ.victory_manager.get_victory_type_achieved() == .Some("Test")
 }
-
-// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryMilestoneTests.kt#an invalid amount or countable is a ruleset error
-test "an invalid amount or countable is a ruleset error" {
-    let test_game = TestGame.new()
-    let victory = victory_with_milestones(["Have at least [lots] [No Such Countable]"])
-    test_game.ruleset.victories[victory.name] = victory
-    let errors = RulesetValidator.create(test_game.ruleset).get_error_list()
-    assert !errors.with_text_containing("Have at least [lots] [No Such Countable]").is_empty()
-}

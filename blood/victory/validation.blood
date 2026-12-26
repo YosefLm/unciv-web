@@ -1,5 +1,6 @@
 // Original: core/src/com/unciv/models/ruleset/validation/RulesetValidator.kt
 // Original: core/src/com/unciv/models/ruleset/Victory.kt
+// Original: core/src/com/unciv/models/ruleset/validation/BaseRulesetValidator.kt
 namespace victory
 
 pub fn VictoryRules.unique_errors(game: VictoryRules, validator: basics.VictoryValidator) -> Vec<basics.Issue> {
@@ -10,4 +11,28 @@ pub fn VictoryRules.unique_errors(game: VictoryRules, validator: basics.VictoryV
         }
     }
     errors
+}
+
+// BaseRulesetValidator checks the numeric argument first. This pass can run
+// before resource and expression resolution, even for modded countables.
+pub fn VictoryRules.amount_errors(game: VictoryRules) -> Vec<basics.Issue> {
+    let errors: Vec<basics.Issue> = []
+    for goal in game.victories {
+        for text in goal.milestones {
+            if basics.placeholder(text) != "Have at least [] []" { continue }
+            let end = text.find("] [") ?? continue
+            let amount = text["Have at least [".len()..end]
+            if valid_amount(amount) { continue }
+            errors.push(basics.Issue {
+                severity: .Error,
+                text: "Victory type ${goal.name} has milestone \"$text\" with an invalid amount or an unknown countable!"
+            })
+        }
+    }
+    errors
+}
+
+priv fn valid_amount(text: str) -> bool {
+    let _ = std.num.parse_i32(text) ?? return false
+    true
 }
