@@ -4,4 +4,4 @@
 // Original: tests/src/com/unciv/logic/TranslationTests.kt
 // Original: tests/src/com/unciv/logic/LoadGameTest.kt
 // Original: tests/src/com/unciv/logic/GameInfoCloneTests.kt
-Workspace { members: ["hex", "movement", "bindings", "saves", "basics", "filters", "stats", "translations", "storage", "deals"] }
+Workspace { members: ["hex", "movement", "bindings", "saves", "basics", "filters", "stats", "translations", "storage", "deals", "victory"] }
