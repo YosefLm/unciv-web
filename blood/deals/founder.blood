@@ -1,0 +1,181 @@
+// Original: core/src/com/unciv/logic/city/managers/CityFounder.kt
+// Original: core/src/com/unciv/logic/city/managers/CityPopulationManager.kt
+// Original: core/src/com/unciv/logic/city/managers/CityExpansionManager.kt
+// Original: core/src/com/unciv/logic/city/City.kt
+// Original: core/src/com/unciv/logic/map/tile/Tile.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueTriggerActivation.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+namespace deals
+
+pub struct FoundingRules {
+    pub palace: str = "Palace"
+    pub costs: Map<str, i32> = Map.new()
+    pub tile_rules: Map<str, ImprovementRule> = Map.new()
+    pub no_city_razing: bool = false
+    pub raze_capital: bool = false
+    pub raze_holy: bool = false
+    pub improvements: Set<str> = Set.new()
+    pub overrides: Set<str> = Set.new()
+    pub absent_city_names: Vec<str> = []
+    pub center_min_production: f32 = 0.0
+}
+
+@derive(std.Json)
+priv struct TerrainYield { priv name: str, priv overrideStats: bool = false }
+
+pub fn FoundingRules.parse(terrain_json: str, improvements_json: str, buildings_json: str) -> FoundingRules fails { std.json.Bad } {
+    let rules = FoundingRules { palace: "" }
+    for terrain in std.json.decode<Vec<TerrainYield>>(basics.normalize_json(terrain_json))? {
+        if terrain.overrideStats { let _ = rules.overrides.insert(terrain.name.clone()) }
+    }
+    for entry in std.json.decode<Vec<ImprovementRule>>(basics.normalize_json(improvements_json))? {
+        rules.tile_rules.insert(entry.name.clone(), entry.clone())
+        let _ = rules.improvements.insert(entry.name.clone())
+        if entry.name != "City center" { continue }
+        for text in entry.uniques {
+            if basics.placeholder(text) != "Ensures a minimum tile yield of []" { continue }
+            let terms = text.split("[")[1].split("]")[0].split(",")
+            for term in terms {
+                if term.ends_with(" Production") {
+                    let amount = term.trim().replace("+", "").replace(" Production", "")
+                    rules.center_min_production = (std.num.parse_i32(amount) ?? 0).to_f32()
+                }
+            }
+        }
+    }
+    for entry in std.json.decode<Vec<BuildingCost>>(basics.normalize_json(buildings_json))? {
+        rules.costs.insert(entry.name.clone(), entry.cost)
+        if entry.uniques.contains("Indicates the capital city") { rules.palace = entry.name.clone() }
+    }
+    rules
+}
+
+pub fn Settlement.set_capital(mut city: Settlement, state: bool, palace: str) {
+    city.capital = state
+    if palace.is_empty() { return }
+    if state {
+        city.build(Building { name: palace.clone(), uniques: ["Indicates the capital city"] })
+    } else {
+        for i in 0..city.buildings.len() {
+            if city.buildings[i].name == palace { let _ = city.buildings.try_remove(i); break }
+        }
+    }
+}
+
+pub fn TradeGame.free_population(game: TradeGame, city: u64) -> i32 {
+    let free = game.cities[city].population
+    for tile in game.grid.tiles {
+        if tile.working_city == .Some(game.cities[city].location) { free -= 1 }
+    }
+    free
+}
+
+pub fn TradeGame.clear_worked_tiles(mut game: TradeGame, city: u64) {
+    for i in 0..game.grid.tiles.len() {
+        if game.grid.tiles[i].working_city == .Some(game.cities[city].location) {
+            game.grid.tiles[i].working_city = .None
+        }
+    }
+}
+
+pub fn TradeGame.work_tile(mut game: TradeGame, city: u64, coord: hex.HexCoord) -> bool {
+    let id = game.grid.index(coord) ?? return false
+    if game.grid.tiles[id].center || game.grid.tiles[id].working_city.is_some() ||
+        game.grid.tiles[id].owner != .Some(game.cities[city].owner) || game.free_population(city) < 1 { return false }
+    if hex.distance(game.cities[city].location, coord) > game.constants.city_work_range { return false }
+    game.grid.tiles[id].working_city = .Some(game.cities[city].location)
+    true
+}
+
+pub fn TradeGame.lock_tile(mut game: TradeGame, city: u64, coord: hex.HexCoord) {
+    if !game.cities[city].locked_tiles.contains(coord) { game.cities[city].locked_tiles.push(coord) }
+}
+
+pub fn TradeGame.update_tile_production(mut game: TradeGame, city: u64) {
+    let center = game.cities[city].location
+    let total = 0.0f32
+    for tile in game.grid.tiles {
+        if tile.position != center && tile.working_city != .Some(center) { continue }
+        let yield_value = tile.terrain.production
+        for feature in tile.features {
+            if game.founding_rules.overrides.contains(feature.name) { yield_value = feature.production }
+            else { yield_value += feature.production }
+        }
+        if tile.position == center && game.founding_rules.improvements.contains("City center") {
+            yield_value = std.num.max(yield_value, game.founding_rules.center_min_production)
+        }
+        total += yield_value
+    }
+    game.cities[city].tile_production = total
+}
+
+priv fn TradeGame.found_center(mut game: TradeGame, city: u64) {
+    let center = game.cities[city].location
+    let index = game.grid.index(center) ?? return
+    let features: Vec<filters.Terrain> = []
+    for feature in game.grid.tiles[index].features {
+        if !game.founding_rules.improvements.contains("Remove ${feature.name}") { features.push(feature.clone()) }
+    }
+    game.grid.tiles[index].features = features
+    if game.founding_rules.improvements.contains("City center") {
+        game.grid.tiles[index].improvement = .Some("City center")
+        game.grid.tiles[index].pillaged = false
+    }
+    if game.tile_city(index) is .Some(old) {
+        for i in 0..game.cities[old].tiles.len() {
+            if game.cities[old].tiles[i] == center {
+                let _ = game.cities[old].tiles.try_remove(i)
+                break
+            }
+        }
+    }
+    game.grid.tiles[index].working_city = .None
+    for position in hex.disk(center, 1, false) {
+        let id = game.grid.index(position) ?? continue
+        if position == center || !game.grid.tiles[id].owner.is_some() {
+            game.cities[city].tiles.push(position)
+        }
+    }
+    game.grid.found_city(game.cities[city].owner, center, game.cities[city].population)
+    game.update_tile_production(city)
+}
+
+priv fn TradingCivilization.founding_gold(mut civ: TradingCivilization) {
+    let gained = 0i32
+    for unique in civ.uniques {
+        if !unique.starts_with("Gain [") || !unique.ends_with("] [Gold] <upon founding a city>") { continue }
+        let amount = unique.split("[")[1].split("]")[0].replace("+", "")
+        gained += std.num.parse_i32(amount) ?? 0
+    }
+    civ.add_gold(gained)
+}
+
+@derive(Eq)
+pub enum FoundingResult { Founded(u64), IllegalState(str) }
+
+pub fn TradeGame.try_found_city(mut game: TradeGame, owner: u64, location: hex.HexCoord, population: i32) -> FoundingResult {
+    assert game.tile_map.tile_list.contains(location)
+    for existing in game.cities {
+        if !existing.destroyed && existing.location == location { return .IllegalState("Trying to found a city in a tile that already has one") }
+    }
+    assert population >= 1
+    let first = game.civilizations[owner].cities_created == 0
+    let capital = game.civilizations[owner].cities.is_empty()
+    let name = game.city_name(owner)
+    let city = Settlement { owner, founder: owner, location, population, turn_acquired: game.turns, original_capital: first, name }
+    game.civilizations[owner].cities_created += 1
+    if first { game.civilizations[owner].held_original_capital = true }
+    let index = game.cities.len()
+    game.cities.push(city)
+    game.civilizations[owner].cities.push(index)
+    game.found_center(index)
+    game.cities[index].set_capital(capital, game.founding_rules.palace)
+    game.cities[index].apply_free_buildings(game.civilizations[owner])
+    game.civilizations[owner].founding_gold()
+    .Founded(index)
+}
+
+pub fn TradeGame.found_city(mut game: TradeGame, owner: u64, location: hex.HexCoord, population: i32) -> u64 {
+    let .Founded(id) = game.try_found_city(owner, location, population) else { assert false; return 0 }
+    id
+}

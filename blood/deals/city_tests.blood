@@ -1,0 +1,165 @@
+// Original: tests/src/com/unciv/logic/city/CityTest.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace deals
+
+priv fn farm_building() -> Building {
+    Building { name: "Building-0", uniques: ["Creates a [Farm] improvement on a specific tile"] }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should not destroy city when it's an original capital
+test "should not destroy city when it's an original capital" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(4)? }
+    let civ = founder_nation(mut game, [])
+    let capital = game.found_city(civ, hex.coord(0, 0), 1)
+    game.destroy_city(capital, false)
+    assert game.civilizations[civ].cities.contains(capital)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should destroy city when it's not original capital
+test "should destroy city when it's not original capital" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(4)? }
+    let civ = founder_nation(mut game, [])
+    let capital = game.found_city(civ, hex.coord(0, 0), 1)
+    let second = game.found_city(civ, hex.coord(1, 1), 1)
+    game.destroy_city(second, false)
+    assert game.civilizations[civ].cities.contains(capital)
+    assert !game.civilizations[civ].cities.contains(second)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should move capital when destroyed
+test "should move capital when destroyed" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(4)? }
+    let civ = founder_nation(mut game, [])
+    let capital = game.found_city(civ, hex.coord(0, 0), 1)
+    let second = game.found_city(civ, hex.coord(1, 1), 1)
+    game.cities[second].name = "Not capital"
+    game.destroy_city(capital, true)
+    assert !game.civilizations[civ].cities.contains(capital)
+    assert game.cities[game.civilizations[civ].cities[0]].capital
+    assert game.cities[game.civilizations[civ].cities[0]].name == "Not capital"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should set terrain as city ruin when city is destroyed
+test "should set terrain as city ruin when city is destroyed" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(4)? }
+    let civ = founder_nation(mut game, [])
+    let capital = game.found_city(civ, hex.coord(0, 0), 1)
+    game.destroy_city(capital, true)
+    let .Some(index) = game.grid.index(hex.ZERO) else { assert false; return }
+    assert game.grid.tiles[index].improvement == .Some("City ruins")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should sell building
+test "should sell building" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(4)? }
+    let civ = founder_nation(mut game, [])
+    let capital = game.found_city(civ, hex.coord(0, 0), 1)
+    game.cities[capital].build(Building { name: "Monument" })
+    assert game.sell_building(capital, "Monument")
+    assert game.civilizations[civ].gold == 4
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should sell only one building per turn
+test "should sell only one building per turn" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(4)? }
+    let civ = founder_nation(mut game, [])
+    let capital = game.found_city(civ, hex.coord(0, 0), 1)
+    game.cities[capital].build(Building { name: "Monument" })
+    assert game.sell_building(capital, "Monument")
+    assert game.cities[capital].sold_building
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should mark selected owned tile when queueing CreatesOneImprovement building
+test "should mark selected owned tile when queueing CreatesOneImprovement building" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(4)? }
+    let civ = founder_nation(mut game, [])
+    let capital = game.found_city(civ, hex.coord(0, 0), 1)
+    let .Some(farm) = game.founding_rules.tile_rules.lookup("Farm") else { assert false; return }
+    let .Some(tech) = farm.techRequired else { assert false; return }
+    let _ = game.civilizations[civ].techs.insert(tech.clone())
+    let building = farm_building()
+    let .Some(tile) = game.grid.index(hex.coord(1, 0)) else { assert false; return }
+    set_land(mut game, tile, "Grassland")
+    assert game.queue_building(capital, building, .Some(tile)) == .Placed
+    assert game.cities[capital].enqueued(building.name)
+    assert game.improvement_markers.lookup(tile) == .Some("Farm")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should require selected tile when queueing CreatesOneImprovement building
+test "should require selected tile when queueing CreatesOneImprovement building" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(4)? }
+    let civ = founder_nation(mut game, [])
+    let capital = game.found_city(civ, hex.coord(0, 0), 1)
+    let building = farm_building()
+    let .IllegalArgument(message) = game.queue_building(capital, building, .None) else { assert false; return }
+    assert message.contains("target tile")
+    assert !game.cities[capital].enqueued(building.name)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should fail loudly when marking CreatesOneImprovement tile owned by another city
+test "should fail loudly when marking CreatesOneImprovement tile owned by another city" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(4)? }
+    let civ = founder_nation(mut game, [])
+    let capital = game.found_city(civ, hex.coord(0, 0), 1)
+    let second = game.found_city(civ, hex.coord(0, 2), 1)
+    let .Some(tile) = game.grid.index(hex.coord(0, 1)) else { assert false; return }
+    set_land(mut game, tile, "Grassland")
+    let .Some(farm) = game.founding_rules.tile_rules.lookup("Farm") else { assert false; return }
+    assert game.tile_city(tile) == .Some(capital)
+    assert !game.can_place(second, farm, tile)
+    let .IllegalState(message) = game.place_marker(second, farm, tile) else { assert false; return }
+    assert message.contains("tile is owned by")
+    assert game.tile_city(tile) == .Some(capital)
+    assert !game.improvement_markers.contains(tile)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should clear marker when removing CreatesOneImprovement building from queue
+test "should clear marker when removing CreatesOneImprovement building from queue" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(4)? }
+    let civ = founder_nation(mut game, [])
+    let capital = game.found_city(civ, hex.coord(0, 0), 1)
+    let .Some(farm) = game.founding_rules.tile_rules.lookup("Farm") else { assert false; return }
+    let .Some(tech) = farm.techRequired else { assert false; return }
+    let _ = game.civilizations[civ].techs.insert(tech.clone())
+    let building = farm_building()
+    let .Some(tile) = game.grid.index(hex.coord(1, 0)) else { assert false; return }
+    set_land(mut game, tile, "Grassland")
+    assert game.queue_building(capital, building, .Some(tile)) == .Placed
+    game.remove_queued(capital, 0, false)
+    assert !game.improvement_markers.contains(tile)
+    assert !game.cities[capital].enqueued(building.name)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should not mark CreatesOneImprovement tile outside city range
+test "should not mark CreatesOneImprovement tile outside city range" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(4)? }
+    let civ = founder_nation(mut game, [])
+    let _ = game.found_city(civ, hex.coord(0, 0), 1)
+    let second = game.found_city(civ, hex.coord(0, 2), 1)
+    let .Some(tile) = game.grid.index(hex.coord(0, -4)) else { assert false; return }
+    set_land(mut game, tile, "Grassland")
+    let .Some(farm) = game.founding_rules.tile_rules.lookup("Farm") else { assert false; return }
+    game.take_ownership(second, tile)
+    let placed = game.place_marker(second, farm, tile)
+    assert placed == .Ineligible
+    assert game.tile_city(tile) == .Some(second)
+    assert !game.improvement_markers.contains(tile)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should complete CreatesOneImprovement purchase on owned tile
+test "should complete CreatesOneImprovement purchase on owned tile" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(4)? }
+    let civ = founder_nation(mut game, [])
+    let _ = game.found_city(civ, hex.coord(0, 0), 1)
+    game.god_mode = true
+    let second = game.found_city(civ, hex.coord(0, 2), 1)
+    let .Some(tile) = game.grid.index(hex.coord(0, 3)) else { assert false; return }
+    set_land(mut game, tile, "Grassland")
+    let building = farm_building()
+    let purchased = game.purchase_improvement(second, building, tile)
+    assert purchased
+    assert game.cities[second].contains(building.name)
+    assert game.tile_city(tile) == .Some(second)
+    assert game.grid.tiles[tile].improvement == .Some("Farm")
+    assert !game.improvement_markers.contains(tile)
+}

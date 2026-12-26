@@ -11,6 +11,8 @@ namespace filters
 pub struct Terrain {
     pub name: str
     pub r#type: str
+    pub movementCost: i32 = 1
+    pub impassable: bool = false
     pub food: f32 = 0.0
     pub production: f32 = 0.0
     pub gold: f32 = 0.0
@@ -30,6 +32,7 @@ pub struct Tile {
     pub bottom: bool = false
     pub bottom_right: bool = false
     pub owner: Option<u64> = .None
+    pub explored: bool = false
     pub center: bool = false
     pub working_city: Option<hex.HexCoord> = .None
     pub improvement: Option<str> = .None

@@ -1,0 +1,282 @@
+// Original: core/src/com/unciv/logic/battle/TargetHelper.kt
+// Original: core/src/com/unciv/logic/battle/AttackableTile.kt
+// Original: core/src/com/unciv/models/ruleset/unit/BaseUnit.kt
+// Original: core/src/com/unciv/models/ruleset/unit/UnitType.kt
+// Original: core/src/com/unciv/models/ruleset/tile/Terrain.kt
+// Original: core/src/com/unciv/logic/map/TileMap.kt
+// Original: core/src/com/unciv/logic/map/tile/Tile.kt
+// Original: core/src/com/unciv/logic/map/mapunit/MapUnit.kt
+// Original: core/src/com/unciv/logic/map/mapunit/movement/UnitMovement.kt
+// Original: core/src/com/unciv/logic/city/City.kt
+// Original: core/src/com/unciv/logic/city/managers/CityExpansionManager.kt
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyManager.kt
+namespace combat
+
+@derive(std.Json)
+pub struct UnitRule {
+    pub name: str
+    pub unitType: str = ""
+    pub movement: i32 = 0
+    pub strength: i32 = 0
+    pub rangedStrength: i32 = 0
+    pub range: i32 = 2
+    pub uniques: Vec<str> = []
+}
+
+@derive(std.Json)
+pub struct DomainRule {
+    pub name: str
+    pub movementType: str = "Land"
+    pub uniques: Vec<str> = []
+}
+
+@derive(std.Json)
+pub struct GroundRule {
+    pub name: str
+    pub movementCost: i32 = 1
+    pub uniques: Vec<str> = []
+    @std.Json(rename: "type") pub kind: str = ""
+}
+
+pub struct TargetRules {
+    pub units: Vec<UnitRule>
+    pub domains: Vec<DomainRule>
+    pub ground: Vec<GroundRule>
+}
+
+pub fn TargetRules.load(folder: str) -> TargetRules needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let units = basics.normalize_json(std.sys.Fs.read_text("$folder/Units.json")?)
+    let domains = basics.normalize_json(std.sys.Fs.read_text("$folder/UnitTypes.json")?)
+    let ground = basics.normalize_json(std.sys.Fs.read_text("$folder/Terrains.json")?)
+    TargetRules {
+        units: std.json.decode<Vec<UnitRule>>(units)?,
+        domains: std.json.decode<Vec<DomainRule>>(domains)?,
+        ground: std.json.decode<Vec<GroundRule>>(ground)?
+    }
+}
+
+@derive(Copy, Eq)
+pub struct AttackableTile {
+    pub tile_to_attack_from: Position
+    pub tile_to_attack: Position
+    pub movement_left: i32
+    pub combatant: u64
+}
+
+pub struct TargetCity { pub owner: str, pub center: Position, pub tiles: Vec<Position> }
+pub struct Ground { pub tile: Position, pub cost: i32, pub height: i32, pub water: bool }
+pub struct War { pub a: str, pub b: str }
+
+pub struct TargetMap {
+    pub map: CombatMap
+    pub rules: TargetRules
+    pub ground: Vec<Ground> = []
+    pub wars: Vec<War> = []
+    pub cities: Vec<TargetCity> = []
+}
+
+priv fn distance_between(a: Position, b: Position) -> i32 {
+    hex.distance(hex.coord(a.x, a.y), hex.coord(b.x, b.y))
+}
+
+pub fn TargetMap.at_war(t: TargetMap, a: str, b: str) -> bool {
+    for war in t.wars {
+        if (war.a == a && war.b == b) || (war.a == b && war.b == a) { return true }
+    }
+    false
+}
+
+pub fn TargetMap.set_ground(mut t: TargetMap, tile: Position, name: str) {
+    for rule in t.rules.ground {
+        if rule.name != name { continue }
+        let height: i32 = 0
+        let prefix = "Has an elevation of ["
+        for unique in rule.uniques {
+            if unique.starts_with(prefix) {
+                let end = unique.find("]") ?? continue
+                height = std.num.parse_i32(unique[prefix.len()..end]) ?? 0
+            }
+        }
+        let ground = Ground { tile, cost: rule.movementCost, height, water: rule.kind == "Water" }
+        for i in 0..t.ground.len() {
+            if t.ground[i].tile == tile { t.ground[i] = ground; return }
+        }
+        t.ground.push(ground)
+        return
+    }
+    assert false
+}
+
+pub fn TargetMap.add_city(mut t: TargetMap, owner: str, center: Position) -> u64 {
+    let index = t.cities.len()
+    let tiles: Vec<Position> = []
+    for tile in t.map.tiles { if distance_between(tile, center) <= 1 { tiles.push(tile) } }
+    t.cities.push(TargetCity { owner: owner.clone(), center, tiles })
+    index
+}
+
+pub fn TargetMap.place(mut t: TargetMap, name: str, owner: str, tile: Position) -> u64 {
+    let h = t.map.add_unit(name, owner, tile)
+    for rule in t.rules.units {
+        if rule.name != name { continue }
+        t.map.units[h].ranged = rule.rangedStrength > 0
+        t.map.units[h].attack_range = if rule.rangedStrength == 0 && rule.strength > 0 { 1 } else { rule.range }
+        t.map.units[h].movement = rule.movement
+        t.map.units[h].uniques = rule.uniques.clone()
+        t.map.units[h].unit_type = rule.unitType.clone()
+        for domain in t.rules.domains {
+            if domain.name != rule.unitType { continue }
+            t.map.units[h].domain = domain.movementType.clone()
+            for unique in domain.uniques { t.map.units[h].uniques.push(unique.clone()) }
+        }
+        return h
+    }
+    assert false
+    h
+}
+
+priv fn ground_at(t: TargetMap, tile: Position) -> u64 {
+    for i in 0..t.ground.len() { if t.ground[i].tile == tile { return i } }
+    assert false
+    0
+}
+
+priv struct Layer { tile: Position, barrier: i32 }
+
+// A line of sight can pass through any neighbor in the preceding ring.
+// Cells of the current ring must never see over each other.
+pub fn TargetMap.view(t: TargetMap, origin: Position, radius: i32, attack: bool) -> Vec<Position> {
+    let eye = t.ground[ground_at(t, origin)].height
+    let visible: Vec<Position> = []
+    if !attack { visible.push(origin) }
+    let previous: Vec<Layer> = [Layer { tile: origin, barrier: eye }]
+    for d in 1..=(radius + 1).to_u64() {
+        let layer: Vec<Layer> = []
+        for point in hex.ring(hex.coord(origin.x, origin.y), d.to_i32(), radius, false) {
+            let tile = Position { x: point.x, y: point.y }
+            if !t.map.tiles.contains(tile) { continue }
+            let high = t.ground[ground_at(t, tile)].height
+            if d.to_i32() > radius && (attack || high <= eye) { continue }
+            let minimum: i32 = 2147483647
+            for before in previous {
+                if distance_between(before.tile, tile) == 1 { minimum = std.num.min(minimum, before.barrier) }
+            }
+            if eye >= minimum || high > minimum { visible.push(tile) }
+            layer.push(Layer { tile, barrier: std.num.max(high, minimum) })
+        }
+        previous = layer
+    }
+    visible
+}
+
+pub fn TargetMap.update_sight(mut t: TargetMap, civ: str) {
+    let visible: Vec<Position> = []
+    for unit in t.map.units {
+        if unit.owner != civ || unit.destroyed { continue }
+        visible.push(unit.position)
+        for tile in t.view(unit.position, unit.sight, false) {
+            if !visible.contains(tile) { visible.push(tile) }
+        }
+    }
+    for city in t.cities {
+        if city.owner != civ { continue }
+        for tile in city.tiles {
+            for nearby in t.map.tiles {
+                if distance_between(tile, nearby) <= 1 && !visible.contains(nearby) { visible.push(nearby) }
+            }
+        }
+    }
+    let _ = t.map.viewable.insert(civ.clone(), visible)
+}
+
+pub fn TargetMap.bombardable_tiles(t: TargetMap, city_index: u64, constants: mods.ModConstants) -> Vec<Position> {
+    let city = t.cities[city_index]
+    let result: Vec<Position> = []
+    for tile in t.map.tiles {
+        if distance_between(tile, city.center) > constants.base_city_bombard_range { continue }
+        let h = t.map.unit_at(tile) ?? continue
+        let unit = t.map.units[h]
+        if t.at_war(city.owner, unit.owner) && t.map.visible_to(unit, city.owner) { result.push(tile) }
+    }
+    result
+}
+
+@derive(Copy)
+pub struct Reach { pub tile: Position, pub spent: i32 }
+
+priv fn in_zone(t: TargetMap, unit: MapUnit, a: Position, b: Position) -> bool {
+    for enemy in t.map.units {
+        if enemy.destroyed || enemy.domain != unit.domain || !t.at_war(unit.owner, enemy.owner) { continue }
+        if distance_between(enemy.position, a) == 1 && distance_between(enemy.position, b) == 1 { return true }
+    }
+    false
+}
+
+// Stable, increasing movement cost. Consuming the entire turn disallows
+// another attack from the destination, including moves through enemy ZOC.
+pub fn TargetMap.attack_origins(t: TargetMap, h: u64) -> Vec<Reach> {
+    let unit = t.map.units[h]
+    let queue: Vec<Reach> = [Reach { tile: unit.position, spent: 0 }]
+    let visited: Vec<Position> = []
+    let result: Vec<Reach> = []
+    while !queue.is_empty() {
+        let best: u64 = 0
+        for i in 1..queue.len() { if queue[i].spent < queue[best].spent { best = i } }
+        let current = queue.remove(best) ?? break
+        if current.spent >= unit.movement || visited.contains(current.tile) { continue }
+        visited.push(current.tile)
+        if current.tile == unit.position || t.map.unit_at(current.tile).is_none() { result.push(current) }
+        for point in hex.ring(hex.coord(current.tile.x, current.tile.y), 1, 1, false) {
+            let tile = Position { x: point.x, y: point.y }
+            if !t.map.tiles.contains(tile) || visited.contains(tile) { continue }
+            if t.map.unit_at(tile) is .Some(other) {
+                if t.map.units[other].owner != unit.owner { continue }
+            }
+            let ground = t.ground[ground_at(t, tile)]
+            if ground.water != (unit.domain == "Water") { continue }
+            if in_zone(t, unit, current.tile, tile) { continue }
+            let spent = current.spent + ground.cost
+            if spent < unit.movement { queue.push(Reach { tile, spent }) }
+        }
+    }
+    result
+}
+
+priv fn allowed_target(t: TargetMap, unit: MapUnit, enemy: MapUnit) -> bool {
+    if !t.at_war(unit.owner, enemy.owner) || !t.map.visible_to(enemy, unit.owner) { return false }
+    let water = t.ground[ground_at(t, enemy.position)].water
+    if !unit.ranged && unit.domain == "Land" && water { return false }
+    let restricted = false
+    let matched = false
+    for unique in unit.uniques {
+        if unique == "Cannot attack" { return false }
+        let prefix = "Can only attack ["
+        let suffix = "] tiles"
+        if !unique.starts_with(prefix) || !unique.ends_with(suffix) { continue }
+        restricted = true
+        let filter = unique[prefix.len()..unique.len()-suffix.len()]
+        if filter == "your" || filter == "Friendly" {
+            for city in t.cities {
+                if city.owner == unit.owner && city.tiles.contains(enemy.position) { matched = true }
+            }
+        }
+        if (filter == "Water" && water) || (filter == "Land" && !water) { matched = true }
+    }
+    !restricted || matched
+}
+
+pub fn TargetMap.attackable_enemies(t: TargetMap, h: u64, origins: Vec<Reach>) -> Vec<AttackableTile> {
+    let unit = t.map.units[h]
+    let result: Vec<AttackableTile> = []
+    for origin in origins {
+        let left = unit.movement - origin.spent
+        if left <= 0 { continue }
+        for tile in t.view(origin.tile, unit.attack_range, true) {
+            let enemy = t.map.unit_at(tile) ?? continue
+            if !allowed_target(t, unit, t.map.units[enemy]) { continue }
+            result.push(AttackableTile { tile_to_attack_from: origin.tile, tile_to_attack: tile,
+                movement_left: left, combatant: enemy })
+        }
+    }
+    result
+}

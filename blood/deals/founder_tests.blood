@@ -1,0 +1,208 @@
+// Original: tests/src/com/unciv/logic/city/managers/CityFounderTest.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace deals
+
+pub fn founding_fixture(radius: i32) -> TradeGame needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let root = "../../android/assets/jsons/Civ V - Gods & Kings"
+    let terrain_json = std.sys.Fs.read_text("$root/Terrains.json")?
+    let rules = FoundingRules.parse(terrain_json, std.sys.Fs.read_text("$root/TileImprovements.json")?,
+        std.sys.Fs.read_text("$root/Buildings.json")?)?
+    let terrain = std.json.decode<Vec<filters.Terrain>>(basics.normalize_json(terrain_json))?
+    let grid = filters.TerrainGrid.hexagon(radius, terrain)
+    TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(radius), grid, founding_rules: rules }
+}
+
+pub fn founder_nation(mut game: TradeGame, uniques: Vec<str>) -> u64 {
+    let i = game.civilizations.len()
+    let id = "Nation-$i"
+    game.civ_index.insert(id.clone(), i)
+    game.civilizations.push(TradingCivilization { civ_id: id, uniques: uniques.clone() })
+    i
+}
+
+priv fn set_feature(mut game: TradeGame, index: u64, name: str) {
+    for terrain in game.grid.terrains {
+        if terrain.name == name { game.grid.tiles[index].features = [terrain.clone()]; return }
+    }
+    assert false
+}
+
+pub fn set_land(mut game: TradeGame, index: u64, name: str) {
+    for terrain in game.grid.terrains {
+        if terrain.name == name { game.grid.tiles[index].terrain = terrain.clone(); return }
+    }
+    assert false
+}
+
+priv fn has_feature(tile: filters.Tile, name: str) -> bool {
+    for terrain in tile.features { if terrain.name == name { return true } }
+    false
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityFounderTest.kt#should save original founding civ
+test "should save original founding civ" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(3)? }
+    let civ = founder_nation(mut game, [])
+    let founded = game.found_city(civ, hex.coord(0, 0), 1)
+    assert game.cities[founded].founder == civ
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityFounderTest.kt#should generate new city names based on nation city name list
+test "should generate new city names based on nation city name list" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(3)? }
+    let civ = founder_nation(mut game, [])
+    game.civilizations[civ].city_names = ["1", "2", "3"]
+    let first = game.found_city(civ, hex.coord(0, 0), 1)
+    let second = game.found_city(civ, hex.coord(1, 0), 1)
+    let third = game.found_city(civ, hex.coord(0, 1), 1)
+    assert game.cities[first].name == "1"
+    assert game.cities[second].name == "2"
+    assert game.cities[third].name == "3"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityFounderTest.kt#should borrow city names based on alive civs
+test "should borrow city names based on alive civs" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(3)? }
+    let civ = founder_nation(mut game, [])
+    let borrower = founder_nation(mut game, ["\"Borrows\" city names from other civilizations in the game"])
+    game.civilizations[borrower].city_names.clear()
+    game.civilizations[civ].city_names = ["1", "2", "3"]
+    let _ = game.found_city(civ, hex.coord(1, 0), 1)
+    let founded = game.found_city(borrower, hex.coord(0, 0), 1)
+    assert game.cities[founded].name == "3"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityFounderTest.kt#should make only first founded city capital
+test "should make only first founded city capital" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(3)? }
+    let civ = founder_nation(mut game, [])
+    let first = game.found_city(civ, hex.coord(0, 0), 1)
+    let next = game.found_city(civ, hex.coord(1, 0), 1)
+    assert game.cities[first].capital
+    assert game.cities[first].contains("Palace")
+    assert !game.cities[next].capital
+    assert !game.cities[next].contains("Palace")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityFounderTest.kt#should get free buildings due to uniques upon city founding
+test "should get free buildings due to uniques upon city founding" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(3)? }
+    let _ = founder_nation(mut game, [])
+    let unique = founder_nation(mut game, ["Gain a free [Granary] [in all cities]"])
+    let founded = game.found_city(unique, hex.coord(0, 0), 1)
+    assert game.cities[founded].contains("Granary")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityFounderTest.kt#should remove removable terrain features upon city founding
+test "should remove removable terrain features upon city founding" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(3)? }
+    let civ = founder_nation(mut game, [])
+    let .Some(center) = game.grid.index(hex.ZERO) else { assert false; return }
+    set_feature(mut game, center, "Forest")
+    assert has_feature(game.grid.tiles[center], "Forest")
+    let founded = game.found_city(civ, hex.coord(0, 0), 1)
+    assert game.cities[founded].location == hex.ZERO
+    assert !has_feature(game.grid.tiles[center], "Forest")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityFounderTest.kt#should keep non-removable terrain features upon city founding
+test "should keep non-removable terrain features upon city founding" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(3)? }
+    let civ = founder_nation(mut game, [])
+    let .Some(center) = game.grid.index(hex.ZERO) else { assert false; return }
+    set_feature(mut game, center, "Hill")
+    assert has_feature(game.grid.tiles[center], "Hill")
+    let founded = game.found_city(civ, hex.coord(0, 0), 1)
+    assert game.cities[founded].location == hex.ZERO
+    assert has_feature(game.grid.tiles[center], "Hill")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityFounderTest.kt#should remove improvements upon city founding
+test "should remove improvements upon city founding" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(3)? }
+    let civ = founder_nation(mut game, [])
+    let .Some(tile) = game.grid.index(hex.ZERO) else { assert false; return }
+    game.grid.tiles[tile].improvement = .Some("Farm")
+    let _ = game.found_city(civ, hex.coord(0, 0), 1)
+    assert game.grid.tiles[tile].improvement != .Some("Farm")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityFounderTest.kt#should exploit city center yields without requiring pop
+test "should exploit city center yields without requiring pop" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(3)? }
+    let civ = founder_nation(mut game, [])
+    let .Some(center) = game.grid.index(hex.ZERO) else { assert false; return }
+    let .Some(neighbor) = game.grid.index(hex.coord(1, 0)) else { assert false; return }
+    set_land(mut game, center, "Desert")
+    set_feature(mut game, center, "Hill")
+    set_land(mut game, neighbor, "Desert")
+    let founded = game.found_city(civ, hex.coord(0, 0), 1)
+    game.clear_worked_tiles(founded)
+    let tile = hex.coord(1, 0)
+    assert game.work_tile(founded, tile)
+    game.lock_tile(founded, tile)
+    game.update_tile_production(founded)
+    assert game.grid.tiles[center].working_city == .None
+    assert game.cities[founded].tile_production == 2.0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityFounderTest.kt#should autoassign new population
+test "should autoassign new population" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(3)? }
+    let civ = founder_nation(mut game, [])
+    let founded = game.found_city(civ, hex.coord(0, 0), 1)
+    assert game.free_population(founded) == 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityFounderTest.kt#should acquire ownership of tiles surrounding the city center
+test "should acquire ownership of tiles surrounding the city center" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(3)? }
+    let civ = founder_nation(mut game, [])
+    let founded = game.found_city(civ, hex.coord(0, 0), 1)
+    assert game.cities[founded].tiles.len() == 7
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityFounderTest.kt#should trigger uniques from city founding
+test "should trigger uniques from city founding" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(3)? }
+    let _ = founder_nation(mut game, [])
+    let unique = founder_nation(mut game, ["Gain [+5] [Gold] <upon founding a city>"])
+    assert game.civilizations[unique].gold == 0
+    let _ = game.found_city(unique, hex.coord(0, 0), 1)
+    assert game.civilizations[unique].gold == 5
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityFounderTest.kt#should not be able to found city in same tile of another city
+test "should not be able to found city in same tile of another city" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(3)? }
+    let civ = founder_nation(mut game, [])
+    let _ = game.found_city(civ, hex.coord(0, 0), 1)
+    let result = game.try_found_city(civ, hex.coord(0, 0), 1)
+    assert result == .IllegalState("Trying to found a city in a tile that already has one")
+}
+
+test "A city founded on a previously owned tile keeps its own center when the older city falls" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(4)? }
+    let civ = founder_nation(mut game, [])
+    let capital = game.found_city(civ, hex.ZERO, 1)
+    let next = game.found_city(civ, hex.coord(1, 0), 1)
+    assert game.cities[next].name == "New [The Capital]"
+    let .Some(tile) = game.grid.index(hex.coord(1, 0)) else { assert false; return }
+    game.destroy_city(capital, true)
+    assert game.tile_city(tile) == .Some(next)
+    assert game.cities[next].contains("Palace")
+    assert game.cities[next].capital
+    assert !game.cities[next].original_capital
+    assert game.grid.tiles[tile].improvement == .Some("City center")
+}
+
+test "A failed duplicate founding preserves the treasury and first city's worker" {
+    let game = provide { std.sys.SystemFs } { founding_fixture(3)? }
+    let owner = founder_nation(mut game, ["Gain [+5] [Gold] <upon founding a city>"])
+    let original = game.found_city(owner, hex.ZERO, 1)
+    assert game.try_found_city(owner, hex.ZERO, 1) == .IllegalState("Trying to found a city in a tile that already has one")
+    assert game.free_population(original) == 0
+    assert game.civilizations[owner].gold == 5
+    assert game.civilizations[owner].cities_created == 1
+    assert game.cities.len() == 1
+}

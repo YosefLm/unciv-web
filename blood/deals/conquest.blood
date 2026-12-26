@@ -19,11 +19,20 @@ pub struct Building {
 pub struct Settlement {
     pub owner: u64
     pub founder: u64
+    pub name: str = ""
+    pub original_capital: bool = false
+    pub tiles: Vec<hex.HexCoord> = []
+    pub locked_tiles: Vec<hex.HexCoord> = []
+    pub tile_production: f32 = 0.0
     pub location: hex.HexCoord
     pub previous_owner: str = ""
     pub population: i32
     pub turn_acquired: i32
     pub capital: bool = false
+    pub destroyed: bool = false
+    pub holy: bool = false
+    pub sold_building: bool = false
+    pub queue: Vec<Building> = []
     pub puppet: bool = false
     pub resistance: i32 = 0
     pub buildings: Vec<Building> = []
@@ -38,7 +47,7 @@ pub fn Settlement.build(mut city: Settlement, move building: Building) {
     if !city.contains(building.name) { city.buildings.push(building) }
 }
 
-priv fn Settlement.apply_free_buildings(mut city: Settlement, nation: TradingCivilization) {
+pub fn Settlement.apply_free_buildings(mut city: Settlement, nation: TradingCivilization) {
     let prefix = "Gain a free ["
     let suffix = "] [in all cities]"
     for unique in nation.uniques {
@@ -47,21 +56,6 @@ priv fn Settlement.apply_free_buildings(mut city: Settlement, nation: TradingCiv
             city.build(Building { name: name.clone(), free: true })
         }
     }
-}
-
-// Settlement indices remain stable when a city changes hands.
-pub fn TradeGame.found_city(mut game: TradeGame, owner: u64, location: hex.HexCoord, population: i32) -> u64 {
-    assert game.tile_map.tile_list.contains(location)
-    for city in game.cities { assert city.location != location }
-    assert population >= 1
-    let capital = game.civilizations[owner].cities.is_empty()
-    let city = Settlement { owner, founder: owner, location, population, turn_acquired: game.turns, capital }
-    city.apply_free_buildings(game.civilizations[owner])
-    let index = game.cities.len()
-    game.cities.push(city)
-    game.civilizations[owner].cities.push(index)
-    if capital { game.civilizations[owner].held_original_capital = true }
-    index
 }
 
 pub struct Conquest { pub index: u64, priv draws: CaptureDraws }
@@ -116,7 +110,7 @@ priv fn Conquest.destroy_buildings(mut capture: Conquest, mut city: Settlement) 
     city.buildings = kept
 }
 
-priv fn TradeGame.relocate_capital(mut game: TradeGame, from: u64) {
+pub fn TradeGame.relocate_capital(mut game: TradeGame, from: u64) {
     let best: Option<u64> = .None
     for index in game.civilizations[from].cities {
         if best is .Some(previous) {
@@ -129,7 +123,7 @@ priv fn TradeGame.relocate_capital(mut game: TradeGame, from: u64) {
         best = .Some(index)
     }
     if best is .Some(i) {
-        game.cities[i].capital = true
+        game.cities[i].set_capital(true, game.founding_rules.palace)
         game.cities[i].puppet = false
     }
 }
@@ -145,8 +139,11 @@ pub fn Conquest.move_to_civ(capture: Conquest, mut game: TradeGame, recipient: u
         }
     }
     if game.cities[i].capital { game.relocate_capital(from) }
-    game.cities[i].capital = game.civilizations[recipient].cities.is_empty()
+    game.cities[i].set_capital(game.civilizations[recipient].cities.is_empty(), game.founding_rules.palace)
     game.civilizations[recipient].cities.push(i)
+    for tile in game.cities[i].tiles {
+        if game.grid.index(tile) is .Some(idx) { game.grid.tiles[idx].owner = .Some(recipient) }
+    }
     game.cities[i].owner = recipient
     game.cities[i].previous_owner = game.civilizations[from].civ_id.clone()
     game.cities[i].turn_acquired = game.turns

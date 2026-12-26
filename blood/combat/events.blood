@@ -13,7 +13,13 @@ pub fn CombatMap.sees_tile(m: CombatMap, civ: str, tile: Position) -> bool {
 pub fn CombatMap.visible_to(m: CombatMap, unit: MapUnit, civ: str) -> bool {
     if unit.owner == civ { return true }
     if !m.sees_tile(civ, unit.position) { return false }
-    if !unit.uniques.contains("Invisible to others") { return true }
+    if !unit.uniques.contains("Invisible to others") {
+        if !unit.uniques.contains("Invisible to non-adjacent units") { return true }
+        for other in m.units {
+            if other.destroyed || other.owner != civ { continue }
+            if hex.distance(hex.coord(other.position.x, other.position.y), hex.coord(unit.position.x, unit.position.y)) <= 1 { return true }
+        }
+    }
     for detector in m.units {
         if detector.destroyed || detector.owner != civ { continue }
         let from_tile = hex.coord(detector.position.x, detector.position.y)
@@ -24,7 +30,7 @@ pub fn CombatMap.visible_to(m: CombatMap, unit: MapUnit, civ: str) -> bool {
             let suffix = "] units"
             if !unique.starts_with(prefix) || !unique.ends_with(suffix) { continue }
             let filter = unique[prefix.len()..unique.len() - suffix.len()]
-            if filter == "All" || filter == unit.name || (filter == "Melee" && !unit.ranged) || (filter == "Ranged" && unit.ranged) { return true }
+            if filter == "All" || filter == unit.name || filter == unit.unit_type || (filter == "Melee" && !unit.ranged) || (filter == "Ranged" && unit.ranged) { return true }
         }
     }
     false

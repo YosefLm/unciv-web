@@ -1,0 +1,116 @@
+// Original: core/src/com/unciv/logic/map/mapunit/movement/UnitMovement.kt
+// Original: core/src/com/unciv/logic/map/mapunit/movement/MovementCost.kt
+// Original: core/src/com/unciv/models/metadata/GameSettings.kt
+namespace filters
+
+// GameSettings defaults to the turn-layer search in UnitMovement. This path
+// covers fully explored land, with no escort or enemy zones of control.
+priv struct Reachable { order: Vec<u64> = [], costs: Vec<i32> = [] }
+
+priv fn PathingMap.neighbors(path: PathingMap, index: u64) -> Vec<u64> {
+    let result: Vec<u64> = []
+    for pos in hex.ring(path.map.tile_list[index], 1, 1, false) {
+        let id = hex.redblob_index(pos).to_u64()
+        if id < path.cells.len() { result.push(id) }
+    }
+    result
+}
+
+priv fn PathingMap.reachable(path: PathingMap, origin: u64, budget: i32, ignore: Vec<bool>) -> Reachable {
+    let found = Reachable { order: [origin] }
+    for _ in 0..path.cells.len() { found.costs.push(std.i32.MAX) }
+    found.costs[origin] = 0
+    let frontier: Vec<u64> = [origin]
+    while !frontier.is_empty() && budget > 0 {
+        let updated: Vec<u64> = []
+        for src in frontier {
+            let spent = found.costs[src]
+            for dest in path.neighbors(src) {
+                if !ignore.is_empty() && ignore[dest] { continue }
+                let amount = if path.cells[dest].passable { spent + path.cost(src, dest) } else { budget }
+                if amount >= found.costs[dest] { continue }
+                if found.costs[dest] == std.i32.MAX { found.order.push(dest) }
+                if amount < budget { updated.push(dest) }
+                found.costs[dest] = std.num.min(amount, budget)
+            }
+        }
+        frontier = updated
+    }
+    found
+}
+
+priv fn PathingMap.first_stop(path: PathingMap, target: u64, current: Reachable) -> Option<u64> {
+    let origin = hex.redblob_index(path.origin).to_u64()
+    let goal = path.map.tile_list[target]
+    let seen: Vec<bool> = []
+    let parents: Vec<Option<u64>> = []
+    let distance: Vec<i32> = []
+    for pos in path.map.tile_list {
+        distance.push(hex.distance(pos, goal))
+        seen.push(false)
+        parents.push(.None)
+    }
+    seen[origin] = true
+    parents[origin] = .Some(origin)
+    let frontier: Vec<u64> = [origin]
+    while !frontier.is_empty() {
+        // Stable sort. All candidate endpoints are on friendly or neutral land.
+        for k in 0..frontier.len() {
+            let j = k
+            while j > 0 && distance[frontier[j - 1]] > distance[frontier[j]] {
+                let tmp = frontier[j]
+                frontier[j] = frontier[j - 1]
+                frontier[j - 1] = tmp
+                j -= 1
+            }
+        }
+        let next: Vec<u64> = []
+        for src in frontier {
+            let range = if src == origin { current.clone() } else { path.reachable(src, path.full, seen) }
+            for dest in range.order {
+                if dest == target {
+                    if src == origin { return .Some(target) }
+                    let first = src
+                    while parents[first] != .Some(origin) { first = parents[first] ?? return .None }
+                    return .Some(first)
+                }
+                if parents[dest] != .None || !path.cells[dest].passable || !path.cells[dest].can_stop { continue }
+                parents[dest] = .Some(src)
+                next.push(dest)
+            }
+        }
+        for id in next { seen[id] = true }
+        frontier.clear()
+        for id in next {
+            for neighbor in path.neighbors(id) {
+                if !seen[neighbor] { frontier.push(id); break }
+            }
+        }
+    }
+    .None
+}
+
+pub fn PathingMap.head_towards(path: PathingMap, mut unit: PathUnit, target: hex.HexCoord) -> bool {
+    if unit.position == target { return true }
+    let origin = hex.redblob_index(unit.position).to_u64()
+    let dest = hex.redblob_index(target).to_u64()
+    let range = path.reachable(origin, path.full - path.used, [])
+    let chosen = dest
+    if range.costs[dest] == std.i32.MAX {
+        chosen = path.first_stop(dest, range) ?? return false
+    } else if !path.cells[dest].passable || !path.cells[dest].can_stop {
+        if hex.distance(unit.position, target) == 1 { return false }
+        let best = std.i32.MAX
+        for id in path.neighbors(dest) {
+            if path.cells[id].passable && path.cells[id].can_stop && range.costs[id] < best {
+                chosen = id
+                best = range.costs[id]
+            }
+        }
+        if best == std.i32.MAX { return false }
+    }
+    if !path.cells[chosen].passable || !path.cells[chosen].can_stop { return false }
+    unit.current -= fpm(range.costs[chosen]).to_float()
+    unit.position = path.map.tile_list[chosen]
+    true
+}

@@ -1,0 +1,305 @@
+// Original: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace filters
+
+priv fn pathing_world() -> TerrainGrid needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let text = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Terrains.json")?
+    let grid = TerrainGrid.hexagon(8, std.json.decode<Vec<Terrain>>(basics.normalize_json(text))?)
+    for i in 0..100 { grid.tiles[i].explored = true }
+    grid
+}
+
+priv fn TerrainGrid.set_ground(mut game: TerrainGrid, pos: hex.HexCoord, name: str) {
+    let i = hex.redblob_index(pos).to_u64()
+    for t in game.terrains {
+        if t.name == name { game.tiles[i].terrain = t.clone(); return }
+    }
+    assert false
+}
+
+priv fn TerrainGrid.fill_ground(mut game: TerrainGrid, name: str) {
+    for t in game.terrains {
+        if t.name != name { continue }
+        for i in 0..game.tiles.len() { game.tiles[i].terrain = t.clone() }
+        return
+    }
+    assert false
+}
+
+priv fn TerrainGrid.road(mut game: TerrainGrid, pos: hex.HexCoord, name: str) {
+    game.tiles[hex.redblob_index(pos).to_u64()].road = .Some(name.clone())
+}
+
+priv fn custom_mover(origin: hex.HexCoord, speed: i32) -> PathUnit {
+    PathUnit { position: origin, movement: speed, current: speed.to_f32() }
+}
+
+priv fn mountain_mover(speed: i32) -> PathUnit {
+    let unit = custom_mover(hex.ZERO, speed)
+    unit.owner = 1
+    unit.passable_impassables.push("Mountain")
+    unit
+}
+
+priv fn mountain_corridor(mut game: TerrainGrid, length: i32) {
+    game.fill_ground("Mountain")
+    game.set_ground(hex.ZERO, "Plains")
+    game.set_ground(hex.coord(length, 0), "Plains")
+}
+
+priv fn warrior() -> PathUnit needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let text = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Units.json")?
+    for base in std.json.decode<Vec<BaseUnit>>(basics.normalize_json(text))? {
+        if base.name != "Warrior" { continue }
+        let unit = custom_mover(hex.ZERO, base.movement)
+        unit.military = base.military()
+        return unit
+    }
+    assert false
+    custom_mover(hex.ZERO, 0)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt#verbose_pathing_logs_disabled
+test "PathingMap verbose_pathing_logs_disabled" {
+    let _ = provide { std.sys.SystemFs } { pathing_world()? }
+    assert VERBOSE_PATHFINDING_LOGS == NEVER_LOG
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt#shortestPathEvenWhenItsWayMoreTiles
+test "PathingMap shortestPathEvenWhenItsWayMoreTiles" {
+    let game = provide { std.sys.SystemFs } { pathing_world()? }
+    for x in 0..=5 { game.road(hex.coord(x.to_i32(), 0), "Railroad") }
+    for y in 1..=4 { game.road(hex.coord(5, y.to_i32()), "Railroad") }
+    for x in 0..5 { game.road(hex.coord(4 - x.to_i32(), 4), "Railroad") }
+    let unit = custom_mover(hex.ZERO, 1)
+    let target = hex.coord(0, 4)
+    let pathing = PathingMap.create(game, unit)
+    let .Some(path) = pathing.shortest(target, hex.MAX_VALID_TURNS) else { assert false; return }
+    assert path == [hex.coord(3, 4), hex.coord(0, 4)]
+    assert pathing.node(target).turns() == 1
+    assert pathing.node(target).move_used_this_turn() == movement.FixedPointMovement.from_movement(0.3)
+    assert pathing.debug_string(.Some(target)) == "\n        -1     +0     +1     +2     +3     +4     +5     +6    \n  +5     /      /     1/1.0  1/1.0  1/1.0  0/1.0  0/1.0  0/1.0 \n  +4     /     1/0.3D 1/0.2  1/0.1  0/1.0  0/0.9  0/0.8  0/1.0 \n  +3     /     1/1.0  1/1.0  1/1.0  0/1.0  0/1.0  0/0.7  0/1.0 \n  +2     /      /      /      /      /     0/1.0  0/0.6  0/1.0 \n  +1     /     0/1.0  0/1.0  0/1.0  0/1.0  0/1.0  0/0.5  0/1.0 \n  +0    0/1.0  0/0.0S 0/0.1  0/0.2  0/0.3  0/0.4  0/0.5   /    \n  -1    0/1.0  0/1.0  0/1.0  0/1.0  0/1.0  0/1.0   /      /    \n"
+    assert pathing.shortest(target, hex.MAX_VALID_TURNS) == .Some(path)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt#canPauseBeforeMountainsToCrossWithoutDamage
+test "PathingMap canPauseBeforeMountainsToCrossWithoutDamage" {
+    let game = provide { std.sys.SystemFs } { pathing_world()? }
+    game.fill_ground("Mountain")
+    for y in [0i32, 1, 4, 5, 8] { game.set_ground(hex.coord(0, y), "Plains") }
+    let unit = custom_mover(hex.ZERO, 3)
+    unit.passable_impassables.push("Mountain")
+    let target = hex.coord(0, 8)
+    let pathing = PathingMap.create(game, unit)
+    let .Some(path) = pathing.shortest(target, hex.MAX_VALID_TURNS) else { assert false; return }
+    assert path == [hex.coord(0, 1), hex.coord(0, 4), hex.coord(0, 5), hex.coord(0, 8)]
+    assert pathing.debug_string(.Some(target)) == "\n        -3     -2     -1     +0     +1     +2     +3    \n  +8                         3/3.0D 4/1.0   /      /    \n  +7                  4/1.0  3/2.0  3/2.0  3/2.0  3/1.0 \n  +6            /     3/2.0  2/2.0  2/2.0  2/2.0  3/1.0 \n  +5     /     3/2.0  2/2.0  2/1.0  2/1.0  2/2.0  3/1.0 \n  +4    3/1.0  2/2.0  2/1.0  1/3.0  2/1.0  2/2.0  3/1.0 \n  +3    3/1.0  2/2.0  2/1.0  1/2.0  1/2.0  1/2.0  2/1.0 \n  +2    3/1.0  2/2.0  1/2.0  0/2.0  0/2.0  0/2.0  1/1.0 \n  +1    3/1.0  1/2.0  0/2.0  0/1.0  0/1.0  0/2.0  1/1.0 \n  +0    2/1.0  0/2.0  0/1.0  0/0.0S 0/1.0  0/2.0  1/1.0 \n  -1    1/1.0  0/2.0  0/1.0  0/1.0  0/2.0  1/1.0   /    \n  -2    1/1.0  0/2.0  0/2.0  0/2.0  1/1.0   /      /    \n  -3    1/1.0  1/1.0  1/1.0  1/1.0   /      /      /    \n"
+    assert pathing.shortest(target, hex.MAX_VALID_TURNS) == .Some(path)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt#getMovementToTilesAtPosition_returnsRightTiles
+test "PathingMap getMovementToTilesAtPosition_returnsRightTiles" {
+    let game = provide { std.sys.SystemFs } { pathing_world()? }
+    game.set_ground(hex.coord(0, 1), "Hill")
+    let unit = custom_mover(hex.ZERO, 2)
+    unit.current = 2.0
+    let pathing = PathingMap.create(game, unit)
+    let path = pathing.within_turn()
+    assert path.len() == 18
+    assert pathing.debug_string(.None) == "\n        -2     -1     +0     +1     +2    \n  +2     /      /      /     0/2.0  0/2.0 \n  +1     /     0/2.0  0/2.0  0/1.0  0/2.0 \n  +0    0/2.0  0/1.0  0/0.0S 0/1.0  0/2.0 \n  -1    0/2.0  0/1.0  0/1.0  0/2.0   /    \n  -2    0/2.0  0/2.0  0/2.0   /      /    \n"
+    assert pathing.within_turn() == path
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt#getShortestPath_takesOverMaxTurns_returnsNull
+test "PathingMap getShortestPath_takesOverMaxTurns_returnsNull" {
+    let game = provide { std.sys.SystemFs } { pathing_world()? }
+    let target = hex.coord(8, 8)
+    let unit = custom_mover(hex.coord(-8, -8), 1)
+    unit.current = 1.0
+    let pathing = PathingMap.create(game, unit)
+    let path = pathing.shortest(target, 5)
+    assert path == .None
+    assert pathing.shortest(target, 5) == path
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt#getShortestPath_takesOver63Turns_returnsNull
+test "PathingMap getShortestPath_takesOver63Turns_returnsNull" {
+    let game = provide { std.sys.SystemFs } { pathing_world()? }
+    let larger = TerrainGrid.hexagon(100, game.terrains)
+    game = larger
+    let target = hex.coord(50, 0)
+    let unit = custom_mover(hex.coord(-50, 0), 1)
+    unit.current = 1.0
+    let pathing = PathingMap.create(game, unit)
+    let path = pathing.shortest(target, hex.MAX_VALID_TURNS)
+    assert path == .None
+    assert pathing.shortest(target, hex.MAX_VALID_TURNS) == path
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt#getShortestPath_toEveryTile_usesCacheCorrectly
+test "PathingMap getShortestPath_toEveryTile_usesCacheCorrectly" {
+    let game = provide { std.sys.SystemFs } { pathing_world()? }
+    let unit = custom_mover(hex.ZERO, 4)
+    unit.current = 4.0
+    let pathing = PathingMap.create(game, unit)
+    for entry in game.tiles {
+        let tile = entry.position
+        let dist = hex.distance(hex.ZERO, tile)
+        let .Some(path) = pathing.shortest(tile, hex.MAX_VALID_TURNS) else { assert false; return }
+        if dist <= 4 { assert path == [tile] }
+        else {
+            assert path.len() == 2
+            assert path[1] == tile
+        }
+    }
+}
+
+priv fn check_attackable(positions: Vec<hex.HexCoord>) -> bool {
+    if positions.len() != 6 { return false }
+    for i in 0..6 {
+        if !positions.contains(hex.coord(i.to_i32() - 3, 2)) { return false }
+    }
+    true
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt#findMatchingTilesInAttackRange_ignoresAttackRange
+test "PathingMap findMatchingTilesInAttackRange_ignoresAttackRange" {
+    let game = provide { std.sys.SystemFs } { pathing_world()? }
+    let enemy: u64 = 1
+    for i in 0..game.tiles.len() {
+        let pos = game.tiles[i].position
+        if pos.x > 0 {
+            for t in game.terrains { if t.name == "Hill" { game.tiles[i].features.push(t.clone()) } }
+        }
+        if pos.x < 0 { game.road(pos, "Road") }
+    }
+    let unit = custom_mover(hex.ZERO, 3)
+    unit.attack_range = 2
+    let pathing = PathingMap.create(game, unit)
+    for tile in game.tiles {
+        if tile.position.y == 2 { pathing.place_military(tile.position, enemy, unit, true) }
+    }
+    let attackable = pathing.matching_units(enemy, true)
+    assert check_attackable(attackable)
+    assert pathing.debug_string(.None) == "\n        -5     -4     -3     -2     -1     +0     +1     +2    \n  +2     /      /     0/17.0* 0/17.0* 0/17.0* 0/17.0* 0/17.0* 0/17.0*\n  +1     /     0/3.0  0/2.5  0/2.0  0/1.5  0/1.0  0/2.0  0/3.0 \n  +0    0/3.0  0/2.5  0/2.0  0/1.5  0/1.0  0/0.0S 0/2.0  0/3.0 \n  -1    0/3.0  0/2.5  0/2.0  0/1.5  0/1.0  0/1.0  0/3.0   /    \n  -2    0/3.0  0/2.5  0/2.0  0/1.5  0/1.5  0/2.0  0/3.0   /    \n  -3    0/3.0  0/2.5  0/2.0  0/2.0  0/2.0  0/3.0   /      /    \n  -4    0/3.0  0/2.5  0/2.5  0/2.5  0/2.5  0/3.0   /      /    \n  -5    0/3.0  0/3.0  0/3.0  0/3.0  0/3.0   /      /      /    \n"
+    assert check_attackable(attackable)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt#findMatchingTilesInAttackRange_considersSelf
+test "PathingMap findMatchingTilesInAttackRange_considersSelf" {
+    let game = provide { std.sys.SystemFs } { pathing_world()? }
+    let unit = custom_mover(hex.ZERO, 1)
+    unit.current = 1.0
+    let pathing = PathingMap.create(game, unit)
+    for _ in 0..2 {
+        let tiles = pathing.matching_units(unit.owner, false)
+        assert tiles == [hex.coord(0, 0)]
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt#safeCacheIsPreferredOverDamageCacheWhenBothReachTargetEquallyFast
+test "PathingMap safeCacheIsPreferredOverDamageCacheWhenBothReachTargetEquallyFast" {
+    let game = provide { std.sys.SystemFs } { pathing_world()? }
+    game.set_ground(hex.coord(1, 0), "Mountain")
+    let unit = mountain_mover(3)
+    let target = hex.coord(2, 0)
+    let pathing = PathingMap.create(game, unit)
+    assert pathing.shortest(target, hex.MAX_VALID_TURNS) == .Some([target])
+    assert pathing.node(target).damaging_tiles() == 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt#onlyRouteIsThroughDamage_stillFindsItViaDamageCache
+test "PathingMap onlyRouteIsThroughDamage_stillFindsItViaDamageCache" {
+    let game = provide { std.sys.SystemFs } { pathing_world()? }
+    mountain_corridor(mut game, 2)
+    let unit = mountain_mover(1)
+    let target = hex.coord(2, 0)
+    let pathing = PathingMap.create(game, unit)
+    assert pathing.shortest(target, hex.MAX_VALID_TURNS) == .Some([hex.coord(1, 0), target])
+    assert pathing.node(target).damaging_tiles() == 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt#chainOfMultipleDamagingTilesIsCrossedAndTallied
+test "PathingMap chainOfMultipleDamagingTilesIsCrossedAndTallied" {
+    let game = provide { std.sys.SystemFs } { pathing_world()? }
+    mountain_corridor(mut game, 4)
+    let unit = mountain_mover(1)
+    let target = hex.coord(4, 0)
+    let pathing = PathingMap.create(game, unit)
+    let .Some(path) = pathing.shortest(target, hex.MAX_VALID_TURNS) else { assert false; return }
+    assert path == [hex.coord(1, 0), hex.coord(2, 0), hex.coord(3, 0), hex.coord(4, 0)]
+    assert pathing.node(target).damaging_tiles() == 3
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt#occupiedTileDoesNotInterfereWithDamageAccounting
+test "PathingMap occupiedTileDoesNotInterfereWithDamageAccounting" {
+    let game = provide { std.sys.SystemFs } { pathing_world()? }
+    game.set_ground(hex.coord(1, 0), "Grassland")
+    game.set_ground(hex.coord(1, -1), "Mountain")
+    game.set_ground(hex.coord(2, -1), "Grassland")
+    game.set_ground(hex.coord(2, 0), "Grassland")
+    let unit = mountain_mover(3)
+    let target = hex.coord(2, 0)
+    let pathing = PathingMap.create(game, unit)
+    pathing.place_military(hex.coord(1, 0), 2, unit, false)
+    assert pathing.shortest(target, hex.MAX_VALID_TURNS) == .Some([target])
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt#canRetroactivelyPauseOnADamagingTileToPushPastAnUnstoppableTileAfterIt
+test "PathingMap canRetroactivelyPauseOnADamagingTileToPushPastAnUnstoppableTileAfterIt" {
+    let game = provide { std.sys.SystemFs } { pathing_world()? }
+    game.fill_ground("Ocean")
+    for y in [0i32, 2, 3] { game.set_ground(hex.coord(0, y), "Plains") }
+    game.set_ground(hex.coord(0, 1), "Mountain")
+    let unit = provide { std.sys.SystemFs } { warrior()? }
+    unit.passable_impassables.push("Mountain")
+    unit.current = 2.0
+    let target = hex.coord(0, 3)
+    let pathing = PathingMap.create(game, unit)
+    pathing.place_military(hex.coord(0, 2), unit.owner, unit, false)
+    assert pathing.shortest(target, hex.MAX_VALID_TURNS) == .Some([hex.coord(0, 1), target])
+    assert pathing.node(target).damaging_tiles() == 1
+}
+
+test "impassable terrain and water cannot be entered without an unlock" {
+    let game = provide { std.sys.SystemFs } { pathing_world()? }
+    game.set_ground(hex.coord(1, 0), "Mountain")
+    game.set_ground(hex.coord(0, 1), "Ocean")
+    let ordinary = PathingMap.create(game, custom_mover(hex.ZERO, 2))
+    assert ordinary.shortest(hex.coord(1, 0), 1) == .None
+    assert ordinary.shortest(hex.coord(0, 1), 1) == .None
+    let unlocked = PathingMap.create(game, mountain_mover(2))
+    assert unlocked.shortest(hex.coord(1, 0), 1) == .Some([hex.coord(1, 0)])
+    assert unlocked.shortest(hex.coord(0, 1), 1) == .None
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt#manyWarriorsConvergingOnRoad_doNotQueueSingleFile
+test "PathingMap manyWarriorsConvergingOnRoad_doNotQueueSingleFile" {
+    let game = provide { std.sys.SystemFs } { pathing_world()? }
+    for x in 0..17 { game.road(hex.coord(x.to_i32() - 8, 0), "Road") }
+    for i in 0..game.tiles.len() { game.tiles[i].explored = true }
+    let template = provide { std.sys.SystemFs } { warrior()? }
+    let warriors: Vec<PathUnit> = []
+    let targets: Vec<hex.HexCoord> = []
+    for tile in game.tiles {
+        let p = tile.position
+        if p.x < -6 && p.y < 1 {
+            let unit = template.clone()
+            unit.position = p
+            warriors.push(unit)
+            targets.push(hex.coord(p.x + 15, p.y + 8))
+        }
+    }
+    assert warriors.len() == 18
+    for _ in 0..8 {
+        for i in 0..warriors.len() { warriors[i].current = 2.0 }
+        for i in 0..warriors.len() {
+            let path = PathingMap.create(game, warriors[i])
+            for j in 0..warriors.len() {
+                if i != j { path.place_military(warriors[j].position, warriors[j].owner, warriors[i], false) }
+            }
+            let _ = path.head_towards(mut warriors[i], targets[i])
+        }
+    }
+    for unit in warriors { assert unit.position.x > 0 }
+}

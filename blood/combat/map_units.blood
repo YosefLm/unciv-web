@@ -15,6 +15,9 @@ pub struct MapUnit {
     pub instance_name: Option<str> = .None
     pub position: Position
     pub ranged: bool = false
+    pub attack_range: i32 = 1
+    pub domain: str = "Land"
+    pub unit_type: str = ""
     pub uniques: Vec<str> = []
     pub sight: i32 = 2
     pub health: i32 = 100

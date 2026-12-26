@@ -63,6 +63,9 @@ pub fn DiplomacyManager.next_turn_trades(mut manager: DiplomacyManager, allied: 
 pub struct TradingCivilization {
     pub civ_id: str
     pub units: Vec<ContactUnit> = []
+    pub city_names: Vec<str> = ["The Capital"]
+    pub techs: Set<str> = Set.new()
+    pub cities_created: i32 = 0
     pub held_original_capital: bool = false
     pub cities: Vec<u64> = []
     pub uniques: Vec<str> = []
@@ -89,6 +92,11 @@ pub fn TradingCivilization.manager_index(civ: TradingCivilization, other: str) -
 // The GameInfo fields used by recurring major-civilization trades. This layer
 // includes gold transfers and diplomatic gifts. UI notifications are separate.
 pub struct TradeGame {
+    pub god_mode: bool = false
+    pub improvement_markers: Map<u64, str> = Map.new()
+    pub game_id: str = ""
+    pub grid: filters.TerrainGrid = filters.TerrainGrid { terrains: [] }
+    pub founding_rules: FoundingRules = FoundingRules {}
     pub turns: i32 = 0
     pub current_player: str = ""
     pub cities: Vec<Settlement> = []

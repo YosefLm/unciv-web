@@ -1,0 +1,175 @@
+// Original: core/src/com/unciv/logic/map/pathingmap/PathingMap.kt
+// Original: core/src/com/unciv/logic/map/pathingmap/PathingMapCache.kt
+// Original: core/src/com/unciv/logic/map/pathingmap/PathingMapAStarPathfinder.kt
+// Original: core/src/com/unciv/logic/map/mapunit/movement/MovementCost.kt
+// Original: core/src/com/unciv/logic/map/mapunit/MapUnit.kt
+// Original: core/src/com/unciv/logic/map/tile/RoadStatus.kt
+namespace filters
+
+pub const NEVER_LOG: hex.HexCoord = hex.HexCoord { x: 65535, y: 65535 }
+pub const VERBOSE_PATHFINDING_LOGS: hex.HexCoord = NEVER_LOG
+
+@derive(Copy)
+pub struct PathCell {
+    pub cost: i32
+    pub road: i32
+    pub passable: bool
+    pub can_stop: bool
+    pub damage: bool
+    pub civilian: Option<u64> = .None
+    pub military: Option<u64> = .None
+}
+
+pub struct PathingMap {
+    pub map: hex.RouteMap
+    pub cells: Vec<PathCell> = []
+    pub origin: hex.HexCoord
+    pub full: i32
+    pub used: i32
+    pub nodes: Vec<hex.RouteNode> = []
+    priv expanded: Vec<bool> = []
+}
+
+fn fpm(bits: i32) -> movement.FixedPointMovement {
+    movement.FixedPointMovement.from_bits(bits)
+}
+
+pub struct PathUnit {
+    pub position: hex.HexCoord
+    pub owner: u64 = 0
+    pub movement: i32
+    pub current: f32
+    pub military: bool = false
+    pub passable_impassables: Vec<str> = []
+    pub attack_range: i32 = 1
+}
+
+// Snapshot for an unescorted land unit on a non-wrapping hexagonal map.
+// Set occupied tiles before searching. Changes in movement, unit position or
+// terrain require a new snapshot just as a changed cache key invalidates paths.
+pub fn PathingMap.create(grid: TerrainGrid, unit: PathUnit) -> PathingMap {
+    let full = movement.FixedPointMovement.from_int(unit.movement).bits
+    let used = full - movement.FixedPointMovement.from_movement(unit.current).bits
+    let path = PathingMap { map: hex.RouteMap { tile_list: [] }, origin: unit.position, full, used }
+    for tile in grid.tiles {
+        let t = if tile.features.is_empty() { tile.terrain } else { tile.features[tile.features.len() - 1] }
+        let passable = tile.terrain.r#type != "Water" && (!t.impassable || unit.passable_impassables.contains(t.name))
+        let damage = false
+        for unique in t.uniques {
+            if basics.placeholder(unique) == "Units ending their turn on this terrain take [] damage" { damage = true }
+        }
+        let road = if tile.road_pillaged { 30 } else if tile.road == .Some("Railroad") { 3 }
+            else if tile.road == .Some("Road") { 15 } else { 30 }
+        let cell = PathCell { cost: if tile.center { 30 } else { t.movementCost * 30 }, road, passable, can_stop: true, damage }
+        if tile.position == unit.position {
+            if unit.military { cell.military = .Some(unit.owner) } else { cell.civilian = .Some(unit.owner) }
+        }
+        path.cells.push(cell)
+        path.map.tile_list.push(tile.position)
+        path.nodes.push(hex.RouteNode {})
+        path.expanded.push(false)
+    }
+    let root = hex.redblob_index(path.origin).to_u64()
+    path.nodes[root] = hex.RouteNode.root(path.map, path.origin, fpm(used))
+    path
+}
+
+pub fn PathingMap.place_military(mut path: PathingMap, pos: hex.HexCoord, owner: u64, mover: PathUnit, enemy: bool) {
+    let i = hex.redblob_index(pos).to_u64()
+    path.cells[i].military = .Some(owner)
+    if enemy { path.cells[i].passable = false }
+    if mover.military || mover.owner != owner { path.cells[i].can_stop = false }
+}
+
+pub fn PathingMap.node(path: PathingMap, pos: hex.HexCoord) -> hex.RouteNode {
+    path.nodes[hex.redblob_index(pos).to_u64()]
+}
+
+fn PathingMap.cost(path: PathingMap, from: u64, to: u64) -> i32 {
+    let road = std.num.max(path.cells[from].road, path.cells[to].road)
+    if road < 30 { road } else { path.cells[to].cost }
+}
+
+priv fn PathingMap.step(path: PathingMap, cur: hex.RouteNode, i: u64) -> hex.RouteNode {
+    let pos = path.map.tile_list[i]
+    let parent = cur.tile(path.map)
+    if !path.cells[i].passable { return hex.RouteNode.no_path(path.map, pos, cur.turns()) }
+    let cost = std.num.min(path.cost(cur.tile_idx(), i), path.full)
+    let stop = cur.turns() > 0 || path.cells[i].can_stop
+    let damage = path.cells[i].damage
+    let since = std.num.min(cur.move_since_stoppable().bits + cost, hex.MAX_MOVE_BITS)
+    let mid = cur.move_used_this_turn().bits < path.full
+    let spent = if mid { cur.move_used_this_turn().bits } else { 0 }
+    let used = std.num.min(spent + cost, path.full)
+    let count = cur.damaging_tiles()
+    if (mid || cur.can_stop_on()) && (used < path.full || (stop && !damage)) {
+        let turns = if mid { cur.turns() } else { cur.turns() + 1 }
+        return hex.RouteNode.new(path.map, pos, .Favorable, fpm(if stop { 0 } else { since }), fpm(used), turns, parent, count, damage)
+    }
+    if !stop {
+        if since >= path.full { return hex.RouteNode {} }
+        let turns = if cur.can_stop_on() { cur.turns() + 1 } else { cur.turns() }
+        let hurt = cur.can_stop_on() && path.cells[cur.tile_idx()].damage
+        let hits = if hurt { std.num.min(count + 1, hex.MAX_DAMAGING_TILES) } else { count }
+        return hex.RouteNode.new(path.map, pos, .Favorable, fpm(since), fpm(since), turns, parent, hits, damage)
+    }
+    // Search the parent chain for a safe earlier end of turn.
+    let anchor = cur
+    let distance = cost
+    while distance < path.full {
+        if anchor.can_stop_on() && anchor.end_turn_without_more_damage() {
+            return hex.RouteNode.new(path.map, pos, .Favorable, fpm(0), fpm(distance), anchor.turns() + 1, parent, anchor.damaging_tiles(), damage)
+        }
+        let prev = path.node(anchor.parent_tile(path.map))
+        if prev == anchor { break }
+        distance += path.cost(prev.tile_idx(), anchor.tile_idx())
+        anchor = prev
+    }
+    hex.RouteNode.new(path.map, pos, .Favorable, fpm(0), fpm(cost), cur.turns() + 1, parent, std.num.min(count + 1, hex.MAX_DAMAGING_TILES), damage)
+}
+
+priv fn PathingMap.enqueue(path: PathingMap, mut todo: queue.LongPriorityQueue, n: hex.RouteNode, dest: Option<hex.HexCoord>, limit: i32) {
+    if n.turns() >= limit || (n.turns() == limit - 1 && n.move_used_this_turn().bits >= path.full) { return }
+    let dist = if dest is .Some(target) { hex.distance(n.tile(path.map), target) } else { 1 }
+    let estimate = path.full * n.turns() + std.num.min(n.move_used_this_turn().bits, path.full) + path.cells[n.tile_idx()].road + (dist - 1) * 3
+    todo.add(hex.PrioritizedNode.new(n, fpm(estimate)).bits.to_i64())
+}
+
+fn PathingMap.search(mut path: PathingMap, dest: Option<hex.HexCoord>, limit: i32) {
+    let todo = queue.LongPriorityQueue.new(64)
+    let queued: Vec<i32> = []
+    for i in 0..path.nodes.len() {
+        let n = path.nodes[i]
+        if n.initialized() && !path.expanded[i] {
+            path.enqueue(mut todo, n, dest, limit)
+            queued.push(n.damaging_tiles())
+        } else { queued.push(4) }
+    }
+    while todo.size() > 0 {
+        let top = hex.PrioritizedNode { bits: todo.poll().to_u64() }
+        let current = path.nodes[top.tile_idx()]
+        for p in hex.ring(current.tile(path.map), 1, 1, false) {
+            let i = hex.redblob_index(p).to_u64()
+            if i >= path.cells.len() || queued[i] <= current.damaging_tiles() { continue }
+            let old = path.nodes[i]
+            if old.initialized() && old.damaging_tiles() <= current.damaging_tiles() {
+                if !path.expanded[i] {
+                    path.enqueue(mut todo, old, dest, limit)
+                    queued[i] = old.damaging_tiles()
+                }
+                continue
+            }
+            let node = path.step(current, i)
+            if !node.initialized() { continue }
+            path.nodes[i] = node
+            path.expanded[i] = node.is_no_pathing_node()
+            if !path.expanded[i] {
+                path.enqueue(mut todo, node, dest, limit)
+                queued[i] = node.damaging_tiles()
+            }
+        }
+        queued[current.tile_idx()] = 4
+        path.expanded[current.tile_idx()] = true
+        if dest is .Some(target) { if path.node(target).initialized() { return } }
+    }
+}

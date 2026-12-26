@@ -1,0 +1,78 @@
+// Original: core/src/com/unciv/logic/city/managers/CityFounder.kt
+// Original: core/src/com/unciv/models/ruleset/unique/GameContext.kt
+// Original: core/src/com/unciv/models/ruleset/nation/Nation.kt
+// Original: core/src/com/unciv/utils/Randomness.kt
+namespace deals
+
+@overflow(wrap)
+priv fn kotlin_hash(text: str) -> i32 {
+    let hash = 0i32
+    for scalar: u32 in text.chars() {
+        if scalar <= 0xffff { hash = hash * 31 + scalar.to_i32() }
+        else {
+            let pair = scalar.to_i32() - 0x10000
+            hash = hash * 31 + 0xd800 + (pair >> 10)
+            hash = hash * 31 + 0xdc00 + (pair & 0x3ff)
+        }
+    }
+    hash
+}
+
+// GameContext containing only the relevant civilization.
+@overflow(wrap)
+priv fn TradeGame.borrow_seed(game: TradeGame, owner: u64) -> i32 {
+    let hash = game.turns * 31 + kotlin_hash(game.game_id)
+    hash = hash * 31 + kotlin_hash(game.civilizations[owner].civ_id)
+    for _ in 0..9 { hash *= 31 }
+    hash = hash * 31 + 1237
+    (kotlin_hash("CityFounder.borrowCityName") * 31 + 31) * 31 + hash
+}
+
+priv fn TradeGame.borrow_name(game: TradeGame, owner: u64, used: Set<str>) -> Option<str> {
+    let choices: Vec<str> = []
+    for i in 0..game.civilizations.len() {
+        let other = game.civilizations[i]
+        if i == owner || other.defeated() || !other.major() { continue }
+        let count = other.city_names.len()
+        for j in 0..count {
+            let name = other.city_names[count - 1 - j]
+            if used.contains(name) { continue }
+            if !choices.contains(name) { choices.push(name.clone()) }
+            break
+        }
+    }
+    if choices.is_empty() {
+        for name in game.founding_rules.absent_city_names {
+            if !used.contains(name) && !choices.contains(name) { choices.push(name.clone()) }
+        }
+    }
+    if choices.is_empty() { return .None }
+    let rng = capture_seed(game.borrow_seed(owner))
+    let index = rng.bounded(choices.len().to_i32()).to_u64()
+    .Some(choices[index].clone())
+}
+
+pub fn TradeGame.city_name(game: TradeGame, owner: u64) -> str {
+    let used: Set<str> = Set.new()
+    for civ in game.civilizations {
+        if civ.defeated() { continue }
+        for index in civ.cities { let _ = used.insert(game.cities[index].name.clone()) }
+    }
+    let founder = game.civilizations[owner]
+    for name in founder.city_names { if !used.contains(name) { return name.clone() } }
+    if founder.uniques.contains("\"Borrows\" city names from other civilizations in the game") {
+        return game.borrow_name(owner, used) ?? "City Without A Name"
+    }
+    for count in 1..=10 {
+        for prefix in ["New", "Neo", "Nova", "Altera"] {
+            let start: str = ""
+            let suffix: str = ""
+            for _ in 0..count { start.push("$prefix ["); suffix.push("]") }
+            for name in founder.city_names {
+                let candidate = "$start$name$suffix"
+                if !used.contains(candidate) { return candidate }
+            }
+        }
+    }
+    "City Without A Name"
+}

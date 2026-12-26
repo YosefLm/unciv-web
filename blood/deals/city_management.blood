@@ -1,0 +1,187 @@
+// Original: core/src/com/unciv/logic/city/City.kt
+// Original: core/src/com/unciv/logic/city/CityConstructions.kt
+// Original: core/src/com/unciv/logic/city/managers/CityExpansionManager.kt
+// Original: core/src/com/unciv/logic/map/tile/TileImprovementFunctions.kt
+// Original: core/src/com/unciv/models/ruleset/Building.kt
+// Original: core/src/com/unciv/models/ruleset/tile/TileImprovement.kt
+namespace deals
+
+@derive(std.Json)
+pub struct BuildingCost {
+    pub name: str
+    pub cost: i32 = 0
+    pub uniques: Vec<str> = []
+}
+
+@derive(std.Json)
+pub struct ImprovementRule {
+    pub name: str
+    pub techRequired: Option<str> = .None
+    pub terrainsCanBeBuiltOn: Vec<str> = []
+    pub uniques: Vec<str> = []
+}
+
+pub fn TradeGame.tile_city(game: TradeGame, index: u64) -> Option<u64> {
+    let tile = game.grid.tiles[index]
+    let owner = tile.owner ?? return .None
+    for city in game.civilizations[owner].cities {
+        if game.cities[city].tiles.contains(tile.position) { return .Some(city) }
+    }
+    .None
+}
+
+pub fn TradeGame.take_ownership(mut game: TradeGame, city: u64, index: u64) {
+    let pos = game.grid.tiles[index].position
+    if game.tile_city(index) is .Some(previous) {
+        if previous == city { return }
+        for i in 0..game.cities[previous].tiles.len() {
+            if game.cities[previous].tiles[i] == pos {
+                let _ = game.cities[previous].tiles.try_remove(i)
+                break
+            }
+        }
+    }
+    game.grid.tiles[index].working_city = .None
+    game.grid.tiles[index].owner = .Some(game.cities[city].owner)
+    game.cities[city].tiles.push(pos)
+}
+
+pub fn TradeGame.destroy_city(mut game: TradeGame, city: u64, force: bool) {
+    if game.cities[city].destroyed { return }
+    if !force {
+        if game.founding_rules.no_city_razing { return }
+        if !game.founding_rules.raze_capital && (game.cities[city].original_capital || game.cities[city].capital) { return }
+        if !game.founding_rules.raze_holy && game.cities[city].holy { return }
+    }
+    let owner = game.cities[city].owner
+    game.clear_worked_tiles(city)
+    for pos in game.cities[city].tiles {
+        let id = game.grid.index(pos) ?? continue
+        game.grid.tiles[id].owner = .None
+        game.grid.tiles[id].working_city = .None
+        let _ = game.improvement_markers.shift_remove(id)
+    }
+    game.cities[city].tiles.clear()
+    for i in 0..game.civilizations[owner].cities.len() {
+        if game.civilizations[owner].cities[i] == city {
+            let _ = game.civilizations[owner].cities.try_remove(i)
+            break
+        }
+    }
+    if game.cities[city].capital { game.relocate_capital(owner) }
+    game.cities[city].destroyed = true
+    if game.grid.index(game.cities[city].location) is .Some(index) {
+        game.grid.tiles[index].center = false
+        if game.founding_rules.improvements.contains("City ruins") {
+            game.grid.tiles[index].improvement = .Some("City ruins")
+        }
+    }
+}
+
+pub fn TradeGame.sell_building(mut game: TradeGame, city: u64, name: str) -> bool {
+    let cost = game.founding_rules.costs.lookup(name) ?? return false
+    let owner = game.cities[city].owner
+    for i in 0..game.cities[city].buildings.len() {
+        if game.cities[city].buildings[i].name != name { continue }
+        let _ = game.cities[city].buildings.try_remove(i)
+        game.civilizations[owner].add_gold(cost / 10)
+        game.cities[city].sold_building = true
+        game.grid.assign_workers(game.cities[city].location, game.cities[city].population, game.constants.city_work_range)
+        game.update_tile_production(city)
+        return true
+    }
+    false
+}
+
+@derive(Eq)
+pub enum Placement { Placed, Ineligible, IllegalState(str), IllegalArgument(str) }
+
+pub fn TradeGame.can_place(game: TradeGame, city: u64, improvement: ImprovementRule, tile: u64) -> bool {
+    if game.tile_city(tile) != .Some(city) { return false }
+    let target = game.grid.tiles[tile]
+    if hex.distance(game.cities[city].location, target.position) > game.constants.city_work_range { return false }
+    if target.center || game.improvement_markers.contains(tile) { return false }
+    if target.improvement == .Some(improvement.name.clone()) { return false }
+    if improvement.techRequired is .Some(tech) {
+        if !game.god_mode && !game.civilizations[game.cities[city].owner].techs.contains(tech) { return false }
+    }
+    let layer = if target.features.is_empty() { target.terrain.name.clone() }
+        else { target.features[target.features.len() - 1].name.clone() }
+    if improvement.terrainsCanBeBuiltOn.contains(layer) || improvement.terrainsCanBeBuiltOn.contains(target.terrain.r#type) { return true }
+    improvement.uniques.contains("Can also be built on tiles adjacent to fresh water") &&
+        game.grid.adjacent_to(tile, "Fresh water", game.cities[city].owner)
+}
+
+pub fn TradeGame.place_marker(mut game: TradeGame, city: u64, improvement: ImprovementRule, tile: u64) -> Placement {
+    if game.tile_city(tile) != .Some(city) {
+        let owner = if game.tile_city(tile) is .Some(id) { game.cities[id].name.clone() } else { "no city" }
+        let pos = hex.pretty(game.grid.tiles[tile].position)
+        return .IllegalState("Cannot mark $pos for CreatesOneImprovement in ${game.cities[city].name}: tile is owned by $owner")
+    }
+    if game.improvement_markers.lookup(tile) == .Some(improvement.name.clone()) { return .Placed }
+    if !game.can_place(city, improvement, tile) { return .Ineligible }
+    game.improvement_markers.insert(tile, improvement.name.clone())
+    .Placed
+}
+
+priv fn Building.improvement(b: Building, rules: FoundingRules) -> Option<ImprovementRule> {
+    for text in b.uniques {
+        if basics.placeholder(text) == "Creates a [] improvement on a specific tile" {
+            let name = text.split("[")[1].split("]")[0].clone()
+            return rules.tile_rules.lookup(name)
+        }
+    }
+    .None
+}
+
+pub fn Settlement.enqueued(city: Settlement, name: str) -> bool {
+    for b in city.queue { if b.name == name { return true } }
+    false
+}
+
+priv fn TradeGame.marker_for(game: TradeGame, city: u64, name: str) -> Option<u64> {
+    for pos in game.cities[city].tiles {
+        let index = game.grid.index(pos) ?? continue
+        if game.improvement_markers.lookup(index) == .Some(name.clone()) { return .Some(index) }
+    }
+    .None
+}
+
+pub fn TradeGame.queue_building(mut game: TradeGame, city: u64, building: Building, target: Option<u64>) -> Placement {
+    if game.cities[city].enqueued(building.name) || game.cities[city].contains(building.name) { return .Ineligible }
+    if building.improvement(game.founding_rules) is .Some(improvement) {
+        if !game.marker_for(city, improvement.name).is_some() {
+            let id = target ?? return .IllegalArgument("Cannot queue ${building.name} without a target tile for CreatesOneImprovement")
+            let result = game.place_marker(city, improvement, id)
+            if result == .Ineligible { return .IllegalArgument("Cannot queue ${building.name}: ${improvement.name} cannot be created on ${hex.pretty(game.grid.tiles[id].position)}") }
+            if result != .Placed { return result }
+        }
+    }
+    if game.cities[city].queue.len() == 1 && game.cities[city].queue[0].name == "Idle" {
+        game.cities[city].queue.clear()
+    }
+    game.cities[city].queue.push(building.clone())
+    .Placed
+}
+
+pub fn TradeGame.remove_queued(mut game: TradeGame, city: u64, index: u64, automatic: bool) {
+    if index >= game.cities[city].queue.len() { return }
+    let building = game.cities[city].queue[index].clone()
+    let _ = game.cities[city].queue.try_remove(index)
+    if !automatic && game.cities[city].queue.is_empty() { game.cities[city].queue.push(Building { name: "Idle" }) }
+    if building.improvement(game.founding_rules) is .Some(improvement) {
+        if game.marker_for(city, improvement.name) is .Some(tile) { let _ = game.improvement_markers.shift_remove(tile) }
+    }
+}
+
+// Immediate, off-queue purchase in god mode, without production automation.
+pub fn TradeGame.purchase_improvement(mut game: TradeGame, city: u64, building: Building, tile: u64) -> bool {
+    if !game.god_mode || game.cities[city].contains(building.name) { return false }
+    let improvement = building.improvement(game.founding_rules) ?? return false
+    if game.place_marker(city, improvement, tile) != .Placed { return false }
+    game.cities[city].build(building.clone())
+    game.grid.tiles[tile].improvement = .Some(improvement.name.clone())
+    game.grid.tiles[tile].pillaged = false
+    let _ = game.improvement_markers.shift_remove(tile)
+    true
+}

@@ -1,0 +1,155 @@
+// Original: core/src/com/unciv/logic/map/pathingmap/PathingMap.kt
+// Original: core/src/com/unciv/logic/map/pathingmap/PathingMapCache.kt
+namespace filters
+
+priv fn waypoint(mut result: Vec<hex.HexCoord>, start: hex.HexCoord, tile: hex.HexCoord) {
+    if tile != start && (result.is_empty() || result[result.len() - 1] != tile) { result.push(tile) }
+}
+
+priv fn PathingMap.damaged_path(path: PathingMap, target: hex.HexCoord) -> Vec<hex.HexCoord> {
+    let route: Vec<hex.HexCoord> = []
+    let pos = target
+    while pos != path.origin {
+        route.push(pos)
+        pos = path.node(pos).parent_tile(path.map)
+    }
+    let result: Vec<hex.HexCoord> = []
+    let used: i32 = 0
+    let since_safe: i32 = 0
+    let since_stop: i32 = 0
+    let last_safe = path.origin
+    let last_stop = path.origin
+    let prev = path.node(path.origin)
+    for offset in 0..route.len() {
+        let next = path.node(route[route.len() - 1 - offset])
+        let cost = if !next.end_turn_without_more_damage() { path.cost(prev.tile_idx(), next.tile_idx()) }
+            else if prev.turns() == next.turns() { next.move_used_this_turn().bits - prev.move_used_this_turn().bits }
+            else { next.move_used_this_turn().bits }
+        if prev.end_turn_without_more_damage() && !next.end_turn_without_more_damage() {
+            last_safe = prev.tile(path.map)
+            since_safe = 0
+        }
+        if prev.can_stop_on() && !next.can_stop_on() {
+            last_stop = prev.tile(path.map)
+            since_stop = 0
+        }
+        since_safe += cost
+        since_stop += cost
+        used += cost
+        if used > path.full {
+            let end = prev.tile(path.map)
+            if since_safe < used { end = last_safe; used = since_safe }
+            else if since_stop < used { end = last_stop; used = since_stop }
+            else { used = cost }
+            waypoint(mut result, path.origin, end)
+            last_safe = end
+            last_stop = end
+            since_safe = used
+            since_stop = used
+        }
+        prev = next
+    }
+    waypoint(mut result, path.origin, target)
+    result
+}
+
+pub fn PathingMap.shortest(mut path: PathingMap, target: hex.HexCoord, limit: i32) -> Option<Vec<hex.HexCoord>> {
+    if target == path.origin { return .Some([target]) }
+    if path.used >= path.full { return .Some([]) }
+    if !path.node(target).initialized() { path.search(.Some(target), std.num.min(hex.MAX_VALID_TURNS, limit)) }
+    let node = path.node(target)
+    if !node.initialized() || node.is_no_pathing_node() { return .None }
+    if node.damaging_tiles() > 0 { return .Some(path.damaged_path(target)) }
+    let turns = node.turns()
+    let reversed: Vec<hex.HexCoord> = [target]
+    while true {
+        let parent = node.parent_tile(path.map)
+        if parent == path.origin { break }
+        node = path.node(parent)
+        if node.turns() < turns && node.end_turn_without_more_damage() {
+            reversed.push(parent)
+            turns = node.turns()
+        }
+    }
+    let out: Vec<hex.HexCoord> = []
+    for i in 0..reversed.len() { out.push(reversed[reversed.len() - 1 - i]) }
+    .Some(out)
+}
+
+@derive(Copy, std.Eq)
+pub struct TileMove { pub tile: hex.HexCoord, pub parent: hex.HexCoord, pub cost: i32 }
+
+pub fn PathingMap.within_turn(mut path: PathingMap) -> Vec<TileMove> {
+    path.search(.None, 1)
+    let out: Vec<TileMove> = []
+    for n in path.nodes {
+        if !n.initialized() || n.turns() != 0 { continue }
+        out.push(TileMove { tile: n.tile(path.map), parent: n.parent_tile(path.map), cost: n.move_used_this_turn().bits - path.used })
+    }
+    out
+}
+
+pub fn PathingMap.matching_units(mut path: PathingMap, owner: u64, military: bool) -> Vec<hex.HexCoord> {
+    let out: Vec<hex.HexCoord> = []
+    for m in path.within_turn() {
+        let c = path.cells[hex.redblob_index(m.tile).to_u64()]
+        if (if military { c.military } else { c.civilian }) == .Some(owner) { out.push(m.tile) }
+    }
+    out
+}
+
+priv fn coordinate_label(n: i32) -> str {
+    let label = if n < 0 { "$n" } else { "+$n" }
+    while label.len() < 4 { label.push(" ") }
+    label
+}
+
+pub fn PathingMap.debug_string(path: PathingMap, destination: Option<hex.HexCoord>) -> str {
+    let xs: Set<i32> = Set.new()
+    let ys: Set<i32> = Set.new()
+    let bound: i32 = 0
+    for node in path.nodes {
+        if !node.initialized() { continue }
+        let p = node.tile(path.map)
+        let _ = xs.insert(p.x)
+        let _ = ys.insert(p.y)
+        bound = std.num.max(bound, hex.distance(hex.ZERO, p))
+    }
+    let out: str = "\n       "
+    let x = -bound
+    while x <= bound {
+        if xs.contains(x) { out.push(" ${coordinate_label(x)}  ") }
+        x += 1
+    }
+    out.push("\n")
+    let y = bound
+    while y >= -bound {
+        if ys.contains(y) {
+            out.push("  ${coordinate_label(y)} ")
+            x = -bound
+            while x <= bound {
+                if xs.contains(x) {
+                    let p = hex.coord(x, y)
+                    let i = hex.redblob_index(p).to_u64()
+                    if i >= path.nodes.len() { out.push("       ") }
+                    else if !path.nodes[i].initialized() { out.push("  /    ") }
+                    else {
+                        let node = path.nodes[i]
+                        let t = node.turns()
+                        let bits = node.move_used_this_turn().bits
+                        let tag = if t == 0 && bits == 0 { "S" }
+                            else if destination == .Some(p) { "D" }
+                            else if !node.can_stop_on() { "*" } else { " " }
+                        let tenths = (bits + 1) / 3
+                        if t < 10 { out.push(" ") }
+                        out.push("$t/${tenths / 10}.${tenths % 10}$tag")
+                    }
+                }
+                x += 1
+            }
+            out.push("\n")
+        }
+        y -= 1
+    }
+    out
+}

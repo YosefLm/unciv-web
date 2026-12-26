@@ -30,10 +30,18 @@ pub fn capture_seed(seed: i32) -> CaptureDraws {
     r
 }
 
-// Capture draws use only bounds 40 and 100. Reject the tail of the
+// Original: core/src/com/unciv/logic/city/managers/CityFounder.kt
+// For non-power-of-two bounds reject the tail of the
 // unsigned 31-bit interval as in Kotlin Random.nextInt(until).
 pub fn CaptureDraws.bounded(mut r: CaptureDraws, bound: i32) -> i32 {
-    assert bound == 40 || bound == 100
+    assert bound > 0
+    if bound == 1 { return 0 }
+    if (bound & (bound - 1)) == 0 {
+        let bits = 0i32
+        let size = bound
+        while size > 1 { size >>= 1; bits += 1 }
+        return (r.next() >> (32 - bits)) & (bound - 1)
+    }
     let n = (r.next() >> 1) & 0x7fffffff
     let limit = (2147483648i64 / bound.to_i64()) * bound.to_i64()
     while n.to_i64() >= limit { n = (r.next() >> 1) & 0x7fffffff }
