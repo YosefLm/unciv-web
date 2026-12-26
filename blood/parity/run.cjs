@@ -118,6 +118,8 @@ async function capture(url, dir, last) {
             let state = 12345;
             Math.random = () => ((state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296);
         });
+        if (process.env.BLOOD_EXPECT_CALLS === '1')
+            await page.addInitScript(() => { window.bloodUsage = {}; });
         await page.goto(url, {waitUntil: 'domcontentloaded', timeout: 120000});
         for (const name of screens) {
             const deadline = Date.now() + 120000;
@@ -174,6 +176,13 @@ async function capture(url, dir, last) {
                 await page.waitForTimeout(500);
                 await page.mouse.click(1180, 665);
             } else await page.mouse.click(385, 236);
+        }
+        if (process.env.BLOOD_EXPECT_CALLS === '1') {
+            const usage = await page.evaluate(() => window.bloodUsage);
+            if (!usage?.glyph?.glyph_left) throw Error('Missing Blood export measurements');
+            fs.writeFileSync(path.join(dir, 'blood-usage.json'), JSON.stringify(usage, null, 2));
+            for (const [name, counts] of Object.entries(usage))
+                console.log('Blood calls', name, Object.values(counts).reduce((a, b) => a + b, 0));
         }
     } finally {
         await browser.close();

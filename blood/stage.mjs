@@ -69,12 +69,21 @@ const boot = `
 window.bloodGlyphCalls = 0;
 const uncivBlood = (() => {
     const api = {};
+    const usage = window.bloodUsage;
     for (const [name, data] of Object.entries(${JSON.stringify(modules)})) {
         const bin = Uint8Array.from(atob(data), c => c.charCodeAt(0));
         const exports = new WebAssembly.Instance(new WebAssembly.Module(bin), {env: {battle_pow: Math.pow}}).exports;
         exports.__wasm_call_ctors?.();
         for (const [key, fn] of Object.entries(exports))
-            if (/^(glyph|hex|stats|maya|language|research|battle|city|backend|calendar)_/.test(key)) api[key] = fn;
+            if (/^(glyph|hex|stats|maya|language|research|battle|city|backend|calendar)_/.test(key)) {
+                if (!usage) { api[key] = fn; continue; }
+                const counts = usage[name] ??= {};
+                counts[key] = 0;
+                api[key] = (...args) => {
+                    counts[key]++;
+                    return fn(...args);
+                };
+            }
     }
     return Object.freeze(api);
 })();
