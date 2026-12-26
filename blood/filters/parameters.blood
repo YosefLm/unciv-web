@@ -1,0 +1,37 @@
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueParameterType.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueMap.kt
+// Original: core/src/com/unciv/Constants.kt
+namespace filters
+
+@derive(Copy, Eq)
+pub enum UniqueParameterType { MapUnitFilter, BaseUnitFilter, UnitTypeFilter }
+@derive(Copy, Eq)
+pub enum FilterSeverity { PossibleFilteringUnique }
+pub struct FilterRules {
+    pub map_terms: Set<str> = Set.new()
+    pub base_terms: Set<str> = Set.new()
+    pub type_terms: Set<str> = Set.new()
+}
+
+priv fn known(kind: UniqueParameterType, term: str, rules: FilterRules) -> bool {
+    if kind == .MapUnitFilter {
+        if rules.map_terms.contains(term) { return true }
+        for value in ["Wounded", "Barbarians", "Barbarian", "City-State", "Embarked", "Non-City", "other", "AI player", "Human player", "Open Borders", "Friendly", "Hostile", "Known", "City-States", "Major"] {
+            if value == term { return true }
+        }
+    }
+    if kind != .UnitTypeFilter {
+        if rules.base_terms.contains(term) { return true }
+        for value in ["Melee", "Ranged", "Civilian", "Military", "non-air", "Nuclear Weapon", "Great Person", "Religious", "relevant", "All", "all", "any era", "Starting Era"] {
+            if value == term { return true }
+        }
+    }
+    term == "Land" || term == "Water" || term == "Air" || rules.type_terms.contains(term)
+}
+
+pub fn UniqueParameterType.error_severity(kind: UniqueParameterType, input: str, rules: FilterRules) -> Option<FilterSeverity> {
+    for term in MultiFilter.get_all_single_filters(input) {
+        if !known(kind, term, rules) { return .Some(.PossibleFilteringUnique) }
+    }
+    .None
+}

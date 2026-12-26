@@ -1,0 +1,11 @@
+// Original: tests/src/com/unciv/logic/SerializationTests.kt
+Package {
+    name: "saves"
+    caps: []
+    test_caps: [.Fs]
+    deps: [
+        Dep { name: "storage", source: .Path { path: "../storage" } },
+        Dep { name: "hex", source: .Path { path: "../hex" }, allow_ffi: true },
+        Dep { name: "bindings", source: .Path { path: "../bindings" } }
+    ]
+}

@@ -1,0 +1,106 @@
+// Original: tests/src/com/unciv/logic/SerializationTests.kt
+namespace saves
+
+// KotlinTest: tests/src/com/unciv/logic/SerializationTests.kt#test DurationSerializer
+test "test DurationSerializer" {
+    let sample = Duration.parse("P1DT2H3M4.058S")
+    assert sample == .Some(Duration { seconds: 93784, nanos: 58000000 })
+    let zero = Duration { seconds: 0 }
+    let values: Vec<Duration> = [zero, Duration.of_hours(666), sample ?? zero]
+    let data = encode_durations(values)
+    assert !data.trim().is_empty()
+    assert data == "[\"PT0S\",\"PT666H\",\"PT26H3M4.058S\"]"
+    assert decode_durations(data) == .Some(values)
+}
+
+test "Negative subsecond durations, signed components and malformed inputs" {
+    for text in ["PT-0.1S", "PT-6H-3M-4.02S", "PT0.000000001S", "PT1M"] {
+        let parsed = Duration.parse(text)
+        assert parsed.is_some()
+        if parsed is .Some(value) { assert value.iso() == text }
+    }
+    assert Duration.parse("-P1D") == Duration.parse("PT-24H")
+    assert Duration.parse("pt1,5s") == Duration.parse("PT1.5S")
+    for bad in ["P", "PT", "P1DT", "PT1S1H", "PT0.1234567890S", "PT1D"] {
+        assert Duration.parse(bad).is_none()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/SerializationTests.kt#test KeyboardBindings serialization roundtrip
+test "test KeyboardBindings serialization roundtrip" {
+    let keys = KeyboardBindings.new()
+    keys.put(.DeveloperConsole, "Tab")
+    keys.put(.NextTurn, "X")
+    keys.put(.NextTurnAlternate, control('X'))
+    keys.put(.Menu, "Back")
+    let data = keys.encode()
+    assert !data.trim().is_empty()
+    assert KeyboardBindings.decode(data) == .Some(keys.clone())
+    // Kotlin uses HashMap, so the order of object keys may change.
+    let wire = "{\"DeveloperConsole\":\"Tab\",\"NextTurn\":\"X\",\"Menu\":\"Back\",\"NextTurnAlternate\":\"Ctrl-X\"}"
+    assert KeyboardBindings.decode(wire) == .Some(keys.clone())
+    assert keys.get(.NextTurnAlternate) == "Ctrl-X"
+    assert keys.get(.NextTurn) == "X"
+    assert keys.get(.Menu) == "Back"
+    assert keys.get(.DeveloperConsole) == "Tab"
+}
+
+test "Keyboard defaults are omitted and old boxed values still load" {
+    let keys = KeyboardBindings.new()
+    keys.put(.NextTurn, "X")
+    assert KeyboardBindings.decode("{\"NextTurn\":{\"value\":\"x\"},\"MissingKey\":\"Y\"}") == .Some(keys.clone())
+    keys.put(.NextTurn, "not a key")
+    assert keys.get(.NextTurn) == "X"
+    keys.put(.NextTurn, "N")
+    assert keys.encode() == "{}"
+    keys.put(.Menu, "F10")
+    keys.put(.Menu, "")
+    assert keys.get(.Menu) == "Tab"
+    assert keys.encode() == "{}"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/SerializationTests.kt#test Notification serialization roundtrip
+test "test Notification serialization roundtrip" {
+    let values: Vec<Notification> = [
+        Notification.new("hello", [], [], .Espionage),
+        Notification.new("Oh my goddesses", ["ReligionIcons/Pray"], [.Civilopedia("Tutorial/Religion")], .Religion),
+        Notification.new("There's Horses", ["ResourceIcons/Horses"], [.Location(hex.coord(0, 0)), .Location(hex.coord(1, 0))], .General),
+        Notification.new("An evil overlord has arisen", ["PersonalityIcons/Devil"], [.Diplomacy("Russia", false)], .War),
+        Notification.new("Here's a Wizzard", ["EmojiIcons/Great Scientist"], [.MapUnit(hex.coord(0, 1), 42)], .Units)
+    ]
+    let data = encode_notifications(values)
+    assert !data.trim().is_empty()
+    // Captured from the fork's UncivJsonKt.json() with these same five notifications.
+    let reference = "[{\"class\":\"com.unciv.logic.civilization.Notification\",\"category\":\"Espionage\",\"text\":\"hello\"},{\"class\":\"com.unciv.logic.civilization.Notification\",\"category\":\"Religion\",\"text\":\"Oh my goddesses\",\"icons\":[\"ReligionIcons/Pray\"],\"actions\":[{\"CivilopediaAction\":{\"link\":\"Tutorial/Religion\"}}]},{\"class\":\"com.unciv.logic.civilization.Notification\",\"text\":\"There's Horses\",\"icons\":[\"ResourceIcons/Horses\"],\"actions\":[{\"LocationAction\":{}},{\"LocationAction\":{\"location\":{\"x\":1}}}]},{\"class\":\"com.unciv.logic.civilization.Notification\",\"category\":\"War\",\"text\":\"An evil overlord has arisen\",\"icons\":[\"PersonalityIcons/Devil\"],\"actions\":[{\"DiplomacyAction\":{\"otherCivName\":\"Russia\"}}]},{\"class\":\"com.unciv.logic.civilization.Notification\",\"category\":\"Units\",\"text\":\"Here's a Wizzard\",\"icons\":[\"EmojiIcons/Great Scientist\"],\"actions\":[{\"MapUnitAction\":{\"location\":{\"y\":1},\"id\":42}}]}]"
+    assert data == reference
+    let restored = decode_notifications(data) ?? []
+    assert restored.len() == values.len()
+    for i in 0..values.len() {
+        let a = values[i]
+        let b = restored[i]
+        assert a.text == b.text
+        assert a.category == b.category
+        assert a.icons == b.icons
+        assert a.actions.len() == b.actions.len()
+        for j in 0..a.actions.len() {
+            assert a.actions[j] == b.actions[j]
+            assert a.actions[j].encode() == b.actions[j].encode()
+        }
+    }
+}
+
+test "Every notification action tag and omitted default fields roundtrip" {
+    let p = hex.coord(-2, 3)
+    let actions: Vec<NotificationAction> = [
+        .Location(hex.ZERO), .Tech("Writing"), .City(p), .Diplomacy("Rome", true),
+        .MayaLongCount, .MapUnit(hex.ZERO, -1), .Civilopedia("Terrain/Snow"),
+        .PromoteUnit("Warrior", p, 17), .Overview("Resources", ""),
+        .Overview("Cities", "Rome"), .Policy(.Some("Tradition")),
+        .Espionage, .Link("https://example.com"), .Religion(.Some("Buddhism"))
+    ]
+    let values: Vec<Notification> = [Notification.new("", [], actions, .Trade)]
+    assert decode_notifications(encode_notifications(values)) == .Some(values)
+    let empty = decode_notifications("[{\"actions\":[{\"FutureAction\":{}}]}]") ?? []
+    assert empty.len() == 1 && empty[0].actions.is_empty()
+    assert empty[0].category == .General
+}

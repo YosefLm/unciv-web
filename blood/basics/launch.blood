@@ -1,0 +1,55 @@
+// Original: core/src/com/unciv/UncivGame.kt
+// Original: core/src/com/unciv/utils/DebugUtils.kt
+// Original: core/src/com/unciv/utils/Log.kt
+namespace basics
+
+// Process-wide options are owned by the launch context in Blood.
+pub struct SettlerScore { pub x: i32, pub y: i32, pub score: f32 }
+pub struct DebugUtils {
+    pub visible_map: bool = false,
+    pub show_tile_coords: bool = false,
+    pub show_tile_image_locations: bool = false,
+    pub show_settler_scores: bool = false,
+    pub settler_scores: Vec<SettlerScore> = [],
+    pub supercharged: bool = false,
+    pub show_fps: bool = false,
+    pub simulate_until_turn: i32 = 0,
+    pub civ_ids_in_experiment_group: Vec<str> = []
+}
+
+pub struct LaunchOptions {
+    pub is_console_mode: bool = false,
+    pub debug: DebugUtils = DebugUtils {},
+    pub log: Log = Log {}
+}
+
+@derive(std.Eq)
+pub enum LogBackend { DefaultLogBackend, Platform(bool) }
+
+pub struct Log {
+    pub backend: LogBackend = .DefaultLogBackend,
+    pub no_log: str = "Battle,Music,Sounds,Translations,WorkerAutomation,assignRegions,RoadBetweenCitiesAutomation,StageMouseOverDebug,DiplomacyAutomation",
+    pub only_log: str = ""
+}
+
+pub fn Log.should_log(log: Log, tag: str) -> bool {
+    if log.backend is .Platform(release) { if release { return false } }
+    for part in log.no_log.split(",") {
+        if !part.is_empty() && tag.contains(part) { return false }
+    }
+    let restricted = false
+    for part in log.only_log.split(",") {
+        if part.is_empty() { continue }
+        restricted = true
+        if tag.contains(part) { return true }
+    }
+    !restricted
+}
+
+// The host supplies the instant, current thread and console sink.
+pub fn Log.console_line(log: Log, instant: str, thread_name: str, tag: str, message: str, error: bool) -> Option<str> {
+    if log.backend != .DefaultLogBackend { return .None }
+    if !error && !log.should_log(tag) { return .None }
+    let marker = if error { "[ERROR] " } else { "" }
+    .Some("$instant [$thread_name] [$tag] $marker$message")
+}

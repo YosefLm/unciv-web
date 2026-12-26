@@ -1,0 +1,61 @@
+// Original: tests/src/com/unciv/logic/LoadGameTest.kt
+// Original: extraImages/Screenshots/ScreenshotGenerationGame
+namespace saves
+
+// These exercise loading and indexing of actual save files. The Kotlin load
+// cases remain pending until full GameInfo.setTransients is available.
+test "Legacy, versioned and unsupported save documents" {
+    let old = "{\"civilizations\":[],\"tileMap\":{\"tileList\":[{}]},\"other\":1}"
+    let .Some(doc) = SaveDocument.parse(old) else { assert false; return }
+    assert doc.data.version == CompatibilityVersion.first_without()
+    assert doc.data.version.created_with.serialize_string() == "4.1.14 (Build 731)"
+    assert doc.source == old
+    assert SaveDocument.parse("{\"version\":{\"number\":5},\"civilizations\":[],\"tileMap\":{\"tileList\":[{}]}}").is_none()
+    assert SaveDocument.parse("").is_none()
+}
+
+test "Index pinned Vanilla, religion and screenshot saves" {
+    provide { std.sys.SystemFs } {
+        let kotlin = std.sys.Fs.read_text("../../tests/src/com/unciv/logic/LoadGameTest.kt")?
+        let fixtures: Vec<str> = []
+        for line in kotlin.split("\n") {
+            if line.trim().starts_with("private val vanillaGameWithCityStates =") || line.trim().starts_with("private val gnkWithReligion =") {
+                let fields = line.split("\"")
+                fixtures.push(fields[1].clone())
+            }
+        }
+        fixtures.push(std.sys.Fs.read_text("../../extraImages/Screenshots/ScreenshotGenerationGame")?)
+        assert fixtures.len() == 3
+        let turns: [i32; 3] = [13, 60, 141]
+        let sizes: [u64; 3] = [1261, 331, 721]
+        let civilizations: [u64; 3] = [15, 9, 9]
+        let religions: [u64; 3] = [0, 4, 6]
+        let cities: [u64; 3] = [14, 8, 20]
+        let units: [u64; 3] = [48, 31, 65]
+        for i in 0..fixtures.len() {
+            let .Some(doc) = SaveDocument.parse(fixtures[i]) else { assert false; return }
+            assert doc.data.version.number == 4
+            assert doc.data.version.created_with.number == 1179
+            assert doc.data.turns == turns[i]
+            assert doc.tile_index.len() == sizes[i]
+            assert doc.civ_index.len() == civilizations[i]
+            assert doc.civ_index.contains(doc.data.current_player)
+            assert doc.data.religions.len() == religions[i]
+            let city_count = 0u64
+            for civ in doc.data.civilizations {
+                for city in civ.cities {
+                    assert doc.tile_index.contains(city.location)
+                    city_count += 1
+                }
+            }
+            assert city_count == cities[i]
+            let unit_count = 0u64
+            for tile in doc.data.map.tiles {
+                if tile.military.is_some() { unit_count += 1 }
+                if tile.civilian.is_some() { unit_count += 1 }
+                unit_count += tile.air.len()
+            }
+            assert unit_count == units[i]
+        }
+    }
+}

@@ -1,0 +1,135 @@
+// Original: core/src/com/unciv/ui/components/input/KeyboardBindings.kt
+// Original: core/src/com/unciv/ui/components/input/KeyCharAndCode.kt
+// Original: core/src/com/unciv/ui/components/input/KeyboardBinding.kt
+namespace saves
+
+// Named key spellings collected from the pinned JVM build through
+// KeyCharAndCode(Input.Keys.*).toString(), including Unciv's DEL fixes.
+priv const KEY_NAMES: [str; 169] = [
+    "Soft Left", "Soft Right", "Home", "Back", "Call", "End Call", "0", "1",
+    "2", "3", "4", "5", "6", "7", "8", "9",
+    "*", "#", "Up", "Down", "Left", "Right", "Center", "Volume Up",
+    "Volume Down", "Power", "Camera", "Clear", "A", "B", "C", "D",
+    "E", "F", "G", "H", "I", "J", "K", "L",
+    "M", "N", "O", "P", "Q", "R", "S", "T",
+    "U", "V", "W", "X", "Y", "Z", ",", ".",
+    "L-Alt", "R-Alt", "L-Shift", "R-Shift", "Tab", "Space", "SYM", "Explorer",
+    "Envelope", "Enter", "Backspace", "`", "-", "=", "[", "]",
+    "\\", ";", "'", "/", "@", "Num", "Headset Hook", "Focus",
+    "Plus", "Menu", "Notification", "Search", "Play/Pause", "Stop Media", "Next Media", "Prev Media",
+    "Rewind", "Fast Forward", "Mute", "Page Up", "Page Down", "PICTSYMBOLS", "SWITCH_CHARSET", "A Button",
+    "B Button", "C Button", "X Button", "Y Button", "Z Button", "L1 Button", "R1 Button", "L2 Button",
+    "R2 Button", "Left Thumb", "Right Thumb", "Start", "Select", "Button Mode", "Escape", "Del",
+    "Caps Lock", "Scroll Lock", "Print", "Pause", "End", "Insert", "L-Ctrl", "R-Ctrl",
+    "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8",
+    "F9", "F10", "F11", "F12", "Num Lock", "Numpad 0", "Numpad 1", "Numpad 2",
+    "Numpad 3", "Numpad 4", "Numpad 5", "Numpad 6", "Numpad 7", "Numpad 8", "Numpad 9", "Num /",
+    "Num *", "Num -", "Num +", "Num .", "Num ,", "Num Enter", "Num =", "Num (",
+    "Num )", "F13", "F14", "F15", "F16", "F17", "F18", "F19",
+    "F20", "F21", "F22", "F23", "F24", "Mouse middle button", "Mouse back button", "Mouse forward button",
+    ":",
+]
+
+@derive(Eq)
+pub struct KeyboardBindings { priv overrides: Map<bindings.KeyboardBinding, str> }
+
+pub fn KeyboardBindings.new() -> KeyboardBindings { KeyboardBindings { overrides: Map.new() } }
+
+priv fn one_byte(value: u8) -> str {
+    let bytes = std.bytes.Bytes.new()
+    bytes.push_byte(value)
+    bytes.to_str() ?? ""
+}
+
+priv fn control(value: u8) -> str { "Ctrl-${one_byte((value & 31) + 64)}" }
+
+priv fn known_key(value: str) -> bool {
+    for key in KEY_NAMES { if key == value { return true } }
+    false
+}
+
+priv fn key_text(raw: str) -> Option<str> {
+    if raw == "ESC" { return .Some("Escape") }
+    if raw.len() == 6 && raw.starts_with("Ctrl-") { return .Some(control(raw.byte(5))) }
+    let quoted = raw.len() >= 3 && raw.starts_with("\"") && raw.ends_with("\"")
+    let t = if quoted { raw[1..raw.len() - 1].clone() } else { raw.clone() }
+    let count = 0i32
+    for ch: u32 in t.chars() {
+        if ch > 65535 { return .None }
+        count += 1
+    }
+    if count == 1 {
+        if t.byte(0) < 32 { return .Some(control(t.byte(0))) }
+        let upper = std.text.ascii_upper_str(t)
+        if known_key(upper) { return .Some(upper) }
+        return .Some("\"${t}\"")
+    }
+    if known_key(raw) { return .Some(raw.clone()) }
+    .None
+}
+
+priv fn default_text(binding: bindings.KeyboardBinding) -> str {
+    match binding.default_key() {
+        .Character(ch) => key_text(one_byte(ch)) ?? ""
+        .Control(ch) => control(ch)
+        .Named(name) => match name {
+            "TAB" => "Tab"
+            "BACK" => "Back"
+            "BACKSPACE" => "Backspace"
+            "RETURN" => "Enter"
+            "DEL" => "Del"
+            "SPACE" => "Space"
+            "HOME" => "Home"
+            "LEFT" => "Left"
+            "RIGHT" => "Right"
+            "DOWN" => "Down"
+            "UP" => "Up"
+            "PAGE_UP" => "Page Up"
+            "PAGE_DOWN" => "Page Down"
+            "NUMPAD_ADD" => "Num +"
+            "NUMPAD_SUBTRACT" => "Num -"
+            "UNKNOWN" => ""
+            _ => name.clone()
+        }
+    }
+}
+
+pub fn KeyboardBindings.get(keys: KeyboardBindings, binding: bindings.KeyboardBinding) -> str {
+    keys.overrides.lookup(binding) ?? default_text(binding)
+}
+
+pub fn KeyboardBindings.put(mut keys: KeyboardBindings, binding: bindings.KeyboardBinding, text: str) {
+    if text.is_empty() {
+        let _ = keys.overrides.shift_remove(binding)
+        return
+    }
+    let .Some(value) = key_text(text) else { return }
+    if value == default_text(binding) {
+        let _ = keys.overrides.shift_remove(binding)
+    } else {
+        keys.overrides.insert(binding, value)
+    }
+}
+
+pub fn KeyboardBindings.encode(keys: KeyboardBindings) -> str {
+    let fields: Map<str, str> = Map.new()
+    for (key, value) in keys.overrides.entries() { fields.insert(key.name(), value.clone()) }
+    std.json.encode(fields)
+}
+
+pub fn KeyboardBindings.decode(text: str) -> Option<KeyboardBindings> {
+    let stream = std.json.Cursor.new(text)
+    let .Some(doc) = stream.next_doc() ?? return .None else { return .None }
+    let keys = KeyboardBindings.new()
+    loop {
+        let .Some(entry) = doc.next_field() ?? return .None else { break }
+        let name = entry.key_str() ?? return .None
+        let binding = bindings.KeyboardBinding.from_name(name)
+        if binding.name() != name { continue }
+        let kind = entry.value.kind() ?? return .None
+        let raw = if kind is .Object { entry.value.field("value") ?? return .None } else { entry.value }
+        keys.put(binding, raw.as_str() ?? return .None)
+    }
+    if !stream.at_end() { return .None }
+    .Some(keys)
+}

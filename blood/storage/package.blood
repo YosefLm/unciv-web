@@ -1,2 +1,2 @@
 // Original: core/src/com/unciv/logic/files/UncivFiles.kt
-Package { name: "storage", caps: [] }
+Package { name: "storage", caps: [], test_caps: [.Fs, .Env] }

@@ -1,0 +1,66 @@
+// Original: core/src/com/unciv/models/ruleset/unique/Unique.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+// Original: core/src/com/unciv/Constants.kt
+// Original: tests/src/com/unciv/testing/BasicTests.kt
+namespace basics
+
+priv fn index_of_type(catalog: Catalog, text: str) -> Option<u64> {
+    let key = placeholder(text)
+    for i in 0..catalog.types.len() {
+        if catalog.types[i].key == key { return .Some(i) }
+    }
+    .None
+}
+
+priv fn modifiers(text: str) -> Vec<str> {
+    let result: Vec<str> = []
+    let square: u64 = 0
+    let angle: u64 = 0
+    let start: u64 = 0
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if c == '[' { square += 1 }
+        if c == ']' && square != 0 { square -= 1 }
+        if square != 0 { continue }
+        if c == '<' {
+            if angle == 0 { start = i + 1 }
+            angle += 1
+        }
+        if c == '>' && angle != 0 {
+            angle -= 1
+            if angle == 0 { result.push(text[start..i].clone()) }
+        }
+    }
+    result
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allDeprecatedUniqueTypesHaveReplacewithThatMatchesOtherType
+test "allDeprecatedUniqueTypesHaveReplacewithThatMatchesOtherType" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        for i in 0..catalog.types.len() {
+            let kind = catalog.types[i]
+            if !kind.deprecated { continue }
+            for group in kind.replacement.split("\" OR \"") {
+                for text in group.split("\", \"") {
+                    let .Some(replacement) = index_of_type(catalog, text) else { assert false; return }
+                    assert replacement != i
+                    for modifier in modifiers(text) { assert index_of_type(catalog, modifier).is_some() }
+                }
+            }
+            // The source starts at the placeholder key with empty arguments.
+            // At this revision every active deprecated declaration has one
+            // replacement. Substitution into [] leaves its lookup key unchanged.
+            let current = i
+            let iteration: i32 = 1
+            while catalog.types[current].deprecated {
+                assert iteration < 10
+                iteration += 1
+                let expression = catalog.types[current].replacement
+                assert !expression.contains("\" OR \"")
+                let .Some(next) = index_of_type(catalog, expression) else { assert false; return }
+                current = next
+            }
+        }
+    }
+}

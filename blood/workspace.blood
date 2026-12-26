@@ -1,2 +1,6 @@
 // Original: core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
-Workspace { members: ["hex", "movement"] }
+// Original: tests/src/com/unciv/logic/SerializationTests.kt
+// Original: tests/src/com/unciv/logic/MultiFilterTests.kt
+// Original: tests/src/com/unciv/logic/TranslationTests.kt
+// Original: tests/src/com/unciv/logic/LoadGameTest.kt
+Workspace { members: ["hex", "movement", "bindings", "saves", "basics", "filters", "stats", "translations", "storage"] }

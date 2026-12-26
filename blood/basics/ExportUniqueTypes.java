@@ -23,7 +23,10 @@ class ExportUniqueTypes {
                 var targets = kind.getTargetTypes().stream().map(Enum::name).sorted().collect(Collectors.joining(","));
                 if (kind.getText().contains("\n") || kind.getText().contains("\t"))
                     throw new IllegalArgumentException(kind.name());
-                out.write((kind.getDeprecationAnnotation() == null ? "type" : "deprecated") + "\t" + kind.name() + "\t" + kind.getText() + "\t" + targets + "\n");
+                var deprecated = kind.getDeprecationAnnotation();
+                var record = (deprecated == null ? "type" : "deprecated") + "\t" + kind.name() + "\t" + kind.getText() + "\t" + targets;
+                if (deprecated != null) record += "\t" + deprecated.replaceWith().expression();
+                out.write(record + "\n");
             }
         }
     }

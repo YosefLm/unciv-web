@@ -6,50 +6,11 @@ priv fn load_rulesets() -> Ruleset {
     RulesetCache.get(BaseRuleset.Civ_V_Vanilla.full_name())
 }
 
-// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#testsShouldRunWithDefaultLogBackend
-test "testsShouldRunWithDefaultLogBackend" {
-    let ruleset = load_rulesets()
-    assert Log.backend.is_default_log_backend()
-}
-
-// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#gameIsNotRunWithDebugModes
-test "gameIsNotRunWithDebugModes" {
-    let ruleset = load_rulesets()
-    let game = UncivGame.new()
-    assert !DebugUtils.SUPERCHARGED
-    assert !DebugUtils.VISIBLE_MAP
-    assert DebugUtils.SIMULATE_UNTIL_TURN <= 0
-    assert !game.is_console_mode
-}
-
 // KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#baseRulesetHasNoBugs
 test "baseRulesetHasNoBugs" {
     let ruleset = load_rulesets()
     for base in BASE_RULESET_ENTRIES {
         let errors = RulesetCache.get(base.full_name()).get_error_list()
         assert !errors.is_not_ok()
-    }
-}
-
-// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allDeprecatedUniqueTypesHaveReplacewithThatMatchesOtherType
-test "allDeprecatedUniqueTypesHaveReplacewithThatMatchesOtherType" {
-    let ruleset = load_rulesets()
-    for kind in UNIQUE_TYPE_ENTRIES {
-        if kind.get_deprecation_annotation() is .Some(annotation) {
-            let replacements = annotation.replace_with.expression.split_on_any(["\", \"", Constants.unique_or_delimiter])
-            for replacement in replacements {
-                let unique = Unique.new(replacement)
-                assert unique.kind != .None
-                assert unique.kind != .Some(kind)
-                for conditional in unique.modifiers { assert conditional.kind != .None }
-                let iteration = 1i32
-                let current = Unique.new(kind.placeholder_text)
-                while current.get_deprecation_annotation() != .None {
-                    assert iteration < 10
-                    iteration += 1
-                    current = Unique.new(current.get_replacement_text(ruleset))
-                }
-            }
-        }
     }
 }

@@ -1,0 +1,30 @@
+// Original: core/src/com/unciv/models/translations/TranslationFileReader.kt
+// Original: core/src/com/unciv/models/ruleset/unique/Unique.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+namespace translations
+
+const KEY_VALUE_SEPARATOR: str = " = "
+fn is_comment_line(line: str) -> bool {
+    line.trim().is_empty() || line.starts_with("#") || line.starts_with(" #") || !line.contains(KEY_VALUE_SEPARATOR)
+}
+
+struct UniqueCatalog { keys: Map<str, str>, kinds: Map<str, str> }
+struct Unique { params: Vec<str>, kind: Option<str> }
+
+fn UniqueCatalog.key(c: UniqueCatalog, name: str) -> str { c.keys.lookup(name) ?? "" }
+fn UniqueCatalog.parse(c: UniqueCatalog, text: str) -> Unique {
+    Unique { params: placeholder_parameters(text), kind: c.kinds.lookup(placeholder_text(text)) }
+}
+
+fn unique_catalog() -> UniqueCatalog needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let text = std.sys.Fs.read_text("../basics/unique-types.tsv")?
+    let catalog = UniqueCatalog { keys: Map.new(), kinds: Map.new() }
+    for line in text.split("\n") {
+        if !line.starts_with("type\t") { continue }
+        let fields = line.split("\t")
+        let key = placeholder_text(fields[2])
+        let _ = catalog.keys.insert(fields[1].clone(), key.clone())
+        let _ = catalog.kinds.insert(key, fields[1].clone())
+    }
+    catalog
+}

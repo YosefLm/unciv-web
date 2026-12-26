@@ -1,34 +1,29 @@
 // Original: tests/src/com/unciv/logic/TranslationTests.kt
 namespace translations
 
-fn add(mut game: UncivGame, original: str, result: str) {
-    let entry = TranslationEntry.new(original)
-    entry.put("English", result)
-    game.translations.insert(placeholder_text(original), entry)
-}
 
 // KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#testBracketNestingAndUnmatchedBrackets
 test "testBracketNestingAndUnmatchedBrackets" {
-    let game = TestGame.setup_unciv_game()
-    add(game, "a", "A")
-    add(game, "b", "B")
-    add(game, "c", "C")
-    add(game, "x", "X")
-    add(game, "y", "Y")
-    add(game, "z", "Z")
-    add(game, "base", "Base")
-    add(game, "base [arg]", "Phase [arg]")
-    add(game, "when [arg]", "When [arg]")
-    add(game, "a [arg]", "á [arg]")
-    add(game, "b [arg]", "µ [arg]")
-    add(game, "a b", "A+B")
-    add(game, "{a", "{à")
-    add(game, "a {b", "à {B")
-    add(game, "a ", "A+1")
-    add(game, "a  ", "A+2")
-    add(game, "Foobar", "FooBar")
-    add(game, "Foo bar", "Foo+Bar")
-    add(game, SHOULD_CAPITALIZE_KEY, "false")
+    let game = Translations.new()
+    game.add("a", "A")
+    game.add("b", "B")
+    game.add("c", "C")
+    game.add("x", "X")
+    game.add("y", "Y")
+    game.add("z", "Z")
+    game.add("base", "Base")
+    game.add("base [arg]", "Phase [arg]")
+    game.add("when [arg]", "When [arg]")
+    game.add("a [arg]", "á [arg]")
+    game.add("b [arg]", "µ [arg]")
+    game.add("a b", "A+B")
+    game.add("{a", "{à")
+    game.add("a {b", "à {B")
+    game.add("a ", "A+1")
+    game.add("a  ", "A+2")
+    game.add("Foobar", "FooBar")
+    game.add("Foo bar", "Foo+Bar")
+    game.add(SHOULD_CAPITALIZE_KEY, "false")
     assert game.tr("[a]") == "A"
     assert game.tr("x [a] y [b] z") == "x A y B z"
     assert game.tr("[a][b]") == "AB"
@@ -89,15 +84,15 @@ test "translationParameterExtractionForNestedBracesWorks" {
     assert placeholder_parameters(nested) == ["[my [best friend]] and [[America]'s greatest [Dad]]"]
     assert placeholder_parameters(placeholder_parameters(nested)[0]) == ["my [best friend]", "[America]'s greatest [Dad]"]
     assert placeholder_parameters("Foo [a] <when [b]>") == ["a"]
-    let game = TestGame.setup_unciv_game()
-    add(game, "The brother of [person]", "The sibling of [person]")
+    let game = Translations.new()
+    game.add("The brother of [person]", "The sibling of [person]")
     assert game.tr("The brother of [bob]") == "The sibling of bob"
-    add(game, "[a] and [b]", "[a] and indeed [b]")
-    add(game, "my [whatever]", "mine own [whatever]")
-    add(game, "[place]'s greatest [job]", "the greatest [job] in [place]")
-    add(game, "Dad", "Father")
-    add(game, "best friend", "closest ally")
-    add(game, "America", "The old British colonies")
+    game.add("[a] and [b]", "[a] and indeed [b]")
+    game.add("my [whatever]", "mine own [whatever]")
+    game.add("[place]'s greatest [job]", "the greatest [job] in [place]")
+    game.add("Dad", "Father")
+    game.add("best friend", "closest ally")
+    game.add("America", "The old British colonies")
     assert placeholder_parameters("[Dad] and [my [best friend]]") == ["Dad", "my [best friend]"]
     assert game.tr("[Dad] and [my [best friend]]") == "Father and indeed mine own closest ally"
     assert game.tr(nested) == "The sibling of mine own closest ally and indeed the greatest Father in The old British colonies"
@@ -112,35 +107,39 @@ test "fillPlaceHoldersWorks" {
 
 // KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#naturalWonderBonusNotificationHasATemplate
 test "naturalWonderBonusNotificationHasATemplate" {
-    let _ = TestGame.setup_unciv_game()
-    let stats = Stats { gold: 100.0 }.for_notifications()
-    let note = "We have received [$stats] for discovering [El Dorado]"
-    let keys: Vec<str> = []
-    for template in TranslationFileReader.read_templates() ?? [] {
-        if is_comment_line(template) { continue }
-        keys.push(placeholder_text(template.split(KEY_VALUE_SEPARATOR)[0]))
+    let amount = stats.Stats { gold: 100.0 }.for_notifications()
+    let note = "We have received [$amount] for discovering [El Dorado]"
+    provide { std.sys.SystemFs } {
+        let templates = std.sys.Fs.read_text("../../android/assets/jsons/translations/template.properties")?
+        let keys: Vec<str> = []
+        for line in templates.split("\n") {
+            if is_comment_line(line) { continue }
+            let fields = line.split(KEY_VALUE_SEPARATOR)
+            keys.push(placeholder_text(fields[0]))
+        }
+        assert keys.contains(placeholder_text(note))
     }
-    assert keys.contains(placeholder_text(note))
-    assert is_stats(stats)
+    assert stats.is_stats(amount)
 }
 
 // KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#commentUniqueWithNestedConditionalWorks
 test "commentUniqueWithNestedConditionalWorks" {
     let input = "Comment [[+34]% [Tourism] resource production <in cities with a [Broadcast Tower]>] <starting from the [Industrial era]>"
-    let game = TestGame.setup_unciv_game()
-    add(game, "Comment [blah]", "By the way: [blah]")
-    add(game, "[amount]% [thing] resource production", "Get [amount]% more sequins of the [thing] kind")
-    add(game, "Tourism", "Twoflower")
-    add(game, "in cities with a [building]", "when the [building] topples")
-    add(game, "Broadcast Tower", "Wizzard Tower")
-    add(game, "starting from the [era]", "unless [era] disagrees")
-    add(game, "Industrial era", "Ridcully")
+    let game = Translations.new()
+    game.add("Comment [blah]", "By the way: [blah]")
+    game.add("[amount]% [thing] resource production", "Get [amount]% more sequins of the [thing] kind")
+    game.add("Tourism", "Twoflower")
+    game.add("in cities with a [building]", "when the [building] topples")
+    game.add("Broadcast Tower", "Wizzard Tower")
+    game.add("starting from the [era]", "unless [era] disagrees")
+    game.add("Industrial era", "Ridcully")
     let output = game.tr(input)
-    let unique = Unique.new(input)
-    let nested = Unique.new(unique.params[0])
+    let catalog = provide { std.sys.SystemFs } { unique_catalog()? }
+    let unique = catalog.parse(input)
+    let nested = catalog.parse(unique.params[0])
     assert output == "By the way: Get +34% more sequins of the Twoflower kind when the Wizzard Tower topples unless Ridcully disagrees"
-    assert placeholder_text(input) == UniqueType.Comment.placeholder_text()
-    assert unique.kind == .Some(.Comment)
-    assert placeholder_text(unique.params[0]) == UniqueType.PercentResourceProduction.placeholder_text()
-    assert nested.kind == .Some(.PercentResourceProduction)
+    assert placeholder_text(input) == catalog.key("Comment")
+    assert unique.kind == .Some("Comment")
+    assert placeholder_text(unique.params[0]) == catalog.key("PercentResourceProduction")
+    assert nested.kind == .Some("PercentResourceProduction")
 }

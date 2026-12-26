@@ -1,0 +1,37 @@
+// Original: tests/src/com/unciv/logic/filter/PolicyFilterTests.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace basics
+
+priv fn expect_policies(civ: PolicyState, filter: str, expected: [str]) {
+    let matched = civ.get_adopted_policies_matching(filter)
+    assert matched.len() == expected.len
+    for name in expected { assert matched.contains(name) }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/filter/PolicyFilterTests.kt#testPolicyMatchesFilter
+test "testPolicyMatchesFilter" {
+    provide { std.sys.SystemFs } {
+        let raw = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Policies.json")?
+        let civ = PolicyState { branches: rules(raw)? }
+        let branch = "PolicyBranch-0"
+        civ.branches.push(Rule {
+            name: branch.clone(), uniques: ["Some marker"],
+            policies: [Policy { name: "PolicyBranch-0 Complete" }]
+        })
+        let names = ["Tradition", "Aristocracy", "Legalism", "Oligarchy", "Landed Elite", "Monarchy", "Liberty", "Citizenship", "Honor", "Piety"]
+        for name in names {
+            civ.free_policies += 1
+            assert civ.adopt_free(name)
+        }
+        civ.free_policies += 1
+        assert civ.adopt_free(branch)
+        expect_policies(civ, "Tradition Complete", ["Tradition Complete"])
+        expect_policies(civ, "Tradition", ["Tradition"])
+        expect_policies(civ, "[Tradition] branch", ["Tradition", "Tradition Complete", "Aristocracy", "Legalism", "Oligarchy", "Landed Elite", "Monarchy"])
+        expect_policies(civ, "Liberty Complete", [])
+        expect_policies(civ, "[Liberty] branch", ["Liberty", "Citizenship"])
+        expect_policies(civ, "Military Tradition", [])
+        expect_policies(civ, "Some marker", [branch])
+        assert civ.get_completed_policy_branches_count() == 2
+    }
+}

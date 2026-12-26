@@ -1,0 +1,26 @@
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+namespace basics
+
+struct Kind { name: str, text: str, key: str, targets: str, deprecated: bool, replacement: str }
+struct Catalog { types: Vec<Kind>, parameters: Vec<str> }
+
+fn parse_catalog(text: str) -> Catalog {
+    let types: Vec<Kind> = []
+    let parameters: Vec<str> = []
+    for line in text.split("\n") {
+        if line.is_empty() || line.starts_with("#") { continue }
+        let parts = line.trim_end().split("\t")
+        if parts[0] == "param" {
+            parameters.push(parts[1].clone())
+            continue
+        }
+        let deprecated = parts[0] == "deprecated"
+        assert parts.len() == (if deprecated { 5 } else { 4 })
+        types.push(Kind {
+            name: parts[1].clone(), text: parts[2].clone(), key: placeholder(parts[2]),
+            targets: parts[3].clone(), deprecated,
+            replacement: if deprecated { parts[4].clone() } else { "" }
+        })
+    }
+    Catalog { types, parameters }
+}

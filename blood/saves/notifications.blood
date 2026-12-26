@@ -1,0 +1,141 @@
+// Original: core/src/com/unciv/logic/civilization/Notification.kt
+// Original: core/src/com/unciv/logic/civilization/NotificationActions.kt
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+// Original: core/src/com/unciv/Constants.kt
+namespace saves
+
+@derive(Copy, Eq, std.Json)
+pub enum NotificationCategory {
+    General, Trade, Diplomacy, Production, Units, War, Religion, Espionage, Cities
+}
+
+@derive(Eq)
+pub enum NotificationAction {
+    Location(hex.HexCoord), Tech(str), City(hex.HexCoord), Diplomacy(str, bool),
+    MayaLongCount, MapUnit(hex.HexCoord, i32), Civilopedia(str),
+    PromoteUnit(str, hex.HexCoord, i32), Overview(str, str), Policy(Option<str>),
+    Espionage, Link(str), Religion(Option<str>)
+}
+
+@derive(Eq)
+pub struct Notification {
+    pub category: NotificationCategory
+    pub text: str
+    pub icons: Vec<str>
+    pub actions: Vec<NotificationAction>
+}
+
+pub fn Notification.new(text: str, icons: Vec<str>, actions: Vec<NotificationAction>, category: NotificationCategory) -> Notification {
+    Notification { category, text: text.clone(), icons: icons.clone(), actions: actions.clone() }
+}
+
+@derive(Copy, std.Json)
+priv struct Position {
+    @std.Json(omit_empty: true) priv x: Option<i32> = .None
+    @std.Json(omit_empty: true) priv y: Option<i32> = .None
+}
+
+priv fn saved_position(p: hex.HexCoord) -> Option<Position> {
+    if p == hex.ZERO { return .None }
+    .Some(Position {
+        x: if p.x == 0 { .None } else { .Some(p.x) },
+        y: if p.y == 0 { .None } else { .Some(p.y) }
+    })
+}
+
+priv fn position(p: Option<Position>) -> hex.HexCoord {
+    let v = p ?? return hex.ZERO
+    hex.coord(v.x ?? 0, v.y ?? 0)
+}
+
+@derive(std.Json)
+priv struct Payload {
+    @std.Json(omit_empty: true) priv name: str = ""
+    @std.Json(omit_empty: true) priv location: Option<Position> = .None
+    @std.Json(omit_empty: true) priv id: Option<i32> = .None
+    @std.Json(rename: "techName", omit_empty: true) priv tech: str = ""
+    @std.Json(omit_empty: true) priv city: Option<Position> = .None
+    @std.Json(rename: "otherCivName", omit_empty: true) priv other: str = ""
+    @std.Json(rename: "showTrade", omit_empty: true) priv show_trade: Option<bool> = .None
+    @std.Json(omit_empty: true) priv link: str = ""
+    @std.Json(omit_empty: true) priv page: Option<str> = .None
+    @std.Json(omit_empty: true) priv select: Option<str> = .None
+    @std.Json(omit_empty: true) priv url: str = ""
+    @std.Json(rename: "religionName", omit_empty: true) priv religion: Option<str> = .None
+}
+
+@derive(std.Json)
+priv struct SavedNotification {
+    @std.Json(rename: "class") priv class_name: str = "com.unciv.logic.civilization.Notification"
+    @std.Json(omit_empty: true) priv category: Option<NotificationCategory> = .None
+    @std.Json(omit_empty: true) priv text: str = ""
+    @std.Json(omit_empty: true) priv icons: Vec<str> = []
+    @std.Json(omit_empty: true) priv actions: Vec<Map<str, Payload>> = []
+}
+
+priv fn save_action(a: NotificationAction) -> Map<str, Payload> {
+    let fields: Map<str, Payload> = Map.new()
+    match a {
+        .Location(p) => fields.insert("LocationAction", Payload { location: saved_position(p) })
+        .Tech(t) => fields.insert("TechAction", Payload { tech: t.clone() })
+        .City(p) => fields.insert("CityAction", Payload { city: saved_position(p) })
+        .Diplomacy(c, trade) => fields.insert("DiplomacyAction", Payload { other: c.clone(), show_trade: if trade { .Some(true) } else { .None } })
+        .MayaLongCount => fields.insert("MayaLongCountAction", Payload {})
+        .MapUnit(p, id) => fields.insert("MapUnitAction", Payload { location: saved_position(p), id: if id == -1 { .None } else { .Some(id) } })
+        .Civilopedia(link) => fields.insert("CivilopediaAction", Payload { link: link.clone() })
+        .PromoteUnit(name, p, id) => fields.insert("PromoteUnitAction", Payload { name: name.clone(), location: saved_position(p), id: if id == -1 { .None } else { .Some(id) } })
+        .Overview(page, select) => fields.insert("OverviewAction", Payload { page: if page == "Resources" { .None } else { .Some(page.clone()) }, select: if select.is_empty() { .None } else { .Some(select.clone()) } })
+        .Policy(select) => fields.insert("PolicyAction", Payload { select: select.clone() })
+        .Espionage => fields.insert("EspionageAction", Payload {})
+        .Link(url) => fields.insert("LinkAction", Payload { url: url.clone() })
+        .Religion(name) => fields.insert("ReligionAction", Payload { religion: name.clone() })
+    }
+    fields
+}
+
+pub fn NotificationAction.encode(a: NotificationAction) -> str { std.json.encode(save_action(a)) }
+
+priv fn load_action(key: str, d: Payload) -> Option<NotificationAction> {
+    match key {
+        "LocationAction" => .Some(.Location(position(d.location)))
+        "TechAction" => .Some(.Tech(d.tech.clone()))
+        "CityAction" => .Some(.City(position(d.city)))
+        "DiplomacyAction" => .Some(.Diplomacy(d.other.clone(), d.show_trade ?? false))
+        "MayaLongCountAction" => .Some(.MayaLongCount)
+        "MapUnitAction" => .Some(.MapUnit(position(d.location), d.id ?? -1))
+        "CivilopediaAction" => .Some(.Civilopedia(d.link.clone()))
+        "PromoteUnitAction" => .Some(.PromoteUnit(d.name.clone(), position(d.location), d.id ?? -1))
+        "OverviewAction" => .Some(.Overview(d.page.clone() ?? "Resources", d.select.clone() ?? ""))
+        "PolicyAction" => .Some(.Policy(d.select.clone()))
+        "EspionageAction" => .Some(.Espionage)
+        "LinkAction" => .Some(.Link(d.url.clone()))
+        "ReligionAction" => .Some(.Religion(d.religion.clone()))
+        _ => .None
+    }
+}
+
+pub fn encode_notifications(values: Vec<Notification>) -> str {
+    let saved: Vec<SavedNotification> = []
+    for n in values {
+        let item = SavedNotification { text: n.text.clone(), icons: n.icons.clone() }
+        if n.category != .General { item.category = .Some(n.category) }
+        for action in n.actions { item.actions.push(save_action(action)) }
+        saved.push(item)
+    }
+    std.json.encode(saved)
+}
+
+pub fn decode_notifications(data: str) -> Option<Vec<Notification>> {
+    let saved = std.json.decode<Vec<SavedNotification>>(data) ?? return .None
+    let result: Vec<Notification> = []
+    for item in saved {
+        let n = Notification.new(item.text, item.icons, [], item.category ?? .General)
+        for wrapper in item.actions {
+            for (key, payload) in wrapper.entries() {
+                if load_action(key, payload) is .Some(action) { n.actions.push(action) }
+            }
+        }
+        result.push(n)
+    }
+    .Some(result)
+}

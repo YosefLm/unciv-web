@@ -709,4 +709,4 @@ type	ModIsNotAudioVisual	Cannot be used as permanent audiovisual mod	ModOptions
 type	ModMapPreselection	Mod preselects map [comment]	ModOptions
 type	ConditionalModEnabled	if [modFilter] is enabled	Conditional
 type	ConditionalModNotEnabled	if [modFilter] is not enabled	Conditional
-deprecated	CityStateMilitaryUnitsOld	Provides military units every ≈[positiveAmount] turns	CityState
+deprecated	CityStateMilitaryUnitsOld	Provides military units every ≈[positiveAmount] turns	CityState	Provides [{Military} {Land}] units every ≈[positiveAmount] turns

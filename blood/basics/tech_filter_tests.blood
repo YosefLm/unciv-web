@@ -1,0 +1,56 @@
+// Original: tests/src/com/unciv/logic/filter/TechFilterTests.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+// Original: core/src/com/unciv/models/metadata/GameParameters.kt
+namespace basics
+
+priv fn expect_techs(columns: Vec<TechColumn>, names: [str], filter: str, expected: [str]) {
+    let found: Vec<str> = []
+    for col in columns {
+        for tech in col.techs {
+            for name in names {
+                if name == tech.name && tech.matches_filter(filter, col.era) { found.push(tech.name.clone()) }
+            }
+        }
+    }
+    assert found.len() == expected.len
+    for name in expected { assert found.contains(name) }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/filter/TechFilterTests.kt#testEraMatchesFilter
+test "testEraMatchesFilter" {
+    provide { std.sys.SystemFs } {
+        let raw = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Eras.json")?
+        let eras = rules(raw)?
+        let state = EraState { eras, starting: "Ancient era" }
+        let .Some(ancient) = state.index("Ancient era") else { assert false; return }
+        let .Some(industrial) = state.index("Industrial era") else { assert false; return }
+        for filter in ["any era", "Ancient era", "Starting Era", "pre-[Industrial era]"] {
+            assert state.matches(ancient, filter)
+        }
+        for filter in ["Industrial era", "pre-[Ancient era]", "post-[Ancient era]", "Invalid Filter"] {
+            assert !state.matches(ancient, filter)
+        }
+        for filter in ["any era", "Industrial era", "post-[Ancient era]", "post-[Classical era]", "pre-[Modern era]"] {
+            assert state.matches(industrial, filter)
+        }
+        for filter in ["Ancient era", "Starting Era", "post-[Industrial era]", "pre-[Industrial era]", "pre-[Classical era]", "pre-[Invalid era]", "post-[Invalid era]"] {
+            assert !state.matches(industrial, filter)
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/filter/TechFilterTests.kt#testTechMatchesFilter
+test "testTechMatchesFilter" {
+    provide { std.sys.SystemFs } {
+        let raw = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Techs.json")?
+        let columns = tech_columns(raw)?
+        let names = ["Agriculture", "Pottery", "Sailing", "Animal Husbandry", "Optics"]
+        expect_techs(columns, names, "All", names)
+        expect_techs(columns, names, "Ancient era", ["Sailing", "Agriculture", "Pottery", "Animal Husbandry"])
+        expect_techs(columns, names, "Classical era", ["Optics"])
+        expect_techs(columns, names, "Modern era", [])
+        expect_techs(columns, names, "Starting tech", ["Agriculture"])
+        expect_techs(columns, names, "Pottery", ["Pottery"])
+        expect_techs(columns, names, "Archery", [])
+    }
+}

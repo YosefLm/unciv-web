@@ -1,0 +1,108 @@
+// Original: core/src/com/unciv/models/ruleset/tech/Era.kt
+// Original: core/src/com/unciv/models/ruleset/tech/Technology.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueMap.kt
+// Original: core/src/com/unciv/models/ruleset/Policy.kt
+// Original: core/src/com/unciv/logic/civilization/managers/PolicyManager.kt
+// Original: core/src/com/unciv/logic/civilization/Civilization.kt
+namespace basics
+
+// Single filter predicates. Composite filters are handled by MultiFilter.
+pub struct EraState { pub eras: Vec<Rule>, pub starting: str }
+
+pub fn EraState.index(state: EraState, name: str) -> Option<u64> {
+    for i in 0..state.eras.len() { if state.eras[i].name == name { return .Some(i) } }
+    .None
+}
+
+pub fn EraState.matches(state: EraState, index: u64, filter: str) -> bool {
+    let name = state.eras[index].name
+    if filter == "any era" || filter == name { return true }
+    if filter == "Starting Era" { return name == state.starting }
+    let before = filter.starts_with("pre-[")
+    if !before && !filter.starts_with("post-[") { return false }
+    let start: u64 = if before { 5 } else { 6 }
+    let end = if filter.ends_with("]") { filter.len() - 1 } else { filter.len() }
+    let .Some(target) = state.index(filter[start..end]) else { return false }
+    if before { index < target } else { index > target }
+}
+
+@derive(std.Json)
+pub struct Technology { pub name: str, pub uniques: Vec<str> = [] }
+
+@derive(std.Json)
+pub struct TechColumn { pub era: str, pub techs: Vec<Technology> }
+
+pub fn tech_columns(text: str) -> Vec<TechColumn> fails { std.json.Bad } {
+    std.json.decode<Vec<TechColumn>>(normalize_json(text))?
+}
+
+priv fn all(filter: str) -> bool { filter == "All" || filter == "all" }
+
+priv fn has_tag(uniques: Vec<str>, filter: str) -> bool {
+    for text in uniques { if placeholder(text) == filter { return true } }
+    false
+}
+
+// Technology.matchesFilter with no civilization context.
+pub fn Technology.matches_filter(tech: Technology, filter: str, era: str) -> bool {
+    all(filter) || filter == tech.name || filter == era || has_tag(tech.uniques, filter)
+}
+
+pub struct PolicyState {
+    pub branches: Vec<Rule>
+    pub free_policies: i32 = 0
+    pub adopted: Vec<str> = []
+}
+
+priv fn PolicyState.branch_index(civ: PolicyState, name: str) -> Option<u64> {
+    for i in 0..civ.branches.len() {
+        if civ.branches[i].name == name { return .Some(i) }
+        for policy in civ.branches[i].policies { if policy.name == name { return .Some(i) } }
+    }
+    .None
+}
+
+// Only free adoption and branch completion. The caller handles the effects
+// and notifications of new policies.
+pub fn PolicyState.adopt_free(mut civ: PolicyState, name: str) -> bool {
+    if civ.free_policies <= 0 { return false }
+    let .Some(i) = civ.branch_index(name) else { return false }
+    civ.free_policies -= 1
+    if !civ.adopted.contains(name) { civ.adopted.push(name.clone()) }
+    let count = civ.branches[i].policies.len()
+    if count == 0 { return true }
+    let adopted: u64 = 0
+    for policy in civ.branches[i].policies {
+        if civ.adopted.contains(policy.name) { adopted += 1 }
+    }
+    if adopted == count - 1 {
+        let complete = civ.branches[i].policies[count - 1].name.clone()
+        if !civ.adopted.contains(complete) { civ.adopted.push(complete) }
+    }
+    true
+}
+
+priv fn policy_matches(branch: Rule, name: str, filter: str) -> bool {
+    let branch_name = branch.name
+    if all(filter) || filter == name || filter == "[$branch_name] branch" { return true }
+    if branch_name == name { return has_tag(branch.uniques, filter) }
+    for policy in branch.policies {
+        if policy.name == name { return has_tag(policy.uniques, filter) }
+    }
+    false
+}
+
+pub fn PolicyState.get_adopted_policies_matching(civ: PolicyState, filter: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for name in civ.adopted {
+        let .Some(i) = civ.branch_index(name) else { continue }
+        if policy_matches(civ.branches[i], name, filter) { out.push(name.clone()) }
+    }
+    out
+}
+
+pub fn PolicyState.get_completed_policy_branches_count(civ: PolicyState) -> u64 {
+    let complete: u64 = 0
+    for name in civ.adopted { if name.ends_with(" Complete") { complete += 1 } }
+    complete
+}

@@ -1,0 +1,98 @@
+// Original: core/src/com/unciv/logic/Versioning.kt
+// Original: core/src/com/unciv/logic/GameInfo.kt
+// Original: core/src/com/unciv/logic/files/UncivFiles.kt
+// Original: core/src/com/unciv/logic/map/TileMap.kt
+namespace saves
+
+pub const CURRENT_COMPATIBILITY_NUMBER: i32 = 4
+
+@derive(Eq, std.Json)
+pub struct Version { pub text: str = "", pub number: i32 = -1 }
+
+pub fn Version.serialize_string(v: Version) -> str { "${v.text} (Build ${v.number})" }
+
+@derive(Eq, std.Json)
+pub struct CompatibilityVersion {
+    pub number: i32 = -1
+    @std.Json(rename: "createdWith") pub created_with: Version = Version {}
+}
+
+pub fn CompatibilityVersion.first_without() -> CompatibilityVersion {
+    CompatibilityVersion { number: 1, created_with: Version { text: "4.1.14", number: 731 } }
+}
+
+@derive(Copy, Eq, Hash, std.Json)
+pub struct SavedLocation { pub x: i32 = 0, pub y: i32 = 0 }
+
+@derive(std.Json)
+pub struct SavedUnit {
+    pub id: i32 = -1
+    pub name: str = ""
+    pub owner: str = ""
+    @std.Json(rename: "currentMovement") pub movement: f32 = 0.0
+}
+
+@derive(std.Json)
+pub struct SavedTile {
+    pub position: SavedLocation = SavedLocation {}
+    @std.Json(rename: "baseTerrain") pub terrain: str = ""
+    @std.Json(rename: "terrainFeatures") pub features: Vec<str> = []
+    @std.Json(rename: "militaryUnit") pub military: Option<SavedUnit> = .None
+    @std.Json(rename: "civilianUnit") pub civilian: Option<SavedUnit> = .None
+    @std.Json(rename: "airUnits") pub air: Vec<SavedUnit> = []
+}
+
+@derive(std.Json)
+pub struct SavedCity {
+    pub name: str = ""
+    pub location: SavedLocation = SavedLocation {}
+}
+
+@derive(std.Json)
+pub struct SavedCivilization {
+    @std.Json(rename: "civName") pub name: str = ""
+    pub cities: Vec<SavedCity> = []
+    pub gold: i32 = 0
+}
+
+@derive(std.Json)
+pub struct SavedReligion {
+    pub name: str = ""
+    @std.Json(rename: "foundingCivName") pub founder: str = ""
+}
+
+@derive(std.Json)
+pub struct SavedMap { @std.Json(rename: "tileList") pub tiles: Vec<SavedTile> }
+
+@derive(std.Json)
+pub struct SavedGame {
+    pub version: CompatibilityVersion = CompatibilityVersion.first_without()
+    pub civilizations: Vec<SavedCivilization>
+    @std.Json(rename: "tileMap") pub map: SavedMap
+    pub turns: i32 = 0
+    @std.Json(rename: "currentPlayer") pub current_player: str = ""
+    @std.Json(rename: "gameId") pub game_id: str = ""
+    pub difficulty: str = "Chieftain"
+    pub religions: Map<str, SavedReligion> = Map.new()
+}
+
+// Preserve the complete source while the typed projection grows. Writing
+// SavedGame alone would drop fields that have no Blood model yet.
+pub struct SaveDocument {
+    pub source: str
+    pub data: SavedGame
+    pub tile_index: Map<SavedLocation, u64>
+    pub civ_index: Map<str, u64>
+}
+
+pub fn SaveDocument.parse(input: str) -> Option<SaveDocument> {
+    let fixed = input.trim().replace("\r", "").replace("\n", "")
+    let source = storage.FileConversions.unzip(fixed) ?? fixed.clone()
+    let data = std.json.decode<SavedGame>(source) ?? return .None
+    if data.version.number > CURRENT_COMPATIBILITY_NUMBER || data.map.tiles.is_empty() { return .None }
+    let tile_index: Map<SavedLocation, u64> = Map.new()
+    for i in 0..data.map.tiles.len() { tile_index.insert(data.map.tiles[i].position, i) }
+    let civ_index: Map<str, u64> = Map.new()
+    for i in 0..data.civilizations.len() { civ_index.insert(data.civilizations[i].name.clone(), i) }
+    .Some(SaveDocument { source, data, tile_index, civ_index })
+}

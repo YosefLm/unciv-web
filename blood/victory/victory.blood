@@ -1,0 +1,125 @@
+// Original: core/src/com/unciv/models/ruleset/Victory.kt
+// Original: core/src/com/unciv/models/ruleset/Ruleset.kt
+// Original: core/src/com/unciv/models/ruleset/unique/IHasUniques.kt
+// Original: core/src/com/unciv/logic/civilization/managers/VictoryManager.kt
+// Original: core/src/com/unciv/logic/civilization/Civilization.kt
+// Original: core/src/com/unciv/Constants.kt
+namespace victory
+
+pub const NEUTRAL: str = "Neutral"
+
+@derive(std.Json)
+pub struct Victory {
+    pub name: str
+    pub uniques: Vec<str> = []
+    pub hiddenInVictoryScreen: bool = false
+    pub milestones: Vec<str> = []
+}
+
+pub struct City { pub buildings: Vec<str> = [] }
+
+pub struct Civilization {
+    pub human: bool = false
+    pub major: bool = true
+    pub nation: str = ""
+    pub nation_preference: str = NEUTRAL
+    pub personality_preference: str = NEUTRAL
+    pub triggers_victory: bool = false
+    pub cities: Vec<City> = []
+}
+
+pub struct VictoryRules {
+    pub victories: Vec<Victory>
+    pub enabled: Vec<str>
+}
+
+priv fn Civilization.matches(civ: Civilization, filter: str) -> bool {
+    match filter {
+        "Human player" => civ.human
+        "AI player" => !civ.human
+        "Major" => civ.major
+        "all" | "All" => true
+        _ => civ.nation == filter
+    }
+}
+
+// Only civilization predicates are supported at present.
+priv fn conditions_apply(civ: Civilization, text: str) -> bool {
+    let parts = text.split("<")
+    for i in 1..parts.len() {
+        let condition = parts[i].trim()
+        if !condition.starts_with("for [") || !condition.ends_with("] Civilizations>") { return false }
+        if !civ.matches(condition[5..condition.len() - 16]) { return false }
+    }
+    true
+}
+
+pub fn Victory.available(goal: Victory, civ: Civilization) -> bool {
+    for text in goal.uniques {
+        let key = text.split("<")[0].trim()
+        if key == "Only available" && !conditions_apply(civ, text) { return false }
+        if key == "Unavailable" && conditions_apply(civ, text) { return false }
+    }
+    true
+}
+
+pub fn VictoryRules.selectable(rules: VictoryRules) -> Vec<str> {
+    let names: Vec<str> = []
+    for goal in rules.victories {
+        if !goal.uniques.contains("Will not be chosen for new games") { names.push(goal.name.clone()) }
+    }
+    names
+}
+
+pub fn VictoryRules.available(rules: VictoryRules, civ: Civilization) -> Vec<str> {
+    let names: Vec<str> = []
+    for goal in rules.victories {
+        if goal.name != NEUTRAL && rules.enabled.contains(goal.name) && goal.available(civ) {
+            names.push(goal.name.clone())
+        }
+    }
+    names
+}
+
+pub fn VictoryRules.shown(rules: VictoryRules, civ: Civilization) -> Vec<str> {
+    let available = rules.available(civ)
+    let names: Vec<str> = []
+    for goal in rules.victories {
+        if !goal.hiddenInVictoryScreen && available.contains(goal.name) { names.push(goal.name.clone()) }
+    }
+    names
+}
+
+pub fn VictoryRules.preferred(rules: VictoryRules, civ: Civilization) -> Vec<str> {
+    let available = rules.available(civ)
+    if available.len() == 1 { return available }
+    let preferred: Vec<str> = []
+    if available.contains(civ.nation_preference) { preferred.push(civ.nation_preference.clone()) }
+    if available.contains(civ.personality_preference) { preferred.push(civ.personality_preference.clone()) }
+    if preferred.is_empty() { preferred.push(NEUTRAL.clone()) }
+    preferred
+}
+
+priv fn completed(civ: Civilization, milestone: str) -> bool {
+    if milestone.starts_with("Build [") && milestone.ends_with("]") {
+        let building = milestone[7..milestone.len() - 1]
+        for city in civ.cities {
+            if city.buildings.contains(building) { return true }
+        }
+    }
+    false
+}
+
+pub fn VictoryRules.achieved(rules: VictoryRules, civ: Civilization) -> Option<str> {
+    if !civ.major { return .None }
+    let available = rules.available(civ)
+    for goal in rules.victories {
+        if !available.contains(goal.name) { continue }
+        let all = true
+        for milestone in goal.milestones {
+            if !completed(civ, milestone) { all = false; break }
+        }
+        if all { return .Some(goal.name.clone()) }
+    }
+    if civ.triggers_victory { .Some(NEUTRAL) } else { .None }
+}

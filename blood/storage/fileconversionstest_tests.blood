@@ -1,0 +1,125 @@
+// Original: tests/src/com/unciv/logic/files/FileConversionsTest.kt
+namespace storage
+
+@derive(std.Json, Eq)
+priv struct Payload { name: str, number: i32 }
+
+priv fn payload(size: u64) -> Payload {
+    let name: str = ""
+    for _ in 0..size { name.push("x") }
+    Payload { name: name, number: 42 }
+}
+
+priv struct TrackingStream {
+    bytes: Vec<u8>
+    offset: u64 = 0
+    closed: bool = false
+}
+
+priv fn stream(text: str) -> TrackingStream {
+    TrackingStream { bytes: std.bytes.of_str(text) }
+}
+
+impl JsonInput for TrackingStream {
+    fn read_chunk(mut source: TrackingStream) -> Vec<u8> fails { std.sys.IoError } {
+        let chunk: Vec<u8> = []
+        if source.closed || source.offset == source.bytes.len() { return chunk }
+        let end = std.num.min(source.offset + 1024, source.bytes.len())
+        chunk.push_bytes(source.bytes[source.offset..end])
+        source.offset = end
+        chunk
+    }
+    fn close(mut source: TrackingStream) { source.closed = true }
+}
+
+priv fn check_stream(size: u64, zipped: bool, long_plain: bool)
+    needs { std.test.Asserts } fails { std.sys.IoError, std.Malformed, std.compress.gzip.Error, std.json.Bad } {
+    let expected = payload(size)
+    let plain = std.json.encode(expected)
+    if long_plain { assert plain.len() > 1024 }
+    let input = if zipped { stream(FileConversions.zip(plain)) } else { stream(plain) }
+    let actual: Option<Payload> = FileConversions.read_json_stream(mut input)?
+    assert actual == .Some(expected)
+}
+
+priv fn check_file(size: u64, zipped: bool)
+    needs { std.test.Asserts, std.sys.Fs, std.sys.Env }
+    fails { std.sys.IoError, std.Malformed, std.compress.gzip.Error, std.json.Bad } {
+    let expected = payload(size)
+    let plain = std.json.encode(expected)
+    let dir = std.r#test.TempDir.with_prefix("FileConversionsTest")?
+    defer std.r#test.TempDir.close_quiet(move dir)
+    let path = std.r#test.TempDir.join(dir, "payload.json")?
+    let content = if zipped { FileConversions.zip(plain) } else { plain }
+    std.sys.Fs.write(path, std.bytes.of_str(content))?
+    assert FileConversions.read_json<Payload>(path)? == .Some(expected)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#readsZippedJson
+test "readsZippedJson" {
+    check_stream(10, true, false)?
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#readsPlainJsonShorterThanMarkWindow
+test "readsPlainJsonShorterThanMarkWindow" {
+    check_stream(10, false, false)?
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#readsPlainJsonLongerThanMarkWindow
+test "readsPlainJsonLongerThanMarkWindow" {
+    check_stream(5000, false, true)?
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#readsLargeZippedJson
+test "readsLargeZippedJson" {
+    check_stream(2000000, true, false)?
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#emptyStreamReturnsNull
+test "emptyStreamReturnsNull" {
+    let input = stream("")
+    let actual: Option<Payload> = FileConversions.read_json_stream(mut input)?
+    assert actual == .None
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#closesStream
+test "closesStream" {
+    let text = std.json.encode(payload(10))
+    let zipped = stream(FileConversions.zip(text))
+    let result_zipped: Option<Payload> = FileConversions.read_json_stream(mut zipped)?
+    assert result_zipped != .None
+    assert zipped.closed
+    let plain = stream(text)
+    let result_plain: Option<Payload> = FileConversions.read_json_stream(mut plain)?
+    assert result_plain != .None
+    assert plain.closed
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#readsZippedJsonFromFile
+test "readsZippedJsonFromFile" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } { check_file(5000, true)? }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#readsPlainJsonFromFile
+test "readsPlainJsonFromFile" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } { check_file(5000, false)? }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#readsShortPlainJsonFromFile
+test "readsShortPlainJsonFromFile" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } { check_file(10, false)? }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#writeJsonThenReadJsonRoundTripsZippedAndPlain
+test "writeJsonThenReadJsonRoundTripsZippedAndPlain" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let expected = payload(5000)
+        for zip in [true, false] {
+            let dir = std.r#test.TempDir.with_prefix("FileConversionsTest")?
+            defer std.r#test.TempDir.close_quiet(move dir)
+            let path = std.r#test.TempDir.join(dir, "payload.json")?
+            FileConversions.write_json(path, expected, zip)?
+            assert FileConversions.read_json<Payload>(path)? == .Some(expected.clone())
+        }
+    }
+}

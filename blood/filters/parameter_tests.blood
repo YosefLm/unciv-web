@@ -1,0 +1,30 @@
+// Original: tests/src/com/unciv/logic/MultiFilterTests.kt
+namespace filters
+
+// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#testParameterTypeSplits
+test "testParameterTypeSplits" {
+    provide { std.sys.SystemFs } {
+        let ruleset = gnk_filters()?
+        let param = UniqueParameterType.MapUnitFilter
+        assert param.error_severity("{Wounded} {Barbarian}", ruleset) == .None
+        assert param.error_severity("{Wounded} {NONEXISTANTFILTER}", ruleset) == .Some(.PossibleFilteringUnique)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#testParameterNonFilters
+test "testParameterNonFilters" {
+    provide { std.sys.SystemFs } {
+        let ruleset = gnk_filters()?
+        let param = UniqueParameterType.MapUnitFilter
+        assert param.error_severity("non-[Wounded]", FilterRules {}) == .None
+        assert param.error_severity("{non-[Wounded]} {Barbarian}", ruleset) == .None
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#testParameterTypeSplitsWorkWithMultipleLevels
+test "testParameterTypeSplitsWorkWithMultipleLevels" {
+    provide { std.sys.SystemFs } {
+        let ruleset = gnk_filters()?
+        assert UniqueParameterType.MapUnitFilter.error_severity("{Wounded} {Melee} {Land}", ruleset) == .None
+    }
+}

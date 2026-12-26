@@ -1,70 +1,10 @@
 // Original: tests/src/com/unciv/logic/MultiFilterTests.kt
 namespace filters
 
-// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#testParameterTypeSplits
-test "testParameterTypeSplits" {
-    let game = TestGame.new()
-    let param = UniqueParameterType.MapUnitFilter
-    assert param.error_severity("{Wounded} {Barbarian}", game.ruleset) == .None
-    assert param.error_severity("{Wounded} {NONEXISTANTFILTER}", game.ruleset) == .Some(.PossibleFilteringUnique)
-}
-
-// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#testParameterNonFilters
-test "testParameterNonFilters" {
-    let game = TestGame.new()
-    let param = UniqueParameterType.MapUnitFilter
-    assert param.error_severity("non-[Wounded]", Ruleset.new()) == .None
-    assert param.error_severity("{non-[Wounded]} {Barbarian}", game.ruleset) == .None
-}
-
-// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#testParameterTypeSplitsWorkWithMultipleLevels
-test "testParameterTypeSplitsWorkWithMultipleLevels" {
-    let game = TestGame.new()
-    assert UniqueParameterType.MapUnitFilter.error_severity("{Wounded} {Melee} {Land}", game.ruleset) == .None
-}
-
 // KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#test a complete Unique with a complex multi-filter is parsed and validated correctly
 test "test a complete Unique with a complex multi-filter is parsed and validated correctly" {
     let game = TestGame.new()
     let unique = Unique.new("Only available <if [Colosseum] is constructed in all [non-[{non-[Resisting]} {non-[Razing]} {non-[Coastal]}]] cities>")
     let errors = UniqueValidator.new(game.ruleset).check_unique(unique, .None, UniqueValidator.extension_mod_parameter_severities())
     assert !errors.is_not_ok()
-}
-
-// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#test cityFilter combining two non-filters
-test "test cityFilter combining two non-filters" {
-    let game = TestGame.new()
-    let civ = game.add_civ()
-    let city = game.add_city(civ, game.get_tile(0, 0))
-    let context = GameContext.new(city)
-    city.is_being_razed = false
-    city.is_puppet = false
-    let condition = Unique.new("in [{non-[Puppeted]} {non-[Razing]}] cities")
-    assert Conditionals.applies(.None, condition, context)
-    city.is_being_razed = true
-    assert !Conditionals.applies(.None, condition, context)
-    city.is_being_razed = false
-    city.is_puppet = true
-    assert !Conditionals.applies(.None, condition, context)
-    city.is_being_razed = true
-    assert !Conditionals.applies(.None, condition, context)
-}
-
-// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#test cityFilter negating a combined filter
-test "test cityFilter negating a combined filter" {
-    let game = TestGame.new()
-    let civ = game.add_civ()
-    let city = game.add_city(civ, game.get_tile(0, 0))
-    let context = GameContext.new(city)
-    city.is_being_razed = false
-    city.is_puppet = false
-    let condition = Unique.new("in [non-[{Puppeted} {Resisting}]] cities")
-    assert Conditionals.applies(.None, condition, context)
-    city.is_puppet = true
-    assert Conditionals.applies(.None, condition, context)
-    city.is_puppet = false
-    city.set_flag(.Resistance, 3)
-    assert Conditionals.applies(.None, condition, context)
-    city.is_puppet = true
-    assert !Conditionals.applies(.None, condition, context)
 }

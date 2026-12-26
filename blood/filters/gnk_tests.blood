@@ -1,0 +1,36 @@
+// Original: tests/src/com/unciv/testing/TestGame.kt
+// Original: core/src/com/unciv/models/ruleset/Ruleset.kt
+namespace filters
+
+priv fn gnk_filters() -> FilterRules needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let rules = FilterRules {}
+    let root = "../../android/assets/jsons/Civ V - Gods & Kings"
+    for file in ["UnitPromotions", "Nations", "Units", "UnitTypes", "Eras"] {
+        let raw = std.sys.Fs.read_text("$root/$file.json")?
+        for entry in basics.rules(raw)? {
+            if file == "UnitPromotions" || file == "Nations" {
+                let _ = rules.map_terms.insert(entry.name.clone())
+                for u in entry.uniques { let _ = rules.map_terms.insert(basics.placeholder(u)) }
+            } else if file == "UnitTypes" {
+                let _ = rules.type_terms.insert(entry.name.clone())
+                for u in entry.uniques { let _ = rules.type_terms.insert(u.clone()) }
+            } else {
+                let _ = rules.base_terms.insert(entry.name.clone())
+                if file == "Eras" {
+                    let _ = rules.base_terms.insert("pre-[${entry.name}]")
+                    let _ = rules.base_terms.insert("post-[${entry.name}]")
+                } else {
+                    for u in entry.uniques { let _ = rules.base_terms.insert(u.clone()) }
+                }
+            }
+        }
+    }
+    let techs = std.sys.Fs.read_text("$root/Techs.json")?
+    for column in basics.tech_columns(techs)? {
+        for tech in column.techs {
+            let _ = rules.base_terms.insert(tech.name.clone())
+            for u in tech.uniques { let _ = rules.base_terms.insert(basics.placeholder(u)) }
+        }
+    }
+    rules
+}

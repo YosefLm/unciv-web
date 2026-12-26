@@ -1,0 +1,192 @@
+// Original: core/src/com/unciv/models/translations/TranslationExtensions.kt
+// Original: core/src/com/unciv/models/translations/Translations.kt
+namespace translations
+
+pub const SHOULD_CAPITALIZE_KEY: str = "StartWithCapitalLetter"
+priv struct Entry { original: str, result: str }
+pub struct Translations { priv entries: Map<str, Entry> }
+pub fn Translations.new() -> Translations { Translations { entries: Map.new() } }
+pub fn Translations.add(mut t: Translations, original: str, result: str) {
+    let _ = t.entries.insert(placeholder_text(original), Entry { original: original.clone(), result: result.clone() })
+}
+
+priv fn closer(c: u8) -> u8 {
+    if c == '[' { return ']' }
+    if c == '{' { return '}' }
+    if c == '<' { return '>' }
+    0
+}
+
+// A matching closer also discards malformed groups nested above it.
+priv fn matching(text: str, start: u64) -> u64 {
+    let stack: Vec<u8> = []
+    let depth: u64 = 0
+    for pos in start..text.len() {
+        let c = text.byte(pos)
+        let end = closer(c)
+        if end != 0 {
+            if depth == stack.len() { stack.push(end) } else { stack[depth] = end }
+            depth += 1
+        } else if c == ']' || c == '}' || c == '>' {
+            let i = depth
+            while i > 0 {
+                i -= 1
+                if stack[i] == c {
+                    depth = i
+                    if depth == 0 { return pos }
+                    break
+                }
+            }
+        }
+    }
+    text.len()
+}
+
+priv struct Parts { outside: Vec<str>, inside: Vec<str> }
+priv fn pairs(text: str, open: u8, raw_first: bool) -> Parts {
+    let parts = Parts { outside: [], inside: [] }
+    let pos: u64 = 0
+    let start: u64 = 0
+    while pos < text.len() {
+        let c = text.byte(pos)
+        if c == open {
+            let end = matching(text, pos)
+            if end == text.len() { break }
+            parts.outside.push(text[start..pos].clone())
+            parts.inside.push(text[pos + 1..end].clone())
+            start = end + 1
+            pos = start
+            continue
+        }
+        if closer(c) != 0 && (!raw_first || !parts.inside.is_empty()) {
+            let end = matching(text, pos)
+            if end < text.len() { pos = end }
+        }
+        pos += 1
+    }
+    parts.outside.push(text[start..text.len()].clone())
+    parts
+}
+
+priv fn base(parts: Parts) -> str {
+    let out = parts.outside[0].clone()
+    for i in 1..parts.outside.len() {
+        let part = parts.outside[i]
+        let first: u64 = 0
+        while first < part.len() && part.byte(first) == ' ' { first += 1 }
+        out.push(part[first..part.len()])
+    }
+    let end = out.len()
+    while end > 0 {
+        let prev = std.text.char_start_before(out, end)
+        let c = std.text.decode_char(out, prev).c
+        if !std.text.is_whitespace(c) && (c < 28 || c > 31) { break }
+        end = prev
+    }
+    out[0..end].clone()
+}
+
+pub fn remove_conditionals(text: str) -> str {
+    if !text.contains("<") { return text.clone() }
+    let groups = pairs(text, '<', false)
+    if groups.inside.is_empty() { return text.clone() }
+    base(groups)
+}
+
+pub fn placeholder_parameters(text: str) -> Vec<str> {
+    let raw = remove_conditionals(text)
+    let groups = pairs(raw, '[', true)
+    groups.inside.clone()
+}
+
+priv fn Parts.key(parts: Parts) -> str {
+    let out = parts.outside[0].clone()
+    for i in 1..parts.outside.len() {
+        out.push("[]")
+        out.push(parts.outside[i])
+    }
+    out
+}
+
+pub fn placeholder_text(text: str) -> str {
+    let raw = remove_conditionals(text)
+    let groups = pairs(raw, '[', false)
+    groups.key()
+}
+
+@derive(Eq)
+pub enum Fill { Ok(str), Err(FillError) }
+@derive(Copy, Eq)
+pub enum FillError { IllegalArgument }
+
+pub fn fill_placeholders(text: str, values: Vec<str>) -> Fill {
+    let groups = pairs(text, '[', false)
+    if groups.inside.len() > values.len() { return .Err(.IllegalArgument) }
+    let out = groups.outside[0].clone()
+    for i in 0..groups.inside.len() {
+        out.push("[")
+        out.push(values[i])
+        out.push("]")
+        out.push(groups.outside[i + 1])
+    }
+    .Ok(out)
+}
+
+priv fn translate_groups(t: Translations, text: str, open: u8) -> str {
+    let parts = pairs(text, open, true)
+    if open == '{' {
+        let out = parts.outside[0].clone()
+        for i in 0..parts.inside.len() {
+            out.push(t.tr(parts.inside[i]))
+            out.push(parts.outside[i + 1])
+        }
+        return out
+    }
+    let key = parts.key()
+    let entry = t.entries.lookup(key) ?? Entry { original: text.clone(), result: text.clone() }
+    let names = pairs(entry.original, '[', false)
+    let result = pairs(entry.result, '[', false)
+    assert names.inside.len() == parts.inside.len()
+    let out = result.outside[0].clone()
+    for i in 0..result.inside.len() {
+        let name = result.inside[i]
+        let replacement = name.clone()
+        for j in 0..names.inside.len() {
+            if names.inside[j] == name {
+                replacement = t.tr(parts.inside[j])
+                break
+            }
+        }
+        out.push(replacement)
+        out.push(result.outside[i + 1])
+    }
+    out
+}
+
+// English placement of conditionals. A table represents a single language.
+pub fn Translations.tr(t: Translations, text: str) -> str {
+    if text.contains("<") {
+        let parts = pairs(text, '<', false)
+        if !parts.inside.is_empty() {
+            let out = t.tr(base(parts))
+            let capitalization = t.entries.lookup(SHOULD_CAPITALIZE_KEY) ?? Entry { original: SHOULD_CAPITALIZE_KEY, result: "true" }
+            if capitalization.result == "true" && !out.is_empty() {
+                let split = std.text.next_grapheme(out, 0)
+                let capital = std.text.upper(out[0..split])
+                capital.push(out[split..out.len()])
+                out = capital
+            }
+            for condition in parts.inside {
+                out.push(" ")
+                out.push(t.tr(condition))
+            }
+            return out
+        }
+    }
+    for pos in 0..text.len() {
+        let c = text.byte(pos)
+        if c == '[' || c == '{' { return translate_groups(t, text, c) }
+    }
+    let .Some(entry) = t.entries.lookup(text) else { return text.clone() }
+    entry.result.clone()
+}

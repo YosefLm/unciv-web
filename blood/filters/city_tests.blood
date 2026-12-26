@@ -1,0 +1,34 @@
+// Original: tests/src/com/unciv/logic/MultiFilterTests.kt
+namespace filters
+
+// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#test cityFilter combining two non-filters
+test "test cityFilter combining two non-filters" {
+    let city = CityFacts { is_capital: true }
+    city.is_being_razed = false
+    city.is_puppet = false
+    let condition = "in [{non-[Puppeted]} {non-[Razing]}] cities"
+    assert city_condition_applies(condition, city)
+    city.is_being_razed = true
+    assert !city_condition_applies(condition, city)
+    city.is_being_razed = false
+    city.is_puppet = true
+    assert !city_condition_applies(condition, city)
+    city.is_being_razed = true
+    assert !city_condition_applies(condition, city)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#test cityFilter negating a combined filter
+test "test cityFilter negating a combined filter" {
+    let city = CityFacts { is_capital: true }
+    city.is_being_razed = false
+    city.is_puppet = false
+    let condition = "in [non-[{Puppeted} {Resisting}]] cities"
+    assert city_condition_applies(condition, city)
+    city.is_puppet = true
+    assert city_condition_applies(condition, city)
+    city.is_puppet = false
+    city.resistance_turns = 3
+    assert city_condition_applies(condition, city)
+    city.is_puppet = true
+    assert !city_condition_applies(condition, city)
+}

@@ -1,0 +1,65 @@
+// Original: core/src/com/unciv/logic/files/FileConversions.kt
+namespace storage
+
+@derive(Copy)
+pub struct FileConversions {}
+
+// One-pass sources expose their data in successive chunks. Empty means EOF.
+// Close runs even if a read or conversion fails.
+pub trait JsonInput {
+    fn read_chunk(mut source: Self) -> Vec<u8> fails { std.sys.IoError }
+    fn close(mut source: Self)
+}
+
+pub fn FileConversions.encode(bytes: [u8]) -> str {
+    std.enc.base64_str(bytes, .Standard)
+}
+
+pub fn FileConversions.zip(data: str) -> str {
+    let gzip = std.compress.gzip.compress(data)
+    FileConversions.encode(gzip)
+}
+
+pub fn FileConversions.unzip(data: str) -> str fails { std.Malformed, std.compress.gzip.Error } {
+    let gzip = std.enc.base64_decode_vec(data, .Standard)?
+    let plain = std.compress.gzip.decompress(gzip, std.u64.MAX)?
+    std.text.from_utf8(plain)?
+}
+
+priv fn decode_json<T: std.Json>(bytes: [u8]) -> Option<T> fails { std.Malformed, std.compress.gzip.Error, std.json.Bad } {
+    if bytes.len == 0 { return .None }
+    // The first four Base64 characters hold the gzip magic and method.
+    // A failed header probe consumes no input from the fallback JSON reader.
+    if bytes.len >= 4 && bytes[0] == 'H' && bytes[1] == '4' && bytes[2] == 's' && bytes[3] == 'I' {
+        let text = std.text.from_utf8_slice(bytes)?
+        let json = FileConversions.unzip(text)?
+        return .Some(std.json.decode<T>(json)?)
+    }
+    let text = std.text.from_utf8_slice(bytes)?
+    .Some(std.json.decode<T>(text)?)
+}
+
+pub fn FileConversions.read_json_stream<T: std.Json, S: JsonInput>(mut source: S) -> Option<T>
+    fails { std.sys.IoError, std.Malformed, std.compress.gzip.Error, std.json.Bad } {
+    defer source.close()
+    let bytes: Vec<u8> = []
+    loop {
+        let chunk = source.read_chunk()?
+        if chunk.len() == 0 { break }
+        bytes.push_bytes(chunk)
+    }
+    decode_json<T>(bytes)?
+}
+
+pub fn FileConversions.read_json<T: std.Json>(path: str) -> Option<T>
+    needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.compress.gzip.Error, std.json.Bad } {
+    let bytes = std.sys.Fs.read(path)?
+    decode_json<T>(bytes)?
+}
+
+pub fn FileConversions.write_json<T: std.Json>(path: str, value: T, zip: bool)
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    let plain = std.json.encode(value)
+    if zip { std.sys.Fs.write(path, std.bytes.of_str(FileConversions.zip(plain)))? }
+    else { std.sys.Fs.write(path, std.bytes.of_str(plain))? }
+}

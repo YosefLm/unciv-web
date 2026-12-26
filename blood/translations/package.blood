@@ -1,0 +1,7 @@
+// Original: tests/src/com/unciv/logic/TranslationTests.kt
+Package {
+    name: "translations"
+    caps: []
+    test_caps: [.Fs]
+    deps: [Dep { name: "stats", source: .Path { path: "../stats" } }]
+}

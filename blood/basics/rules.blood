@@ -23,7 +23,7 @@ pub struct Rule {
 
 // The libGDX asset files permit line comments, block comments and trailing
 // commas. Keep all quoted text, including embedded slashes and escapes.
-priv fn normalize_json(text: str) -> str {
+pub fn normalize_json(text: str) -> str {
     let out: str = ""
     let i: u64 = 0
     let start: u64 = 0

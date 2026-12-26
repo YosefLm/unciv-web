@@ -1,0 +1,81 @@
+// Original: tests/src/com/unciv/uniques/TimedUniquesTests.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+// Original: core/src/com/unciv/models/ruleset/unit/BaseUnit.kt
+// Original: core/src/com/unciv/logic/battle/MapUnitCombatant.kt
+namespace basics
+
+@derive(std.Json)
+struct CombatUnit { name: str, strength: i32 = 0, rangedStrength: i32 = 0 }
+struct Fighter { unit: CombatUnit, owner: i32, x: i32, y: i32 }
+struct TimedGame {
+    catalog: Catalog, policy: Policy, attacker: Fighter, defender: Fighter,
+    civ: PolicyEffects = PolicyEffects {}, units: Vec<Fighter> = []
+}
+
+priv fn timed_game() -> TimedGame needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let raw = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Units.json")?
+    let units = std.json.decode<Vec<CombatUnit>>(normalize_json(raw))?
+    let warriors: Vec<CombatUnit> = []
+    for unit in units { if unit.name == "Warrior" { warriors.push(unit.clone()) } }
+    assert warriors.len() == 1
+    let policy = Policy { name: "Policy-0", uniques: ["[+42]% Strength <when attacking> <for [Military] units> <for [1] turns>"] }
+    TimedGame {
+        catalog: unique_types()?, policy,
+        attacker: Fighter { unit: warriors[0].clone(), owner: 0, x: 0, y: 0 },
+        defender: Fighter { unit: warriors[0].clone(), owner: 1, x: 1, y: 0 }
+    }
+}
+
+priv fn TimedGame.attack_modifiers(game: TimedGame) -> i32 {
+    assert game.attacker.owner != game.defender.owner
+    let unit = game.attacker.unit
+    game.civ.strength(MatchState { attacking: true, unit: unit.name, military: unit.strength > 0 || unit.rangedStrength > 0 })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/TimedUniquesTests.kt#testConditionalTimedUniqueIsTriggerable
+test "testConditionalTimedUniqueIsTriggerable" {
+    provide { std.sys.SystemFs } {
+        let game = timed_game()?
+        let unique = game.catalog.unique(game.policy.uniques[0], game.policy.name)
+        assert unique.kind == "Strength"
+        assert unique.triggerable()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/TimedUniquesTests.kt#testConditionalTimedUniqueStrength
+test "testConditionalTimedUniqueStrength" {
+    provide { std.sys.SystemFs } {
+        let game = timed_game()?
+        game.civ.adopt_completion(game.catalog, game.policy)
+        assert game.attack_modifiers() == 42
+        assert game.civ.strength(MatchState { attacking: false, unit: "Warrior", military: true }) == 0
+        assert game.civ.strength(MatchState { attacking: true, unit: "Worker", military: false }) == 0
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/TimedUniquesTests.kt#testConditionalTimedUniqueExpires
+test "testConditionalTimedUniqueExpires" {
+    provide { std.sys.SystemFs } {
+        let game = timed_game()?
+        game.civ.adopt_completion(game.catalog, game.policy)
+        game.units.push(game.attacker.clone())
+        game.civ.end_turn(!game.units.is_empty())
+        assert game.attack_modifiers() == 0
+    }
+}
+
+test "separate timers expire independently and dead civs skip end turn" {
+    provide { std.sys.SystemFs } {
+        let game = timed_game()?
+        let policy = Policy { name: "Policy-1", uniques: ["[-7]% Strength <for [2] turns> <when attacking>"] }
+        game.civ.adopt_completion(game.catalog, game.policy)
+        game.civ.adopt_completion(game.catalog, policy)
+        assert game.attack_modifiers() == 35
+        game.civ.end_turn(false)
+        assert game.attack_modifiers() == 35
+        game.civ.end_turn(true)
+        assert game.attack_modifiers() == -7
+        game.civ.end_turn(true)
+        assert game.attack_modifiers() == 0
+    }
+}

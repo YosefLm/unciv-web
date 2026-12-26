@@ -1,0 +1,59 @@
+// Original: core/src/com/unciv/logic/city/City.kt
+// Original: core/src/com/unciv/models/ruleset/unique/Conditionals.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+// Original: core/src/com/unciv/models/ruleset/unique/Unique.kt
+namespace filters
+
+// A query for one viewer. The game supplies ownership, diplomacy and terrain.
+pub struct CityFacts {
+    pub is_puppet: bool = false
+    pub is_being_razed: bool = false
+    pub resistance_turns: i32 = 0
+    pub is_coastal: bool = false
+    pub is_capital: bool = false
+    pub has_extra_annex_unhappiness: bool = false
+    pub has_world_wonder: bool = false
+    pub connected_to_capital: bool = false
+    pub foreign: bool = false
+    pub enemy: bool = false
+    pub captured: bool = false
+    pub holy: bool = false
+    pub city_state: bool = false
+    pub follows_our_religion: bool = false
+    pub civ_filters: Set<str> = Set.new()
+}
+
+pub fn CityFacts.matches(city: CityFacts, filter: str) -> bool {
+    if MultiFilter.is_and(filter) {
+        for term in MultiFilter.get_and_filters(filter) {
+            if !city.matches(term) { return false }
+        }
+        return true
+    }
+    if MultiFilter.is_not(filter) { return !city.matches(MultiFilter.get_not_filter(filter)) }
+    match filter {
+        "in this city" | "in all cities" | "all" | "All" | "in cities following this religion" => true
+        "in your cities" | "Your" => !city.foreign
+        "in all coastal cities" | "Coastal" => city.is_coastal
+        "in capital" | "Capital" => city.is_capital
+        "in all non-occupied cities" | "Non-occupied" => !city.has_extra_annex_unhappiness || city.is_puppet
+        "in all cities with a world wonder" => city.has_world_wonder
+        "in all cities connected to capital" => city.connected_to_capital
+        "in non-enemy foreign cities" => city.foreign && !city.enemy
+        "in enemy cities" | "Enemy" => city.enemy
+        "in foreign cities" | "Foreign" => city.foreign
+        "in annexed cities" | "Annexed" => city.captured && !city.is_puppet
+        "in puppeted cities" | "Puppeted" => city.is_puppet
+        "in resisting cities" | "Resisting" => city.resistance_turns > 0
+        "in cities being razed" | "Razing" => city.is_being_razed
+        "in holy cities" | "Holy" => city.holy
+        "in City-State cities" => city.city_state
+        "in cities following our religion" => city.follows_our_religion
+        _ => city.civ_filters.contains(filter)
+    }
+}
+
+pub fn city_condition_applies(condition: str, city: CityFacts) -> bool {
+    if basics.placeholder(condition) != "in [] cities" { return false }
+    city.matches(condition[4..condition.len() - 8])
+}

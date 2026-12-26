@@ -1,0 +1,38 @@
+// Original: tests/src/com/unciv/uniques/UniqueMapTimedUniquesTests.kt
+namespace basics
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueMapTimedUniquesTests.kt#timedUniqueIsNotReportedByAnyLookup
+test "timedUniqueIsNotReportedByAnyLookup" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        let timed = catalog.unique("Provides [1] [Coal] <for [3] turns>", "")
+        let plain = catalog.unique("Provides [1] [Iron]", "")
+        let map = UniqueMap {}
+        map.add(timed)
+        let state = MatchState {}
+        assert timed.timed()
+        assert timed.kind == "ProvidesResources"
+        assert plain.tag == timed.tag
+        assert !map.has(.Type("ProvidesResources"), MatchState {})
+        assert !map.has(.Tag(timed.tag.clone()), MatchState {})
+        assert map.matching(.Type("ProvidesResources"), state).is_empty()
+        assert !map.has(.Type("ProvidesResources"), state)
+        assert !map.has(.Tag(timed.tag), state)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueMapTimedUniquesTests.kt#plainUniqueNextToATimedOneIsStillFound
+test "plainUniqueNextToATimedOneIsStillFound" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        let timed = catalog.unique("Provides [1] [Coal] <for [3] turns>", "")
+        let plain = catalog.unique("Provides [1] [Iron]", "")
+        let map = UniqueMap {}
+        map.add(timed)
+        map.add(plain)
+        let state = MatchState {}
+        assert map.has(.Type("ProvidesResources"), state)
+        assert map.has(.Tag(timed.tag), state)
+        assert map.matching(.Type("ProvidesResources"), state).len() == 1
+    }
+}

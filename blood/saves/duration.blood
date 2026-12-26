@@ -1,0 +1,109 @@
+// Original: core/src/com/unciv/json/DurationSerializer.kt
+namespace saves
+@derive(Copy, Eq)
+pub struct Duration { pub seconds: i64, pub nanos: i32 = 0 }
+
+// The duration serializer uses java.time.Duration ISO text. Internally,
+// seconds are floored and the subsecond component is always nonnegative.
+pub fn Duration.of_hours(hours: i64) -> Duration { Duration { seconds: hours * 3600 } }
+
+pub fn Duration.parse(text: str) -> Option<Duration> {
+    let s = std.text.ascii_upper_str(text)
+    let sign: i64 = if s.starts_with("-") { -1 } else { 1 }
+    let i: u64 = if s.starts_with("-") || s.starts_with("+") { 1 } else { 0 }
+    if i >= s.len() || s.byte(i) != 'P' { return .None }
+    i += 1
+    let seconds: i64 = 0
+    let nanos: i32 = 0
+    let time = false
+    let last: i32 = 0
+    while i < s.len() {
+        if s.byte(i) == 'T' {
+            if time || i + 1 == s.len() { return .None }
+            time = true
+            i += 1
+        }
+        let negative = s.byte(i) == '-'
+        if negative || s.byte(i) == '+' { i += 1 }
+        let start = i
+        while i < s.len() && s.byte(i) >= '0' && s.byte(i) <= '9' { i += 1 }
+        if start == i || i == s.len() { return .None }
+        let amount = std.num.parse_i64(s[start..i]) ?? return .None
+        let decimal = s.byte(i) == '.' || s.byte(i) == ','
+        if decimal {
+            i += 1
+            let first = i
+            while i < s.len() && s.byte(i) >= '0' && s.byte(i) <= '9' {
+                if i - first >= 9 { return .None }
+                nanos = nanos * 10 + (s.byte(i) - '0').to_i32()
+                i += 1
+            }
+            for _ in (i - first)..9 { nanos *= 10 }
+            if i == s.len() || s.byte(i) != 'S' { return .None }
+            if negative { nanos = -nanos }
+        }
+        let part: i32 = match s.byte(i) {
+            'D' => 1
+            'H' => 2
+            'M' => 3
+            'S' => 4
+            _ => return .None
+        }
+        if part <= last || time != (part > 1) { return .None }
+        let scale: i64 = match part { 1 => 86400, 2 => 3600, 3 => 60, _ => 1 }
+        if amount > 9223372036854775807 / scale { return .None }
+        let delta = if negative { -amount * scale } else { amount * scale }
+        if delta > 0 && seconds > 9223372036854775807 - delta { return .None }
+        if delta < 0 && seconds < -9223372036854775807 - delta { return .None }
+        seconds += delta
+        last = part
+        i += 1
+    }
+    if last == 0 { return .None }
+    seconds *= sign
+    nanos *= sign.to_i32()
+    if nanos < 0 {
+        seconds -= 1
+        nanos += 1000000000
+    }
+    .Some(Duration { seconds, nanos })
+}
+
+pub fn Duration.iso(d: Duration) -> str {
+    if d.seconds == 0 && d.nanos == 0 { return "PT0S" }
+    let fractional_negative = d.seconds < 0 && d.nanos != 0
+    let whole = if fractional_negative { d.seconds + 1 } else { d.seconds }
+    let hours = whole / 3600
+    let minutes = (whole % 3600) / 60
+    let seconds = whole % 60
+    let result = "PT"
+    if hours != 0 { result.push("${hours}H") }
+    if minutes != 0 { result.push("${minutes}M") }
+    if seconds != 0 || d.nanos != 0 {
+        if fractional_negative && seconds == 0 { result.push("-") }
+        result.push("${seconds}")
+        if d.nanos != 0 {
+            let nanos = if fractional_negative { 1000000000 - d.nanos } else { d.nanos }
+            let digits = "${1000000000 + nanos}"
+            let end = digits.len()
+            while digits.byte(end - 1) == '0' { end -= 1 }
+            result.push(".")
+            result.push(digits[1..end])
+        }
+        result.push("S")
+    }
+    result
+}
+
+pub fn encode_durations(values: Vec<Duration>) -> str {
+    let texts: Vec<str> = []
+    for d in values { texts.push(d.iso()) }
+    std.json.encode(texts)
+}
+
+pub fn decode_durations(data: str) -> Option<Vec<Duration>> {
+    let texts = std.json.decode<Vec<str>>(data) ?? return .None
+    let result: Vec<Duration> = []
+    for t in texts { result.push(Duration.parse(t) ?? return .None) }
+    .Some(result)
+}

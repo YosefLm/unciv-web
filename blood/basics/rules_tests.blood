@@ -3,9 +3,6 @@
 // Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
 namespace basics
 
-struct Kind { text: str, key: str, targets: str, deprecated: bool }
-struct Catalog { types: Vec<Kind>, parameters: Vec<str> }
-
 fn read_file(asset: str) -> Vec<Rule> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
     let base = if asset == "Beliefs" { "Civ V - Gods & Kings" } else { "Civ V - Vanilla" }
     let text = std.sys.Fs.read_text("../../android/assets/jsons/$base/$asset.json")?
@@ -14,23 +11,9 @@ fn read_file(asset: str) -> Vec<Rule> needs { std.sys.Fs } fails { std.sys.IoErr
 
 fn unique_types() -> Catalog needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let text = std.sys.Fs.read_text("unique-types.tsv")?
-    let types: Vec<Kind> = []
-    let parameters: Vec<str> = []
-    for line in text.split("\n") {
-        if line.is_empty() || line.starts_with("#") { continue }
-        let parts = line.trim_end().split("\t")
-        if parts[0] == "param" {
-            parameters.push(parts[1].clone())
-            continue
-        }
-        assert parts.len() == 4
-        types.push(Kind {
-            text: parts[2].clone(), key: placeholder(parts[2]),
-            targets: parts[3].clone(), deprecated: parts[0] == "deprecated"
-        })
-    }
-    assert types.len() == 647
-    Catalog { types, parameters }
+    let catalog = parse_catalog(text)
+    assert catalog.types.len() == 647
+    catalog
 }
 
 fn check_unique(types: Vec<Kind>, unique: str) {

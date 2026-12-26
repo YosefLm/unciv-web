@@ -1,0 +1,106 @@
+// Original: tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt
+namespace victory
+
+priv const GOAL: str = "Reach the goal"
+priv const HUMAN_ONLY: str = "Only available <for [Human player] Civilizations>"
+priv const BABYLON_ONLY: str = "Only available <for [Babylon] Civilizations>"
+
+
+priv fn game_with_victory(uniques: Vec<str>, hidden: bool) -> VictoryRules fails { std.json.Bad } {
+    let data = std.json.encode(Victory { name: GOAL, uniques: uniques.clone(), hiddenInVictoryScreen: hidden, milestones: ["Build [Monument]"] })
+    let goal = std.json.decode<Victory>(data)?
+    VictoryRules { victories: [goal], enabled: [GOAL] }
+}
+
+priv fn complete_milestone(game: VictoryRules, human: bool) -> Option<str> {
+    let civ = Civilization { human, cities: [City { buildings: ["Monument"] }] }
+    game.achieved(civ)
+}
+
+priv fn selectable(uniques: Vec<str>) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let text = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/VictoryTypes.json")?
+    let game = game_with_victory(uniques, false)?
+    for original in std.json.decode<Vec<Victory>>(text)? { game.victories.push(original.clone()) }
+    game.selectable()
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt#an AI civ does not achieve a victory only available to humans
+test "an AI civ does not achieve a victory only available to humans" {
+    let game = game_with_victory([HUMAN_ONLY], false)?
+    assert complete_milestone(game, false) == .None
+    assert complete_milestone(game, true) == .Some(GOAL)
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt#an AI civ does not achieve a victory unavailable to AIs
+test "an AI civ does not achieve a victory unavailable to AIs" {
+    let game = game_with_victory(["Unavailable <for [AI player] Civilizations>"], false)?
+    assert complete_milestone(game, false) == .None
+    assert complete_milestone(game, true) == .Some(GOAL)
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt#a victory without uniques is achieved by anyone
+test "a victory without uniques is achieved by anyone" {
+    assert complete_milestone(game_with_victory([], false)?, false) == .Some(GOAL)
+    assert complete_milestone(game_with_victory([], false)?, true) == .Some(GOAL)
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt#a nation-specific victory is achieved only by that nation
+test "a nation-specific victory is achieved only by that nation" {
+    let game = game_with_victory([BABYLON_ONLY], false)?
+    let babylon = Civilization { nation: "Babylon", cities: [City { buildings: ["Monument"] }] }
+    let other = Civilization { nation: "Rome", cities: [City { buildings: ["Monument"] }] }
+    assert game.achieved(babylon) == .Some(GOAL)
+    assert game.achieved(other) == .None
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt#a victory is offered in the new game options unless it says otherwise
+test "a victory is offered in the new game options unless it says otherwise" {
+    provide { std.sys.SystemFs } {
+        assert selectable([])?.contains(GOAL)
+        assert selectable([HUMAN_ONLY])?.contains(GOAL)
+        assert selectable([BABYLON_ONLY])?.contains(GOAL)
+        let hidden = selectable(["Will not be chosen for new games"])?
+        assert !hidden.contains(GOAL)
+        assert !hidden.is_empty()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt#a victory unavailable to a civ is not presented to it as its own goal
+test "a victory unavailable to a civ is not presented to it as its own goal" {
+    let game = game_with_victory([HUMAN_ONLY], false)?
+    assert game.shown(Civilization { human: true }) == [GOAL]
+    assert game.shown(Civilization {}).is_empty()
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt#a victory hidden in the victory screen is available but not shown
+test "a victory hidden in the victory screen is available but not shown" {
+    let game = game_with_victory([], true)?
+    let civ = Civilization { human: true }
+    assert game.available(civ) == [GOAL]
+    assert game.shown(civ).is_empty()
+    civ.cities.push(City { buildings: ["Monument"] })
+    assert game.achieved(civ) == .Some(GOAL)
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt#every per-civ entry point goes through the single filtering source
+test "every per-civ entry point goes through the single filtering source" {
+    let game = game_with_victory([HUMAN_ONLY], false)?
+    let human = Civilization { human: true }
+    let ai = Civilization {}
+    assert game.victories[0].name == GOAL
+    assert game.enabled.contains(GOAL)
+    assert game.available(human) == [GOAL]
+    assert game.shown(human) == [GOAL]
+    assert game.preferred(human) == [GOAL]
+    assert game.available(ai).is_empty()
+    assert game.shown(ai).is_empty()
+    assert game.preferred(ai) == [NEUTRAL]
+    assert game.achieved(ai) == .None
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt#an AI civ does not prefer a victory it may not achieve
+test "an AI civ does not prefer a victory it may not achieve" {
+    let game = game_with_victory([HUMAN_ONLY], false)?
+    assert game.preferred(Civilization {}) == [NEUTRAL]
+    assert game.preferred(Civilization { human: true }) == [GOAL]
+}

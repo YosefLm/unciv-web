@@ -1,0 +1,164 @@
+// Original: core/src/com/unciv/models/ruleset/unique/Unique.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueMap.kt
+// Original: core/src/com/unciv/models/ruleset/unique/Conditionals.kt
+// Original: core/src/com/unciv/models/ruleset/unique/TemporaryUnique.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueTriggerActivation.kt
+// Original: core/src/com/unciv/logic/civilization/managers/TurnManager.kt
+// Original: core/src/com/unciv/logic/civilization/managers/PolicyManager.kt
+// Original: core/src/com/unciv/logic/battle/BattleDamage.kt
+namespace basics
+
+struct ModifierClause { kind: str, arg: str, text: str }
+struct Unique {
+    tag: str, kind: str, arg: str, modifiers: Vec<ModifierClause>,
+    trigger_target: bool, source: str
+}
+
+priv fn first_arg(text: str) -> str {
+    let start: u64 = 0
+    let depth: u64 = 0
+    for i in 0..text.len() {
+        if text.byte(i) == '[' {
+            if depth == 0 { start = i + 1 }
+            depth += 1
+        } else if text.byte(i) == ']' && depth > 0 {
+            depth -= 1
+            if depth == 0 { return text[start..i].clone() }
+        }
+    }
+    ""
+}
+
+fn Catalog.unique(catalog: Catalog, text: str, source: str) -> Unique {
+    let tag = placeholder(text)
+    let unique = Unique { tag: tag.clone(), kind: "", arg: "", modifiers: [], trigger_target: false, source: source.clone() }
+    for kind in catalog.types {
+        if kind.deprecated || kind.key != tag { continue }
+        unique.kind = kind.name.clone()
+        unique.trigger_target = kind.targets.contains("Triggerable")
+        break
+    }
+    let depth: u64 = 0
+    let square: u64 = 0
+    let start: u64 = 0
+    let end = text.len()
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if c == '[' { square += 1 }
+        if c == ']' && square > 0 { square -= 1 }
+        if square > 0 { continue }
+        if c == '<' {
+            if depth == 0 {
+                if end == text.len() { end = i }
+                start = i + 1
+            }
+            depth += 1
+        } else if c == '>' && depth > 0 {
+            depth -= 1
+            if depth != 0 { continue }
+            let raw = text[start..i]
+            let key = placeholder(raw)
+            let name: str = ""
+            for kind in catalog.types {
+                if !kind.deprecated && kind.key == key { name = kind.name.clone(); break }
+            }
+            unique.modifiers.push(ModifierClause { kind: name, arg: first_arg(raw), text: raw.clone() })
+        }
+    }
+    unique.arg = first_arg(text[0..end])
+    unique
+}
+
+fn Unique.timed(u: Unique) -> bool {
+    for clause in u.modifiers { if clause.kind == "ConditionalTimedUnique" { return true } }
+    false
+}
+
+fn Unique.triggerable(u: Unique) -> bool {
+    !u.kind.is_empty() && (u.trigger_target || u.timed())
+}
+
+struct MatchState { attacking: bool = false, unit: str = "", military: bool = false }
+fn Unique.applies(u: Unique, state: MatchState) -> bool {
+    if u.timed() { return true }
+    for clause in u.modifiers {
+        if clause.kind == "ConditionalAttacking" {
+            if !state.attacking { return false }
+        } else if clause.kind == "ConditionalDefending" {
+            if state.attacking || state.unit.is_empty() { return false }
+        } else if clause.kind == "ConditionalOurUnit" || clause.kind == "ConditionalOurUnitOnUnit" {
+            if state.unit.is_empty() { return false }
+            if clause.arg == state.unit || clause.arg == "All" || clause.arg == "all" { continue }
+            if clause.arg == "Military" && state.military { continue }
+            if clause.arg == "Civilian" && !state.military { continue }
+            return false
+        } else { return false }
+    }
+    true
+}
+
+enum Lookup { Type(str), Tag(str) }
+struct UniqueMap { entries: Vec<Unique> = [] }
+fn UniqueMap.add(mut m: UniqueMap, u: Unique) { m.entries.push(u.clone()) }
+
+fn Unique.matches(u: Unique, key: Lookup, state: MatchState) -> bool {
+    let same = match key {
+        .Type(name) => !u.kind.is_empty() && u.kind == name,
+        .Tag(tag) => u.tag == tag
+    }
+    same && !u.timed() && u.applies(state)
+}
+
+fn UniqueMap.has(m: UniqueMap, key: Lookup, state: MatchState) -> bool {
+    for u in m.entries { if u.matches(key, state) { return true } }
+    false
+}
+
+fn UniqueMap.matching(m: UniqueMap, key: Lookup, state: MatchState) -> Vec<Unique> {
+    let out: Vec<Unique> = []
+    for u in m.entries { if u.matches(key, state) { out.push(u.clone()) } }
+    out
+}
+
+struct TemporaryUnique { effect: Unique, turns: i32 }
+struct PolicyEffects { policies: UniqueMap = UniqueMap {}, temporary: Vec<TemporaryUnique> = [], adopted: Vec<str> = [] }
+
+fn PolicyEffects.adopt_completion(mut civ: PolicyEffects, catalog: Catalog, policy: Policy) {
+    if !civ.adopted.contains(policy.name) { civ.adopted.push(policy.name.clone()) }
+    for text in policy.uniques {
+        let u = catalog.unique(text, policy.name)
+        civ.policies.add(u)
+        if !u.triggerable() || !u.timed() { continue }
+        for i in 0..u.modifiers.len() {
+            if u.modifiers[i].kind != "ConditionalTimedUnique" { continue }
+            let turns = std.num.parse_i32(u.modifiers[i].arg) ?? continue
+            let active = u.clone()
+            let _ = active.modifiers.try_remove(i)
+            civ.temporary.push(TemporaryUnique { effect: active, turns })
+            break
+        }
+    }
+}
+
+fn PolicyEffects.end_turn(mut civ: PolicyEffects, alive: bool) {
+    if !alive { return }
+    let i = civ.temporary.len()
+    while i > 0 {
+        i -= 1
+        if civ.temporary[i].turns >= 0 { civ.temporary[i].turns -= 1 }
+        if civ.temporary[i].turns == 0 { let _ = civ.temporary.try_remove(i) }
+    }
+}
+
+fn PolicyEffects.strength(civ: PolicyEffects, state: MatchState) -> i32 {
+    let active = civ.policies.matching(.Type("Strength"), state)
+    for temp in civ.temporary {
+        if temp.effect.kind == "Strength" && temp.effect.applies(state) { active.push(temp.effect.clone()) }
+    }
+    let bonus: i32 = 0
+    for u in active {
+        let amount = if u.arg.starts_with("+") { u.arg[1..u.arg.len()] } else { u.arg }
+        bonus += std.num.parse_i32(amount) ?? 0
+    }
+    bonus
+}

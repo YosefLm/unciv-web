@@ -1,0 +1,30 @@
+// Original: tests/src/com/unciv/testing/BasicTests.kt
+// Original: core/src/com/unciv/utils/Log.kt
+namespace basics
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#testsShouldRunWithDefaultLogBackend
+test "testsShouldRunWithDefaultLogBackend" {
+    let game = LaunchOptions {}
+    assert game.log.backend == .DefaultLogBackend
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#gameIsNotRunWithDebugModes
+test "gameIsNotRunWithDebugModes" {
+    let game = LaunchOptions {}
+    assert !game.debug.supercharged
+    assert !game.debug.visible_map
+    assert game.debug.simulate_until_turn <= 0
+    assert !game.is_console_mode
+}
+
+test "console filtering preserves errors and respects both sets of partial tags" {
+    let log = LaunchOptions {}.log
+    assert log.console_line("now", "main", "BattleDamage", "msg", false) == .None
+    assert log.console_line("now", "main", "BattleDamage", "msg", true) == .Some("now [main] [BattleDamage] [ERROR] msg")
+    log.only_log = "Test,,Damage"
+    assert !log.should_log("BattleDamage")
+    assert !log.should_log("World")
+    assert log.console_line("now", "main", "MyTest", "msg", false) == .Some("now [main] [MyTest] msg")
+    log.backend = .Platform(true)
+    assert !log.should_log("MyTest")
+}
