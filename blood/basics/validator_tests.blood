@@ -1,0 +1,176 @@
+// Original: tests/src/com/unciv/uniques/RulesetValidatorTests.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace basics
+
+priv fn self_replacement(source: str, same: bool) -> bool {
+    let rules = ValidationRules {}
+    let first = if source == "BaseUnit" { "BaseUnit-1" } else { "$source-0" }
+    let second = if source == "BaseUnit" { "BaseUnit-3" } else { "$source-1" }
+    let name = if same { first.clone() } else { second }
+    if !same { rules.objects.push(RuleEntry { name: first.clone(), source: source.clone() }) }
+    rules.objects.push(RuleEntry { name: name.clone(), source: source.clone(), unique_to: "Test nation", replaces: .Some(first) })
+    for issue in rules.replacement_errors() {
+        if issue.severity == .Error && issue.text == "$name replaces itself!" { return true }
+    }
+    false
+}
+
+priv fn park(origin: str) -> RuleEntry {
+    RuleEntry { name: "Park", source: "Building", origin: origin.clone(), uniques: ["Unbuildable"] }
+}
+
+priv fn park_collision(rules: ValidationRules, source: str) -> bool {
+    for issue in rules.name_collisions() {
+        if issue.severity == .OK && issue.text.contains("\"Park\"") && issue.text.contains("Building") && issue.text.contains(source) { return true }
+    }
+    false
+}
+
+priv fn personality_errors(catalog: Catalog, name: str, uniques: Vec<str>) -> Vec<Issue> {
+    let rules = ValidationRules { objects: [RuleEntry { source: "Personality", name: name.clone(), uniques: uniques.clone() }] }
+    rules.unique_errors(catalog)
+}
+
+priv fn recursion_error(catalog: Catalog, resource: Option<RuleEntry>, modifier: str) -> bool {
+    let rules = ValidationRules {}
+    if resource is .Some(entry) { rules.objects.push(entry.clone()) }
+    let provided = if rules.objects.is_empty() { "TileResource-0" } else { "TileResource-1" }
+    rules.objects.push(RuleEntry { source: "TileResource", name: provided.clone() })
+    rules.objects.push(RuleEntry { name: "Building-2", source: "Building", uniques: ["Provides [1] [$provided] <$modifier>"] })
+    for issue in rules.unique_errors(catalog) {
+        if issue.severity == .Error && issue.text.contains(modifier) && issue.text.contains("recursive evaluation loop") { return true }
+    }
+    false
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator rejects building that replaces itself
+test "ruleset validator rejects building that replaces itself" {
+    assert self_replacement("Building", true)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator accepts building that replaces another building
+test "ruleset validator accepts building that replaces another building" {
+    assert !self_replacement("Building", false)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator rejects unit that replaces itself
+test "ruleset validator rejects unit that replaces itself" {
+    assert self_replacement("BaseUnit", true)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator accepts unit that replaces another unit
+test "ruleset validator accepts unit that replaces another unit" {
+    assert !self_replacement("BaseUnit", false)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator rejects tile improvement that replaces itself
+test "ruleset validator rejects tile improvement that replaces itself" {
+    assert self_replacement("TileImprovement", true)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator accepts tile improvement that replaces another improvement
+test "ruleset validator accepts tile improvement that replaces another improvement" {
+    assert !self_replacement("TileImprovement", false)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator warns about spy name collision with ruleset object
+test "ruleset validator warns about spy name collision with ruleset object" {
+    let rules = ValidationRules { objects: [park("Test mod")], nations: [NationNames { origin: "Civ V - Gods & Kings", spies: ["Park"] }] }
+    assert park_collision(rules, "Nation.spyNames")
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator warns about non ruleset object name collisions
+test "ruleset validator warns about non ruleset object name collisions" {
+    let rules = ValidationRules { objects: [park("Test mod")], religions: ["Park"], name: "Test mod" }
+    assert park_collision(rules, "Religion")
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator warns when mod name collision has empty origin
+test "ruleset validator warns when mod name collision has empty origin" {
+    let rules = ValidationRules { objects: [park("Civ V - Gods & Kings")], religions: ["Park"], name: "" }
+    assert park_collision(rules, "Religion")
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator warns about leader name collisions
+test "ruleset validator warns about leader name collisions" {
+    let rules = ValidationRules { objects: [park("Test mod")], nations: [NationNames { origin: "Civ V - Gods & Kings", leader: "Park" }] }
+    assert park_collision(rules, "Nation.leaderName")
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator warns about city name collisions
+test "ruleset validator warns about city name collisions" {
+    let rules = ValidationRules { objects: [park("Test mod")], nations: [NationNames { origin: "Civ V - Gods & Kings", cities: ["Park"] }] }
+    assert park_collision(rules, "Nation.cities")
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator accepts personality without uniques
+test "ruleset validator accepts personality without uniques" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        for issue in personality_errors(catalog, "Reserved", []) { assert !issue.text.contains("Personality Uniques are not supported") }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator accepts supported personality uniques
+test "ruleset validator accepts supported personality uniques" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        let .Some(kind) = catalog.declaration("WillNotBuild") else { assert false; return }
+        let unique = kind.text.replace("[baseUnitFilter/buildingFilter]", "[Melee]")
+        assert catalog.unique(unique, "").kind == kind.name
+        for issue in personality_errors(catalog, "Builder Avoider", [unique.clone()]) {
+            assert !issue.text.contains("Personality Uniques are not supported")
+            assert !issue.text.contains(unique)
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator warns about non personality uniques on personalities
+test "ruleset validator warns about non personality uniques on personalities" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        let .Some(kind) = catalog.declaration("Unbuildable") else { assert false; return }
+        let warned = false
+        for issue in personality_errors(catalog, "Unsupported Unique Holder", [kind.text.clone()]) {
+            if issue.severity == .Warning && issue.text.contains(kind.text) && issue.text.contains("not allowed on its target type") { warned = true }
+        }
+        assert warned
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator rejects resource unique for every citywide resource countable
+test "ruleset validator rejects resource unique for every citywide resource countable" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        let .Some(kind) = catalog.declaration("CityResource") else { assert false; return }
+        let resource = RuleEntry { source: "TileResource", name: "TileResource-0", uniques: [kind.text] }
+        assert recursion_error(catalog, .Some(resource), "for every [TileResource-0]")
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator rejects resource unique when above citywide resource conditional
+test "ruleset validator rejects resource unique when above citywide resource conditional" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        let .Some(kind) = catalog.declaration("CityResource") else { assert false; return }
+        let resource = RuleEntry { source: "TileResource", name: "TileResource-0", uniques: [kind.text] }
+        assert recursion_error(catalog, .Some(resource), "when above [1] [TileResource-0]")
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator accepts resource unique for every normal resource countable
+test "ruleset validator accepts resource unique for every normal resource countable" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        let resource = RuleEntry { source: "TileResource", name: "TileResource-0", uniques: [] }
+        assert !recursion_error(catalog, .Some(resource), "for every [TileResource-0]")
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator accepts resource unique for every non resource countable
+test "ruleset validator accepts resource unique for every non resource countable" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        assert !recursion_error(catalog, .None, "for every [Cities]")
+    }
+}

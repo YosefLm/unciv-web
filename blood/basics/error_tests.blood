@@ -1,0 +1,161 @@
+// Original: tests/src/com/unciv/uniques/UniqueErrorTests.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace basics
+
+priv fn assert_stat_error(errors: Vec<Issue>, stat: str) {
+    let count: i32 = 0
+    for issue in errors {
+        if !issue.text.contains("which does not fit parameter type") { continue }
+        assert issue.severity == .Error
+        assert issue.text.contains(stat)
+        assert issue.text.contains("civWideStat")
+        count += 1
+    }
+    assert count == 1
+}
+
+priv fn bad_modifiers(catalog: Catalog, text: str) -> Vec<str> {
+    let result: Vec<str> = []
+    for issue in catalog.modifier_and_stat_errors(text, "") {
+        if issue.severity != .Warning || !issue.text.contains("not an acceptable modifier") { continue }
+        let marker = "contains the modifier \""
+        assert issue.text.contains(marker)
+        result.push(issue.text.split(marker)[1].split("\"")[0].clone())
+    }
+    result
+}
+
+priv fn assert_vanilla_entry(asset: str, name: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let entries = read_file(asset)?
+    for entry in entries { if entry.name == name { return } }
+    assert false
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testMultipleUniqueTypesSameText
+test "testMultipleUniqueTypesSameText" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        let seen: Vec<str> = []
+        for kind in catalog.types {
+            assert !seen.contains(kind.key)
+            seen.push(kind.key.clone())
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testCodependantTechs
+test "testCodependantTechs" {
+    provide { std.sys.SystemFs } {
+        let raw = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Vanilla/Techs.json")?
+        let groups = std.json.decode<Vec<TechGroup>>(normalize_json(raw))?
+        let techs: Vec<Dependency> = []
+        for col in groups { for tech in col.techs { techs.push(tech.clone()) } }
+        assert technology_cycles(techs).is_empty()
+        for i in 0..techs.len() {
+            if techs[i].prerequisites.is_empty() { continue }
+            let first = techs[i].prerequisites[0].clone()
+            let name = techs[i].name.clone()
+            for j in 0..techs.len() {
+                if techs[j].name == first { techs[j].prerequisites.push(name.clone()); break }
+            }
+            break
+        }
+        let errors = technology_cycles(techs)
+        assert !errors.is_empty()
+        assert errors[0].severity == .Error
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testPromotionCircularReferenceWithAcyclicAlternativeIsAllowed
+test "testPromotionCircularReferenceWithAcyclicAlternativeIsAllowed" {
+    let root = Dependency { name: "Promotion-0", unitTypes: ["Scout"] }
+    let first = Dependency { name: "Promotion-1", unitTypes: ["Scout"], prerequisites: ["Promotion-2", root.name.clone()] }
+    let second = Dependency { name: "Promotion-2", unitTypes: ["Scout"], prerequisites: [first.name.clone()] }
+    for issue in promotion_cycles([root, first, second]) {
+        assert !issue.text.starts_with("Circular Reference in Promotions")
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testPromotionCircularReferenceWithoutAcyclicAlternativeIsWarned
+test "testPromotionCircularReferenceWithoutAcyclicAlternativeIsWarned" {
+    let first = Dependency { name: "Promotion-0", unitTypes: ["Scout"], prerequisites: ["Promotion-1"] }
+    let second = Dependency { name: "Promotion-1", unitTypes: ["Scout"], prerequisites: [first.name.clone()] }
+    let errors = promotion_cycles([first, second])
+    assert errors.len() == 1
+    assert errors[0].text == "Circular Reference in Promotions: Promotion-0→Promotion-1→Promotion-0"
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testTimedGlobalUniqueAcceptsTriggerConditionsWhenOnUnit
+test "testTimedGlobalUniqueAcceptsTriggerConditionsWhenOnUnit" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        assert_vanilla_entry("Units", "Warrior")?
+        let text = "[-5]% Strength <for [3] turns> <upon damaging a [Warrior] unit>"
+        let errors = catalog.modifier_and_stat_errors(text, "")
+        assert errors.len() == 1
+        assert errors[0].severity == .Warning
+        assert catalog.modifier_and_stat_errors(text, "Promotion").is_empty()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testOneTimeGainStatAcceptsCivWideStats
+test "testOneTimeGainStatAcceptsCivWideStats" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        assert catalog.modifier_and_stat_errors("Gain [10] [Gold]", "").is_empty()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testOneTimeGainStatRejectsNonCivWideStats
+test "testOneTimeGainStatRejectsNonCivWideStats" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        assert_stat_error(catalog.modifier_and_stat_errors("Gain [10] [Food]", ""), "Food")
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testOneTimeGainStatRangeRejectsNonCivWideStats
+test "testOneTimeGainStatRangeRejectsNonCivWideStats" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        assert_stat_error(catalog.modifier_and_stat_errors("Gain [5]-[10] [Production]", ""), "Production")
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testBuildImprovementsRejectsEachActionModifier
+test "testBuildImprovementsRejectsEachActionModifier" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        let base = "Can build [Land] improvements on tiles"
+        let consume = "by consuming this unit"
+        let times = "[3] times"
+        assert catalog.modifier_and_stat_errors(base, "").is_empty()
+        let consumed = bad_modifiers(catalog, "$base <$consume>")
+        assert consumed.len() == 1 && consumed[0] == consume
+        let limited = bad_modifiers(catalog, "$base <$times>")
+        assert limited.len() == 1 && limited[0] == times
+        let both = bad_modifiers(catalog, "$base <$consume> <$times>")
+        assert both.len() == 2 && both[0] == consume && both[1] == times
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testInstantImprovementAcceptsActionModifiers
+test "testInstantImprovementAcceptsActionModifiers" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        assert_vanilla_entry("TileImprovements", "Farm")?
+        let text = "Can instantly construct a [Farm] improvement <by consuming this unit> <[3] times>"
+        assert catalog.modifier_and_stat_errors(text, "").is_empty()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testMetaModifierOnUnitUniqueIsAccepted
+test "testMetaModifierOnUnitUniqueIsAccepted" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        let text = "Can build [Land] improvements on tiles <with [3] priority>"
+        let errors = catalog.modifier_and_stat_errors(text, "")
+        for issue in errors { assert !issue.text.contains("not an acceptable modifier") }
+        assert errors.is_empty()
+    }
+}

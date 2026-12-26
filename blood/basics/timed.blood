@@ -35,7 +35,7 @@ fn Catalog.unique(catalog: Catalog, text: str, source: str) -> Unique {
     for kind in catalog.types {
         if kind.deprecated || kind.key != tag { continue }
         unique.kind = kind.name.clone()
-        unique.trigger_target = kind.targets.contains("Triggerable")
+        unique.trigger_target = kind.accepts_trigger()
         break
     }
     let depth: u64 = 0

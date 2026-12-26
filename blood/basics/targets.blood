@@ -1,0 +1,78 @@
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueTarget.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueParameterType.kt
+// Original: core/src/com/unciv/models/ruleset/validation/UniqueValidator.kt
+// Original: core/src/com/unciv/models/stats/Stat.kt
+namespace basics
+
+fn accepts_target(source: str, target: str) -> bool {
+    let current = source.clone()
+    while !current.is_empty() {
+        if current == target { return true }
+        current = match current {
+            "UnitTriggerable" | "Global" | "FollowerBelief" | "Improvement" => "Triggerable",
+            "Nation" | "Era" | "Tech" | "Policy" | "FounderBelief" | "Building" | "Resource" | "GlobalUniques" | "CityState" => "Global",
+            "Wonder" | "InternationalProject" => "Building",
+            "UnitAction" | "Ruins" | "EventChoice" => "UnitTriggerable",
+            "Unit" => "UnitAction",
+            "UnitType" | "Promotion" => "Unit",
+            "Speed" | "Difficulty" => "GlobalUniques",
+            _ => ""
+        }
+    }
+    false
+}
+
+fn Kind.accepted_by(kind: Kind, source: str) -> bool {
+    for target in kind.targets.split(",") { if accepts_target(source, target) { return true } }
+    false
+}
+
+fn Kind.accepts_trigger(kind: Kind) -> bool {
+    for target in kind.targets.split(",") { if accepts_target(target, "Triggerable") { return true } }
+    false
+}
+
+priv fn modifier_allowed(modifier: Kind, kind: Kind, unique: Unique) -> bool {
+    for target in modifier.targets.split(",") {
+        if target == "TriggerCondition" {
+            if unique.triggerable() { return true }
+        } else if target == "UnitTriggerCondition" {
+            if unique.triggerable() && accepts_target(unique.source, "Unit") { return true }
+            if kind.accepted_by("UnitTriggerable") { return true }
+        } else if target == "UnitActionModifier" {
+            if kind.accepted_by("UnitAction") { return true }
+        } else { return true }
+    }
+    false
+}
+
+// UniqueValidator passes with no container. A unique may still have source metadata.
+fn Catalog.modifier_and_stat_errors(catalog: Catalog, text: str, source: str) -> Vec<Issue> {
+    let unique = catalog.unique(text, source)
+    let .Some(kind) = catalog.declaration(unique.kind) else {
+        return [Issue { severity: .Warning, text: "Unknown unique: $text" }]
+    }
+    let errors: Vec<Issue> = []
+    let args = clause_params(text)
+    let types = parameter_type_map(kind.text, catalog.parameters)
+    let civ_stats: Vec<str> = ["Gold", "Science", "Culture", "Faith", "Happiness"]
+    for i in 0..types.len() {
+        if !types[i].contains("civWideStat") || i >= args.len() { continue }
+        let stat = args[i]
+        if !civ_stats.contains(stat) {
+            errors.push(Issue { severity: .Error, text: "The unique \"$text\" contains the parameter \"$stat\" which does not fit parameter type civWideStat !" })
+        }
+    }
+    for clause in unique.modifiers {
+        let raw = clause.text
+        let .Some(modifier) = catalog.declaration(clause.kind) else {
+            errors.push(Issue { severity: .Warning, text: "Unknown modifier: $raw" })
+            continue
+        }
+        if !modifier_allowed(modifier, kind, unique) {
+            errors.push(Issue { severity: .Warning, text: "The unique \"$text\" contains the modifier \"$raw\", which is not an acceptable modifier for this unique." })
+        }
+    }
+    errors
+}

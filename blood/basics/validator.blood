@@ -1,0 +1,148 @@
+// Original: core/src/com/unciv/models/ruleset/validation/RulesetValidator.kt
+// Original: core/src/com/unciv/models/ruleset/validation/UniqueValidator.kt
+// Original: core/src/com/unciv/models/ruleset/Ruleset.kt
+// Original: core/src/com/unciv/models/metadata/BaseRuleset.kt
+namespace basics
+
+@derive(std.Eq)
+enum Severity { OK, Warning, Error }
+struct Issue { severity: Severity, text: str }
+struct RuleEntry {
+    name: str, source: str, origin: str = "", replaces: Option<str> = .None,
+    unique_to: str = "", uniques: Vec<str> = []
+}
+struct NationNames { origin: str = "", spies: Vec<str> = [], cities: Vec<str> = [], leader: str = "" }
+struct ValidationRules {
+    name: str = "", objects: Vec<RuleEntry> = [], nations: Vec<NationNames> = [], religions: Vec<str> = []
+}
+
+fn ValidationRules.replacement_errors(r: ValidationRules) -> Vec<Issue> {
+    let errors: Vec<Issue> = []
+    for item in r.objects {
+        if item.source != "Building" && item.source != "TileImprovement" && item.source != "BaseUnit" { continue }
+        let name = item.name
+        if item.replaces == .Some(name.clone()) {
+            errors.push(Issue { severity: .Error, text: "$name replaces itself!" })
+        }
+    }
+    errors
+}
+
+priv fn builtin(origin: str) -> bool { origin == "Civ V - Vanilla" || origin == "Civ V - Gods & Kings" }
+
+priv fn ordered_insert(mut names: Vec<str>, name: str) {
+    if name.is_empty() || names.contains(name) { return }
+    names.push(name.clone())
+    let i = names.len() - 1
+    while i > 0 && names[i - 1] > name {
+        names[i] = names[i - 1].clone()
+        i -= 1
+    }
+    names[i] = name.clone()
+}
+
+priv fn benign(sources: str) -> bool {
+    sources == "BaseUnit, UnitType" || sources == "BaseUnit, Difficulty" ||
+        sources == "BaseUnit, Difficulty, Tutorial" || sources == "BaseUnit, UnitNameGroup" ||
+        sources == "Personality, UnitNameGroup.unitNames" || sources == "Nation.leaderName, Personality" ||
+        sources == "Specialist, UnitNameGroup"
+}
+
+fn ValidationRules.name_collisions(r: ValidationRules) -> Vec<Issue> {
+    let names = r.objects.clone()
+    for nation in r.nations {
+        let origin = if nation.origin.is_empty() { r.name.clone() } else { nation.origin.clone() }
+        for spy in nation.spies { names.push(RuleEntry { name: spy.clone(), source: "Nation.spyNames", origin: origin.clone() }) }
+        for city in nation.cities { names.push(RuleEntry { name: city.clone(), source: "Nation.cities", origin: origin.clone() }) }
+        names.push(RuleEntry { name: nation.leader.clone(), source: "Nation.leaderName", origin })
+    }
+    for religion in r.religions { names.push(RuleEntry { name: religion.clone(), source: "Religion", origin: r.name.clone() }) }
+    let keys: Vec<str> = []
+    for item in names { ordered_insert(mut keys, item.name) }
+    let errors: Vec<Issue> = []
+    for key in keys {
+        let sources: Vec<str> = []
+        let origins: Vec<str> = []
+        let internal = true
+        for item in names {
+            if item.name != key { continue }
+            ordered_insert(mut sources, item.source)
+            if !builtin(item.origin) { internal = false }
+            ordered_insert(mut origins, item.origin)
+        }
+        if sources.len() < 2 { continue }
+        let list: str = ""
+        for source in sources {
+            if !list.is_empty() { list.push(", ") }
+            list.push(source)
+        }
+        if internal && (origins.len() == 1 || benign(list)) { continue }
+        errors.push(Issue { severity: .OK, text: "The name \"$key\" is used by several ruleset entries ($list) and may cause translation problems." })
+    }
+    errors
+}
+
+fn Catalog.declaration(catalog: Catalog, name: str) -> Option<Kind> {
+    for kind in catalog.types { if kind.name == name { return .Some(kind.clone()) } }
+    .None
+}
+
+priv fn clause_params(text: str) -> Vec<str> {
+    let values: Vec<str> = []
+    let depth: u64 = 0
+    let start: u64 = 0
+    for i in 0..text.len() {
+        if text.byte(i) == '[' {
+            if depth == 0 { start = i + 1 }
+            depth += 1
+        } else if text.byte(i) == ']' && depth > 0 {
+            depth -= 1
+            if depth == 0 { values.push(text[start..i].clone()) }
+        }
+    }
+    values
+}
+
+fn ValidationRules.unique_errors(r: ValidationRules, catalog: Catalog) -> Vec<Issue> {
+    let errors: Vec<Issue> = []
+    let citywide: Vec<str> = []
+    for obj in r.objects {
+        if obj.source != "TileResource" { continue }
+        for text in obj.uniques {
+            if catalog.unique(text, obj.name).kind == "CityResource" { citywide.push(obj.name.clone()) }
+        }
+    }
+    let resources: Vec<str> = ["ProvidesResources", "ConsumesResources", "PercentResourceProduction", "StatPercentFromObjectToResource"]
+    let conditionals: Vec<str> = ["ConditionalWithResource", "ConditionalWithoutResource", "ConditionalWhenBetweenStatResource", "ConditionalWhenAboveAmountStatResource", "ConditionalWhenBelowAmountStatResource"]
+    for obj in r.objects {
+        let name = obj.name
+        let source = obj.source
+        let origin = obj.origin
+        for text in obj.uniques {
+            let unique = catalog.unique(text, name)
+            let .Some(kind) = catalog.declaration(unique.kind) else { continue }
+            let prefix = "$origin: ($source) $name's unique \"$text\""
+            if source == "Personality" && !kind.accepted_by(source) {
+                errors.push(Issue { severity: .Warning, text: "$prefix is not allowed on its target type" })
+            }
+            if !resources.contains(unique.kind) { continue }
+            for clause in unique.modifiers {
+                let .Some(decl) = catalog.declaration(clause.kind) else { continue }
+                let raw = clause.text
+                let args = clause_params(raw)
+                let types = parameter_type_map(decl.text, catalog.parameters)
+                for i in 0..args.len() {
+                    if !citywide.contains(args[i]) { continue }
+                    let tail = "This is not a valid conditional for a resource uniques, as it causes a recursive evaluation loop."
+                    if conditionals.contains(clause.kind) && i + 1 == args.len() {
+                        errors.push(Issue { severity: .Error, text: "$prefix contains the conditional \"$raw\", which references a citywide resource. $tail" })
+                    }
+                    if i < types.len() && types[i].contains("countable") {
+                        errors.push(Issue { severity: .Error, text: "$prefix contains the modifier \"$raw\", which references a citywide resource as a countable. $tail" })
+                    }
+                }
+            }
+        }
+    }
+    errors
+}

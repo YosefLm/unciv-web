@@ -1,0 +1,96 @@
+// Original: core/src/com/unciv/models/ruleset/validation/BaseRulesetValidator.kt
+// Original: core/src/com/unciv/models/ruleset/tech/Technology.kt
+// Original: core/src/com/unciv/models/ruleset/unit/Promotion.kt
+namespace basics
+
+@derive(std.Json)
+struct Dependency { name: str, prerequisites: Vec<str> = [], unitTypes: Vec<str> = [] }
+@derive(std.Json)
+struct TechGroup { techs: Vec<Dependency> }
+
+priv fn index_for(nodes: Vec<Dependency>, name: str) -> Option<u64> {
+    for i in 0..nodes.len() { if nodes[i].name == name { return .Some(i) } }
+    .None
+}
+
+priv fn tree(nodes: Vec<Dependency>, mut memo: Vec<Option<Vec<str>>>, i: u64) -> Vec<str> {
+    if memo[i] is .Some(existing) { return existing.clone() }
+    let result = nodes[i].prerequisites.clone()
+    memo[i] = .Some(result.clone())
+    for name in nodes[i].prerequisites {
+        let .Some(j) = index_for(nodes, name) else { continue }
+        for parent in tree(nodes, mut memo, j) {
+            if !result.contains(parent) { result.push(parent.clone()) }
+        }
+        memo[i] = .Some(result.clone())
+    }
+    result
+}
+
+fn technology_cycles(nodes: Vec<Dependency>) -> Vec<Issue> {
+    let memo: Vec<Option<Vec<str>>> = []
+    for _ in nodes { memo.push(.None) }
+    let errors: Vec<Issue> = []
+    for tech in nodes {
+        for prereq in tech.prerequisites {
+            let .Some(j) = index_for(nodes, prereq) else { continue }
+            let name = tech.name
+            if tree(nodes, mut memo, j).contains(name) {
+                errors.push(Issue { severity: .Error, text: "Techs $name and $prereq require each other!" })
+            }
+        }
+    }
+    errors
+}
+
+priv fn cycle(nodes: Vec<Dependency>, i: u64, history: Vec<u64>, mut checked: Vec<u64>) -> Vec<u64> {
+    for at in 0..history.len() {
+        if history[at] == i {
+            let path: Vec<u64> = []
+            for j in at..history.len() { path.push(history[j]) }
+            path.push(i)
+            return path
+        }
+    }
+    if checked.contains(i) { return [] }
+    let next = history.clone()
+    next.push(i)
+    for name in nodes[i].prerequisites {
+        let .Some(j) = index_for(nodes, name) else { continue }
+        let path = cycle(nodes, j, next, mut checked)
+        if !path.is_empty() { return path }
+    }
+    checked.push(i)
+    []
+}
+
+fn promotion_cycles(nodes: Vec<Dependency>) -> Vec<Issue> {
+    // A promotion only needs one valid path to a root. Mark reachable nodes
+    // before exploring the remaining prerequisites in declaration order.
+    let reachable: Vec<u64> = []
+    for i in 0..nodes.len() { if nodes[i].prerequisites.is_empty() { reachable.push(i) } }
+    let cursor: u64 = 0
+    while cursor < reachable.len() {
+        let name = nodes[reachable[cursor]].name
+        cursor += 1
+        for i in 0..nodes.len() {
+            if !reachable.contains(i) && nodes[i].prerequisites.contains(name) { reachable.push(i) }
+        }
+    }
+    let checked = reachable.clone()
+    let reported: Vec<u64> = []
+    let errors: Vec<Issue> = []
+    for i in 0..nodes.len() {
+        if reachable.contains(i) || reported.contains(i) { continue }
+        let path = cycle(nodes, i, [], mut checked)
+        if path.is_empty() { continue }
+        let names: str = ""
+        for j in path {
+            if !names.is_empty() { names.push("→") }
+            names.push(nodes[j].name)
+            reported.push(j)
+        }
+        errors.push(Issue { severity: .Warning, text: "Circular Reference in Promotions: $names" })
+    }
+    errors
+}
