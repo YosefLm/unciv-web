@@ -5,6 +5,9 @@
 // Original: core/src/com/unciv/ui/screens/worldscreen/AlertPopup.kt
 // Original: core/src/com/unciv/ui/screens/overviewscreen/StatsOverviewTab.kt
 // Original: core/src/com/unciv/ui/screens/overviewscreen/UnitOverviewTab.kt
+// Original: core/src/com/unciv/ui/screens/cityscreen/CityScreen.kt
+// Original: core/src/com/unciv/ui/screens/pickerscreens/TechPickerScreen.kt
+// Original: core/src/com/unciv/logic/map/mapunit/actions/UnitActions.kt
 'use strict';
 
 const fs = require('node:fs');
@@ -18,6 +21,12 @@ const route = [
     ['07-overview', 1200, 40],
     ['08-overview-stats', 167, 42],
     ['09-overview-units', 420, 42],
+    ['10-map-return', 1236, 46],
+    ['11-settler', 640, 385],
+    ['12-capital', 65, 400],
+    ['13-tech-tree', 130, 143],
+    ['14-capital-return', 50, 660],
+    ['15-construction', 1090, 135],
 ];
 
 // Screen identity cues only. Byte comparison still covers the entire viewport.
@@ -34,6 +43,12 @@ function ready(name, frame) {
         case '07-overview': return menu < 50 && stats > 40 && units > 40;
         case '08-overview-stats': return menu < 50 && stats < 10 && units > 40;
         case '09-overview-units': return menu < 50 && stats > 40 && units < 10 && red(220, 243) > 40;
+        case '10-map-return': return menu > 240 && red(154, 412) < 10 && red(80, 125) < 5;
+        case '11-settler': return menu > 240 && red(154, 412) > 40 && red(80, 125) < 5;
+        case '12-capital':
+        case '14-capital-return': return menu > 240 && red(80, 125) > 5 && red(650, 355) > 200;
+        case '13-tech-tree': return menu < 15 && red(200, 235) > 235 && red(40, 660) > 40;
+        case '15-construction': return red(40, 660) < 10 && red(1250, 35) > 40 && red(75, 390) < 30;
         default: throw Error('No cue for ' + name);
     }
 }
