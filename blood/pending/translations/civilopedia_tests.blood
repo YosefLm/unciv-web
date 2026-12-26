@@ -1,54 +1,7 @@
 // Original: tests/src/com/unciv/logic/TranslationTests.kt
 namespace translations
 
-// All three tests in this file are local diagnostics marked @Ignore in Kotlin.
-priv fn group_report(data: Translations, label: str, names: Vec<str>) -> str {
-    let keys: Map<str, bool> = Map.new()
-    for name in names { keys.insert(name, true) }
-    let total: u64 = 0
-    let languages = data.languages()
-    TestLog.line("--- $label ---")
-    for key in data.keys() {
-        if keys.lookup(data.entry(key).entry).is_none() { continue }
-        for language in languages {
-            let output = data.get_text(key, language)
-            if output == key { continue }
-            TestLog.line("\t\"$key\" is \"$output\" in $language")
-            total += 1
-        }
-    }
-    let size = keys.len()
-    let count = languages.len()
-    let percent = total.to_f32() * 100.0 / size.to_f32() / count.to_f32()
-    "$total ($percent%) $label were translated differently than their original over $size candidates and $count languages"
-}
-
-// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#listTranslatedNames
-test "listTranslatedNames" {
-    let data = load_translations()
-    RulesetCache.load_without_mods()
-    let rules = RulesetCache.get(BaseRuleset.Civ_V_GnK.full_name())
-    let leaders: Vec<str> = []
-    let cities: Vec<str> = []
-    let spies: Vec<str> = []
-    let people: Vec<str> = []
-    for nation in rules.nations.values_view() {
-        leaders.push(nation.leader_name)
-        for city in nation.cities { cities.push(city) }
-        for spy in nation.spy_names { spies.push(spy) }
-    }
-    for group in rules.unit_name_groups.values_view() {
-        for name in group.unit_names { people.push(name) }
-    }
-    let summaries = [
-        group_report(data, "leader names", leaders),
-        group_report(data, "city names", cities),
-        group_report(data, "spy names", spies),
-        group_report(data, "person names", people)
-    ]
-    for summary in summaries { TestLog.line(summary) }
-}
-
+// The remaining diagnostics are marked @Ignore in Kotlin.
 priv fn simple(line: FormattedLine) -> str {
     let text: str = ""
     if line.header > 0 {

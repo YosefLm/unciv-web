@@ -1,0 +1,68 @@
+// Original: tests/src/com/unciv/logic/TranslationTests.kt
+namespace translations
+
+// kotlin.random.Random(42), including XorWow's 64 warm-up draws.
+priv struct CorpusRandom {
+    x: i32 = 42, y: i32 = 0, z: i32 = 0, w: i32 = 0, v: i32 = -43, addend: i32 = 43008
+}
+
+@overflow(wrap)
+priv fn CorpusRandom.next(mut r: CorpusRandom) -> i32 {
+    let x = r.x ^ ((r.x >> 2) & 0x3fffffff)
+    r.x = r.y
+    r.y = r.z
+    r.z = r.w
+    r.w = r.v
+    r.v = x ^ (x << 1) ^ r.w ^ (r.w << 4)
+    r.addend += 362437
+    r.v + r.addend
+}
+
+priv fn CorpusRandom.index(mut r: CorpusRandom, count: u64) -> u64 {
+    let limit: u64 = 2147483648 - (2147483648 % count)
+    loop {
+        let value = ((r.next() >> 1) & 0x7fffffff).to_u64()
+        if value < limit { return value % count }
+    }
+}
+
+fn generated() -> Vec<str> {
+    let lines: Vec<str> = []
+    let alphabet = [" ", "1", "a", "[", "]", "."]
+    let count: u64 = 1
+    for length in 0..7 {
+        for k in 0..count {
+            let n = k
+            let line: str = ""
+            for _ in 0..length {
+                line.push(alphabet[n % alphabet.len()])
+                n /= alphabet.len()
+            }
+            lines.push(line)
+        }
+        count *= alphabet.len()
+    }
+    let chars: Vec<u32> = []
+    for c: u32 in "     -+,.12345780abcdefghijklmnop<>[]{}".chars() { chars.push(c) }
+    let random = CorpusRandom {}
+    for _ in 0..64 { let _ = random.next() }
+    for _ in 0..10000 {
+        let line: str = ""
+        for _ in 0..42 { line.push_char(std.text.Char(chars[random.index(chars.len())])) }
+        lines.push(line)
+    }
+    lines
+}
+
+// Input-only parity check against the pinned permutations and kotlin.random.Random(42).
+// The complete translated output check remains in pending until Civilopedia generation is available.
+test "generated translation input matches Kotlin including NUL delimiters" {
+    let lines = generated()
+    assert lines.len() == 65987
+    let digest = std.crypto.Sha256.new()
+    for line in lines {
+        digest.update(std.bytes.of_str(line))
+        digest.update([0])
+    }
+    assert std.enc.hex_str(digest.finish()) == "f922cf4bb49a7b3f3b41d70a185639a7412ffc579fe5ad2ec7565df363bbba29"
+}

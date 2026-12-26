@@ -1,0 +1,71 @@
+// Original: tests/src/com/unciv/logic/TranslationTests.kt
+// Original: core/src/com/unciv/models/ruleset/nation/Nation.kt
+// Original: core/src/com/unciv/models/ruleset/unit/UnitNameGroup.kt
+namespace translations
+
+@derive(std.Json)
+priv struct NationNames {
+    leaderName: str = ""
+    cities: Vec<str> = []
+    spyNames: Vec<str> = []
+}
+
+@derive(std.Json)
+priv struct UnitNameGroup { unitNames: Vec<str> = [] }
+
+priv fn group_report(mut report: str, tables: Vec<Translations>, label: str, names: Vec<str>) -> str {
+    let keys: Map<str, bool> = Map.new()
+    for name in names { let _ = keys.insert(name.clone(), true) }
+    let total: u64 = 0
+    report.push("--- $label ---\n")
+    let seen: Map<str, bool> = Map.new()
+    for table in tables {
+        for (key, entry) in table.entries.entries() {
+            if keys.lookup(entry.original).is_none() || seen.lookup(key).is_some() { continue }
+            let _ = seen.insert(key.clone(), true)
+            for language in tables {
+                let output = language.entries.lookup(key) ?? continue
+                if output.result == key { continue }
+                report.push("\t\"$key\" is \"${output.result}\" in ${language.language}\n")
+                total += 1
+            }
+        }
+    }
+    let size = keys.len()
+    let count = tables.len()
+    let percent = total.to_f32() * 100.0 / size.to_f32() / count.to_f32()
+    "$total ($percent%) $label were translated differently than their original over $size candidates and $count languages"
+}
+
+// Original @Ignore diagnostic. Persist the report outside source control for local inspection.
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#listTranslatedNames
+test "listTranslatedNames" {
+    provide { std.sys.SystemFs } {
+        let data = load_translations()?
+        let root = "../../android/assets/jsons/Civ V - Gods & Kings"
+        let nations = std.json.decode<Vec<NationNames>>(read_asset("$root/Nations.json")?)?
+        let groups = std.json.decode<Vec<UnitNameGroup>>(read_asset("$root/UnitNameGroups.json")?)?
+        let leaders: Vec<str> = []
+        let cities: Vec<str> = []
+        let spies: Vec<str> = []
+        let people: Vec<str> = []
+        for nation in nations {
+            leaders.push(nation.leaderName.clone())
+            for city in nation.cities { cities.push(city.clone()) }
+            for spy in nation.spyNames { spies.push(spy.clone()) }
+        }
+        for group in groups {
+            for name in group.unitNames { people.push(name.clone()) }
+        }
+        let report: str = ""
+        let summaries = [
+            group_report(mut report, data, "leader names", leaders),
+            group_report(mut report, data, "city names", cities),
+            group_report(mut report, data, "spy names", spies),
+            group_report(mut report, data, "person names", people)
+        ]
+        for summary in summaries { report.push("$summary\n") }
+        std.sys.Fs.make_dir_all("../../web/build/blood")?
+        std.sys.Fs.write("../../web/build/blood/translated-names.txt", std.bytes.of_str(report))?
+    }
+}
