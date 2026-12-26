@@ -1,0 +1,196 @@
+// Original: core/src/com/unciv/logic/civilization/Civilization.kt
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyManager.kt
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyTurnManager.kt
+// Original: core/src/com/unciv/logic/civilization/diplomacy/CityStateFunctions.kt
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DeclareWar.kt
+namespace deals
+
+pub const INITIAL_OPINION_CHANGE_WHEN_DENOUNCED: f32 = -35.0
+pub const STOLE_ALLY: str = "StoleOurAlly"
+
+pub struct ContactUnit {
+    pub name: str
+    pub position: Option<hex.HexCoord> = .None
+}
+
+pub fn TradingCivilization.defeated(civ: TradingCivilization) -> bool {
+    if civ.barbarian || civ.spectator { return false }
+    if civ.held_original_capital { return civ.cities.is_empty() }
+    civ.units.is_empty()
+}
+
+pub fn TradingCivilization.major(civ: TradingCivilization) -> bool {
+    !civ.barbarian && !civ.spectator && !civ.state_type.is_some()
+}
+
+// Return the set intersection in game order, independent of contact order.
+pub fn Contact.common_known(c: Contact, game: TradeGame) -> Vec<str> {
+    let ids: Vec<str> = []
+    for civ in game.civilizations {
+        if civ.spectator || civ.defeated() { continue }
+        if game.civilizations[c.owner].manager_index(civ.civ_id).is_some() &&
+            game.civilizations[c.partner].manager_index(civ.civ_id).is_some() {
+            ids.push(civ.civ_id.clone())
+        }
+    }
+    ids
+}
+
+pub fn DiplomacyManager.opinion(manager: DiplomacyManager) -> f32 {
+    let sum = manager.gift_modifier
+    for value in manager.modifiers.values_view() { sum += value }
+    if manager.modifiers.contains("DestroyedProtectedMinor") {
+        sum -= manager.modifiers.lookup("AttackedProtectedMinor") ?? 0.0
+    }
+    sum
+}
+
+pub fn Contact.opinion(c: Contact, game: TradeGame) -> f32 {
+    game.civilizations[c.owner].diplomacy[c.direct].opinion()
+}
+
+pub fn Contact.modifier(c: Contact, game: TradeGame, name: str) -> Option<f32> {
+    game.civilizations[c.owner].diplomacy[c.direct].modifiers.lookup(name)
+}
+
+pub fn Contact.set_modifier(c: Contact, mut game: TradeGame, name: str, value: f32) {
+    game.civilizations[c.owner].diplomacy[c.direct].modifiers.insert(name.clone(), value)
+}
+
+priv fn Contact.add_modifier(c: Contact, mut game: TradeGame, name: str, amount: f32) {
+    let current = c.modifier(game, name) ?? 0.0
+    c.set_modifier(mut game, name, current + amount)
+}
+
+pub fn Contact.denounce(c: Contact, mut game: TradeGame) {
+    let active = 0i32
+    for civ in game.civilizations {
+        if civ.spectator || civ.defeated() { continue }
+        if civ.manager_index(game.civilizations[c.partner].civ_id) is .Some(i) {
+            if civ.diplomacy[i].denouncement_turns > 0 { active += 1 }
+        }
+    }
+    let amount = INITIAL_OPINION_CHANGE_WHEN_DENOUNCED * std.f64.pow(2.0, -0.5 * active.to_f64()).to_f32()
+    let current = c.reverse().modifier(game, "Denunciation") ?? 0.0
+    let change = if current < 0.0 { amount * amount / (current + amount) } else { amount }
+    c.reverse().add_modifier(mut game, "Denunciation", change)
+    game.civilizations[c.owner].diplomacy[c.direct].denouncement_turns = 30
+    let common = c.common_known(game)
+    for id in common {
+        let to_us = game.contact(id, game.civilizations[c.owner].civ_id) ?? continue
+        let to_target = game.contact(id, game.civilizations[c.partner].civ_id) ?? continue
+        match to_target.relationship(game) {
+            .Unforgivable => to_us.add_modifier(mut game, "DenouncedOurEnemies", 15.0)
+            .Enemy => to_us.add_modifier(mut game, "DenouncedOurEnemies", 5.0)
+            .Friend => to_us.add_modifier(mut game, "DenouncedOurAllies", -5.0)
+            .Ally => to_us.add_modifier(mut game, "DenouncedOurAllies", -15.0)
+            _ => {}
+        }
+    }
+}
+
+pub fn DiplomacyManager.effective_influence(manager: DiplomacyManager) -> f32 {
+    if manager.status == .War { -60.0 } else { manager.influence }
+}
+
+pub fn Contact.influence(c: Contact, game: TradeGame) -> f32 {
+    game.civilizations[c.owner].diplomacy[c.direct].effective_influence()
+}
+
+pub fn Contact.relationship(c: Contact, game: TradeGame) -> hex.RelationshipLevel {
+    if game.civilizations[c.owner].human {
+        if game.civilizations[c.partner].human { return .Neutral }
+        return c.reverse().relationship(game)
+    }
+    if !game.civilizations[c.owner].state_type.is_some() {
+        return game.civilizations[c.owner].diplomacy[c.direct].major_relationship()
+    }
+    let value = c.influence(game)
+    if value <= -30.0 { return .Unforgivable }
+    if value < 0.0 { return .Enemy }
+    if value >= 60.0 && game.civilizations[c.owner].ally == .Some(game.civilizations[c.partner].civ_id.clone()) { return .Ally }
+    if value >= 30.0 { return .Friend }
+    .Neutral
+}
+
+priv fn TradeGame.update_ally(mut game: TradeGame, owner: u64) {
+    if !game.civilizations[owner].state_type.is_some() { return }
+    let next: Option<str> = .None
+    let best = 60.0f32
+    for manager in game.civilizations[owner].diplomacy {
+        let i = game.civ_index.lookup(manager.other_civ) ?? continue
+        if !game.civilizations[i].major() || game.civilizations[i].defeated() { continue }
+        let value = manager.effective_influence()
+        if value > best || (value == best && !next.is_some()) {
+            best = value
+            next = .Some(manager.other_civ.clone())
+        }
+    }
+    let previous = game.civilizations[owner].ally.clone()
+    if previous == next { return }
+    game.civilizations[owner].ally = next.clone()
+    if game.civilizations[owner].defeated() { return }
+    let old = previous ?? return
+    let new_ally = next ?? return
+    let contact = game.contact(old, new_ally) ?? return
+    let penalty = (contact.modifier(game, STOLE_ALLY) ?? 0.0) - 10.0
+    contact.set_modifier(mut game, STOLE_ALLY, if penalty < -100.0 { -100.0 } else { penalty })
+}
+
+pub fn Contact.set_influence(c: Contact, mut game: TradeGame, value: f32) {
+    game.civilizations[c.owner].diplomacy[c.direct].influence = if value < -60.0 { -60.0 } else { value }
+    game.update_ally(c.owner)
+}
+
+pub fn Contact.add_influence(c: Contact, mut game: TradeGame, delta: f32) {
+    let value = game.civilizations[c.owner].diplomacy[c.direct].influence + delta
+    c.set_influence(mut game, value)
+}
+
+priv fn DiplomacyManager.revert(mut manager: DiplomacyManager, key: str, amount: f32, speed: f32) {
+    let current = manager.modifiers.lookup(key) ?? return
+    let adjusted = 0.67f32 * amount / speed
+    if current <= adjusted && current >= -adjusted { let _ = manager.modifiers.shift_remove(key) }
+    else { manager.modifiers.insert(key.clone(), if current < 0.0 { current + adjusted } else { current - adjusted }) }
+}
+
+pub fn Contact.next_diplomacy_turn(c: Contact, mut game: TradeGame) {
+    if (c.modifier(game, STOLE_ALLY) ?? 0.0) < -100.0 { c.set_modifier(mut game, STOLE_ALLY, -100.0) }
+    let speed = game.speed.modifier
+    game.civilizations[c.owner].diplomacy[c.direct].revert(STOLE_ALLY, 0.5, speed)
+    game.civilizations[c.owner].diplomacy[c.direct].revert("Denunciation", 0.125, speed)
+    game.civilizations[c.owner].diplomacy[c.direct].revert("DenouncedOurEnemies", 0.25, speed)
+    game.civilizations[c.owner].diplomacy[c.direct].revert("DenouncedOurAllies", 0.25, speed)
+    c.next_trade_turn(mut game)
+    if game.civilizations[c.owner].diplomacy[c.direct].denouncement_turns > 0 {
+        game.civilizations[c.owner].diplomacy[c.direct].denouncement_turns -= 1
+    }
+    if !game.civilizations[c.owner].state_type.is_some() || !game.civilizations[c.partner].major() { return }
+    // Baseline rates before unique and religion adjustments.
+    let resting: f32 = if game.civilizations[c.owner].diplomacy[c.direct].status == .Protector { 10.0 } else { 0.0 }
+    let raw = game.civilizations[c.owner].diplomacy[c.direct].influence
+    if raw > resting && c.influence(game) > resting {
+        let hostile = game.civilizations[c.owner].personality == .Hostile
+        let rate: f32 = if hostile { 1.5 } else if game.civilizations[c.partner].minor_civs_attacked >= 2 { 2.0 } else { 1.0 }
+        c.set_influence(mut game, if raw - rate < resting { resting } else { raw - rate })
+    } else if raw < resting {
+        c.set_influence(mut game, if raw + 1.0 > resting { resting } else { raw + 1.0 })
+    }
+}
+
+pub enum WarCause { Direct, DefensivePactWar(str) }
+
+pub fn Contact.declare_war(c: Contact, mut game: TradeGame, cause: WarCause) {
+    if cause is .Direct {
+        if game.civilizations[c.partner].state_type.is_some() {
+            c.reverse().set_influence(mut game, -60.0)
+            game.civilizations[c.owner].minor_civs_attacked += 1
+        }
+    }
+    c.war_trade_effects(mut game)
+}
+
+pub fn Contact.make_peace(c: Contact, mut game: TradeGame) {
+    game.civilizations[c.owner].diplomacy[c.direct].status = .Peace
+    game.civilizations[c.partner].diplomacy[c.reciprocal].status = .Peace
+}

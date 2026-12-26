@@ -5,4 +5,5 @@
 // Original: tests/src/com/unciv/logic/LoadGameTest.kt
 // Original: tests/src/com/unciv/logic/GameInfoCloneTests.kt
 // Original: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt
-Workspace { members: ["hex", "movement", "bindings", "saves", "basics", "filters", "stats", "translations", "storage", "deals", "victory", "mod_constants"] }
+// Original: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt
+Workspace { members: ["hex", "movement", "bindings", "saves", "basics", "filters", "stats", "translations", "storage", "deals", "victory", "mod_constants", "rules"] }

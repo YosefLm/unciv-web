@@ -11,9 +11,11 @@ namespace deals
 pub struct DiplomacyManager {
     pub other_civ: str
     pub trades: Vec<Trade> = []
-    pub at_war: bool = false
+    pub status: rules.DiplomaticStatus = .Peace
+    pub influence: f32 = 0.0
+    pub denouncement_turns: i32 = 0
+    pub modifiers: Map<str, f32> = Map.new()
     pub gift_modifier: f32 = 0.0
-    pub other_opinion: f32 = 0.0
     pub has_open_borders: bool = false
 }
 
@@ -58,6 +60,14 @@ pub fn DiplomacyManager.next_turn_trades(mut manager: DiplomacyManager, allied: 
 
 pub struct TradingCivilization {
     pub civ_id: str
+    pub units: Vec<ContactUnit> = []
+    pub held_original_capital: bool = false
+    pub cities: Vec<City> = []
+    pub spectator: bool = false
+    pub barbarian: bool = false
+    pub minor_civs_attacked: i32 = 0
+    pub state_type: Option<str> = .None
+    pub personality: rules.CityStatePersonality = .Neutral
     pub gold: i32 = 0
     pub gold_per_turn: f32 = 0.0
     pub human: bool = false

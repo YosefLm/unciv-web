@@ -68,10 +68,10 @@ pub fn Contact.gift_gold(c: Contact, mut game: TradeGame, gold: i32, pure: bool)
     }
 }
 
-priv fn DiplomacyManager.major_relationship(manager: DiplomacyManager) -> hex.RelationshipLevel {
-    let opinion = manager.other_opinion + manager.gift_modifier
+pub fn DiplomacyManager.major_relationship(manager: DiplomacyManager) -> hex.RelationshipLevel {
+    let opinion = manager.opinion()
     if opinion <= -80.0 { return .Unforgivable }
-    if opinion <= -40.0 || manager.at_war { return .Enemy }
+    if opinion <= -40.0 || manager.status == .War { return .Enemy }
     if opinion <= -15.0 { return .Competitor }
     if opinion >= 80.0 { return .Ally }
     if opinion >= 40.0 { return .Friend }
@@ -111,7 +111,7 @@ pub fn Contact.next_trade_turn(c: Contact, mut game: TradeGame) {
 pub fn Contact.war_trade_effects(c: Contact, mut game: TradeGame) {
     for side in [c, c.reverse()] {
         game.civilizations[side.owner].diplomacy[side.direct].trades.clear()
-        game.civilizations[side.owner].diplomacy[side.direct].at_war = true
+        game.civilizations[side.owner].diplomacy[side.direct].status = .War
         game.civilizations[side.owner].diplomacy[side.direct].update_has_open_borders(false)
     }
     game.civilizations[c.partner].diplomacy[c.reciprocal].gift_modifier = 0.0

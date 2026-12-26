@@ -1,0 +1,372 @@
+// Original: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace deals
+
+priv fn armed(mut game: TradeGame, kind: Option<str>, tile: Option<hex.HexCoord>) -> str {
+    if tile is .Some(coord) { assert game.tile_map.tile_list.contains(coord) }
+    let id = "Nation-${game.civilizations.len()}"
+    game.civ_index.insert(id.clone(), game.civilizations.len())
+    game.civilizations.push(TradingCivilization {
+        civ_id: id.clone(), state_type: kind.clone(),
+        units: [ContactUnit { name: "Warrior", position: tile }]
+    })
+    id
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#getCommonKnownCivs does not include either DiplomacyManagers's civs
+test "getCommonKnownCivs does not include either DiplomacyManagers's civs" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let b = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    assert game.meet(a, b)
+    let .Some(a_to_b) = game.contact(a, b) else { assert false; return }
+    let common_known_civs = a_to_b.common_known(game)
+    assert !common_known_civs.contains(a)
+    assert !common_known_civs.contains(b)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#getCommonKnownCivs includes civs met by both civs
+test "getCommonKnownCivs includes civs met by both civs" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let b = armed(mut game, .None, .None)
+    let c = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    assert game.meet(a,b)
+    assert game.meet(b,c)
+    assert game.meet(c,a)
+    let .Some(a_to_b) = game.contact(a, b) else { assert false; return }
+    let common_known_civs = a_to_b.common_known(game)
+    assert common_known_civs.contains(c)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#getCommonKnownCivs does not include civs met by only one civ
+test "getCommonKnownCivs does not include civs met by only one civ" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let b = armed(mut game, .None, .None)
+    let c = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    assert game.meet(a,b)
+    assert game.meet(a,c)
+    let .Some(a_to_b) = game.contact(a, b) else { assert false; return }
+    let common_known_civs = a_to_b.common_known(game)
+    assert !common_known_civs.contains(c)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#getCommonKnownCivsIsEqualForMirroredDiplomacyManagers
+test "getCommonKnownCivsIsEqualForMirroredDiplomacyManagers" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let b = armed(mut game, .None, .None)
+    let c = armed(mut game, .None, .None)
+    let d = armed(mut game, .None, .None)
+    assert game.meet(a,b)
+    assert game.meet(a,c)
+    assert game.meet(b,c)
+    assert game.meet(a,d)
+    assert game.meet(b,d)
+    let .Some(a_to_b) = game.contact(a, b) else { assert false; return }
+    let .Some(b_to_a) = game.contact(b, a) else { assert false; return }
+    assert a_to_b.common_known(game) == b_to_a.common_known(game)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should have 0 opinion when just met
+test "should have 0 opinion when just met" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let b = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    assert game.meet(a, b)
+    let .Some(a_to_b) = game.contact(a, b) else { assert false; return }
+    let opinion_of_other_civ = a_to_b.opinion(game)
+    assert opinion_of_other_civ == 0.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should change opinion when denouncing
+test "should change opinion when denouncing" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let b = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    assert game.meet(a, b)
+    let .Some(a_to_b) = game.contact(a, b) else { assert false; return }
+    a_to_b.denounce(mut game)
+    let a_opinion_of_b = a_to_b.opinion(game)
+    let .Some(b_to_a) = game.contact(b, a) else { assert false; return }
+    let b_opinion_of_a = b_to_a.opinion(game)
+    assert b_opinion_of_a == INITIAL_OPINION_CHANGE_WHEN_DENOUNCED
+    assert a_opinion_of_b == 0.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should make city state friend when over threshold
+test "should make city state friend when over threshold" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let city_state = armed(mut game, .Some("Militaristic"), .None)
+    assert game.meet(a, city_state)
+    let .Some(city_state_to_a) = game.contact(city_state, a) else { assert false; return }
+    city_state_to_a.add_influence(mut game, 31.0f32)
+    assert city_state_to_a.relationship(game) == .Friend
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should make city state allied when over threshold and no other civ are allied
+test "should make city state allied when over threshold and no other civ are allied" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let city_state = armed(mut game, .Some("Militaristic"), .None)
+    assert game.meet(a, city_state)
+    let .Some(city_state_to_a) = game.contact(city_state, a) else { assert false; return }
+    city_state_to_a.add_influence(mut game, 61.0f32)
+    assert city_state_to_a.relationship(game) == .Ally
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should not make city state allied when over threshold and other civ has more influence
+test "should not make city state allied when over threshold and other civ has more influence" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let b = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let city_state = armed(mut game, .Some("Militaristic"), .None)
+    assert game.meet(a, city_state)
+    assert game.meet(b, city_state)
+    let .Some(city_state_to_a) = game.contact(city_state, a) else { assert false; return }
+    city_state_to_a.add_influence(mut game, 70.0f32)
+    let .Some(city_state_to_b) = game.contact(city_state, b) else { assert false; return }
+    city_state_to_b.add_influence(mut game, 61.0f32)
+    assert city_state_to_a.relationship(game) == .Ally
+    assert city_state_to_b.relationship(game) == .Friend
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should make city state allied when over threshold and most influencial
+test "should make city state allied when over threshold and most influencial" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let b = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let city_state = armed(mut game, .Some("Militaristic"), .None)
+    assert game.meet(a, b)
+    assert game.meet(a, city_state)
+    assert game.meet(b, city_state)
+    let .Some(city_state_to_a) = game.contact(city_state, a) else { assert false; return }
+    city_state_to_a.add_influence(mut game, 61.0f32)
+    let .Some(city_state_to_b) = game.contact(city_state, b) else { assert false; return }
+    city_state_to_b.add_influence(mut game, 70.0f32)
+    assert city_state_to_a.relationship(game) == .Friend
+    assert city_state_to_b.relationship(game) == .Ally
+    let .Some(a_to_b) = game.contact(a, b) else { assert false; return }
+    assert (a_to_b.modifier(game, STOLE_ALLY) ?? 0.0) == -10.0f32
+    let .Some(b_to_a) = game.contact(b, a) else { assert false; return }
+    assert !(b_to_a.modifier(game, STOLE_ALLY).is_some())
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should cap stole city-state ally penalty at -100
+test "should cap stole city-state ally penalty at -100" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let b = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let city_state = armed(mut game, .Some("Militaristic"), .None)
+    assert game.meet(a, b)
+    assert game.meet(a, city_state)
+    assert game.meet(b, city_state)
+    let .Some(city_state_to_a) = game.contact(city_state, a) else { assert false; return }
+    city_state_to_a.set_influence(mut game, 61.0f32)
+    let .Some(a_to_b) = game.contact(a, b) else { assert false; return }
+    a_to_b.set_modifier(mut game, STOLE_ALLY, -95.0f32)
+    let .Some(city_state_to_b) = game.contact(city_state, b) else { assert false; return }
+    city_state_to_b.set_influence(mut game, 70.0f32)
+    assert (a_to_b.modifier(game, STOLE_ALLY) ?? 0.0) == -100.0f32
+    city_state_to_a.set_influence(mut game, 80.0f32)
+    city_state_to_b.set_influence(mut game, 90.0f32)
+    assert (a_to_b.modifier(game, STOLE_ALLY) ?? 0.0) == -100.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should cap stole city-state ally penalty after repeated alternating steals
+test "should cap stole city-state ally penalty after repeated alternating steals" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let b = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let city_state = armed(mut game, .Some("Militaristic"), .None)
+    assert game.meet(a, b)
+    assert game.meet(a, city_state)
+    assert game.meet(b, city_state)
+    let influence = 60.0f32
+    let .Some(city_state_to_a) = game.contact(city_state, a) else { assert false; return }
+    city_state_to_a.set_influence(mut game, influence)
+    for _ in 0..12 {
+        influence += 10.0f32
+    let .Some(city_state_to_b) = game.contact(city_state, b) else { assert false; return }
+        city_state_to_b.set_influence(mut game, influence)
+        influence += 10.0f32
+        city_state_to_a.set_influence(mut game, influence)
+    }
+    let .Some(a_to_b) = game.contact(a, b) else { assert false; return }
+    assert (a_to_b.modifier(game, STOLE_ALLY) ?? 0.0) == -100.0f32
+    let .Some(b_to_a) = game.contact(b, a) else { assert false; return }
+    assert (b_to_a.modifier(game, STOLE_ALLY) ?? 0.0) == -100.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should clamp legacy stole city-state ally penalty on next turn
+test "should clamp legacy stole city-state ally penalty on next turn" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let b = armed(mut game, .None, .None)
+    let c = armed(mut game, .None, .None)
+    let d = armed(mut game, .None, .None)
+    assert game.meet(a, b)
+    assert game.meet(a, c)
+    assert game.meet(a, d)
+    let .Some(a_to_b) = game.contact(a, b) else { assert false; return }
+    let .Some(a_to_c) = game.contact(a, c) else { assert false; return }
+    let .Some(a_to_d) = game.contact(a, d) else { assert false; return }
+    a_to_b.set_modifier(mut game, STOLE_ALLY, -272.0f32)
+    a_to_c.set_modifier(mut game, STOLE_ALLY, -40.0f32)
+    a_to_b.next_diplomacy_turn(mut game)
+    a_to_c.next_diplomacy_turn(mut game)
+    a_to_d.next_diplomacy_turn(mut game)
+    let clamped = a_to_b.modifier(game, STOLE_ALLY) ?? 0.0
+    assert clamped >= -100.0f32 && clamped < 0.0f32
+    let decayed = a_to_c.modifier(game, STOLE_ALLY) ?? 0.0
+    assert decayed > -40.0f32 && decayed < 0.0f32
+    assert !(a_to_d.modifier(game, STOLE_ALLY).is_some())
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should make city state angry when at war regardless of previous influence
+test "should make city state angry when at war regardless of previous influence" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let city_state = armed(mut game, .Some("Militaristic"), .None)
+    assert game.meet(a, city_state)
+    let .Some(city_state_to_a) = game.contact(city_state, a) else { assert false; return }
+    city_state_to_a.add_influence(mut game, 61.0f32)
+    let .Some(a_to_city_state) = game.contact(a, city_state) else { assert false; return }
+    a_to_city_state.declare_war(mut game, .Direct)
+    assert city_state_to_a.relationship(game) == .Unforgivable
+    assert city_state_to_a.influence(game) == -60.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should gain previous influence in city state after indirect war
+test "should gain previous influence in city state after indirect war" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let city_state = armed(mut game, .Some("Militaristic"), .Some(hex.coord(0, 0)))
+    let e = armed(mut game, .None, .Some(hex.coord(1, 0)))
+    assert game.meet(e, city_state)
+    let .Some(city_state_to_e) = game.contact(city_state, e) else { assert false; return }
+    city_state_to_e.add_influence(mut game, 31.0f32)
+    city_state_to_e.declare_war(mut game, .DefensivePactWar(a))
+    let .Some(e_to_city_state) = game.contact(e, city_state) else { assert false; return }
+    e_to_city_state.make_peace(mut game)
+    assert city_state_to_e.relationship(game) == .Friend
+    assert city_state_to_e.influence(game) == 31.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should degrade influence in city state on next turn
+test "should degrade influence in city state on next turn" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let city_state = armed(mut game, .Some("Mercantile"), .None)
+    let .Some(state_index) = game.civ_index.lookup(city_state) else { assert false; return }
+    game.civilizations[state_index].personality = .Neutral
+    assert game.meet(a, city_state)
+    let .Some(city_state_to_a) = game.contact(city_state, a) else { assert false; return }
+    city_state_to_a.add_influence(mut game, 30.0f32)
+    city_state_to_a.next_diplomacy_turn(mut game)
+    assert city_state_to_a.influence(game) == 29.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should degrade influence in hostile city state on next turn
+test "should degrade influence in hostile city state on next turn" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let city_state = armed(mut game, .Some("Militaristic"), .None)
+    let .Some(state_index) = game.civ_index.lookup(city_state) else { assert false; return }
+    game.civilizations[state_index].personality = .Hostile
+    assert game.meet(a, city_state)
+    let .Some(city_state_to_a) = game.contact(city_state, a) else { assert false; return }
+    city_state_to_a.add_influence(mut game, 30.0f32)
+    city_state_to_a.next_diplomacy_turn(mut game)
+    assert city_state_to_a.influence(game) == 28.5f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should increase influence in city state when under resting points
+test "should increase influence in city state when under resting points" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let _ = armed(mut game, .None, .None)
+    let city_state = armed(mut game, .Some("Mercantile"), .None)
+    let .Some(state_index) = game.civ_index.lookup(city_state) else { assert false; return }
+    game.civilizations[state_index].personality = .Neutral
+    assert game.meet(a, city_state)
+    let .Some(city_state_to_a) = game.contact(city_state, a) else { assert false; return }
+    city_state_to_a.add_influence(mut game, -30.0f32)
+    city_state_to_a.next_diplomacy_turn(mut game)
+    assert city_state_to_a.influence(game) == -29.0f32
+}
+
+test "Contact intersection excludes defeated and spectator civilizations" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let b = armed(mut game, .None, .None)
+    let c = armed(mut game, .None, .None)
+    let d = armed(mut game, .None, .None)
+    assert game.meet(a, b)
+    assert game.meet(a, c)
+    assert game.meet(a, d)
+    assert game.meet(b, d)
+    assert game.meet(b, c)
+    let .Some(ab) = game.contact(a, b) else { assert false; return }
+    assert ab.common_known(game) == ab.reverse().common_known(game)
+    assert ab.common_known(game).len() == 2
+    game.civilizations[2].units.clear()
+    game.civilizations[3].spectator = true
+    assert ab.common_known(game).is_empty()
+}
+
+test "Denunciation scales with active denouncers and friend reactions" {
+    let game = TradeGame { speed: Speed {}, tile_map: hex.RouteMap.hexagonal(4) }
+    let a = armed(mut game, .None, .None)
+    let b = armed(mut game, .None, .None)
+    let c = armed(mut game, .None, .None)
+    assert game.meet(a, b)
+    assert game.meet(a, c)
+    assert game.meet(b, c)
+    let .Some(ab) = game.contact(a, b) else { assert false; return }
+    let .Some(cb) = game.contact(c, b) else { assert false; return }
+    let .Some(ca) = game.contact(c, a) else { assert false; return }
+    cb.set_modifier(mut game, "DeclarationOfFriendship", 45.0)
+    ab.denounce(mut game)
+    assert ca.opinion(game) == -5.0
+    cb.denounce(mut game)
+    assert cb.reverse().opinion(game) > -25.0 && cb.reverse().opinion(game) < -24.0
+}
