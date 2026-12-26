@@ -27,6 +27,8 @@ pub struct Civilization {
     pub personality_preference: str = NEUTRAL
     pub triggers_victory: bool = false
     pub cities: Vec<City> = []
+    pub territory: Option<expressions.GameContext> = .None
+    pub policies: basics.PolicyState = basics.PolicyState { branches: [] }
 }
 
 pub struct VictoryRules {
@@ -113,15 +115,19 @@ pub fn countable_goal(text: str) -> Option<CountableGoal> {
     let split = text.find("] [") ?? return .None
     let amount = std.num.parse_i32(text[prefix.len()..split]) ?? 0
     let countable = text[split + 3..text.len() - 1]
-    if countable != "Cities" { return .None }
+    let form = basics.placeholder(countable)
+    if form != "Cities" && form != "Owned [] Tiles" && form != "Adopted [] Policies" { return .None }
     .Some(CountableGoal { description: text.clone(), amount, countable: countable.clone() })
 }
 
 pub fn CountableGoal.done(goal: CountableGoal, civ: Civilization) -> i32 {
-    match goal.countable {
-        "Cities" => civ.cities.len().to_i32()
-        _ => 0
+    let text = goal.countable
+    if text == "Cities" { return civ.cities.len().to_i32() }
+    if text.starts_with("Adopted [") && text.ends_with("] Policies") {
+        return civ.policies.get_adopted_policies_matching(text[9..text.len() - 10]).len().to_i32()
     }
+    if civ.territory is .Some(area) { return area.amount(text) ?? 0 }
+    0
 }
 
 pub fn CountableGoal.header(goal: CountableGoal, finished: bool, civ: Civilization) -> str {

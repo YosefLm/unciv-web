@@ -35,3 +35,35 @@ test "milestone amounts accept signed integers but reject overflow" {
     assert issues.len() == 1
     assert issues[0].text.contains("2147483648")
 }
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryMilestoneTests.kt#milestones of a countable victory can be completed in any order
+test "milestones of a countable victory can be completed in any order" {
+    provide { std.sys.SystemFs } {
+        let root = "../../android/assets/jsons/Civ V - Gods & Kings"
+        let terrain = std.sys.Fs.read_text("$root/Terrains.json")?
+        let grid = filters.TerrainGrid.hexagon(2, std.json.decode<Vec<filters.Terrain>>(basics.normalize_json(terrain))?)
+        let area = expressions.GameContext { owner: 0, grid }
+        let data = std.json.encode(Victory { name: "Test", milestones: [
+            "Have at least [1] [Owned [Farm] Tiles]", "Build [Granary]",
+            "Have at least [1] [Adopted [Tradition] Policies]"
+        ] })
+        let goal = std.json.decode<Victory>(data)?
+        let game = VictoryRules { victories: [goal.clone()], enabled: [goal.name.clone()] }
+        let policies = basics.rules(std.sys.Fs.read_text("$root/Policies.json")?)?
+        let improvements = basics.rules(std.sys.Fs.read_text("$root/TileImprovements.json")?)?
+        area.found_city(hex.coord(0, 0), improvements)
+        let civ = Civilization { cities: [City {}], territory: .Some(area.clone()), policies: basics.PolicyState { branches: policies } }
+        assert !completed(civ, goal.milestones[0])
+        civ.policies.free_policies = 1
+        assert civ.policies.adopt_free("Tradition")
+        assert completed(civ, goal.milestones[2])
+        civ.cities[0].buildings.push("Granary")
+        assert game.achieved(civ) == .None
+        let .Some(tile) = area.grid.index(hex.coord(1, 0)) else { assert false; return }
+        area.grid.tiles[tile].owner = .Some(area.owner)
+        area.grid.tiles[tile].improvement = .Some("Farm")
+        civ.territory = .Some(area)
+        assert completed(civ, goal.milestones[0])
+        assert game.achieved(civ) == .Some("Test")
+    }
+}
