@@ -1,0 +1,80 @@
+// Original: tests/src/com/unciv/logic/filter/CityCivFilterTests.kt
+namespace city
+
+priv fn count_cities(game: TestGame, viewer: Civilization, filter: str) -> i32 {
+    let count = 0i32
+    for target in game.game_info.get_cities() {
+        if target.matches_filter(filter, viewer) { count += 1 }
+    }
+    count
+}
+
+priv fn count_buildings(items: [Building], target: City, filter: str) -> i32 {
+    let count = 0i32
+    for building in items {
+        if building.matches_filter(filter, target.state) { count += 1 }
+    }
+    count
+}
+
+// KotlinTest: tests/src/com/unciv/logic/filter/CityCivFilterTests.kt#testFilteredCities
+test "testFilteredCities" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(6)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let coast = Unique.new("Turn this tile into a [Coast] tile")
+    UniqueTriggerActivation.trigger_unique(coast, civ, game.get_tile(coord(-3, 0)))
+    let second = game.add_city_with_population(civ, game.get_tile(coord(-2, 0)), 9)
+    second.is_puppet = true
+    let enemy = game.add_civ()
+    let _ = game.add_city(enemy, game.get_tile(coord(3, 0)))
+    assert count_cities(game, civ, "All") == 3
+    assert count_cities(game, civ, "Capital") == 2
+    assert count_cities(game, civ, "Puppeted") == 1
+    assert count_cities(game, civ, "Coastal") == 1
+    assert count_cities(game, civ, "Your") == 2
+    assert count_cities(game, civ, "{Your} {Capital}") == 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/filter/CityCivFilterTests.kt#testFollowingOurReligionNeedsAReligion
+test "testFollowingOurReligionNeedsAReligion" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(6)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let conditional = Unique.new("[+1 Culture] <in cities following our religion>")
+    assert !capital.matches_filter("in cities following our religion", civ)
+    assert !conditional.conditionals_apply(capital.state)
+    let religion = game.add_religion(civ)
+    capital.religion.add_pressure(religion.name, 1000)
+    assert capital.matches_filter("in cities following our religion", civ)
+    assert conditional.conditionals_apply(capital.state)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/filter/CityCivFilterTests.kt#testBuildingFilters
+test "testBuildingFilters" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(6)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let culture = game.create_building("[+1 Culture]")
+    let tag = game.create_building("hasFilter")
+    let culture_if_tag = game.create_building("[+1 Culture] <in cities with a [hasFilter]>")
+    let tag_if_culture = game.create_building("hasFilter <in cities with a [" + culture.name + "]>")
+    let wonder = game.create_building("")
+    wonder.building_type = .Wonder
+    let buildings = [culture, tag, culture_if_tag, tag_if_culture, wonder]
+    assert count_buildings(buildings, capital, "hasFilter") == 1
+    assert count_buildings(buildings, capital, "Culture") == 1
+    assert count_buildings(buildings, capital, "Wonder") == 1
+    assert count_buildings(buildings, capital, "All") == 5
+    capital.constructions.add_building(culture.name)
+    capital.constructions.add_building(tag.name)
+    capital.constructions.add_building(culture_if_tag.name)
+    assert count_buildings(buildings, capital, "hasFilter") == 2
+    // Preserve the original test's expectation for missing city context.
+    assert count_buildings(buildings, capital, "Culture") == 1
+    assert count_buildings(buildings, capital, "Wonder") == 1
+    assert count_buildings(buildings, capital, "All") == 5
+}

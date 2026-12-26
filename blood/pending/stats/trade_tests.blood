@@ -1,0 +1,81 @@
+// Original: tests/src/com/unciv/logic/GameInfoCloneTests.kt
+// Original: tests/src/com/unciv/ui/screens/worldscreen/TradePopupTest.kt
+namespace stats
+
+priv fn durations(game: GameInfo, a: str, b: str) -> Vec<i32> {
+    let values: Vec<i32> = []
+    for trade in game.civilization(a).diplomacy_by_id(b).trades {
+        for item in trade.our_offers.offers { values.push(item.duration) }
+        for item in trade.their_offers.offers { values.push(item.duration) }
+    }
+    values
+}
+
+// KotlinTest: tests/src/com/unciv/logic/GameInfoCloneTests.kt#tradeTurnsPassedOnACloneLeaveTheOriginalAlone
+test "tradeTurnsPassedOnACloneLeaveTheOriginalAlone" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(1)
+    let a = game.add_nation("Rome", true)
+    let b = game.add_nation("Egypt", false)
+    a.make_civilizations_meet(b)
+    let logic = TradeLogic.new(a, b)
+    assert logic.current_trade.our_offers.add(offer(OPEN_BORDERS, .Treaty, 1, game.game_info.speed))
+    assert logic.current_trade.their_offers.add(offer("Gold per turn", .Gold_Per_Turn, 3, game.game_info.speed))
+    logic.accept_trade()
+    let before = durations(game.game_info, a.civ_id, b.civ_id)
+    let copy = game.game_info.clone()
+    copy.set_transients()
+    copy.civilization(a.civ_id).diplomacy_by_id(b.civ_id).next_turn()
+    let shorter: Vec<i32> = []
+    for d in before { shorter.push(d - 1) }
+    assert durations(copy, a.civ_id, b.civ_id) == shorter
+    assert durations(game.game_info, a.civ_id, b.civ_id) == before
+}
+
+// KotlinTest: tests/src/com/unciv/ui/screens/worldscreen/TradePopupTest.kt#backDefersTheOfferUntilReviewedWithoutDecliningIt
+test "backDefersTheOfferUntilReviewedWithoutDecliningIt" {
+    let game = TestGame.new()
+    game.install_desktop_font()
+    game.install_image_ruleset(game.ruleset)
+    game.mock_music_controller()
+    let player = game.add_nation("Rome", true)
+    let sender = game.add_nation("Greece", false)
+    game.add_city(player, game.tile(0, 0))
+    let dip = sender.diplomacy_or_meet(player)
+    let trade = Trade.new()
+    assert trade.our_offers.add(offer(EMBASSY, .Embassy, 1, game.game_info.speed))
+    let request = TradeRequest { requesting_civ: sender.civ_id, trade }
+    player.trade_requests.push(request)
+    let stage = UncivStage.stretch_with_mock_batch(1000.0, 700.0)
+    defer { stage.dispose() }
+    stage.install_shortcut_dispatcher_without_fallback()
+    let screen = WorldScreen.mock_with_real_methods(player, stage, game.game_info, GameView.new(game.game_info, player), AutoPlay.mock())
+    screen.is_players_turn = true
+    TradePopup.new(screen).open()
+    let action = NextTurnAction.first_choice(screen)
+    assert stage.key_down(.Back)
+    assert stage.actors.is_empty()
+    assert player.trade_requests.single().same_instance(request)
+    assert !dip.has_flag(.DeclinedEmbassy)
+    assert screen.should_update
+
+    screen.is_players_turn = false
+    assert NextTurnAction.first_choice(screen) == .Waiting
+    screen.failed_upload = true
+    assert NextTurnAction.first_choice(screen) == .RetryUpload
+    screen.failed_upload = false
+    screen.is_players_turn = true
+
+    assert action.text(screen) == "Trade request"
+    assert action == NextTurnAction.first_choice(screen)
+    screen.should_update = false
+    action.action(screen)
+    assert action.is_choice(screen)
+    assert screen.should_update
+    assert player.trade_requests.single().same_instance(request)
+    TradePopup.new(screen).open()
+    assert stage.key_down(.N)
+    assert player.trade_requests.is_empty()
+    assert !action.is_choice(screen)
+    assert dip.has_flag(.DeclinedEmbassy)
+}

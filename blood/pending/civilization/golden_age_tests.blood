@@ -1,0 +1,118 @@
+// Original: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt
+namespace civilization
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should gain golden age points when happy
+test "should gain golden age points when happy" {
+    let test_game = TestGame.new()
+    let manager = GoldenAgeManager.new()
+    let base_civ = test_game.add_civ()
+    manager.civ_info = base_civ
+    manager.end_turn(10)
+    assert manager.stored_happiness == 10
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should lose golden age points when unhappy
+test "should lose golden age points when unhappy" {
+    let test_game = TestGame.new()
+    let manager = GoldenAgeManager.new()
+    let base_civ = test_game.add_civ()
+    manager.civ_info = base_civ
+    manager.stored_happiness = 100
+    manager.end_turn(-10)
+    assert manager.stored_happiness == 90
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should not go into negative golden age points
+test "should not go into negative golden age points" {
+    let test_game = TestGame.new()
+    let manager = GoldenAgeManager.new()
+    let base_civ = test_game.add_civ()
+    manager.civ_info = base_civ
+    manager.stored_happiness = 5
+    manager.end_turn(-10)
+    assert manager.stored_happiness == 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should not store excess happiness when already in golden age
+test "should not store excess happiness when already in golden age" {
+    let test_game = TestGame.new()
+    let manager = GoldenAgeManager.new()
+    let base_civ = test_game.add_civ()
+    manager.civ_info = base_civ
+    manager.stored_happiness = 5
+    manager.enter_golden_age()
+    manager.end_turn(10)
+    assert manager.stored_happiness == 5
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should decrease golden age duration on next turn
+test "should decrease golden age duration on next turn" {
+    let test_game = TestGame.new()
+    let manager = GoldenAgeManager.new()
+    let base_civ = test_game.add_civ()
+    manager.civ_info = base_civ
+    manager.enter_golden_age(10)
+    manager.end_turn(0)
+    assert manager.turns_left_for_current_golden_age == 9
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should go in golden age with enough happiness
+test "should go in golden age with enough happiness" {
+    let test_game = TestGame.new()
+    let manager = GoldenAgeManager.new()
+    let base_civ = test_game.add_civ()
+    manager.civ_info = base_civ
+    manager.stored_happiness = 700
+    manager.end_turn(0)
+    assert manager.is_golden_age()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should increase golden age cost each time is triggered by happiness
+test "should increase golden age cost each time is triggered by happiness" {
+    let test_game = TestGame.new()
+    let manager = GoldenAgeManager.new()
+    let base_civ = test_game.add_civ()
+    manager.civ_info = base_civ
+    let happiness_required_for_first_golden_age = manager.happiness_required_for_next_golden_age()
+    manager.stored_happiness = happiness_required_for_first_golden_age
+    manager.end_turn(10)
+    assert manager.happiness_required_for_next_golden_age() > happiness_required_for_first_golden_age
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should not increase golden age cost when triggered by outside factors
+test "should not increase golden age cost when triggered by outside factors" {
+    let test_game = TestGame.new()
+    let manager = GoldenAgeManager.new()
+    let base_civ = test_game.add_civ()
+    manager.civ_info = base_civ
+    let happiness_required_for_first_golden_age = manager.happiness_required_for_next_golden_age()
+    manager.enter_golden_age(10)
+    manager.end_turn(10)
+    assert manager.happiness_required_for_next_golden_age() == happiness_required_for_first_golden_age
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should increase golden age cost with more cities
+test "should increase golden age cost with more cities" {
+    let test_game = TestGame.new()
+    let manager = GoldenAgeManager.new()
+    let base_civ = test_game.add_civ()
+    manager.civ_info = base_civ
+    test_game.make_hexagonal_map(1)
+    test_game.add_city_with_population(base_civ, test_game.get_tile(coord(0, 0)), 10)
+    let happiness_required_for_golden_age_one_city = manager.happiness_required_for_next_golden_age()
+    test_game.add_city_with_population(base_civ, test_game.get_tile(coord(1, 0)), 10)
+    let happiness_required_for_golden_age_two_cities = manager.happiness_required_for_next_golden_age()
+    assert happiness_required_for_golden_age_one_city < happiness_required_for_golden_age_two_cities
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should increase golden age lenght due to uniques
+test "should increase golden age lenght due to uniques" {
+    let test_game = TestGame.new()
+    let manager = GoldenAgeManager.new()
+    let base_civ = test_game.add_civ()
+    manager.civ_info = base_civ
+    let civ = test_game.add_civ_with_unique("[+50]% Golden Age length")
+    manager.civ_info = civ
+    manager.enter_golden_age(10)
+    assert manager.turns_left_for_current_golden_age == 15
+}

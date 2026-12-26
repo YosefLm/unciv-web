@@ -26,3 +26,7 @@ Source links refer to the original [fork revision](https://github.com/YosefLm/un
 ## B005 · Trade.set copies individual offers
 
 **Deferred port difference.** [Trade.kt lines 44–48](https://github.com/YosefLm/unciv-web/blob/0e86d0865585e269b1a9498ce88ea579792104a1/core/src/com/unciv/logic/trade/Trade.kt#L44-L48) adds existing offer objects to new lists. [Blood Trade.set](blood/deals/trade.blood) currently clones the owned lists. Mutating an offer after assigning a trade can therefore affect both trades in Kotlin and only one in Blood. This standalone package has not replaced the live trade subsystem. Add a cross-language mutation fixture before cutover.
+
+## B006 · City context in building filters
+
+**Deferred upstream TODO.** [CityCivFilterTests.testBuildingFilters](tests/src/com/unciv/logic/filter/CityCivFilterTests.kt) expects the Culture count to stay at one after adding the conditional building. The original test attributes this to missing city context. [The Blood test](blood/pending/city/filters_tests.blood) preserves that expectation pending game fixtures.

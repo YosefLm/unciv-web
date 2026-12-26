@@ -1,0 +1,104 @@
+// Original: tests/src/com/unciv/logic/IdHelperTests.kt
+namespace identifiers
+
+// KotlinTest: tests/src/com/unciv/logic/IdHelperTests.kt#getCheckDigit_uuid_tests
+test "getCheckDigit_uuid_tests" {
+    let d0 = IdChecker.get_check_digit("2ddb3a34-0699-4126-b7a5-38603e665928")
+    let d1 = IdChecker.get_check_digit("2ddb3a34-0699-4126-b7a5-38603e665929")
+    let d2 = IdChecker.get_check_digit("2ddb3a34-0969-4126-b7a5-38603e665928")
+    let d3 = IdChecker.get_check_digit("2ddb3a34-0699-4126-b7a")
+    let d4 = IdChecker.get_check_digit("0699-4126-b7a5-38603e665928-2ddb3a34")
+    assert d0 == IdChecker.get_check_digit("2ddb3a34-0699-4126-b7a5-38603e665928")
+    assert d1 != d0
+    assert d2 != d0
+    assert d2 != d1
+    assert d3 != d0
+    assert d3 != d1
+    assert d3 != d2
+    assert d4 != d0
+    assert d4 != d1
+    assert d4 != d2
+    assert d4 != d3
+}
+
+// KotlinTest: tests/src/com/unciv/logic/IdHelperTests.kt#checkAndReturnUuiId_uuid_valid_success
+test "checkAndReturnUuiId_uuid_valid_success" {
+    assert IdChecker.check_and_return_player_uuid("2ddb3a34-0699-4126-b7a5-38603e665928").unwrap().player_id == "2ddb3a34-0699-4126-b7a5-38603e665928"
+    assert IdChecker.check_and_return_uui_id("c872b8e0-f274-47d4-b761-ce684c5d224c") == .Some("c872b8e0-f274-47d4-b761-ce684c5d224c")
+    assert IdChecker.check_and_return_uui_id("G-2ddb3a34-0699-4126-b7a5-38603e665928-2") == .Some("2ddb3a34-0699-4126-b7a5-38603e665928")
+    assert IdChecker.check_and_return_player_uuid("P-2ddb3a34-0699-4126-b7a5-38603e665928-2").unwrap().player_id == "2ddb3a34-0699-4126-b7a5-38603e665928"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/IdHelperTests.kt#checkAndReturnUuiId_gameId_tooShort_isNull
+test "checkAndReturnUuiId_gameId_tooShort_isNull" {
+    assert IdChecker.check_and_return_uui_id("2ddb3a34-0699-4126-b7a5-38603e66592") == .None
+}
+
+// KotlinTest: tests/src/com/unciv/logic/IdHelperTests.kt#checkAndReturnUuiId_gameId_wrongPrefix_isNull
+test "checkAndReturnUuiId_gameId_wrongPrefix_isNull" {
+    assert IdChecker.check_and_return_uui_id("P-2ddb3a34-0699-4126-b7a5-38603e665928-2") == .None
+}
+
+// KotlinTest: tests/src/com/unciv/logic/IdHelperTests.kt#checkAndReturnUuiId_playerId_wrongPrefix_isNull
+test "checkAndReturnUuiId_playerId_wrongPrefix_isNull" {
+    assert IdChecker.check_and_return_player_uuid("G-2ddb3a34-0699-4126-b7a5-38603e665928-2") == .None
+}
+
+// KotlinTest: tests/src/com/unciv/logic/IdHelperTests.kt#checkAndReturnUuiId_gameId_changedCheckDigit_isNull
+test "checkAndReturnUuiId_gameId_changedCheckDigit_isNull" {
+    assert IdChecker.check_and_return_uui_id("G-2ddb3a34-0699-4126-b7a5-38603e665928-3") == .None
+}
+
+// KotlinTest: tests/src/com/unciv/logic/IdHelperTests.kt#checkAndReturnUuiId_gameId_changedUuid_isNull
+test "checkAndReturnUuiId_gameId_changedUuid_isNull" {
+    assert IdChecker.check_and_return_uui_id("G-2ddb3a34-0699-4126-b7a5-48603e665928-2") == .None
+}
+
+// KotlinTest: tests/src/com/unciv/logic/IdHelperTests.kt#checkAndReturnUuiId_gameId_withPunctuation_succeeds
+test "checkAndReturnUuiId_gameId_withPunctuation_succeeds" {
+    assert IdChecker.check_and_return_uui_id(" (“G-2ddb3a34-0699-4126-b7a5-38603e665928-2”.)\n") == .Some("2ddb3a34-0699-4126-b7a5-38603e665928")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/IdHelperTests.kt#checkAndReturnUuiId_url_valid_success
+test "checkAndReturnUuiId_url_valid_success" {
+    assert IdChecker.check_and_return_player_uuid("2ddb3a34-0699-4126-b7a5-38603e665928").unwrap().player_id == "2ddb3a34-0699-4126-b7a5-38603e665928"
+    assert IdChecker.check_and_return_uui_id("c872b8e0-f274-47d4-b761-ce684c5d224c") == .Some("c872b8e0-f274-47d4-b761-ce684c5d224c")
+    assert IdChecker.check_and_return_uui_id("https://yairm210.github.io/Unciv/G/G-2ddb3a34-0699-4126-b7a5-38603e665928-2") == .Some("2ddb3a34-0699-4126-b7a5-38603e665928")
+    assert IdChecker.check_and_return_player_uuid("https://yairm210.github.io/Unciv/P/P-2ddb3a34-0699-4126-b7a5-38603e665928-2").unwrap().player_id == "2ddb3a34-0699-4126-b7a5-38603e665928"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/IdHelperTests.kt#checkAndReturnUuiId_url_tooShort_isNull
+test "checkAndReturnUuiId_url_tooShort_isNull" {
+    assert IdChecker.check_and_return_uui_id("https://yairm210.github.io/Unciv/G/2ddb3a34-0699-4126-b7a5-38603e66592") == .None
+}
+
+// KotlinTest: tests/src/com/unciv/logic/IdHelperTests.kt#checkAndReturnUuiId_gameUrl_wrongPrefix_isNull
+test "checkAndReturnUuiId_gameUrl_wrongPrefix_isNull" {
+    assert IdChecker.check_and_return_uui_id("https://yairm210.github.io/Unciv/P/P-2ddb3a34-0699-4126-b7a5-38603e665928-2") == .None
+}
+
+// KotlinTest: tests/src/com/unciv/logic/IdHelperTests.kt#checkAndReturnUuiId_playerUrl_wrongPrefix_isNull
+test "checkAndReturnUuiId_playerUrl_wrongPrefix_isNull" {
+    assert IdChecker.check_and_return_player_uuid("https://yairm210.github.io/Unciv/G/G-2ddb3a34-0699-4126-b7a5-38603e665928-2") == .None
+}
+
+// KotlinTest: tests/src/com/unciv/logic/IdHelperTests.kt#checkAndReturnUuiId_url_changedCheckDigit_isNull
+test "checkAndReturnUuiId_url_changedCheckDigit_isNull" {
+    assert IdChecker.check_and_return_uui_id("https://yairm210.github.io/Unciv/G/G-2ddb3a34-0699-4126-b7a5-38603e665928-3") == .None
+}
+
+// KotlinTest: tests/src/com/unciv/logic/IdHelperTests.kt#checkAndReturnUuiId_url_changedUuid_isNull
+test "checkAndReturnUuiId_url_changedUuid_isNull" {
+    assert IdChecker.check_and_return_uui_id("https://yairm210.github.io/Unciv/G/G-2ddb3a34-0699-4126-b7a5-48603e665928-2") == .None
+}
+
+// KotlinTest: tests/src/com/unciv/logic/IdHelperTests.kt#checkAndReturnUuiId_url_withPunctuation_succeeds
+test "checkAndReturnUuiId_url_withPunctuation_succeeds" {
+    assert IdChecker.check_and_return_uui_id(" (“https://yairm210.github.io/Unciv/G/G-2ddb3a34-0699-4126-b7a5-38603e665928-2”.)\n") == .Some("2ddb3a34-0699-4126-b7a5-38603e665928")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/IdHelperTests.kt#checkAndReturnUuiId_url_withName_succeeds
+test "checkAndReturnUuiId_url_withName_succeeds" {
+    assert IdChecker.check_and_return_player_uuid(" (“https://yairm210.github.io/Unciv/P/P-2ddb3a34-0699-4126-b7a5-38603e665928-2?name=%C4%90%E1%BA%B7ng”.)\n").unwrap().player_id == "2ddb3a34-0699-4126-b7a5-38603e665928"
+    assert IdChecker.check_and_return_player_uuid(" (“https://yairm210.github.io/Unciv/P/P-2ddb3a34-0699-4126-b7a5-38603e665928-2?name=%C4%90%E1%BA%B7ng”.)\n").unwrap().name == .Some("Đặng")
+}

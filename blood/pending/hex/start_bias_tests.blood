@@ -1,0 +1,57 @@
+// Original: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt
+namespace hex
+
+priv fn bias_rules() -> Ruleset {
+    if RulesetCache.is_empty() { RulesetCache.load_without_mods() }
+    RulesetCache.get("Civ V - Gods & Kings")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt#G&K Maritime city-state type has Coast start bias unique
+test "G&K Maritime city-state type has Coast start bias unique" {
+    let maritime = bias_rules().city_state_types["Maritime"]
+    let coast = false
+    for unique in maritime.unique_map.matching(.StartBias, .IgnoreConditionals) {
+        if unique.params[0] == "Coast" { coast = true }
+    }
+    assert coast
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt#Nation getStartBias merges type unique and nation field
+test "Nation getStartBias merges type unique and nation field" {
+    let rules = bias_rules()
+    rules.city_state_types.insert("TestType", CityStateType { name: "TestType", uniques: ["Start bias [Coast]"] })
+    let nation = Nation { name: "TestCS", city_state_type: .Some("TestType"), start_bias: ["Grassland"] }
+    assert nation.get_start_bias(rules) == ["Grassland", "Coast"]
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt#Nation StartBias unique merges with field
+test "Nation StartBias unique merges with field" {
+    let rules = bias_rules()
+    let nation = Nation { name: "BiasNation", start_bias: ["Hills"], uniques: ["Start bias [Coast]"] }
+    assert nation.get_start_bias(rules) == ["Hills", "Coast"]
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt#prefersCoastalStart uses city-state type StartBias unique
+test "prefersCoastalStart uses city-state type StartBias unique" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(3)
+    let rules = game.ruleset
+    rules.city_state_types.insert("CoastalType", CityStateType { name: "CoastalType", uniques: ["Start bias [Coast]"] })
+    let nation = Nation { name: "CoastalCS", city_state_type: .Some("CoastalType") }
+    rules.nations.insert(nation.name, nation)
+    let civ = game.add_civ(nation)
+    assert MinorCivPlacer.prefers_coastal_start(civ, rules)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt#filterTilesByStartBias keeps Hill and drops Avoid Snow
+test "filterTilesByStartBias keeps Hill and drops Avoid Snow" {
+    let game = TestGame.new()
+    game.make_hexagonal_map_on(2, "Grassland")
+    let hill = game.set_tile_terrain_and_features(coord(0, 0), "Grassland", ["Hill"])
+    let snow = game.set_tile_terrain(coord(2, 0), "Snow")
+    let tiles = [hill, snow]
+    assert MinorCivPlacer.filter_tiles_by_start_bias(tiles, ["Hill"]) == [hill]
+    let avoid = MinorCivPlacer.filter_tiles_by_start_bias(tiles, ["Avoid [Snow]"])
+    assert avoid == [hill]
+    assert !avoid.contains(snow)
+}

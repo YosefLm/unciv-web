@@ -1,0 +1,152 @@
+// Original: tests/src/com/unciv/logic/map/MapGenerationTests.kt
+namespace hex
+
+// KotlinTest: tests/src/com/unciv/logic/map/MapGenerationTests.kt#testAllMapGenerations
+test "testAllMapGenerations" {
+    let generator = MapGenerator.new(RulesetCache.vanilla_without_mods())
+    for kind in MAP_TYPES {
+        for shape in MAP_SHAPES {
+            for wrap in [true, false] {
+                let p = MapParameters.new(1)
+                p.kind = kind
+                p.shape = shape
+                p.world_wrap = wrap
+                // Completion without throwing is the original assertion.
+                let _ = generator.generate_map(p, .None)
+            }
+        }
+    }
+}
+
+priv fn approximately(value: Option<i32>, target: i32, ratio: f64) -> bool {
+    let low = (target.to_f64() / ratio).to_i32() - 1
+    let high = (target.to_f64() * ratio).to_i32() + 1
+    let count = value ?? return low == 0
+    count >= low && count <= high
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/MapGenerationTests.kt#testSizeForAuto
+test "testSizeForAuto" {
+    let rules = RulesetCache.vanilla_without_mods()
+    let generator = MapGenerator.new(rules)
+    let game = GameInfo.new(rules)
+    for nation in rules.nations.values_view() {
+        if !nation.is_major_civ { continue }
+        game.add_civilization(nation)
+        if game.civilizations.len() == 4 { break }
+    }
+    let p = MapParameters.new(current_time_millis())
+    p.size = named_size(AUTO)
+    let total: f64 = 0.0
+    for _ in 0..10 {
+        p.seed += 1
+        let generated = generator.generate_map(p, .Some(game))
+        let starts = generated.starting_locations
+        let sum: f64 = 0.0
+        for a in starts {
+            let nearest: i32 = 2147483647
+            for b in starts {
+                if b.position == a.position { continue }
+                let d = distance(a.position, b.position)
+                if d < nearest { nearest = d }
+            }
+            assert nearest < 2147483647
+            sum += nearest.to_f64()
+        }
+        total += sum / starts.len().to_f64()
+    }
+    assert approximately(.Some((total / 10.0).to_i32()), 13, 1.25)
+}
+
+priv struct MapCounts {
+    priv terrain: Map<str, i32>
+    priv feature: Map<str, i32>
+}
+
+priv fn collect_maps(shape: str, small: bool) -> MapCounts {
+    let rules = RulesetCache.vanilla_without_mods()
+    let counts = MapCounts { terrain: Map.new(), feature: Map.new() }
+    for seed in 1..=20 {
+        let p = MapParameters.new(seed.to_i64())
+        p.kind = "Perlin"
+        p.shape = shape
+        p.world_wrap = true
+        if small { p.size = named_size("Small") }
+        let generated = MapGenerator.new(rules).generate_map(p, .None)
+        for tile in generated.tile_list {
+            let n = counts.terrain.lookup(tile.base_terrain) ?? 0
+            counts.terrain.insert(tile.base_terrain, n + 1)
+            for f in tile.terrain_features {
+                let m = counts.feature.lookup(f) ?? 0
+                counts.feature.insert(f, m + 1)
+            }
+        }
+    }
+    counts
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/MapGenerationTests.kt#terrainTileCountsReasonableForHexMaps
+test "terrainTileCountsReasonableForHexMaps" {
+    let counts = collect_maps("Hexagonal", true)
+    assert approximately(counts.terrain.lookup("Ocean"), 4079, 2.0)
+    assert approximately(counts.terrain.lookup("Coast"), 2443, 2.0)
+    assert approximately(counts.terrain.lookup("Grassland"), 2140, 2.0)
+    assert approximately(counts.terrain.lookup("Plains"), 2263, 2.0)
+    assert approximately(counts.terrain.lookup("Tundra"), 1156, 2.0)
+    assert approximately(counts.terrain.lookup("Desert"), 1038, 2.0)
+    assert approximately(counts.terrain.lookup("Lakes"), 105, 2.0)
+    assert approximately(counts.terrain.lookup("Mountain"), 212, 2.0)
+    assert approximately(counts.terrain.lookup("Snow"), 664, 2.0)
+    assert approximately(counts.feature.lookup("Ice"), 40, 2.0)
+    assert approximately(counts.feature.lookup("Hill"), 1804, 2.0)
+    assert approximately(counts.feature.lookup("Forest"), 1001, 2.0)
+    assert approximately(counts.feature.lookup("Marsh"), 64, 2.0)
+    assert approximately(counts.feature.lookup("Flood plains"), 47, 2.0)
+    assert approximately(counts.feature.lookup("Oasis"), 34, 2.0)
+    assert approximately(counts.feature.lookup("Atoll"), 135, 2.0)
+    assert approximately(counts.feature.lookup("Jungle"), 393, 2.0)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/MapGenerationTests.kt#terrainTileCountsReasonableForRectangleMaps
+test "terrainTileCountsReasonableForRectangleMaps" {
+    let counts = collect_maps("Rectangular", false)
+    assert approximately(counts.terrain.lookup("Ocean"), 7826, 2.0)
+    assert approximately(counts.terrain.lookup("Coast"), 4547, 2.0)
+    assert approximately(counts.terrain.lookup("Grassland"), 3019, 2.0)
+    assert approximately(counts.terrain.lookup("Plains"), 3168, 2.0)
+    assert approximately(counts.terrain.lookup("Tundra"), 2345, 2.0)
+    assert approximately(counts.terrain.lookup("Desert"), 1490, 2.0)
+    assert approximately(counts.terrain.lookup("Lakes"), 118, 2.0)
+    assert approximately(counts.terrain.lookup("Mountain"), 344, 2.0)
+    assert approximately(counts.terrain.lookup("Snow"), 2663, 2.0)
+    assert approximately(counts.feature.lookup("Ice"), 347, 2.0)
+    assert approximately(counts.feature.lookup("Hill"), 3115, 2.0)
+    assert approximately(counts.feature.lookup("Forest"), 1466, 2.0)
+    assert approximately(counts.feature.lookup("Marsh"), 100, 2.0)
+    assert approximately(counts.feature.lookup("Flood plains"), 78, 2.0)
+    assert approximately(counts.feature.lookup("Oasis"), 64, 2.0)
+    assert approximately(counts.feature.lookup("Atoll"), 248, 2.0)
+    assert approximately(counts.feature.lookup("Jungle"), 511, 2.0)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/MapGenerationTests.kt#terrainTileCountsReasonableForFlatEarthMaps
+test "terrainTileCountsReasonableForFlatEarthMaps" {
+    let counts = collect_maps("Flat Earth Hexagonal", false)
+    assert approximately(counts.terrain.lookup("Ocean"), 8340, 2.0)
+    assert approximately(counts.terrain.lookup("Coast"), 4847, 2.0)
+    assert approximately(counts.terrain.lookup("Grassland"), 2771, 2.0)
+    assert approximately(counts.terrain.lookup("Plains"), 2720, 2.0)
+    assert approximately(counts.terrain.lookup("Tundra"), 1629, 2.0)
+    assert approximately(counts.terrain.lookup("Desert"), 1350, 2.0)
+    assert approximately(counts.terrain.lookup("Lakes"), 58, 2.0)
+    assert approximately(counts.terrain.lookup("Mountain"), 906, 4.0)
+    assert approximately(counts.terrain.lookup("Snow"), 2025, 2.0)
+    assert approximately(counts.feature.lookup("Ice"), 1083, 2.0)
+    assert approximately(counts.feature.lookup("Hill"), 2392, 2.0)
+    assert approximately(counts.feature.lookup("Forest"), 1285, 2.0)
+    assert approximately(counts.feature.lookup("Marsh"), 87, 2.0)
+    assert approximately(counts.feature.lookup("Flood plains"), 84, 2.0)
+    assert approximately(counts.feature.lookup("Oasis"), 48, 2.0)
+    assert approximately(counts.feature.lookup("Atoll"), 239, 2.0)
+    assert approximately(counts.feature.lookup("Jungle"), 526, 2.0)
+}

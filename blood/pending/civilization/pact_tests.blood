@@ -1,0 +1,89 @@
+// Original: tests/src/com/unciv/logic/civilization/DefensivePactTests.kt
+namespace civilization
+
+priv fn armed_civ(game: TestGame) -> Civilization {
+    let civ = game.add_civ()
+    game.add_unit("Warrior", civ, .None)
+    civ
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/DefensivePactTests.kt#Civs with Defensive Pacts are called in
+test "Civs with Defensive Pacts are called in" {
+    let game = TestGame.new()
+    let a = armed_civ(game)
+    let b = armed_civ(game)
+    let c = armed_civ(game)
+    a.diplomacy_functions.make_civilizations_meet(b)
+    a.diplomacy_functions.make_civilizations_meet(c)
+    b.diplomacy_functions.make_civilizations_meet(c)
+    a.get_diplomacy_manager(b).sign_defensive_pact(100)
+    assert a.get_diplomacy_manager(b).diplomatic_status == .DefensivePact && b.get_diplomacy_manager(a).diplomatic_status == .DefensivePact
+    c.get_diplomacy_manager(a).declare_war()
+    assert c.is_at_war_with(b) && c.is_at_war_with(a)
+    assert b.is_at_war_with(c) && a.is_at_war_with(c)
+    assert b.get_diplomacy_manager(a).diplomatic_status == .DefensivePact || b.get_diplomacy_manager(a).diplomatic_status == .DefensivePact
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/DefensivePactTests.kt#Defensive Pact cancel when attacking
+test "Defensive Pact cancel when attacking" {
+    let game = TestGame.new()
+    let a = armed_civ(game)
+    let b = armed_civ(game)
+    let c = armed_civ(game)
+    a.diplomacy_functions.make_civilizations_meet(b)
+    a.diplomacy_functions.make_civilizations_meet(c)
+    b.diplomacy_functions.make_civilizations_meet(c)
+    a.get_diplomacy_manager(b).sign_defensive_pact(100)
+    a.get_diplomacy_manager(c).declare_war()
+    assert !(a.get_diplomacy_manager(b).diplomatic_status == .DefensivePact)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/DefensivePactTests.kt#Defensive Pact timeout
+test "Defensive Pact timeout" {
+    let game = TestGame.new()
+    let a = armed_civ(game)
+    let b = armed_civ(game)
+    let c = armed_civ(game)
+    a.diplomacy_functions.make_civilizations_meet(b)
+    a.diplomacy_functions.make_civilizations_meet(c)
+    b.diplomacy_functions.make_civilizations_meet(c)
+    a.get_diplomacy_manager(b).sign_defensive_pact(1)
+    assert a.get_diplomacy_manager(b).diplomatic_status == .DefensivePact
+    a.get_diplomacy_manager(b).next_turn()
+    b.get_diplomacy_manager(a).next_turn()
+    assert !(a.get_diplomacy_manager(b).diplomatic_status == .DefensivePact || b.get_diplomacy_manager(a).diplomatic_status == .DefensivePact)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/DefensivePactTests.kt#Breaking Defensive Pact
+test "Breaking Defensive Pact" {
+    let game = TestGame.new()
+    let a = armed_civ(game)
+    let b = armed_civ(game)
+    let c = armed_civ(game)
+    a.diplomacy_functions.make_civilizations_meet(b)
+    a.diplomacy_functions.make_civilizations_meet(c)
+    b.diplomacy_functions.make_civilizations_meet(c)
+    let ab_diplo_manager = a.get_diplomacy_manager(b)
+    ab_diplo_manager.sign_defensive_pact(100)
+    ab_diplo_manager.declare_war()
+    assert ab_diplo_manager.other_civ_diplomacy().has_modifier(.BetrayedDefensivePact)
+    assert ab_diplo_manager.has_modifier(.DefensivePact)
+    assert !(ab_diplo_manager.other_civ_diplomacy().has_modifier(.DefensivePact))
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/DefensivePactTests.kt#Breaking Defensive Pact with friends
+test "Breaking Defensive Pact with friends" {
+    let game = TestGame.new()
+    let a = armed_civ(game)
+    let b = armed_civ(game)
+    let c = armed_civ(game)
+    a.diplomacy_functions.make_civilizations_meet(b)
+    a.diplomacy_functions.make_civilizations_meet(c)
+    b.diplomacy_functions.make_civilizations_meet(c)
+    let ab_diplo_manager = a.get_diplomacy_manager(b)
+    let bc_diplo_manager = b.get_diplomacy_manager(c)
+    ab_diplo_manager.sign_defensive_pact(100)
+    bc_diplo_manager.sign_declaration_of_friendship()
+    ab_diplo_manager.declare_war()
+    assert c.get_diplomacy_manager(a).has_modifier(.BetrayedDefensivePact)
+}

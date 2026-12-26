@@ -1,0 +1,493 @@
+// Original: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt
+namespace hex
+
+priv struct Construction {
+    priv game: TestGame
+    priv civ: Civilization
+    priv city: City
+    priv tile: Tile
+}
+
+priv fn unlock_all(game: TestGame, civ: Civilization) {
+    for tech in game.ruleset.technologies.values_view() {
+        civ.tech.add_technology(tech.name)
+    }
+}
+
+priv fn construction() -> Construction {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let civ = game.add_civ()
+    unlock_all(game, civ)
+    let city = game.add_city(civ, game.tile_map.at(0, 0))
+    Construction { game, civ, city, tile: game.tile_map.at(1, 1) }
+}
+
+priv fn adopt_unique_civ(mut c: Construction, improvement: TileImprovement) {
+    if improvement.unique_to is .Some(name) {
+        c.civ = c.game.add_civ_named(name)
+        unlock_all(c.game, c.civ)
+        c.city.civ = c.civ
+        if c.city.id == City.NO_ID { c.city.id = City.pseudo_random_id(c.civ) }
+    }
+}
+
+priv fn allowed_domain(tile: Tile, imp: TileImprovement, domain: str) -> bool {
+    if !tile.improvement_functions.extended_domain_check(imp) { return false }
+    for u in imp.get_matching_uniques(.CanOnlyBeBuiltOnTile) {
+        if u.params[0] != domain { return false }
+    }
+    for u in imp.get_matching_uniques(.CannotBuildOnTile) {
+        if u.params[0] == domain { return false }
+    }
+    true
+}
+
+priv fn try_resource(tile: Tile, imp: TileImprovement, resource: TileResource, civ: Civilization) -> bool {
+    tile.tile_resource = .Some(resource)
+    tile.set_transients()
+    tile.improvement_functions.can_build_improvement(imp, civ.state)
+}
+
+priv fn resource_pairs(wrong: bool) {
+    let c = construction()
+    let coast = c.game.tile_map.at(1, 2)
+    coast.base_terrain = "Coast"
+    coast.set_transients()
+    coast.set_owning_city(c.city)
+    for imp in c.game.ruleset.tile_improvements.values_view() {
+        for r in c.game.ruleset.tile_resources.values_view() {
+            if !r.is_improved_by(imp.name) { continue }
+            let land_ok = allowed_domain(c.tile, imp, "Land")
+            let coast_ok = allowed_domain(coast, imp, "Water")
+            if wrong && land_ok && coast_ok { continue }
+            let land_passes = land_ok == wrong || try_resource(c.tile, imp, r, c.civ)
+            let result = land_passes && (coast_ok == wrong || try_resource(coast, imp, r, c.civ))
+            assert result == !wrong
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#allTerrainSpecificImprovementsCanBeBuilt
+test "allTerrainSpecificImprovementsCanBeBuilt" {
+    let c = construction()
+    let rules = c.game.ruleset
+    for imp in rules.tile_improvements.values_view() {
+        if imp.terrains_can_be_built_on.is_empty() { continue }
+        let terrain = imp.terrains_can_be_built_on[0]
+        if terrain == "Land" || terrain == "Water" {
+            for t in rules.terrains.values_view() {
+                if t.kind.name() == terrain {
+                    terrain = t.name
+                    break
+                }
+            }
+        }
+        if imp.has_unique_in(.CanOnlyBeBuiltOnTile, .IgnoreConditionals) { continue }
+        if imp.has_unique_in(.Unbuildable, .IgnoreConditionals) { continue }
+        c.tile.base_terrain = terrain
+        c.tile.tile_resource = .None
+        if imp.has_unique_in(.CanOnlyImproveResource, .IgnoreConditionals) {
+            for r in rules.tile_resources.values_view() {
+                if r.is_improved_by(imp.name) {
+                    c.tile.tile_resource = .Some(r)
+                    break
+                }
+            }
+            if c.tile.tile_resource.is_none() { continue }
+        }
+        c.tile.set_transients()
+        adopt_unique_civ(c, imp)
+        assert c.tile.improvement_functions.can_build_improvement(imp, c.civ.state)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#allResourceImprovementsCanBeBuilt
+test "allResourceImprovementsCanBeBuilt" { resource_pairs(false) }
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#resourceImprovementsOnWrongDomainCannotBeBuilt
+test "resourceImprovementsOnWrongDomainCannotBeBuilt" { resource_pairs(true) }
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#coastalImprovementsCanBeBuilt
+test "coastalImprovementsCanBeBuilt" {
+    let c = construction()
+    let coast = c.game.tile_map.at(1, 2)
+    coast.base_terrain = "Coast"
+    coast.set_transients()
+    for imp in c.game.ruleset.tile_improvements.values_view() {
+        if !imp.uniques.contains("Can only be built on [Coastal] tiles") { continue }
+        adopt_unique_civ(c, imp)
+        assert c.tile.improvement_functions.can_build_improvement(imp, c.civ.state)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#coastalImprovementsCanNOTBeBuiltInland
+test "coastalImprovementsCanNOTBeBuiltInland" {
+    let c = construction()
+    for imp in c.game.ruleset.tile_improvements.values_view() {
+        if !imp.uniques.contains("Can only be built on [Coastal] tiles") { continue }
+        c.civ.set_name_for_unit_tests(imp.unique_to ?? "OtherCiv")
+        assert !c.tile.improvement_functions.can_build_improvement(imp, c.civ.state)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#uniqueToOtherImprovementsCanNOTBeBuilt
+test "uniqueToOtherImprovementsCanNOTBeBuilt" {
+    let c = construction()
+    for imp in c.game.ruleset.tile_improvements.values_view() {
+        if imp.unique_to.is_none() { continue }
+        c.civ.set_name_for_unit_tests("OtherCiv")
+        assert !c.tile.improvement_functions.can_build_improvement(imp, c.civ.state)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#improvementsCanNOTBeBuiltOnWrongResource
+test "improvementsCanNOTBeBuiltOnWrongResource" {
+    let c = construction()
+    let rules = c.game.ruleset
+    for resource in rules.tile_resources.values_view() {
+        if resource.get_improvements().is_empty() { continue }
+        let imp = rules.tile_improvements[resource.get_improvements()[0]]
+        if !imp.has_unique(.CanOnlyImproveResource) { continue }
+        for r in rules.tile_resources.values_view() {
+            if r == resource || r.is_improved_by(imp.name) { continue }
+            c.tile.base_terrain = "Plains"
+            assert !try_resource(c.tile, imp, r, c.civ)
+            break
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#buildingGreatImprovementRemovesFeatures
+test "buildingGreatImprovementRemovesFeatures" {
+    let tile = construction().tile
+    tile.base_terrain = "Plains"
+    tile.add_terrain_feature("Hill")
+    tile.add_terrain_feature("Forest")
+    assert tile.terrain_features == ["Hill", "Forest"]
+    tile.set_improvement("Landmark")
+    assert tile.terrain_features == ["Hill"]
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#buildingImprovementWithCivAppliesTerrainChange
+test "buildingImprovementWithCivAppliesTerrainChange" {
+    let c = construction()
+    let imp = c.game.create_tile_improvement(["Turn this tile into a [Coast] tile"])
+    c.tile.set_improvement_for(imp.name, c.civ)
+    assert c.tile.base_terrain == "Coast"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#citadelTakesOverAdjacentTiles
+test "citadelTakesOverAdjacentTiles" {
+    let c = construction()
+    let outside = false
+    for n in c.tile.neighbors {
+        if n.owning_city != .Some(c.city) { outside = true }
+    }
+    assert outside
+    c.tile.set_improvement_for("Citadel", c.civ)
+    for n in c.tile.neighbors { assert n.owning_city == .Some(c.city) }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#terraceFarmCanNOTBeBuiltOnBonus
+test "terraceFarmCanNOTBeBuiltOnBonus" {
+    let c = construction()
+    c.tile.set_tile_resource("Sheep")
+    c.tile.set_transients()
+    c.tile.add_terrain_feature("Hill")
+    c.civ.set_name_for_unit_tests("Inca")
+    for imp in c.game.ruleset.tile_improvements.values_view() {
+        if !imp.uniques.contains("Cannot be built on [Bonus resource] tiles") { continue }
+        assert !c.tile.improvement_functions.can_build_improvement(imp, c.civ.state)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#buildingRoadBuildsARoad
+test "buildingRoadBuildsARoad" {
+    let tile = construction().tile
+    tile.set_improvement("Road")
+    assert tile.road_status == .Road
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#removingRoadRemovesRoad
+test "removingRoadRemovesRoad" {
+    let tile = construction().tile
+    tile.road_status = .Road
+    tile.set_improvement("Remove Road")
+    assert tile.road_status == .None
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#removingForestRemovesForestAndLumbermill
+test "removingForestRemovesForestAndLumbermill" {
+    let tile = construction().tile
+    tile.add_terrain_feature("Forest")
+    tile.set_improvement("Lumber mill")
+    assert tile.tile_improvement.name == "Lumber mill"
+    tile.set_improvement("Remove Forest")
+    assert tile.terrain_features.is_empty()
+    assert tile.improvement.is_none()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#removingForestRemovesForestButNotCamp
+test "removingForestRemovesForestButNotCamp" {
+    let tile = construction().tile
+    tile.add_terrain_feature("Forest")
+    tile.set_tile_resource("Deer")
+    tile.base_terrain = "Plains"
+    tile.set_improvement("Camp")
+    assert tile.tile_improvement.name == "Camp"
+    tile.set_improvement("Remove Forest")
+    assert tile.terrain_features.is_empty()
+    assert tile.improvement == .Some("Camp")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#improvementCannotBuildWhenNotAllowed
+test "improvementCannotBuildWhenNotAllowed" {
+    let c = construction()
+    c.tile.base_terrain = "Grassland"
+    c.tile.add_terrain_feature("Forest")
+    let imp = c.game.create_tile_improvement([])
+    assert !c.tile.improvement_functions.can_build_improvement(imp, c.civ.state)
+    let allowed = c.game.create_tile_improvement([])
+    allowed.terrains_can_be_built_on.push("Forest")
+    assert c.tile.improvement_functions.can_build_improvement(allowed, c.civ.state)
+    c.tile.set_improvement(allowed.name)
+    assert c.tile.tile_improvement == allowed
+    assert c.tile.terrain_features.contains("Forest")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#improvementDoesntNeedRemovalCanBuildHere
+test "improvementDoesntNeedRemovalCanBuildHere" {
+    let c = construction()
+    c.tile.base_terrain = "Grassland"
+    c.tile.add_terrain_feature("Forest")
+    let imp = c.game.create_tile_improvement(["Does not need removal of [Forest]"])
+    assert c.tile.improvement_functions.can_build_improvement(imp, c.civ.state)
+    c.tile.set_improvement(imp.name)
+    assert c.tile.tile_improvement == imp
+    assert c.tile.terrain_features.contains("Forest")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#statsDiffFromRemovingForestTakesRemovedLumberMillIntoAccount
+test "statsDiffFromRemovingForestTakesRemovedLumberMillIntoAccount" {
+    let c = construction()
+    c.tile.base_terrain = "Grassland"
+    c.tile.add_terrain_feature("Forest")
+    let mill = c.game.ruleset.tile_improvements["Lumber mill"]
+    c.tile.set_improvement(mill.name)
+    assert c.tile.tile_improvement == mill
+    assert c.tile.stats.get_tile_stats(c.civ) == Stats { production: 3.0, food: 1.0 }
+    let remove = c.game.ruleset.tile_improvements["Remove Forest"]
+    assert c.tile.stats.get_stat_diff_for_improvement(remove, c.civ, .None) == Stats { food: 1.0, production: -3.0 }
+}
+
+priv const ALL_ROADS: str = "Costs [100] [Gold] per turn"
+
+priv fn roads(unique: Option<str>, player: bool) -> Construction {
+    let game = TestGame.new()
+    if unique is .Some(cost) {
+        let original = game.ruleset.tile_improvements["Road"]
+        let replacement = TileImprovement {
+            name: original.name,
+            terrains_can_be_built_on: original.terrains_can_be_built_on,
+            turns_to_build: original.turns_to_build,
+            tech_required: original.tech_required
+        }
+        for u in original.uniques {
+            if !u.starts_with("Costs [") { replacement.uniques.push(u) }
+        }
+        replacement.uniques.push(cost)
+        game.ruleset.tile_improvements.insert("Road", replacement)
+    }
+    game.make_hexagonal_map(3)
+    let civ = game.add_civ_as_player(player)
+    civ.tech.add_technology_silently("The Wheel")
+    let city = game.add_city(civ, game.tile_map.at(0, 0))
+    Construction { game, civ, city, tile: city.get_center_tile().neighbors[0] }
+}
+
+priv fn upkeep(civ: Civilization) -> f32 {
+    civ.stats.get_stat_map_for_next_turn()["Transportation upkeep"].gold
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#cityFoundingDoesNotRegisterCenterAsNeutralRoad
+test "cityFoundingDoesNotRegisterCenterAsNeutralRoad" {
+    let c = roads(.None, false)
+    let center = c.city.get_center_tile()
+    assert center.road_status == .Road
+    assert !c.civ.neutral_roads.contains(center.position)
+    assert upkeep(c.civ) == 0.0
+    center.set_road_status(.Road, c.civ)
+    assert !c.civ.neutral_roads.contains(center.position)
+    assert upkeep(c.civ) == 0.0
+    c.civ.tech.add_technology_silently("Railroads")
+    center.set_road_status(.Railroad, c.civ)
+    assert center.road_status == .Railroad
+    assert !c.civ.neutral_roads.contains(center.position)
+    assert upkeep(c.civ) == 0.0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#ownedRoadIsChargedOnceNotAsNeutral
+test "ownedRoadIsChargedOnceNotAsNeutral" {
+    let c = roads(.Some(ALL_ROADS), false)
+    assert c.tile.get_owner() == .Some(c.civ)
+    assert c.tile.get_road_owner() == .Some(c.civ)
+    for _ in 0..2 {
+        c.tile.set_improvement_for("Road", c.civ)
+        assert c.tile.road_status == .Road
+        assert !c.civ.neutral_roads.contains(c.tile.position)
+        assert upkeep(c.civ) == -100.0
+    }
+    c.tile.set_improvement_for("Remove Road", c.civ)
+    assert c.tile.road_status == .None
+    assert !c.civ.neutral_roads.contains(c.tile.position)
+    assert upkeep(c.civ) == 0.0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#unownedRoadIsNeutralAndClaimingTransfersToTerritory
+test "unownedRoadIsNeutralAndClaimingTransfersToTerritory" {
+    let c = roads(.Some(ALL_ROADS), false)
+    let ring = c.city.get_center_tile().tiles_at_distance(2)
+    let removable = ring[0]
+    let pillaged = ring[1]
+    let claimed = ring[2]
+    removable.set_improvement_for("Road", c.civ)
+    assert c.civ.neutral_roads.contains(removable.position)
+    assert upkeep(c.civ) == -100.0
+    removable.set_improvement_for("Remove Road", c.civ)
+    assert !c.civ.neutral_roads.contains(removable.position)
+    assert upkeep(c.civ) == 0.0
+    pillaged.set_improvement_for("Road", c.civ)
+    assert c.civ.neutral_roads.contains(pillaged.position)
+    assert upkeep(c.civ) == -100.0
+    pillaged.set_pillaged()
+    assert pillaged.road_is_pillaged
+    assert upkeep(c.civ) == 0.0
+    claimed.set_improvement_for("Road", c.civ)
+    assert c.civ.neutral_roads.contains(claimed.position)
+    assert upkeep(c.civ) == -100.0
+    c.city.expansion.take_ownership(claimed)
+    assert !c.civ.neutral_roads.contains(claimed.position)
+    assert claimed.get_owner() == .Some(c.civ)
+    assert upkeep(c.civ) == -100.0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#territorialMaintenanceIsFreeOnNeutralAndChargedOnceWhenOwned
+test "territorialMaintenanceIsFreeOnNeutralAndChargedOnceWhenOwned" {
+    let c = roads(.Some("Costs [100] [Gold] per turn when in your territory"), false)
+    let outside = c.city.get_center_tile().tiles_at_distance(2)[0]
+    outside.set_improvement_for("Road", c.civ)
+    assert c.civ.neutral_roads.contains(outside.position)
+    assert upkeep(c.civ) == 0.0
+    c.tile.set_improvement_for("Road", c.civ)
+    assert !c.civ.neutral_roads.contains(c.tile.position)
+    assert upkeep(c.civ) == -100.0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#defaultRulesetRoadAndRailroadMaintenance
+test "defaultRulesetRoadAndRailroadMaintenance" {
+    let c = roads(.None, false)
+    let center = c.city.get_center_tile()
+    let rail = center.neighbors[1]
+    let outside = center.tiles_at_distance(2)[0]
+    assert upkeep(c.civ) == 0.0
+    c.tile.set_improvement_for("Road", c.civ)
+    assert upkeep(c.civ) == -1.0
+    rail.set_improvement_for("Railroad", c.civ)
+    assert upkeep(c.civ) == -3.0
+    outside.set_improvement_for("Road", c.civ)
+    assert c.civ.neutral_roads.contains(outside.position)
+    assert upkeep(c.civ) == -4.0
+    assert !c.civ.neutral_roads.contains(c.tile.position)
+    assert !c.civ.neutral_roads.contains(rail.position)
+    assert !c.civ.neutral_roads.contains(center.position)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#transportationUpkeepMatchesStatsTransientsAndTreasury
+test "transportationUpkeepMatchesStatsTransientsAndTreasury" {
+    let c = roads(.Some(ALL_ROADS), true)
+    let center = c.city.get_center_tile()
+    let outside = center.tiles_at_distance(2)[0]
+    c.tile.set_improvement_for("Road", c.civ)
+    outside.set_improvement_for("Road", c.civ)
+    let breakdown = c.civ.stats.get_stat_map_for_next_turn()
+    assert breakdown["Transportation upkeep"].gold == -200.0
+    c.civ.update_stats_for_next_turn()
+    let summed = Stats {}
+    for stats in breakdown.values_view() { summed.add(stats) }
+    assert summed == c.civ.stats.stats_for_next_turn
+    let before = upkeep(c.civ)
+    for civ in c.game.game_info.civilizations { civ.neutral_roads.clear() }
+    c.game.game_info.tile_map.set_neutral_transients()
+    assert upkeep(c.civ) == before
+    assert !c.civ.neutral_roads.contains(center.position)
+    assert !c.civ.neutral_roads.contains(c.tile.position)
+    assert c.civ.neutral_roads.contains(outside.position)
+    c.civ.add_gold(10000)
+    c.civ.update_stats_for_next_turn()
+    let gold = c.civ.gold
+    let delta = c.civ.stats.stats_for_next_turn.gold.to_i32()
+    TurnManager.new(c.civ).end_turn()
+    assert c.civ.gold == gold + delta
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#nonRoadImprovementMaintenanceIsCharged
+test "nonRoadImprovementMaintenanceIsCharged" {
+    let c = roads(.None, false)
+    let imp = c.game.create_tile_improvement(["Costs [1] [Gold] per turn", "Costs [2] [Gold] per turn when in your territory"])
+    assert c.tile.road_status == .None
+    assert upkeep(c.civ) == 0.0
+    c.tile.set_improvement_for(imp.name, c.civ)
+    assert upkeep(c.civ) == -3.0
+    c.tile.set_pillaged()
+    assert upkeep(c.civ) == 0.0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#stockpiledImprovementCostIsChargedOnlyWhenAffordable
+test "stockpiledImprovementCostIsChargedOnlyWhenAffordable" {
+    let c = construction()
+    let r = c.game.create_resource([UniqueType.Stockpiled.text()])
+    let imp = c.game.create_tile_improvement(["Costs [1] [${r.name}]"])
+    imp.terrains_can_be_built_on = ["Land"]
+    let tiles = c.city.get_center_tile().neighbors
+    let worker = c.game.add_unit("Worker", c.civ, tiles[0])
+    let state = GameContext { civ: c.civ, unit: worker, tile: tiles[0] }
+    assert tiles[0].improvement_functions.get_improvement_building_problems(imp, state).contains(.MissingResources)
+    tiles[0].start_working_on_improvement(imp, c.civ, worker)
+    assert c.civ.get_resource_amount(r.name) == 0
+    assert tiles[0].improvement_in_progress.is_none()
+    c.civ.gain_stockpiled_resource(r, 1)
+    tiles[1].start_working_on_improvement(imp, c.civ, worker)
+    assert c.civ.get_resource_amount(r.name) == 0
+    assert tiles[1].improvement_in_progress == .Some(imp.name)
+    tiles[2].start_working_on_improvement(imp, c.civ, worker)
+    assert c.civ.get_resource_amount(r.name) == 0
+    assert tiles[2].improvement_in_progress.is_none()
+    c.civ.gain_stockpiled_resource(r, 2)
+    tiles[3].start_working_on_improvement(imp, c.civ, worker)
+    assert c.civ.get_resource_amount(r.name) == 1
+    assert tiles[3].improvement_in_progress == .Some(imp.name)
+    assert tiles[4].improvement_functions.can_build_improvement(imp, state)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt#nonStockpileImprovementCostsDoNotChargeTheStockpile
+test "nonStockpileImprovementCostsDoNotChargeTheStockpile" {
+    let c = construction()
+    let r = c.game.create_resource([UniqueType.Stockpiled.text()])
+    let consumed = c.game.create_resource([])
+    c.civ.gain_stockpiled_resource(r, 3)
+    let imp = c.game.create_tile_improvement(["Consumes [1] [${consumed.name}]"])
+    imp.terrains_can_be_built_on = ["Land"]
+    let free = c.game.create_tile_improvement([])
+    free.terrains_can_be_built_on = ["Land"]
+    let tiles = c.city.get_center_tile().neighbors
+    let worker = c.game.add_unit("Worker", c.civ, tiles[0])
+    let state = GameContext { civ: c.civ, unit: worker, tile: tiles[0] }
+    assert tiles[0].improvement_functions.get_improvement_building_problems(imp, state).contains(.MissingResources)
+    tiles[0].start_working_on_improvement(imp, c.civ, worker)
+    assert c.civ.get_resource_amount(r.name) == 3
+    assert tiles[0].improvement_in_progress == .Some(imp.name)
+    tiles[1].start_working_on_improvement(free, c.civ, worker)
+    assert c.civ.get_resource_amount(r.name) == 3
+    assert tiles[1].improvement_in_progress == .Some(free.name)
+}

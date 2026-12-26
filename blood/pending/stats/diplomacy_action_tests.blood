@@ -1,0 +1,47 @@
+// Original: tests/src/com/unciv/logic/civilization/DiplomacyActionTest.kt
+namespace stats
+
+// End the local game and civilization lifetimes before testing reclamation.
+priv fn cloned_diplomacy_game() -> (GameInfo, WeakGameInfo) {
+    let game = TestGame.new()
+    game.make_hexagonal_map(1)
+    let a = game.add_nation("Rome", true)
+    let b = game.add_nation("Egypt", false)
+    a.add_notification("Met neighbor", DiplomacyAction.new(b, false), .Diplomacy)
+    let previous = game.game_info.weak_reference()
+    let cloned = game.game_info.clone()
+    cloned.set_transients()
+    game.set_current_game_info(cloned)
+    (cloned, previous)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/DiplomacyActionTest.kt#DiplomacyAction does not retain a Civilization or previous GameInfo after clone
+test "DiplomacyAction does not retain a Civilization or previous GameInfo after clone" {
+    assert !DiplomacyAction.has_civilization_field()
+    let (cloned, previous) = cloned_diplomacy_game()
+    for _ in 0..10 {
+        if previous.is_expired() { break }
+        TestGame.collect_and_wait_ms(20)
+    }
+    let found = false
+    for notification in cloned.civilization("Rome").notifications {
+        for action in notification.actions {
+            if action.is_diplomacy() { found = true }
+        }
+    }
+    assert found
+    assert previous.is_expired()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/DiplomacyActionTest.kt#DiplomacyAction preserves target civ ID and showTrade across JSON round-trip
+test "DiplomacyAction preserves target civ ID and showTrade across JSON round-trip" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(1)
+    let other = game.add_civ()
+    let action = DiplomacyAction.new(other, true)
+    let notification = Notification.new("Trade", [], [action], .Trade)
+    let restored = Notification.decode(notification.encode())
+    let diplomacy = restored.actions.single().as_diplomacy()
+    assert diplomacy.other_civ_name == other.civ_id
+    assert diplomacy.show_trade
+}

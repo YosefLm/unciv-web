@@ -1,0 +1,37 @@
+// Original: tests/src/com/unciv/logic/city/managers/CityTurnManagerWltkTest.kt
+namespace city
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityTurnManagerWltkTest.kt#ResourceDemand expiry during WLTKD does not rewrite demandedResource
+test "ResourceDemand expiry during WLTKD does not rewrite demandedResource" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(3)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    capital.demanded_resource = "Salt"
+    capital.set_flag(.WeLoveTheKing, 5)
+    capital.set_flag(.ResourceDemand, 1)
+    capital.turn_manager.start_turn()
+    assert capital.demanded_resource == "Salt"
+    assert capital.has_flag(.WeLoveTheKing)
+    assert !capital.has_flag(.ResourceDemand)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityTurnManagerWltkTest.kt#starting WLTKD clears pending ResourceDemand
+test "starting WLTKD clears pending ResourceDemand" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(3)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    civ.tech.add_technology("Mining")
+    let tile = capital.center_tile()
+    tile.set_tile_resource("Salt")
+    tile.resource_amount = 1
+    civ.cache.update_civ_resources()
+    capital.demanded_resource = "Salt"
+    capital.set_flag(.ResourceDemand, 10)
+    assert !capital.has_flag(.WeLoveTheKing)
+    capital.turn_manager.start_turn()
+    assert capital.has_flag(.WeLoveTheKing)
+    assert !capital.has_flag(.ResourceDemand)
+    assert capital.demanded_resource == "Salt"
+}

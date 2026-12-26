@@ -8,6 +8,14 @@ Source [YosefLm/unciv-web](https://github.com/YosefLm/unciv-web/tree/0e86d086558
 - Built the original browser app and staged a hybrid candidate in web/build/blood/site.
 - Acceptance requires identical dimensions and every RGBA byte equal for equivalent states. See screen evidence below.
 
+## Tests first
+
+Application conversion is paused until all 945 original methods have Blood test translations. At this checkpoint 42 methods have active test mappings, 201 have pending drafts and 702 remain unmapped. The [test index](web/build/blood/test-index.csv) records the exact source method, fork line, Blood test and package status. Run python blood/check_sources.py --index for current counts.
+
+The active suite passed 170 Blood tests, including extra cases. Files under [pending](blood/pending) are isolated because they depend on missing APIs such as TestGame, FixedPointMovement, LongPriorityQueue and IdChecker. They need compilation, behavioral review and execution before they can be counted as passing. The source audit verifies references only.
+
+The Pi review answered **NO** at the prior commit. The project still requires Kotlin and the selected browser checkpoints cover only part of the UI. Both psmux workers now run interactively in Windows Terminal. Review their live.jsonl drafts before integration.
+
 ## First integration
 
 Nine packages compile to WebAssembly. The generated browser build calls Blood for these operations.
@@ -26,13 +34,13 @@ Nine packages compile to WebAssembly. The generated browser build calls Blood fo
 
 Other converted logic, including map sizing, coordinate serialization, stat formatting, keyboard cycling and rules constants, is tested separately. Kotlin still controls navigation, drawing, most gameplay, storage and platform services. There is no Android or desktop Blood build.
 
-144 Blood tests and eleven WebAssembly tests passed, including 25,921 hex coordinate pairs, 10,001 years and all 1,001 percentage values. Four comparator tests passed including one-byte alpha changes. The hybrid app still requires TeaVM and Canvas. No standalone Blood client exists yet.
+170 Blood tests and eleven WebAssembly tests passed, including 25,921 hex coordinate pairs, 10,001 years and all 1,001 percentage values. Four comparator tests passed including one-byte alpha changes. The hybrid app still requires TeaVM and Canvas. No standalone Blood client exists yet.
 
 ## Run locally
 
 From the worktree root, run `./blood/run.ps1 -Serve` and open [the local game](http://127.0.0.1:18083/). Use `./blood/run.ps1 -Verify` for the browser comparisons. Add `-RebuildWeb` after changing Kotlin or web assets. The first run needs Java 21, Python, Node, Chrome, WSL Ubuntu 24.04, Clang 18, lld 18 and Blood 0.0.23. Set `-Compiler` to a different Linux path if needed.
 
-The [source index](web/build/blood/source-index.csv) lists all 850 Kotlin paths, pinned GitHub links and corresponding Blood files. It is regenerated locally. The index distinguishes standalone translations, partial work, dependency references and tests. The current review lists 16 standalone translations, 48 partial or under review, 5 dependency-only references, 14 test-only references and 767 unreferenced Kotlin files. No complete Kotlin runtime cutover has been verified.
+The [source index](web/build/blood/source-index.csv) lists all 850 Kotlin paths, pinned GitHub links and corresponding Blood files. It is regenerated locally. The index distinguishes standalone translations, partial work, dependency references and tests. The current review lists 16 standalone translations, 48 partial or under review, 5 dependency-only references, 33 test-only references and 748 unreferenced Kotlin files. No complete Kotlin runtime cutover has been verified.
 
 ## Reproduce from this worktree
 
@@ -63,7 +71,7 @@ The prior 304-byte difference came from font atlas packing. In two original capt
 
 ## Original test coverage
 
-The fork contains 124 Kotlin files in tests. Six commented annotations are excluded from the [named JUnit method index](web/build/blood/test-index.csv). There are 945 named methods in 108 files with uncommented annotations. This is a static inventory, not a runtime test count. Fifteen cases have explicit mappings so far, including hex geometry, holiday dates and save roundtrips. Several other Blood tests use original fixtures but have not been reviewed one by one.
+The fork contains 124 Kotlin files in tests. Six commented annotations are excluded from the [named JUnit method index](web/build/blood/test-index.csv). There are 945 named methods in 108 files with uncommented annotations. This is a static inventory, not a runtime test count. 42 cases have explicit mappings in active packages, including hex geometry, holiday dates and save roundtrips. Several other Blood tests use original fixtures but have not been reviewed one by one.
 
 For new ports, translate a corresponding test first where available. Immediately above its Blood test, add a `// KotlinTest: path/to/Original.kt#method` line and an Original header for the same path. The index checks those method names against the pinned revision.
 
@@ -76,7 +84,7 @@ Remaining work includes moving simulation and UI ownership into Blood, replacing
 
 ## Test migration checkpoint
 
-The initial browser integration preceded the Kotlin test migration. The team wrote tests first for TileHistory, LastSeenImprovement and HolidayDates. Some earlier cases received links after implementation. The 144 Blood tests include new edge cases. Only 15 original JUnit methods have explicit mappings. The holiday port matched JVM results for 1,170 date ranges and 1,461 daily selections.
+The initial browser integration preceded the Kotlin test migration. The team wrote tests first for TileHistory, LastSeenImprovement and HolidayDates. Some earlier cases received links after implementation. The 170 Blood tests include new edge cases. See the current test index for active and pending mappings. The holiday port matched JVM results for 1,170 date ranges and 1,461 daily selections.
 
 Both local Pi workers contributed code using muse-glimmer-1.5-30b. Trade names and terrain settings passed package tests. RoadStatus still relies on the caller for ruleset lookup. For subsequent small assignments use ./blood/pi-worker.ps1 -Slot a -Source core/path/to/File.kt with a real tracked path, or slot b. Review generated drafts before integrating them. The reusable launcher passed its configuration check. The two jobs ran separately through psmux.
 

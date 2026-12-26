@@ -1,0 +1,62 @@
+// Original: tests/src/com/unciv/logic/map/mapgenerator/NaturalWonderGeneratorTests.kt
+namespace hex
+
+priv fn wonder_game() -> TestGame {
+    let game = TestGame.new()
+    game.make_hexagonal_map_on(3, "Grassland")
+    game
+}
+
+priv fn place_gibraltar(game: TestGame) {
+    NaturalWonderGenerator.place_natural_wonder(game.ruleset.terrains["Rock of Gibraltar"], game.tile_map.at(0, 0))
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/mapgenerator/NaturalWonderGeneratorTests.kt#Rock of Gibraltar converts connected Lakes outside its neighbor ring to Coast
+test "Rock of Gibraltar converts connected Lakes outside its neighbor ring to Coast" {
+    let game = wonder_game()
+    for i in 1..=3 { game.set_tile_terrain(coord(i.to_i32(), 0), "Lakes") }
+    place_gibraltar(game)
+    for i in 1..=3 {
+        let tile = game.tile_map.at(i.to_i32(), 0)
+        assert tile.base_terrain == "Coast"
+        for n in tile.neighbors { assert !n.get_base_terrain().has_unique(.FreshWater) }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/mapgenerator/NaturalWonderGeneratorTests.kt#Rock of Gibraltar preserves filters and existing conversion clearing behavior
+test "Rock of Gibraltar preserves filters and existing conversion clearing behavior" {
+    let game = wonder_game()
+    let land = game.tile_map.at(1, 0)
+    let coast = game.set_tile_terrain(coord(0, 1), "Coast")
+    let ocean = game.set_tile_terrain(coord(-1, 0), "Ocean")
+    let mountain = game.set_tile_terrain(coord(0, -1), "Mountain")
+    let lake = game.set_tile_terrain(coord(-3, -3), "Lakes")
+    game.set_tile_features(land.position, ["Forest"])
+    land.tile_resource = game.ruleset.tile_resources.lookup("Deer")
+    land.set_improvement_basic("Camp")
+    place_gibraltar(game)
+    assert land.base_terrain == "Coast"
+    assert land.is_water
+    assert land.terrain_features.is_empty()
+    assert land.tile_resource.is_none()
+    assert land.improvement.is_none()
+    assert coast.base_terrain == "Coast"
+    assert ocean.base_terrain == "Coast"
+    assert mountain.base_terrain == "Mountain"
+    assert lake.base_terrain == "Lakes"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/mapgenerator/NaturalWonderGeneratorTests.kt#Rock of Gibraltar removes every river edge from all tiles converted to Coast
+test "Rock of Gibraltar removes every river edge from all tiles converted to Coast" {
+    let game = wonder_game()
+    let a = game.set_tile_terrain(coord(1, 0), "Lakes")
+    let b = game.set_tile_terrain(coord(2, 0), "Lakes")
+    for tile in [a, b] {
+        for n in tile.neighbors { tile.set_connected_by_river(n, true) }
+    }
+    place_gibraltar(game)
+    for tile in [a, b] {
+        assert tile.base_terrain == "Coast"
+        for n in tile.neighbors { assert !tile.is_connected_by_river(n) }
+    }
+}

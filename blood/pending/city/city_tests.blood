@@ -1,0 +1,166 @@
+// Original: tests/src/com/unciv/logic/city/CityTest.kt
+namespace city
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should not destroy city when it's an original capital
+test "should not destroy city when it's an original capital" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    capital.destroy_city(false)
+    assert civ.cities.contains(capital)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should destroy city when it's not original capital
+test "should destroy city when it's not original capital" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let second = game.add_city(civ, game.get_tile(coord(1, 1)))
+    second.destroy_city(false)
+    assert civ.cities.contains(capital)
+    assert !civ.cities.contains(second)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should move capital when destroyed
+test "should move capital when destroyed" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let second = game.add_city(civ, game.get_tile(coord(1, 1)))
+    second.name = "Not capital"
+    capital.destroy_city(true)
+    assert !civ.cities.contains(capital)
+    assert civ.cities[0].is_capital()
+    assert civ.cities[0].name == "Not capital"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should set terrain as city ruin when city is destroyed
+test "should set terrain as city ruin when city is destroyed" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    capital.destroy_city(true)
+    assert game.get_tile(coord(0, 0)).improvement == .Some("City ruins")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should sell building
+test "should sell building" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    capital.constructions.add_building("Monument")
+    capital.sell_building("Monument")
+    assert civ.gold == 4
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should sell only one building per turn
+test "should sell only one building per turn" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    capital.constructions.add_building("Monument")
+    capital.sell_building("Monument")
+    assert capital.has_sold_building_this_turn
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should mark selected owned tile when queueing CreatesOneImprovement building
+test "should mark selected owned tile when queueing CreatesOneImprovement building" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let farm = game.ruleset.tile_improvements["Farm"]
+    civ.tech.techs_researched.add(farm.tech_required.unwrap())
+    let building = game.create_building("Creates a [Farm] improvement on a specific tile")
+    let tile = game.set_tile_terrain(coord(1, 0), "Grassland")
+    capital.constructions.add_to_queue_at(building, tile)
+    assert capital.constructions.is_being_constructed_or_enqueued(building.name)
+    assert tile.is_marked_for_creates_one_improvement(.Some("Farm"))
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should require selected tile when queueing CreatesOneImprovement building
+test "should require selected tile when queueing CreatesOneImprovement building" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let building = game.create_building("Creates a [Farm] improvement on a specific tile")
+    let err = capital.constructions.add_to_queue(building).unwrap_err()
+    assert err.kind == .IllegalArgument
+    assert err.message.contains("target tile")
+    assert !capital.constructions.is_being_constructed_or_enqueued(building.name)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should fail loudly when marking CreatesOneImprovement tile owned by another city
+test "should fail loudly when marking CreatesOneImprovement tile owned by another city" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let second = game.add_city(civ, game.get_tile(coord(0, 2)))
+    let tile = game.set_tile_terrain(coord(0, 1), "Grassland")
+    let farm = game.ruleset.tile_improvements["Farm"]
+    assert tile.get_city() == capital
+    assert !second.constructions.can_place_create_one_improvement_on(farm, tile)
+    let err = second.constructions.try_place_create_one_improvement_marker(farm, tile).unwrap_err()
+    assert err.kind == .IllegalState
+    assert err.message.contains("tile is owned by")
+    assert tile.get_city() == capital
+    assert !tile.is_marked_for_creates_one_improvement(.None)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should clear marker when removing CreatesOneImprovement building from queue
+test "should clear marker when removing CreatesOneImprovement building from queue" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let farm = game.ruleset.tile_improvements["Farm"]
+    civ.tech.techs_researched.add(farm.tech_required.unwrap())
+    let building = game.create_building("Creates a [Farm] improvement on a specific tile")
+    let tile = game.set_tile_terrain(coord(1, 0), "Grassland")
+    capital.constructions.add_to_queue_at(building, tile)
+    capital.constructions.remove_from_queue(0, false)
+    assert !tile.is_marked_for_creates_one_improvement(.None)
+    assert !capital.constructions.is_being_constructed_or_enqueued(building.name)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should not mark CreatesOneImprovement tile outside city range
+test "should not mark CreatesOneImprovement tile outside city range" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let second = game.add_city(civ, game.get_tile(coord(0, 2)))
+    let tile = game.set_tile_terrain(coord(0, -4), "Grassland")
+    let farm = game.ruleset.tile_improvements["Farm"]
+    second.expansion.take_ownership(tile)
+    let placed = second.constructions.try_place_create_one_improvement_marker(farm, tile).unwrap()
+    assert !placed
+    assert tile.get_city() == second
+    assert !tile.is_marked_for_creates_one_improvement(.None)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/CityTest.kt#should complete CreatesOneImprovement purchase on owned tile
+test "should complete CreatesOneImprovement purchase on owned tile" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    game.game_info.game_parameters.god_mode = true
+    let second = game.add_city(civ, game.get_tile(coord(0, 2)))
+    let tile = game.set_tile_terrain(coord(0, 3), "Grassland")
+    let building = game.create_building("Creates a [Farm] improvement on a specific tile")
+    let purchased = second.constructions.purchase_construction(building, -1, false, tile)
+    assert purchased
+    assert second.constructions.is_built(building.name)
+    assert tile.get_city() == second
+    assert tile.improvement == .Some("Farm")
+    assert !tile.is_marked_for_creates_one_improvement(.None)
+}

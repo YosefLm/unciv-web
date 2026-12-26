@@ -23,17 +23,20 @@ test "100 rings map bijectively into contiguous intervals" {
     assert seen.len() == 30300
 }
 
-test "neighbors have a unique index in each tile block" {
+// KotlinTest: tests/src/com/unciv/logic/map/HexmathTests.kt#testTileNeighborMappingIsNonConflicting
+test "testTileNeighborMappingIsNonConflicting" {
     let seen: Set<i32> = Set.new()
-    for p in disk(ZERO, 10, false) {
+    // The original unwrapped all-Plains map contains the full radius-100 disk.
+    for p in disk(ZERO, 100, false) {
         for h in 1..=6 {
             let hour = 2 * h.to_i32()
             let neighbor = plus(p, clock_coord(hour))
+            if distance(ZERO, neighbor) > 100 { continue }
             assert distance(p, neighbor) == 1
             assert seen.insert(neighbor_index(zero_based_index(p), hour))
         }
     }
-    assert seen.len() == 6 * tile_count(10).to_u64()
+    assert seen.len() == 6 * 100 * (3 * 100 + 1)
 }
 
 test "clock order, seam omissions and nested disks" {
@@ -150,6 +153,35 @@ test "testHexCoordFormatAndParseBack" {
         for j in 0..41 {
             let p = coord(i.to_i32() - 20, j.to_i32() - 20)
             assert parse_coord(pretty(p)) == .Some(p)
+        }
+    }
+}
+
+// GDX Vector2 JSON uses float components and omits zero-valued fields.
+// Decode independently of the production HexCoord parser in both directions.
+@derive(Copy, std.Json)
+priv struct TestVector2 {
+    @std.Json(omit_empty: true) priv x: Option<f32>
+    @std.Json(omit_empty: true) priv y: Option<f32>
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/HexmathTests.kt#testHexCoordVector2SerDeser
+test "testHexCoordVector2SerDeser" {
+    for i in 0..5 {
+        for j in 0..5 {
+            let p = coord(i.to_i32() - 2, j.to_i32() - 2)
+            let v = vector(p.x.to_f32(), p.y.to_f32())
+            let decoded = (try std.json.decode<TestVector2>(encode_coord(p))).ok()
+            assert decoded.is_some()
+            if decoded is .Some(d) {
+                assert (d.x ?? 0.0) == v.x
+                assert (d.y ?? 0.0) == v.y
+            }
+            let saved = TestVector2 {
+                x: if v.x == 0.0 { .None } else { .Some(v.x) },
+                y: if v.y == 0.0 { .None } else { .Some(v.y) }
+            }
+            assert decode_coord(std.json.encode(saved)) == .Some(p)
         }
     }
 }

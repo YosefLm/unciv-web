@@ -1,0 +1,58 @@
+// Original: tests/src/com/unciv/logic/GameInfoCloneTests.kt
+namespace stats
+
+priv fn save_only(name: str) -> bool { name == "version" || name == "checksum" }
+
+priv fn structured(name: str) -> bool {
+    name == "civilizations" || name == "barbarians" || name == "religions" ||
+        name == "internationalProjects" || name == "tileMap" || name == "gameParameters"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/GameInfoCloneTests.kt#cloneKeepsEverySerializedField
+test "cloneKeepsEverySerializedField" {
+    let game = TestGame.new()
+    // The adapter enumerates instance fields excluding transient and synthetic members.
+    let fields = GameInfo.serialized_fields()
+    for field in fields {
+        if save_only(field.name) || structured(field.name) { continue }
+        if field.kind == .Int {
+            field.set_int(game.game_info, 4242)
+        } else if field.kind == .Long {
+            field.set_long(game.game_info, 123456789012)
+        } else if field.kind == .Boolean {
+            let current = field.get_bool(game.game_info)
+            field.set_bool(game.game_info, !current)
+        } else if field.kind == .String {
+            field.set_string(game.game_info, "changed ${field.name}")
+        } else if field.kind == .VictoryData {
+            field.set_victory_data(game.game_info, VictoryData.new("someCiv", "someVictory", 7))
+        } else if field.kind == .HashMap && field.name == "diplomaticVictoryVotesCast" {
+            let votes: Map<str, Option<str>> = Map.new()
+            votes.insert("a", .Some("b"))
+            votes.insert("c", .None)
+            field.set_votes(game.game_info, votes)
+        } else if field.kind == .ArrayList && field.name == "unitNamesTaken" {
+            field.set_names(game.game_info, ["Some Name"])
+        } else {
+            // A new serialized field needs a non-default fixture.
+            assert false
+        }
+    }
+    let copy = game.game_info.clone()
+    for field in fields {
+        if save_only(field.name) { continue }
+        assert field.json(game.game_info) == field.json(copy)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/GameInfoCloneTests.kt#clearingTheVotesAlsoResetsTheProcessedFlag
+test "clearingTheVotesAlsoResetsTheProcessedFlag" {
+    let game = TestGame.new()
+    let civ = game.add_civ()
+    game.game_info.diplomatic_victory_votes_cast.insert(civ.civ_id, .None)
+    game.game_info.diplomatic_victory_votes_processed = true
+    civ.add_flag("ShouldResetDiplomaticVotes", 1)
+    TurnManager.new(civ).start_turn()
+    assert game.game_info.diplomatic_victory_votes_cast.is_empty()
+    assert !game.game_info.diplomatic_victory_votes_processed
+}

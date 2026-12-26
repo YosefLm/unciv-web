@@ -1,0 +1,65 @@
+// Original: tests/src/com/unciv/testing/BasicTests.kt
+namespace stats
+
+// Kotlin Random(42) seed, XorWow state after construction, before its 64 warmup draws.
+priv struct Random42 {
+    x: i32 = 42, y: i32 = 0, z: i32 = 0, w: i32 = 0, v: i32 = -43, addend: i32 = 43008
+}
+
+@overflow(wrap)
+priv fn Random42.next(mut r: Random42) -> i32 {
+    let t = r.x ^ ((r.x >> 2) & 0x3fffffff)
+    r.x = r.y
+    r.y = r.z
+    r.z = r.w
+    r.w = r.v
+    r.v = t ^ (t << 1) ^ r.w ^ (r.w << 4)
+    r.addend += 362437
+    r.v + r.addend
+}
+
+// Both 6 and 7 leave two rejected values at the top of the 31-bit range.
+priv fn Random42.pick(mut r: Random42, count: i32) -> i32 {
+    let n = (r.next() >> 1) & 0x7fffffff
+    while n >= 2147483646 { n = (r.next() >> 1) & 0x7fffffff }
+    n % count
+}
+
+priv fn stat_math_runner(iterations: i32) -> Stats {
+    let random = Random42 {}
+    for _ in 0..64 { let _ = random.next() }
+    let stats = ZERO
+    for _ in 0..iterations {
+        let hi = (random.next() >> 6) & 0x3ffffff
+        let lo = (random.next() >> 5) & 0x7ffffff
+        let unit = (hi.to_f64() * 134217728.0 + lo.to_f64()) / 9007199254740992.0
+        stats.add(Stats { gold: (-10.0 + unit * 20.0).to_f32() })
+        // Kotlin's lazy iterator sees writes made to later fields on the same pass.
+        for i in 0..7 {
+            let value = stats.get(ENTRIES[i])
+            if value == 0.0 { continue }
+            let target = (i + 1 + random.pick(6).to_u64()) % 7
+            stats.add_stat(ENTRIES[target], -value)
+        }
+        let key = ENTRIES[random.pick(7).to_u64()]
+        let bonus = stats.times(4.0).get(key)
+        stats.add_stat(key, bonus)
+        stats.times_in_place(0.8)
+        if stats.max() > 1000000.0 { stats.times_in_place(0.1) }
+    }
+    stats
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#statMathRandomResultTest
+test "statMathRandomResultTest" {
+    assert stat_math_runner(42) == Stats {
+        production: 212765.08, food: 776.8394, gold: -4987.297,
+        science: 14880.18, culture: -49435.21, happiness: -13046.4375, faith: 7291.375,
+    }
+}
+
+// Kotlin marks this benchmark @Ignore for CI. JVM GC and sleep are not required here.
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#statMathStressTest
+test "statMathStressTest" {
+    let _ = stat_math_runner(1000000)
+}

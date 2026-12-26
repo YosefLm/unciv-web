@@ -1,0 +1,52 @@
+// Original: tests/src/com/unciv/logic/civilization/EspionageTests.kt
+namespace civilization
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/EspionageTests.kt#Espionage manager add spy
+test "Espionage manager add spy" {
+    let game = TestGame.new()
+    let civ_a = game.add_civ()
+    let civ_b = game.add_civ()
+    game.game_info.game_parameters.espionage_enabled = true
+    civ_a.diplomacy_functions.make_civilizations_meet(civ_b)
+    game.make_hexagonal_map(3)
+    let espionage_manager_a = civ_a.espionage_manager
+    assert espionage_manager_a.spy_list.len == 0
+    espionage_manager_a.add_spy()
+    assert espionage_manager_a.spy_list.len == 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/EspionageTests.kt#Espionage check spy effectiveness reduction unique
+test "Espionage check spy effectiveness reduction unique" {
+    let game = TestGame.new()
+    let civ_a = game.add_civ()
+    let civ_b = game.add_civ()
+    game.game_info.game_parameters.espionage_enabled = true
+    civ_a.diplomacy_functions.make_civilizations_meet(civ_b)
+    game.make_hexagonal_map(3)
+    let espionage_manager_a = civ_a.espionage_manager
+    let spy = espionage_manager_a.add_spy()
+    let city = civ_b.add_city(coord(1,1))
+    spy.move_to(city)
+    assert (spy.get_efficiency_modifier() - 1.0).abs() <= 0.1
+    city.constructions.add_building("Constabulary")
+    assert (spy.get_efficiency_modifier() - 0.75).abs() <= 0.1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/EspionageTests.kt#Spy effectiveness can't go below zero
+test "Spy effectiveness can't go below zero" {
+    let game = TestGame.new()
+    let civ_a = game.add_civ()
+    let civ_b = game.add_civ()
+    game.game_info.game_parameters.espionage_enabled = true
+    civ_a.diplomacy_functions.make_civilizations_meet(civ_b)
+    game.make_hexagonal_map(3)
+    let espionage_manager_a = civ_a.espionage_manager
+    let spy = espionage_manager_a.add_spy()
+    let city = civ_b.add_city(coord(1,1))
+    spy.move_to(city)
+    city.constructions.add_building("Constabulary")
+    city.constructions.add_building("Police Station")
+    city.constructions.add_building("National Intelligence Agency")
+    city.constructions.add_building("Great Firewall")
+    assert spy.get_efficiency_modifier() >= 0
+}

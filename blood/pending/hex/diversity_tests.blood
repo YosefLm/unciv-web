@@ -1,0 +1,50 @@
+// Original: tests/src/com/unciv/logic/map/ResourceDiversityTest.kt
+namespace hex
+
+priv fn check_diversity(rules: Ruleset, kind: str, size: str, unique_min: u64, entropy_min: f64) {
+    let counts: Map<str, i32> = Map.new()
+    let total: i32 = 0
+    for seed in 1..=3 {
+        let p = MapParameters.new(seed.to_i64())
+        p.kind = kind
+        p.shape = "Hexagonal"
+        p.size = named_size(size)
+        p.world_wrap = false
+        let generated = MapGenerator.new(rules).generate_map(p, .None)
+        for tile in generated.tile_list {
+            let .Some(resource) = tile.resource else { continue }
+            let count = counts.lookup(resource) ?? 0
+            counts.insert(resource, count + 1)
+            total += 1
+        }
+    }
+    let entropy: f64 = 0.0
+    if total > 0 {
+        for count in counts.values_view() {
+            let p = count.to_f64() / total.to_f64()
+            entropy -= p * ln(p)
+        }
+    }
+    let maximum = if counts.len() <= 1 { 1.0 } else { ln(counts.len().to_f64()) }
+    let normalized = if maximum == 0.0 { 0.0 } else { entropy / maximum }
+    assert counts.len() >= unique_min
+    assert normalized >= entropy_min
+}
+
+// Slow manual suite marked @Ignore in Kotlin. Run after map generation changes.
+// KotlinTest: tests/src/com/unciv/logic/map/ResourceDiversityTest.kt#resourceDiversityAcrossMapSizesAndTypes
+test "resourceDiversityAcrossMapSizesAndTypes" {
+    let rules = RulesetCache.vanilla_without_mods()
+    check_diversity(rules, "Pangaea", "Tiny", 20, 0.85)
+    check_diversity(rules, "Pangaea", "Small", 24, 0.84)
+    check_diversity(rules, "Pangaea", "Medium", 25, 0.85)
+    check_diversity(rules, "Pangaea", "Large", 25, 0.86)
+    check_diversity(rules, "Pangaea", "Huge", 25, 0.86)
+    for kind in MAP_TYPES {
+        match kind {
+            "Boreal" => check_diversity(rules, kind, "Large", 22, 0.84)
+            "Archipelago" => check_diversity(rules, kind, "Large", 24, 0.85)
+            _ => check_diversity(rules, kind, "Large", 25, 0.85)
+        }
+    }
+}

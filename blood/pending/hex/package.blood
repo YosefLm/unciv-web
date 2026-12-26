@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/map/VisibilityTests.kt
+Package { name: "hex", caps: [] }

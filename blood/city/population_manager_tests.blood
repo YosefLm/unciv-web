@@ -1,0 +1,135 @@
+// Original: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt
+namespace city
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt#should increase food requirements for next pop
+test "should increase food requirements for next pop" {
+    assert food_required(1, GrowthRules {}) < food_required(2, GrowthRules {})
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt#should change food requirements for different gamespeeds
+test "should change food requirements for different gamespeeds" {
+    let quick = food_required(1, GrowthRules { speed: 0.67 })
+    let standard = food_required(1, GrowthRules {})
+    let epic = food_required(1, GrowthRules { speed: 1.5 })
+    assert quick < standard
+    assert standard < epic
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt#should increase food requirements for city states
+test "should increase food requirements for city states" {
+    let standard = food_required(1, GrowthRules {})
+    assert standard < food_required(1, GrowthRules { city_state: true })
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt#should increase food requirements for AI on easier difficulties
+test "should increase food requirements for AI on easier difficulties" {
+    let chieftain = GrowthRules { human: false, ai_modifier: 1.3 }
+    assert food_required(1, chieftain) > food_required(1, GrowthRules { human: false })
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt#should decrease food requirements for AI on higher difficulties
+test "should decrease food requirements for AI on higher difficulties" {
+    let deity = GrowthRules { human: false, ai_modifier: 0.6 }
+    assert food_required(1, deity) < food_required(1, GrowthRules { human: false })
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt#should remove one pop when on starvation and no food reserves
+test "should remove one pop when on starvation and no food reserves" {
+    let p = Population { citizens: 2, stored: 0 }
+    let _ = next_turn(mut p, -1, GrowthRules {})
+    assert p.citizens == 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt#should not remove one pop when on starvation but with enough food reserves
+test "should not remove one pop when on starvation but with enough food reserves" {
+    let p = Population { citizens: 2, stored: 5 }
+    let _ = next_turn(mut p, -1, GrowthRules {})
+    assert p.citizens == 2
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt#should not remove one pop when on starvation but with 1 pop
+test "should not remove one pop when on starvation but with 1 pop" {
+    let p = Population { citizens: 1, stored: 0 }
+    let _ = next_turn(mut p, -1, GrowthRules {})
+    assert p.citizens == 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt#should increase pop when enough food is stored
+test "should increase pop when enough food is stored" {
+    let p = Population { stored: 14 }
+    let _ = next_turn(mut p, 1, GrowthRules {})
+    assert p == Population { citizens: 2, stored: 0 }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt#should carry over excess food when new pop is born
+test "should carry over excess food when new pop is born" {
+    let p = Population { stored: 14 }
+    let _ = next_turn(mut p, 4, GrowthRules {})
+    assert p == Population { citizens: 2, stored: 3 }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt#should start with food stored when new pop is born and uniques
+test "should start with food stored when new pop is born and uniques" {
+    let p = Population { stored: 14 }
+    let _ = next_turn(mut p, 1, GrowthRules { carry_percent: 50 })
+    assert p == Population { citizens: 2, stored: 7 }
+}
+
+// Simulate the caller dispatching the reassignment signal. A locked citizen
+// works the anchor tile. Grassland and Farm resolve to two and one food.
+priv fn grow_workers(mut tiles: [TileJob], mut jobs: [Specialist], focus: Focus) -> Population {
+    let p = Population { stored: 14 }
+    let event = next_turn(mut p, 1, GrowthRules {})
+    if event.should_reassign {
+        let r = Ranking { focus: focus, citizens: p.citizens }
+        let _ = assign_workers(mut tiles, mut jobs, r, false, 0.0)
+    }
+    p
+}
+
+priv fn anchor() -> TileJob {
+    TileJob { longitude: -1, income: Yields { food: 2.0 }, worked: true, locked: true }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt#should automatically assign new pop to job
+test "should automatically assign new pop to job" {
+    let tiles = [TileJob { worked: true, income: Yields { food: 2.0 } }, TileJob { income: Yields { food: 2.0 } }]
+    let jobs = [Specialist { income: Yields {} }]
+    let p = grow_workers(mut tiles, mut jobs, .NoFocus)
+    assert p.citizens == 2
+    assert unemployed(p.citizens, tiles, jobs) == 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt#should automatically assign new pop to best job
+test "should automatically assign new pop to best job" {
+    let tiles = [anchor(), TileJob { longitude: 1, income: Yields { food: 3.0 } }, TileJob { income: Yields { food: 2.0 } }]
+    let jobs = [Specialist { income: Yields {} }]
+    assert !tiles[1].worked
+    let p = grow_workers(mut tiles, mut jobs, .NoFocus)
+    assert p.citizens == 2
+    assert tiles[1].worked
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt#should automatically assign new pop to best job according to city focus
+test "should automatically assign new pop to best job according to city focus" {
+    let tiles = [
+        anchor(),
+        TileJob { longitude: 1, income: Yields { food: 3.0 } },
+        TileJob { latitude: 1, income: Yields { food: 2.0, gold: 5.0 } }
+    ]
+    let jobs = [Specialist { income: Yields {} }]
+    assert !tiles[1].worked && !tiles[2].worked
+    let p = grow_workers(mut tiles, mut jobs, .GoldFocus)
+    assert p.citizens == 2
+    assert tiles[2].worked && !tiles[1].worked
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt#should automatically assign new pop to best job with specialists
+test "should automatically assign new pop to best job with specialists" {
+    let tiles = [anchor(), TileJob { income: Yields { food: 2.0 } }]
+    let merchant = [Specialist { income: Yields { gold: 2.0 }, slots: 1, gpp: 3 }]
+    assert merchant[0].assigned == 0
+    let p = grow_workers(mut tiles, mut merchant, .GoldFocus)
+    assert p.citizens == 2
+    assert merchant[0].assigned == 1
+}

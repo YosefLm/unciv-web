@@ -1,0 +1,105 @@
+// Original: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt
+namespace movement
+
+fn movement(value: f32) -> FixedPointMovement {
+    FixedPointMovement.from_movement(value)
+}
+
+fn close(value: f32, target: f32) -> bool {
+    value >= target - 0.0001 && value <= target + 0.0001
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt#testRoundtripIntegerMovements
+test "testRoundtripIntegerMovements" {
+    for i in [0, 1, 5, 10, 50, -1, -5, -50] {
+        assert FixedPointMovement.from_int(i).to_float().round_to_int() == i
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt#testRoundtripHalfMovements
+test "testRoundtripHalfMovements" {
+    for n in [0.5, 1.5, 2.5, 5.5, 10.5, -0.5, -1.5, -10.5] {
+        assert movement(n).to_float() == n
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt#testHALFUPRoundingEdgeCases
+test "testHALFUPRoundingEdgeCases" {
+    assert movement(1.4166666).to_float() == 1.4333333
+    assert movement(0.48333332).to_float() == 0.5
+    assert movement(0.4833333).to_float() == 0.46666667
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt#testArithmeticMaintainsRoundingForHalves
+test "testArithmeticMaintainsRoundingForHalves" {
+    let half = movement(0.5)
+    let larger = movement(1.5)
+    assert close(half.plus(larger).to_float(), 2.0)
+    assert close(half.times_int(2).to_float(), 1.0)
+    assert close(larger.divide_int(3).to_float(), 0.5)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt#testComparisonWithFixedPointValues
+test "testComparisonWithFixedPointValues" {
+    assert movement(0.5).compare(movement(0.5)) == 0
+    assert movement(1.0).compare(movement(0.5)) == 1
+    assert movement(0.5).compare(movement(1.0)) == -1
+    assert movement(-1.0).compare(movement(1.0)) == -1
+    assert movement(-1.0).compare(movement(-0.5)) == -1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt#testComparisonWithInt
+test "testComparisonWithInt" {
+    assert movement(0.5).compare_int(0) == 1
+    assert movement(1.0).compare_int(1) == 0
+    assert movement(0.5).compare_int(1) == -1
+    assert movement(2.0).compare_int(1) == 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt#testComparisonWithFloat
+test "testComparisonWithFloat" {
+    assert movement(0.5).compare_float(0.5) == 0
+    assert movement(1.0).compare_float(0.5) == 1
+    assert movement(0.5).compare_float(1.0) == -1
+    assert movement(-0.5).compare_float(-0.5) == 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt#testOperatorPlusPreservesValues
+test "testOperatorPlusPreservesValues" {
+    assert movement(1.0).plus_int(1).to_float() == 2.0
+    assert movement(0.5).plus_float(0.5).to_float() == 1.0
+    assert movement(1.5).plus_int(1).to_float() == 2.5
+    assert movement(4.2).plus(movement(4.8)).to_float() == 9.0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt#testCoercionMethods
+test "testCoercionMethods" {
+    let low = movement(1.0)
+    let high = movement(5.0)
+    assert close(movement(3.0).coerce_in(low, high).to_float(), 3.0)
+    assert close(movement(0.5).coerce_at_least(low).to_float(), 1.0)
+    assert close(movement(6.0).coerce_at_most(high).to_float(), 5.0)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt#testDivisionKnownValues
+test "testDivisionKnownValues" {
+    assert movement(1.0).divide(movement(2.0)).to_float() == 0.5
+    assert movement(2.0).divide(movement(2.0)).to_float() == 1.0
+    assert movement(3.0).divide(movement(2.0)).to_float() == 1.5
+    assert movement(0.1).divide(movement(3.0)).to_float() == 0.033333335
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt#testMultiplicationKnownValues
+test "testMultiplicationKnownValues" {
+    assert movement(1.0).times(movement(2.0)).to_float() == 2.0
+    assert movement(1.5).times(movement(1.6666667)).to_float() == 2.5
+    assert movement(6.0).times(movement(7.0)).to_float() == 42.0
+    assert movement(0.03333333).times(movement(3.0)).to_float() == 0.1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt#testRepresentativePrimeBitsFloatRoundtrip
+test "testRepresentativePrimeBitsFloatRoundtrip" {
+    for bits in [2, 3, 5, 7, 11, 13, 29, 31, 61, 127, 257, 509, 1021, 2047, 4093, 8191] {
+        assert movement(FixedPointMovement.from_bits(bits).to_float()).bits == bits
+    }
+}

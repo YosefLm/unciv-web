@@ -1,0 +1,51 @@
+// Original: tests/src/com/unciv/utils/LongPriorityQueueTest.kt
+namespace queue
+
+const ORDER: [i64; 8] = [0,1,2,3,4,5,6,7]
+
+fn check_permutations(bulk: bool) {
+    let queue = LongPriorityQueue.new(8)
+    let values = ORDER
+    let counts: [i32; 8] = [0,0,0,0,0,0,0,0]
+    let checked = 0
+    while true {
+        queue.clear()
+        if bulk { queue.add_all(values) }
+        else { for v in values { queue.add(v) } }
+        assert queue.size() == 8
+        for expected in ORDER { assert queue.poll() == expected }
+        checked += 1
+        let i = 1
+        while i < 8 && counts[i] == i {
+            counts[i] = 0
+            i += 1
+        }
+        if i == 8 { break }
+        let j = if i % 2 == 0 { 0 } else { counts[i] }
+        let saved = values[i]
+        values[i] = values[j]
+        values[j] = saved
+        counts[i] += 1
+    }
+    assert checked == 40320
+}
+
+// KotlinTest: tests/src/com/unciv/utils/LongPriorityQueueTest.kt#addAllThenPopAllIsOrdered
+test "addAllThenPopAllIsOrdered" { check_permutations(true) }
+
+// KotlinTest: tests/src/com/unciv/utils/LongPriorityQueueTest.kt#addOneAtATimeThenPopAllIsOrdered
+test "addOneAtATimeThenPopAllIsOrdered" { check_permutations(false) }
+
+// KotlinTest: tests/src/com/unciv/utils/LongPriorityQueueTest.kt#iteratorIteratesAllElements
+test "iteratorIteratesAllElements" {
+    let queue = LongPriorityQueue.new(16)
+    queue.add_all(ORDER)
+    assert queue.iterator().to_array() == ORDER
+}
+
+// KotlinTest: tests/src/com/unciv/utils/LongPriorityQueueTest.kt#streamIteratesAllElements
+test "streamIteratesAllElements" {
+    let queue = LongPriorityQueue.new(16)
+    queue.add_all(ORDER)
+    assert queue.stream().to_array() == ORDER
+}

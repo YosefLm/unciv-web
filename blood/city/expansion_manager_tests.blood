@@ -1,0 +1,85 @@
+// Original: tests/src/com/unciv/logic/city/managers/CityExpansionManagerTest.kt
+namespace city
+
+// Seven owned tiles and two equally ranked adjacent candidates. Expansion
+// returns the single index that the host transfers to the city.
+priv fn initial_cost() -> i32 {
+    let distances = [0i32, 1, 1, 1, 1, 1, 1]
+    let modifiers = [0.0f32]
+    culture_cost(tiles_claimed(distances), 1.0, false, modifiers)
+}
+
+priv fn claim_by_culture(mut stored: i32, income: f32, mut distances: [i32]) {
+    let ranks = [200i32, 200]
+    let selected = expand(mut stored, income, initial_cost(), ranks)
+    if selected is .Some(i) { distances[i + 7] = 2 }
+}
+
+priv fn owned_count(distances: [i32]) -> i32 {
+    let n = 0i32
+    for d in distances {
+        if d >= 0 { n += 1 }
+    }
+    n
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityExpansionManagerTest.kt#should claim new tile when enough culture is stored
+test "should claim new tile when enough culture is stored" {
+    let tiles = [0i32, 1, 1, 1, 1, 1, 1, -1, -1]
+    assert owned_count(tiles) == 7
+    let stored = 0i32
+    claim_by_culture(mut stored, initial_cost().to_f32(), mut tiles)
+    assert owned_count(tiles) == 8
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityExpansionManagerTest.kt#should claim max one tile per turn due to culture
+test "should claim max one tile per turn due to culture" {
+    let tiles = [0i32, 1, 1, 1, 1, 1, 1, -1, -1]
+    assert owned_count(tiles) == 7
+    let stored = 0i32
+    claim_by_culture(mut stored, 10000.0, mut tiles)
+    assert owned_count(tiles) == 8
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityExpansionManagerTest.kt#should store excess culture for next tile
+test "should store excess culture for next tile" {
+    let tiles = [0i32, 1, 1, 1, 1, 1, 1, -1, -1]
+    let stored = 0i32
+    claim_by_culture(mut stored, initial_cost().to_f32() + 10.0, mut tiles)
+    assert stored == 10
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityExpansionManagerTest.kt#should increase tile culture cost the more tiles a city has claimed by culture
+test "should increase tile culture cost the more tiles a city has claimed by culture" {
+    let tiles = [0i32, 1, 1, 1, 1, 1, 1, -1, -1]
+    let stored = 0i32
+    let before = initial_cost()
+    claim_by_culture(mut stored, before.to_f32(), mut tiles)
+    let normal = [0.0f32]
+    assert before < culture_cost(tiles_claimed(tiles), 1.0, false, normal)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityExpansionManagerTest.kt#should increase tile culture costs for city states
+test "should increase tile culture costs for city states" {
+    let normal = [0.0f32]
+    assert culture_cost(0, 1.0, true, normal) > initial_cost()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityExpansionManagerTest.kt#should change tile culture cost due to uniques
+test "should change tile culture cost due to uniques" {
+    let reduction = [-25.0f32]
+    assert culture_cost(0, 1.0, false, reduction) < initial_cost()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityExpansionManagerTest.kt#should change tile gold cost due to uniques
+test "should change tile gold cost due to uniques" {
+    let normal = [0.0f32]
+    let reduction = [-25.0f32]
+    assert tile_price(2, 0, 0, 1.0, reduction) < tile_price(2, 0, 0, 1.0, normal)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityExpansionManagerTest.kt#should increase gold cost the more a tile is farther from the city center
+test "should increase gold cost the more a tile is farther from the city center" {
+    let normal = [0.0f32]
+    assert tile_price(2, 0, 0, 1.0, normal) < tile_price(3, 0, 0, 1.0, normal)
+}

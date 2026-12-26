@@ -1,0 +1,107 @@
+// Original: tests/src/com/unciv/logic/civilization/CityMovingTests.kt
+namespace city
+
+priv struct MovingFixture {
+    game: TestGame
+    civ: Civilization
+    enemy: Civilization
+}
+
+priv fn moving_fixture() -> MovingFixture {
+    let game = TestGame.new()
+    game.make_hexagonal_map(5)
+    let civ = game.add_civ()
+    let enemy = game.add_civ()
+    for tech in game.ruleset.technologies.keys { enemy.tech.add_technology(tech) }
+    for tech in game.ruleset.technologies.keys { civ.tech.add_technology(tech) }
+    civ.diplomacy_functions.make_civilizations_meet(enemy)
+    civ.get_diplomacy_manager(enemy).declare_war()
+    MovingFixture { game: game, civ: civ, enemy: enemy }
+}
+
+priv fn connect_enemy_cities(f: MovingFixture, other: City) {
+    for y in [-1, 0, 1] {
+        let tile = f.game.get_tile(coord(-2, y))
+        tile.road_status = .Road
+    }
+    f.enemy.cache.update_cities_connected_to_capital()
+    assert other.is_connected_to_capital()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/CityMovingTests.kt#moveOtherCityToUs
+test "moveOtherCityToUs" {
+    let f = moving_fixture()
+    let _ = f.game.add_city(f.civ, f.game.get_tile(coord(2, 2)))
+    let _ = f.game.add_city(f.enemy, f.game.get_tile(coord(-2, -2)))
+    let other = f.game.add_city(f.enemy, f.game.get_tile(coord(-2, 2)))
+    other.move_to_civ(f.civ)
+    assert !other.is_capital()
+    assert other.civ == f.civ
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/CityMovingTests.kt#moveCapitalToUs
+test "moveCapitalToUs" {
+    let f = moving_fixture()
+    let _ = f.game.add_city(f.civ, f.game.get_tile(coord(2, 2)))
+    let capital = f.game.add_city(f.enemy, f.game.get_tile(coord(-2, -2)))
+    let other = f.game.add_city(f.enemy, f.game.get_tile(coord(-2, 2)))
+    connect_enemy_cities(f, other)
+    capital.move_to_civ(f.civ)
+    assert other.is_capital()
+    assert !capital.is_capital()
+    assert capital.civ == f.civ
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/CityMovingTests.kt#moveCapitalToUsWhenWeHaveNoCities
+test "moveCapitalToUsWhenWeHaveNoCities" {
+    let f = moving_fixture()
+    let capital = f.game.add_city(f.enemy, f.game.get_tile(coord(-2, -2)))
+    let other = f.game.add_city(f.enemy, f.game.get_tile(coord(-2, 2)))
+    connect_enemy_cities(f, other)
+    capital.move_to_civ(f.civ)
+    assert other.is_capital()
+    assert other.civ == f.enemy
+    assert capital.is_capital()
+    assert capital.civ == f.civ
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/CityMovingTests.kt#moveNonCapitalToUsWhenWeHaveNoCities
+test "moveNonCapitalToUsWhenWeHaveNoCities" {
+    let f = moving_fixture()
+    let capital = f.game.add_city(f.enemy, f.game.get_tile(coord(-2, -2)))
+    let other = f.game.add_city(f.enemy, f.game.get_tile(coord(-2, 2)))
+    connect_enemy_cities(f, other)
+    other.move_to_civ(f.civ)
+    assert other.is_capital()
+    assert capital.is_capital()
+    assert other.civ == f.civ
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/CityMovingTests.kt#moveTheirOnlyCityToUsWhenWeHaveNoCities
+test "moveTheirOnlyCityToUsWhenWeHaveNoCities" {
+    let f = moving_fixture()
+    let capital = f.game.add_city(f.enemy, f.game.get_tile(coord(-2, -2)))
+    f.enemy.cache.update_cities_connected_to_capital()
+    capital.move_to_civ(f.civ)
+    assert capital.is_capital()
+    assert capital.civ == f.civ
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/CityMovingTests.kt#moveTheirCityToUsWhenTheyHaveResources
+test "moveTheirCityToUsWhenTheyHaveResources" {
+    let f = moving_fixture()
+    let capital = f.game.add_city(f.enemy, f.game.get_tile(coord(2, 0)))
+    let center = capital.center_tile()
+    center.set_tile_resource("Salt")
+    center.resource_amount = 1
+    let tile = f.game.get_tile(coord(0, 1))
+    tile.set_tile_resource("Iron")
+    tile.resource_amount = 3
+    tile.set_improvement("Mine")
+    capital.expansion.take_ownership(tile)
+    capital.move_to_civ(f.civ)
+    assert capital.is_capital()
+    assert capital.civ == f.civ
+    assert f.civ.has_resource("Salt")
+    assert f.civ.get_resource_amount("Iron") == 3
+}

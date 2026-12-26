@@ -1,0 +1,160 @@
+// Original: tests/src/com/unciv/logic/city/ConstructionQueueLimitTests.kt
+namespace city
+
+priv fn queue_fixture() -> QueueFixture {
+    let game = TestGame.new()
+    game.make_hexagonal_map(8)
+    let civ = game.add_civ()
+    let a = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let b = game.add_city(civ, game.get_tile(coord(4, 0)))
+    let c = game.add_city(civ, game.get_tile(coord(0, 4)))
+    let unit = game.create_base_unit(game.create_unit_type().name, "Limited to [3] per Civilization")
+    unit.cost = 100
+    let building = game.create_building("Limited to [2] per Civilization")
+    building.cost = 100
+    QueueFixture { game: game, civ: civ, a: a, b: b, c: c, unit: unit, building: building }
+}
+
+priv struct QueueFixture {
+    game: TestGame
+    civ: Civilization
+    a: City
+    b: City
+    c: City
+    unit: BaseUnit
+    building: Building
+}
+
+priv fn enqueue(target: City, unit: BaseUnit, times: i32) {
+    for i in 0..times { let _ = target.constructions.add_to_queue(unit) }
+}
+
+priv fn queued(target: City, name: str) -> i32 {
+    let total = 0i32
+    for entry in target.constructions.construction_queue {
+        if entry == name { total += 1 }
+    }
+    total
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/ConstructionQueueLimitTests.kt#one city cannot queue more copies than the limit
+test "one city cannot queue more copies than the limit" {
+    let f = queue_fixture()
+    enqueue(f.a, f.unit, 5)
+    assert queued(f.a, f.unit.name) == 3
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/ConstructionQueueLimitTests.kt#copies queued in another city count against the limit
+test "copies queued in another city count against the limit" {
+    let f = queue_fixture()
+    enqueue(f.a, f.unit, 2)
+    enqueue(f.b, f.unit, 3)
+    assert queued(f.a, f.unit.name) == 2
+    assert queued(f.b, f.unit.name) == 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/ConstructionQueueLimitTests.kt#built units count against the limit together with queued copies
+test "built units count against the limit together with queued copies" {
+    let f = queue_fixture()
+    f.game.add_unit(f.unit.name, f.civ, f.game.get_tile(coord(1, 0)))
+    enqueue(f.a, f.unit, 5)
+    assert queued(f.a, f.unit.name) == 2
+    assert !f.b.constructions.can_add_to_queue(f.unit)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/ConstructionQueueLimitTests.kt#a full limit is reported and hidden in the city that has the copies as in any other
+test "a full limit is reported and hidden in the city that has the copies as in any other" {
+    let f = queue_fixture()
+    enqueue(f.a, f.unit, 3)
+    for target in [f.a, f.c] {
+        assert f.unit.get_rejection_reasons(target.constructions).has_type(.MaxNumberBuildable)
+        assert !f.unit.should_be_displayed(target.constructions)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/ConstructionQueueLimitTests.kt#limited buildings are counted per city
+test "limited buildings are counted per city" {
+    let f = queue_fixture()
+    let _ = f.a.constructions.add_to_queue(f.building)
+    let _ = f.a.constructions.add_to_queue(f.building)
+    let _ = f.b.constructions.add_to_queue(f.building)
+    assert queued(f.a, f.building.name) == 1
+    assert !f.c.constructions.can_add_to_queue(f.building)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/ConstructionQueueLimitTests.kt#entries within the limit stay in the queue when the queue is validated
+test "entries within the limit stay in the queue when the queue is validated" {
+    let f = queue_fixture()
+    enqueue(f.a, f.unit, 2)
+    enqueue(f.b, f.unit, 1)
+    f.a.constructions.construct_if_enough()
+    f.b.constructions.construct_if_enough()
+    assert queued(f.a, f.unit.name) == 2
+    assert queued(f.b, f.unit.name) == 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/ConstructionQueueLimitTests.kt#a queue that is over the limit, as old saves can have it, is trimmed to the limit by validation
+test "a queue that is over the limit, as old saves can have it, is trimmed to the limit by validation" {
+    let f = queue_fixture()
+    let name = f.unit.name
+    f.a.constructions.edit_queue_append([name, name, name, name, name])
+    f.a.constructions.construct_if_enough()
+    assert queued(f.a, name) == 3
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/ConstructionQueueLimitTests.kt#a queued limited unit can be bought although it fills the limit
+test "a queued limited unit can be bought although it fills the limit" {
+    let f = queue_fixture()
+    enqueue(f.a, f.unit, 3)
+    assert f.unit.is_purchasable(f.a.constructions)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/ConstructionQueueLimitTests.kt#progress on a queued limited unit is not refunded because the queue fills the limit
+test "progress on a queued limited unit is not refunded because the queue fills the limit" {
+    let f = queue_fixture()
+    let other = f.game.create_base_unit(f.game.create_unit_type().name, "")
+    other.cost = 100
+    let _ = f.a.constructions.add_to_queue(other)
+    enqueue(f.a, f.unit, 3)
+    f.a.constructions.in_progress_constructions[f.unit.name] = 40
+    f.a.constructions.validate_in_progress_constructions()
+    assert f.a.constructions.in_progress_constructions[f.unit.name] == 40
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/ConstructionQueueLimitTests.kt#concurrent queue edits are not lost
+test "concurrent queue edits are not lost" {
+    let f = queue_fixture()
+    let before = f.a.constructions.construction_queue.len
+    let threads = QueueEditThreads.new()
+    for t in 1..9 {
+        threads.spawn_repeated_append(f.a.constructions, "entry " + t.to_str(), 250)
+    }
+    threads.join_all()
+    assert f.a.constructions.construction_queue.len == before + 8 * 250
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/ConstructionQueueLimitTests.kt#removing an index that is no longer valid does nothing
+test "removing an index that is no longer valid does nothing" {
+    let f = queue_fixture()
+    enqueue(f.a, f.unit, 1)
+    let before = f.a.constructions.construction_queue.clone()
+    f.a.constructions.remove_from_queue(99, false)
+    assert f.a.constructions.construction_queue == before
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/ConstructionQueueLimitTests.kt#checks use the queue snapshot they are given instead of reading the field
+test "checks use the queue snapshot they are given instead of reading the field" {
+    let f = queue_fixture()
+    let full = [f.unit.name, f.unit.name, f.unit.name]
+    assert !f.a.constructions.can_add_to_queue_with_snapshot(f.unit, full)
+    assert !f.unit.should_be_displayed_with_snapshot(f.a.constructions, full)
+    assert f.a.constructions.can_add_to_queue(f.unit)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/ConstructionQueueLimitTests.kt#the list of constructable units leaves out a unit whose limit the queue reaches
+test "the list of constructable units leaves out a unit whose limit the queue reaches" {
+    let f = queue_fixture()
+    assert f.a.constructions.get_constructable_units().contains_name(f.unit.name)
+    enqueue(f.a, f.unit, 3)
+    assert !f.a.constructions.get_constructable_units().contains_name(f.unit.name)
+}

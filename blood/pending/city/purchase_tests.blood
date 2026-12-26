@@ -1,0 +1,69 @@
+// Original: tests/src/com/unciv/logic/city/managers/CityExpansionManagerTest.kt
+namespace city
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityExpansionManagerTest.kt#should increase tile culture culture cost the more tiles a city has bought
+test "should increase tile culture culture cost the more tiles a city has bought" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(6)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let expansion = CityExpansionManager.new(capital)
+    let initial = expansion.get_culture_to_next_tile()
+    civ.add_gold(500)
+    expansion.buy_tile(game.get_tile(coord(2, 0))).unwrap()
+    assert initial < expansion.get_culture_to_next_tile()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityExpansionManagerTest.kt#should be able to buy neighbour tile
+test "should be able to buy neighbour tile" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(6)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let expansion = CityExpansionManager.new(capital)
+    let tile = game.get_tile(coord(2, 0))
+    civ.add_gold(500)
+    assert !capital.tiles.contains(coord(2, 0))
+    expansion.buy_tile(tile).unwrap()
+    assert capital.tiles.len == 8
+    assert capital.tiles.contains(coord(2, 0))
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityExpansionManagerTest.kt#should not be able to buy not-neighbour tile
+test "should not be able to buy not-neighbour tile" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(6)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let expansion = CityExpansionManager.new(capital)
+    let tile = game.get_tile(coord(3, 0))
+    let err = expansion.buy_tile(tile).unwrap_err()
+    assert err.message == capital.to_str() + " tried to buy " + tile.to_str() + ", but it owns none of the neighbors"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityExpansionManagerTest.kt#should not be able to buy tile without enough gold
+test "should not be able to buy tile without enough gold" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(6)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let expansion = CityExpansionManager.new(capital)
+    let tile = game.get_tile(coord(2, 0))
+    let err = expansion.buy_tile(tile).unwrap_err()
+    assert err.message.contains(capital.to_str() + " tried to buy " + tile.to_str() + ", but lacks gold")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/city/managers/CityExpansionManagerTest.kt#should increase gold cost the more tiles a city has claimed
+test "should increase gold cost the more tiles a city has claimed" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(6)
+    let civ = game.add_civ()
+    let capital = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let expansion = CityExpansionManager.new(capital)
+    let first = game.get_tile(coord(-2, 0))
+    let other = game.get_tile(coord(2, 0))
+    let cost = expansion.get_gold_cost_of_tile(first)
+    civ.add_gold(500)
+    expansion.buy_tile(first).unwrap()
+    assert cost < expansion.get_gold_cost_of_tile(other)
+}

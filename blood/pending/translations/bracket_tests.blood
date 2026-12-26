@@ -1,0 +1,146 @@
+// Original: tests/src/com/unciv/logic/TranslationTests.kt
+namespace translations
+
+fn add(mut game: UncivGame, original: str, result: str) {
+    let entry = TranslationEntry.new(original)
+    entry.put("English", result)
+    game.translations.insert(placeholder_text(original), entry)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#testBracketNestingAndUnmatchedBrackets
+test "testBracketNestingAndUnmatchedBrackets" {
+    let game = TestGame.setup_unciv_game()
+    add(game, "a", "A")
+    add(game, "b", "B")
+    add(game, "c", "C")
+    add(game, "x", "X")
+    add(game, "y", "Y")
+    add(game, "z", "Z")
+    add(game, "base", "Base")
+    add(game, "base [arg]", "Phase [arg]")
+    add(game, "when [arg]", "When [arg]")
+    add(game, "a [arg]", "á [arg]")
+    add(game, "b [arg]", "µ [arg]")
+    add(game, "a b", "A+B")
+    add(game, "{a", "{à")
+    add(game, "a {b", "à {B")
+    add(game, "a ", "A+1")
+    add(game, "a  ", "A+2")
+    add(game, "Foobar", "FooBar")
+    add(game, "Foo bar", "Foo+Bar")
+    add(game, SHOULD_CAPITALIZE_KEY, "false")
+    assert game.tr("[a]") == "A"
+    assert game.tr("x [a] y [b] z") == "x A y B z"
+    assert game.tr("[a][b]") == "AB"
+    assert game.tr("[]") == ""
+    assert game.tr("[a [b]]") == "á B"
+    assert game.tr("[a [b [c]]]") == "á µ C"
+    assert game.tr("[a {b}]") == "a B"
+    assert game.tr("a [b") == "a [b"
+    assert game.tr("a b]") == "a b]"
+    assert game.tr("[a]]") == "A]"
+    assert game.tr("[[a]") == "[[a]"
+    assert game.tr("[a][b") == "A[b"
+    assert game.tr("{a}") == "A"
+    assert game.tr("x {a b} y") == "x A+B y"
+    assert game.tr("{a}{b}") == "AB"
+    assert game.tr("{a [b]}") == "á B"
+    assert game.tr("{a}}") == "A}"
+    assert game.tr("a {b") == "a {b"
+    assert game.tr("a b}") == "a b}"
+    assert game.tr("{a} [b]") == "A [b]"
+    assert game.tr("[a] {b}") == "A {b}"
+    assert game.tr("{a} and [b] {c}") == "A and [b] C"
+    assert game.tr("[a] and {b} [c]") == "A and {b} C"
+    assert game.tr("base <a>") == "Base A"
+    assert game.tr("base <a> <b>") == "Base A B"
+    assert game.tr("base <a><b>") == "Base A B"
+    assert game.tr("base  <a>  ") == "Base A"
+    assert game.tr("base [x] <when [y]>") == "Phase X When Y"
+    assert game.tr("base {a b} <when {c}>") == "base A+B when C"
+    assert game.tr("base <a> ") == "Base A"
+    assert game.tr("a  b   <x>") == "a  b X"
+    assert game.tr("a   b   <x>") == "a   b X"
+    assert game.tr(" base <a>") == " base A"
+    assert game.tr("a < b") == "a < b"
+    assert game.tr("a > b") == "a > b"
+    assert game.tr("a > b <") == "a > b <"
+    assert game.tr("[a] < [b]") == "A < B"
+    assert game.tr("<[a b]") == "<A+B"
+    assert game.tr("<[a  b]") == "<a  b"
+    assert game.tr("x   <[a]") == "x   <A"
+    assert game.tr("base <a> <b> tail") == "base tail A B"
+    assert game.tr("Foo <a> bar") == "Foo+Bar A"
+    assert game.tr("Foo <a>bar") == "Foo+Bar A"
+    assert game.tr("Foo<a> bar") == "FooBar A"
+    assert game.tr("Foo<a>bar") == "FooBar A"
+    assert game.tr("{{a}") == "{{a}"
+    assert game.tr("{a {b} c}") == "a B c"
+    assert game.tr("[][[]") == "[[]"
+    assert game.tr("[]][[]") == "][[]"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#translationParameterExtractionForNestedBracesWorks
+test "translationParameterExtractionForNestedBracesWorks" {
+    let nested = "The brother of [[my [best friend]] and [[America]'s greatest [Dad]]]"
+    assert placeholder_parameters("The city of [New [York]]") == ["New [York]"]
+    assert placeholder_parameters("The city of [New [York]]]") == ["New [York]"]
+    assert placeholder_parameters("The city of [[New [York]").is_empty()
+    assert placeholder_parameters(nested) == ["[my [best friend]] and [[America]'s greatest [Dad]]"]
+    assert placeholder_parameters(placeholder_parameters(nested)[0]) == ["my [best friend]", "[America]'s greatest [Dad]"]
+    assert placeholder_parameters("Foo [a] <when [b]>") == ["a"]
+    let game = TestGame.setup_unciv_game()
+    add(game, "The brother of [person]", "The sibling of [person]")
+    assert game.tr("The brother of [bob]") == "The sibling of bob"
+    add(game, "[a] and [b]", "[a] and indeed [b]")
+    add(game, "my [whatever]", "mine own [whatever]")
+    add(game, "[place]'s greatest [job]", "the greatest [job] in [place]")
+    add(game, "Dad", "Father")
+    add(game, "best friend", "closest ally")
+    add(game, "America", "The old British colonies")
+    assert placeholder_parameters("[Dad] and [my [best friend]]") == ["Dad", "my [best friend]"]
+    assert game.tr("[Dad] and [my [best friend]]") == "Father and indeed mine own closest ally"
+    assert game.tr(nested) == "The sibling of mine own closest ally and indeed the greatest Father in The old British colonies"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#fillPlaceHoldersWorks
+test "fillPlaceHoldersWorks" {
+    assert fill_placeholders("Gain [a] and [b]", ["x", "y"]) == .Ok("Gain [x] and [y]")
+    assert fill_placeholders("[a [b]]", ["x"]) == .Ok("[x]")
+    assert fill_placeholders("Gain [a] and [b] or [c]?", ["x", "y"]) == .Err(.IllegalArgument)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#naturalWonderBonusNotificationHasATemplate
+test "naturalWonderBonusNotificationHasATemplate" {
+    let _ = TestGame.setup_unciv_game()
+    let stats = Stats { gold: 100.0 }.for_notifications()
+    let note = "We have received [$stats] for discovering [El Dorado]"
+    let keys: Vec<str> = []
+    for template in TranslationFileReader.read_templates() ?? [] {
+        if is_comment_line(template) { continue }
+        keys.push(placeholder_text(template.split(KEY_VALUE_SEPARATOR)[0]))
+    }
+    assert keys.contains(placeholder_text(note))
+    assert is_stats(stats)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#commentUniqueWithNestedConditionalWorks
+test "commentUniqueWithNestedConditionalWorks" {
+    let input = "Comment [[+34]% [Tourism] resource production <in cities with a [Broadcast Tower]>] <starting from the [Industrial era]>"
+    let game = TestGame.setup_unciv_game()
+    add(game, "Comment [blah]", "By the way: [blah]")
+    add(game, "[amount]% [thing] resource production", "Get [amount]% more sequins of the [thing] kind")
+    add(game, "Tourism", "Twoflower")
+    add(game, "in cities with a [building]", "when the [building] topples")
+    add(game, "Broadcast Tower", "Wizzard Tower")
+    add(game, "starting from the [era]", "unless [era] disagrees")
+    add(game, "Industrial era", "Ridcully")
+    let output = game.tr(input)
+    let unique = Unique.new(input)
+    let nested = Unique.new(unique.params[0])
+    assert output == "By the way: Get +34% more sequins of the Twoflower kind when the Wizzard Tower topples unless Ridcully disagrees"
+    assert placeholder_text(input) == UniqueType.Comment.placeholder_text()
+    assert unique.kind == .Some(.Comment)
+    assert placeholder_text(unique.params[0]) == UniqueType.PercentResourceProduction.placeholder_text()
+    assert nested.kind == .Some(.PercentResourceProduction)
+}
