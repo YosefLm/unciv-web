@@ -1,5 +1,6 @@
 // Original: core/src/com/unciv/models/ruleset/tech/Era.kt
 // Original: core/src/com/unciv/models/ruleset/tech/Technology.kt
+// Original: core/src/com/unciv/models/ruleset/tech/TechColumn.kt
 // Original: core/src/com/unciv/models/ruleset/unique/UniqueMap.kt
 // Original: core/src/com/unciv/models/ruleset/Policy.kt
 // Original: core/src/com/unciv/logic/civilization/managers/PolicyManager.kt
@@ -26,11 +27,31 @@ pub fn EraState.matches(state: EraState, index: u64, filter: str) -> bool {
     if before { index < target } else { index > target }
 }
 
-@derive(std.Json)
-pub struct Technology { pub name: str, pub uniques: Vec<str> = [] }
+@derive(std.Eq, std.Json)
+pub struct TechText { pub text: str = "" }
 
-@derive(std.Json)
-pub struct TechColumn { pub era: str, pub techs: Vec<Technology> }
+@derive(std.Eq, std.Json)
+pub struct Technology {
+    pub name: str
+    pub uniques: Vec<str> = []
+    pub row: i32 = 0
+    pub cost: i32 = 0
+    pub prerequisites: Vec<str> = []
+    pub quote: str = ""
+    pub civilopediaText: Vec<TechText> = []
+    pub origin: str = ""
+    pub column: u64 = 0
+}
+
+@derive(std.Eq, std.Json)
+pub struct TechColumn {
+    pub era: str
+    pub techs: Vec<Technology> = []
+    pub columnNumber: i32 = 0
+    pub techCost: i32 = 0
+    pub buildingCost: i32 = -1
+    pub wonderCost: i32 = -1
+}
 
 pub fn tech_columns(text: str) -> Vec<TechColumn> fails { std.json.Bad } {
     std.json.decode<Vec<TechColumn>>(normalize_json(text))?

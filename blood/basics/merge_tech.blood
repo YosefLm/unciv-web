@@ -1,0 +1,133 @@
+// Original: core/src/com/unciv/models/ruleset/Ruleset.kt
+// Original: core/src/com/unciv/models/ruleset/tech/Technology.kt
+// Original: core/src/com/unciv/models/ruleset/tech/TechColumn.kt
+namespace basics
+
+// The arena owns the columns of every source and composed tree. A column
+// handle and an offset into its techs identify one technology across trees.
+@derive(Copy, std.Eq)
+pub struct TechRef { pub column: u64, pub offset: u64 }
+
+pub struct TechTree {
+    pub name: str = ""
+    pub columns: Vec<u64> = []
+    pub technologies: Map<str, TechRef> = Map.new()
+    pub removals: Vec<str> = []
+}
+
+pub struct TechStore { pub columns: Vec<TechColumn> = [] }
+
+priv fn TechStore.register(mut store: TechStore, mut tree: TechTree, column: TechColumn) -> u64 {
+    let id = store.columns.len()
+    let data = column.clone()
+    for i in 0..data.techs.len() {
+        data.techs[i].column = id
+        tree.technologies.insert(data.techs[i].name.clone(), TechRef { column: id, offset: i })
+    }
+    store.columns.push(data)
+    id
+}
+
+pub fn TechStore.load(mut store: TechStore, name: str, data: str, removals: Vec<str>) -> TechTree fails { std.json.Bad } {
+    let tree = TechTree { name: name.clone(), removals: removals.clone() }
+    for raw in tech_columns(data)? {
+        let column = raw.clone()
+        for i in 0..column.techs.len() {
+            if column.techs[i].cost == 0 { column.techs[i].cost = column.techCost }
+            column.techs[i].origin = name.clone()
+        }
+        let id = store.register(mut tree, column)
+        tree.columns.push(id)
+    }
+    tree
+}
+
+pub fn TechStore.consistent(store: TechStore, tree: TechTree) -> bool {
+    let count: u64 = 0
+    for i in 0..tree.columns.len() {
+        let id = tree.columns[i]
+        let column = store.columns[id]
+        if column.columnNumber != i.to_i32() { return false }
+        for j in 0..column.techs.len() {
+            let tech = column.techs[j]
+            if tech.column != id { return false }
+            if tree.technologies.lookup(tech.name) != .Some(TechRef { column: id, offset: j }) { return false }
+            count += 1
+        }
+    }
+    count == tree.technologies.len()
+}
+
+priv fn TechStore.at(mut store: TechStore, mut tree: TechTree, id: u64, position: i32) -> u64 {
+    if store.columns[id].columnNumber == position { return id }
+    let copy = store.columns[id].clone()
+    copy.columnNumber = position
+    store.register(mut tree, copy)
+}
+
+pub fn TechStore.add(mut store: TechStore, mut tree: TechTree, incoming: TechTree) {
+    assert store.consistent(tree)
+    if incoming.removals.is_empty() && incoming.technologies.is_empty() { return }
+    let right = incoming.columns.clone()
+    for i in 0..right.len() {
+        let j = i
+        while j > 0 && store.columns[right[j - 1]].columnNumber > store.columns[right[j]].columnNumber {
+            let tmp = right[j]
+            right[j] = right[j - 1]
+            right[j - 1] = tmp
+            j -= 1
+        }
+    }
+    let left: Vec<u64> = []
+    let original = tree.columns.clone()
+    for id in original {
+        let col = store.columns[id].clone()
+        let kept: Vec<Technology> = []
+        for tech in col.techs {
+            let remove = false
+            for filter in incoming.removals {
+                if tech.matches_filter(filter, col.era) { remove = true; break }
+            }
+            if remove { let _ = tree.technologies.shift_remove(tech.name) }
+            if !remove && !incoming.technologies.contains(tech.name) { kept.push(tech.clone()) }
+        }
+        if kept.len() == col.techs.len() { left.push(id) }
+        else if !kept.is_empty() {
+            col.techs = kept
+            left.push(store.register(mut tree, col))
+        }
+    }
+    for i in 0..incoming.technologies.len() {
+        tree.technologies.insert(incoming.technologies.keys_view()[i].clone(), incoming.technologies.values_view()[i])
+    }
+    let out: Vec<u64> = []
+    let i: u64 = 0
+    let j: u64 = 0
+    while i < left.len() || j < right.len() {
+        let position = out.len().to_i32()
+        if j == right.len() || (i < left.len() && store.columns[left[i]].columnNumber < store.columns[right[j]].columnNumber) {
+            out.push(store.at(mut tree, left[i], position))
+            i += 1
+        } else if i == left.len() || store.columns[right[j]].columnNumber < store.columns[left[i]].columnNumber {
+            out.push(store.at(mut tree, right[j], position))
+            j += 1
+        } else {
+            let merged = store.columns[right[j]].clone()
+            merged.columnNumber = position
+            let techs = store.columns[left[i]].techs.clone()
+            for tech in merged.techs { techs.push(tech.clone()) }
+            merged.techs = techs
+            out.push(store.register(mut tree, merged))
+            i += 1
+            j += 1
+        }
+    }
+    tree.columns = out
+    assert store.consistent(tree)
+}
+
+pub fn TechStore.clone_tree(mut store: TechStore, source: TechTree) -> TechTree {
+    let result = TechTree { name: source.name.clone() }
+    store.add(mut result, source)
+    result
+}

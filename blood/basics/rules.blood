@@ -1,4 +1,5 @@
 // Original: core/src/com/unciv/models/ruleset/Ruleset.kt
+// Original: core/src/com/unciv/models/ruleset/Policy.kt
 // Original: core/src/com/unciv/models/ruleset/unit/BaseUnit.kt
 // Original: core/src/com/unciv/models/translations/TranslationExtensions.kt
 // Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
@@ -8,12 +9,16 @@ namespace basics
 // and its child policies, which Ruleset.load includes in the policies map.
 @derive(std.Json)
 pub struct Policy {
+    pub row: i32 = 0
+    pub column: i32 = 0
+    pub r#requires: Option<Vec<str>> = .None
     pub name: str
     pub uniques: Vec<str> = []
 }
 
 @derive(std.Json)
 pub struct Rule {
+    pub era: str = ""
     pub name: str
     pub uniques: Vec<str> = []
     pub obsoleteTech: Option<str> = .None

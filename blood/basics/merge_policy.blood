@@ -1,0 +1,87 @@
+// Original: core/src/com/unciv/models/ruleset/Ruleset.kt
+// Original: core/src/com/unciv/models/ruleset/Policy.kt
+namespace basics
+
+// Both maps use handles in the same arena. A branch is also a policy whose
+// branch points to itself. Filtering a shared branch changes all its views,
+// matching the source behavior under verifyPolicyReferences=false.
+pub struct PolicyNode {
+    pub data: Policy
+    pub origin: str
+    pub branch: u64
+    pub members: Vec<u64> = []
+    pub era: str = ""
+}
+
+pub struct PolicyTree {
+    pub branches: Map<str, u64> = Map.new()
+    pub policies: Map<str, u64> = Map.new()
+    pub remove: Vec<str> = []
+    pub remove_branches: Vec<str> = []
+}
+
+pub struct PolicyStore { pub nodes: Vec<PolicyNode> = [] }
+
+pub fn PolicyStore.load(mut store: PolicyStore, name: str, data: str, remove: Vec<str>, remove_branches: Vec<str>) -> PolicyTree fails { std.json.Bad } {
+    let tree = PolicyTree { remove: remove.clone(), remove_branches: remove_branches.clone() }
+    for branch in rules(data)? {
+        let id = store.nodes.len()
+        let head = Policy { name: branch.name.clone(), uniques: branch.uniques.clone(), r#requires: .Some([]) }
+        store.nodes.push(PolicyNode { data: head, origin: name.clone(), branch: id, era: branch.era.clone() })
+        tree.branches.insert(branch.name.clone(), id)
+        tree.policies.insert(branch.name.clone(), id)
+        for raw in branch.policies {
+            let member = raw.clone()
+            if member.r#requires == .None { member.r#requires = .Some([branch.name.clone()]) }
+            let n = store.nodes.len()
+            tree.policies.insert(member.name.clone(), n)
+            store.nodes[id].members.push(n)
+            store.nodes.push(PolicyNode { data: member, origin: name.clone(), branch: id })
+        }
+    }
+    tree
+}
+
+priv fn PolicyStore.matches(store: PolicyStore, id: u64, filters: Vec<str>) -> bool {
+    let node = store.nodes[id]
+    let branch = store.nodes[node.branch].data.name
+    for filter in filters {
+        if filter == "All" || filter == "all" || filter == node.data.name || filter == "[$branch] branch" { return true }
+        for text in node.data.uniques { if placeholder(text) == filter { return true } }
+    }
+    false
+}
+
+pub fn PolicyStore.add(mut store: PolicyStore, mut tree: PolicyTree, incoming: PolicyTree) {
+    let removals = !incoming.remove.is_empty() || !incoming.remove_branches.is_empty()
+    if removals {
+        let ids: Vec<u64> = []
+        for id in tree.branches.values_view() {
+            if store.matches(id, incoming.remove_branches) || incoming.branches.contains(store.nodes[id].data.name) {
+                ids.push(id)
+            }
+        }
+        for id in ids {
+            let _ = tree.branches.shift_remove(store.nodes[id].data.name)
+            for member in store.nodes[id].members {
+                let _ = tree.policies.shift_remove(store.nodes[member].data.name)
+            }
+        }
+    }
+    for id in incoming.branches.values_view() { tree.branches.insert(store.nodes[id].data.name.clone(), id) }
+    if removals {
+        let removed: Vec<u64> = []
+        for id in tree.policies.values_view() {
+            if store.matches(id, incoming.remove) { removed.push(id) }
+        }
+        for id in removed { let _ = tree.policies.shift_remove(store.nodes[id].data.name) }
+        for id in tree.branches.values_view() {
+            let kept: Vec<u64> = []
+            for member in store.nodes[id].members {
+                if !store.matches(member, incoming.remove) { kept.push(member) }
+            }
+            store.nodes[id].members = kept
+        }
+    }
+    for id in incoming.policies.values_view() { tree.policies.insert(store.nodes[id].data.name.clone(), id) }
+}

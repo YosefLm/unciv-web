@@ -1,0 +1,125 @@
+// Original: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt
+namespace basics
+
+priv struct Col { number: i32, names: Vec<str> }
+priv fn col(number: i32, names: Vec<str>) -> Col { Col { number, names: names.clone() } }
+
+priv fn TechStore.with_techs(mut store: TechStore, name: str, cost: i32, cols: Vec<Col>, remove: Vec<str>) -> TechTree fails { std.json.Bad } {
+    let columns: Vec<TechColumn> = []
+    for spec in cols {
+        let n = spec.number
+        let techs: Vec<Technology> = []
+        for member in spec.names { techs.push(Technology { name: member.clone(), row: 1 }) }
+        columns.push(TechColumn {
+            era: "$name era $n", columnNumber: n, techCost: cost + n,
+            buildingCost: cost + n + 1, wonderCost: cost + n + 2, techs
+        })
+    }
+    store.load(name, std.json.encode(columns), remove)?
+}
+
+fn TechStore.merge_and_check(mut store: TechStore, base: TechTree, incoming: TechTree) -> TechTree {
+    let snapshot = store.columns.clone()
+    let result = TechTree {}
+    store.add(mut result, base)
+    store.add(mut result, incoming)
+    for i in 0..snapshot.len() { assert snapshot[i] == store.columns[i] }
+    assert store.consistent(result)
+    result
+}
+
+priv fn TechTree.numbers(tree: TechTree, store: TechStore) -> Vec<i32> {
+    let numbers: Vec<i32> = []
+    for id in tree.columns { numbers.push(store.columns[id].columnNumber) }
+    numbers
+}
+
+priv fn TechTree.names(tree: TechTree, store: TechStore) -> Vec<Vec<str>> {
+    let names: Vec<Vec<str>> = []
+    for id in tree.columns {
+        let row: Vec<str> = []
+        for tech in store.columns[id].techs { row.push(tech.name.clone()) }
+        names.push(row)
+    }
+    names
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#incomingColumnsAreRenumberedFromZero
+test "incomingColumnsAreRenumberedFromZero" {
+    let store = TechStore {}
+    let incoming = store.with_techs("mod", 10, [col(-1, ["a"]), col(0, ["b"])], [])?
+    let result = store.merge_and_check(TechTree {}, incoming)
+    assert result.numbers(store) == [0, 1]
+    assert incoming.numbers(store) == [-1, 0]
+    assert store.columns[result.columns[0]].era == "mod era -1"
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#unsortedIncomingColumnsAreMergedInOrder
+test "unsortedIncomingColumnsAreMergedInOrder" {
+    let store = TechStore {}
+    let base = store.with_techs("base", 100, [col(0, ["a"]), col(1, ["b"])], [])?
+    let incoming = store.with_techs("mod", 200, [col(3, ["d"]), col(2, ["c"])], [])?
+    assert store.merge_and_check(base, incoming).names(store) == [["a"], ["b"], ["c"], ["d"]]
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#sameColumnNumberMergesAndIncomingEraAndCostsWin
+test "sameColumnNumberMergesAndIncomingEraAndCostsWin" {
+    let store = TechStore {}
+    let base = store.with_techs("base", 100, [col(0, ["a"]), col(1, ["b"])], [])?
+    let incoming = store.with_techs("mod", 200, [col(1, ["c"])], [])?
+    let result = store.merge_and_check(base, incoming)
+    assert result.names(store) == [["a"], ["b", "c"]]
+    assert store.columns[result.columns[1]].era == "mod era 1"
+    assert store.columns[result.columns[1]].techCost == 201
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#columnsEmptiedByRemovalAreDroppedAndNewOnesFitByNumber
+test "columnsEmptiedByRemovalAreDroppedAndNewOnesFitByNumber" {
+    let store = TechStore {}
+    let base = store.with_techs("base", 100, [col(0, ["a"]), col(1, ["b"]), col(2, ["c"])], [])?
+    let incoming = store.with_techs("mod", 200, [col(1, ["d"])], ["b"])?
+    assert store.merge_and_check(base, incoming).names(store) == [["a"], ["d"], ["c"]]
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#partiallyPrunedColumnIsClonedNotModified
+test "partiallyPrunedColumnIsClonedNotModified" {
+    let store = TechStore {}
+    let base = store.with_techs("base", 100, [col(0, ["a", "b"])], [])?
+    let incoming = store.with_techs("mod", 200, [], ["b"])?
+    let result = store.merge_and_check(base, incoming)
+    assert result.names(store) == [["a"]]
+    assert base.columns[0] != result.columns[0]
+    assert base.technologies.lookup("a") != result.technologies.lookup("a")
+    assert base.names(store)[0] == ["a", "b"]
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#untouchedColumnsAreSharedNotCloned
+test "untouchedColumnsAreSharedNotCloned" {
+    let store = TechStore {}
+    let base = store.with_techs("base", 100, [col(0, ["a"]), col(1, ["b"])], [])?
+    let incoming = store.with_techs("mod", 200, [col(2, ["c"])], [])?
+    let result = store.merge_and_check(base, incoming)
+    assert base.columns[0] == result.columns[0]
+    assert base.technologies.lookup("b") == result.technologies.lookup("b")
+    assert incoming.technologies.lookup("c") == result.technologies.lookup("c")
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#redefinedTechMovesToNewColumnAndModInstanceWins
+test "redefinedTechMovesToNewColumnAndModInstanceWins" {
+    let store = TechStore {}
+    let base = store.with_techs("base", 100, [col(0, ["a"]), col(1, ["b"]), col(2, ["c"])], [])?
+    let incoming = store.with_techs("mod", 200, [col(0, ["c"])], [])?
+    let result = store.merge_and_check(base, incoming)
+    assert result.names(store) == [["a", "c"], ["b"]]
+    let .Some(id) = result.technologies.lookup("c") else { assert false; return }
+    assert store.columns[id.column].techs[id.offset].origin == "mod"
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#clonedRulesetHasConsistentTechs
+test "clonedRulesetHasConsistentTechs" {
+    let store = TechStore {}
+    let base = store.with_techs("base", 100, [col(0, ["a"]), col(1, ["b"])], [])?
+    let copy = store.clone_tree(base)
+    assert store.consistent(copy)
+    assert copy.names(store) == base.names(store)
+}

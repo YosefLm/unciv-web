@@ -1,0 +1,124 @@
+// Original: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt
+namespace basics
+
+priv const VERIFY_POLICY_REFERENCES: bool = false
+priv const GNK_MERGE: str = "../../android/assets/jsons/Civ V - Gods & Kings/"
+
+priv fn PolicyStore.check(store: PolicyStore, tree: PolicyTree) {
+    for i in 0..tree.policies.len() {
+        let id = tree.policies.values_view()[i]
+        let node = store.nodes[id]
+        assert node.data.name == tree.policies.keys_view()[i]
+        let branch = store.nodes[node.branch]
+        if VERIFY_POLICY_REFERENCES { assert tree.branches.lookup(branch.data.name) == .Some(node.branch) }
+        if node.data.name != branch.data.name { assert branch.members.contains(id) }
+    }
+    for i in 0..tree.branches.len() {
+        let id = tree.branches.values_view()[i]
+        let branch = store.nodes[id]
+        assert branch.data.name == tree.branches.keys_view()[i]
+        if !VERIFY_POLICY_REFERENCES { continue }
+        assert tree.policies.lookup(branch.data.name) == .Some(id)
+        for member in branch.members {
+            assert tree.policies.lookup(store.nodes[member].data.name) == .Some(member)
+            assert store.nodes[member].branch == id
+        }
+    }
+}
+
+priv fn PolicyStore.merge_and_check(mut store: PolicyStore, base: PolicyTree, incoming: PolicyTree) -> PolicyTree {
+    let result = PolicyTree {}
+    store.add(mut result, base)
+    store.add(mut result, incoming)
+    store.check(result)
+    result
+}
+
+priv fn PolicyStore.names(store: PolicyStore, tree: PolicyTree, branch: str) -> Vec<str> {
+    let .Some(id) = tree.branches.lookup(branch) else { assert false; return [] }
+    let names: Vec<str> = []
+    for member in store.nodes[id].members { names.push(store.nodes[member].data.name.clone()) }
+    names
+}
+
+priv fn branch_json(name: str, names: Vec<str>) -> Rule {
+    let policies: Vec<Policy> = []
+    for i in 0..names.len() {
+        policies.push(Policy { name: names[i].clone(), row: 1, column: i.to_i32() + 1 })
+    }
+    Rule { name: name.clone(), era: "Ancient era", uniques: ["[+1 Culture] [in capital]"], policies }
+}
+
+priv fn PolicyStore.with_policies(mut store: PolicyStore, name: str, branches: Vec<Rule>, remove: Vec<str>, remove_branches: Vec<str>) -> PolicyTree fails { std.json.Bad } {
+    store.load(name, std.json.encode(branches), remove, remove_branches)?
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#overridingBranchReplacesAllItsOldPolicies
+test "overridingBranchReplacesAllItsOldPolicies" {
+    let store = PolicyStore {}
+    let base = store.with_policies("base", [branch_json("A", ["a1", "A Complete"]), branch_json("B", ["b1", "B Complete"])], [], [])?
+    let incoming = store.with_policies("mod", [branch_json("A", ["x1", "A Complete"])], [], [])?
+    let result = store.merge_and_check(base, incoming)
+    assert store.names(result, "A") == ["x1", "A Complete"]
+    if !VERIFY_POLICY_REFERENCES { return }
+    assert result.policies.lookup("a1") == .None
+    assert incoming.branches.lookup("A") == result.branches.lookup("A")
+    assert base.branches.lookup("B") == result.branches.lookup("B")
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#untouchedBranchesStayShared
+test "untouchedBranchesStayShared" {
+    let store = PolicyStore {}
+    let base = store.with_policies("base", [branch_json("A", ["a1", "A Complete"]), branch_json("B", ["b1", "B Complete"])], [], [])?
+    let incoming = store.with_policies("mod", [], ["a1"], [])?
+    let result = store.merge_and_check(base, incoming)
+    assert base.branches.lookup("B") == result.branches.lookup("B")
+    assert base.policies.lookup("b1") == result.policies.lookup("b1")
+    if VERIFY_POLICY_REFERENCES { assert base.branches.lookup("A") != result.branches.lookup("A") }
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#builtInIsConsistent
+test "builtInIsConsistent" {
+    provide { std.sys.SystemFs } {
+        let techs = TechStore {}
+        let policies = PolicyStore {}
+        let base = techs.load("Civ V - Gods & Kings", std.sys.Fs.read_text("${GNK_MERGE}Techs.json")?, [])?
+        let branches = policies.load("Civ V - Gods & Kings", std.sys.Fs.read_text("${GNK_MERGE}Policies.json")?, [], [])?
+        assert techs.consistent(base)
+        policies.check(branches)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#testComplexMod
+test "testComplexMod" {
+    provide { std.sys.SystemFs } {
+        let techs = TechStore {}
+        let policies = PolicyStore {}
+        let base = techs.load("Civ V - Gods & Kings", std.sys.Fs.read_text("${GNK_MERGE}Techs.json")?, [])?
+        let branches = policies.load("Civ V - Gods & Kings", std.sys.Fs.read_text("${GNK_MERGE}Policies.json")?, [], [])?
+        let mod_tech = techs.load("Test mod", " [ { \"columnNumber\": -1, \"era\": \"Prehistoric era\", \"techCost\": 10, \"buildingCost\": 20, \"wonderCost\": 100, \"techs\": [ { \"name\": \"Breathing\", \"row\": 6, \"uniques\": [\"Starting tech\"] } ] }, { \"columnNumber\": 0, \"era\": \"Ancient era\", \"techCost\": 20, \"buildingCost\": 40, \"wonderCost\": 185, \"techs\": [ { \"name\": \"Agriculture\", \"row\": 6, \"prerequisites\": [\"Breathing\"], } ] }, { \"columnNumber\": 3, \"era\": \"Classical era\", \"techCost\": 105, \"buildingCost\": 100, \"wonderCost\": 42, \"techs\": [ { \"name\": \"Grooming\", \"row\": 3, \"prerequisites\": [\"Trapping\"] } ] } ] ", ["Rifling", "Renaissance era"])?
+        let mod_policy = policies.load("Test mod", " [ { \"name\": \"Patronage\", \"era\": \"Renaissance era\", \"policies\": [ { \"name\": \"Nepotism\", \"row\": 2, \"column\": 2 }, ] } ] ", ["[Piety] branch", "Educated Elite", "Commerce Complete"], ["Honor", "Order", "Autocracy", "Freedom"])?
+        let combined = techs.merge_and_check(base, mod_tech)
+        let merged = policies.merge_and_check(branches, mod_policy)
+        let eras = ["Prehistoric", "Ancient", "Ancient", "Ancient", "Classical", "Classical", "Medieval", "Medieval", "Industrial", "Industrial", "Modern", "Modern", "Atomic", "Atomic", "Information", "Information", "Future"]
+        let counts = [1i32, 1, 4, 7, 5, 5, 4, 6, 5, 4, 5, 4, 4, 4, 6, 5, 1]
+        assert combined.columns.len() == counts.len()
+        for index in 0..counts.len() {
+            let column = techs.columns[combined.columns[index]]
+            assert column.era == "${eras[index]} era"
+            assert column.techs.len().to_i32() == counts[index]
+    }
+    let .Some(ag) = combined.technologies.lookup("Agriculture") else { assert false; return }
+    assert techs.columns[ag.column].techs[ag.offset].quote == ""
+    assert techs.columns[combined.columns[4]].wonderCost == 42
+    assert merged.branches.len() == 6
+    assert policies.names(merged, "Tradition") == ["Aristocracy", "Legalism", "Oligarchy", "Landed Elite", "Monarchy", "Tradition Complete"]
+    assert policies.names(merged, "Liberty") == ["Republic", "Citizenship", "Collective Rule", "Representation", "Meritocracy", "Liberty Complete"]
+    assert policies.names(merged, "Piety").is_empty()
+    assert policies.names(merged, "Patronage") == ["Nepotism"]
+    assert policies.names(merged, "Commerce") == ["Naval Tradition", "Trade Unions", "Merchant Navy", "Mercantilism", "Protectionism"]
+    assert policies.names(merged, "Rationalism") == ["Secularism", "Humanism", "Free Thought", "Sovereignty", "Scientific Revolution", "Rationalism Complete"]
+    let .Some(p) = merged.branches.lookup("Patronage") else { assert false; return }
+    assert policies.nodes[p].era == "Renaissance era"
+    }
+}
