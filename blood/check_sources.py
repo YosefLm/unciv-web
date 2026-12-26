@@ -23,6 +23,7 @@ args = parser.parse_args()
 originals = files("ls-tree", "-r", "--name-only", BASE)
 added = files("ls-files", "--cached", "--others", "--exclude-standard", "--", "blood", "progress.md", "bugs.md")
 links = {path: [] for path in originals if path.endswith(".kt")}
+added -= files("ls-files", "--deleted", "--", "blood")
 case_links = {}
 errors = []
 for name in sorted(added):
@@ -92,7 +93,7 @@ if args.index:
             if not path.endswith(".kt"):
                 continue
             source = sources.read(path).decode("utf-8")
-            for annotation in re.finditer(r"(?m)^[ \t]*@Ignore\b", source):
+            for annotation in re.finditer(r"(?m)^[ \t]*(?:@Test[ \t]+)?@Ignore\b", source):
                 target = re.search(r"\bfun\s+(`[^`]+`|\w+)\s*\(", source[annotation.end():])
                 if target:
                     ignored.add((path, target[1].strip("`")))

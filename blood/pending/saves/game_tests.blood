@@ -1,0 +1,151 @@
+// Original: tests/src/com/unciv/logic/GameSerializationTests.kt
+namespace saves
+
+priv struct SaveFixture {
+    priv game: GameInfo
+    priv old_zip: bool
+    priv settings: GameSettings
+}
+
+priv fn prepare_game() -> SaveFixture {
+    let old_zip = UncivFiles.save_zipped
+    RulesetCache.load_rulesets(true)
+    let p = GameParameters.new()
+    p.number_of_city_states = 0
+    p.players.clear()
+    p.players.push(Player.new("Rome", .Human))
+    p.players.push(Player.new("Greece", .AI))
+    let map = MapParameters.new(42)
+    map.size = named_size("Tiny")
+    let setup = GameSetupInfo.new(p, map)
+    UncivGame.current = UncivGame.new()
+    UncivGame.current.files = UncivFiles.new(Gdx.files)
+    let settings = UncivGame.current.files.get_general_settings()
+    UncivGame.current.settings = GameSettings.new()
+    let game = GameStarter.start_new_game(setup)
+    UncivGame.current.game_info = game
+    let civ = game.get_current_player_civilization()
+    let founded = false
+    for unit in civ.units.get_civ_units() {
+        if !unit.has_unique(.FoundCity) { continue }
+        let tile = unit.get_tile()
+        unit.civ.add_city(tile.position)
+        if tile.ruleset.tile_improvements.contains("City center") {
+            tile.set_improvement("City center")
+        }
+        unit.destroy()
+        founded = true
+        break
+    }
+    assert founded
+    civ.diplomacy_functions.make_civilizations_meet(game.get_civilization("Greece"))
+    game.barbarians.place_barbarian_encampment(true)
+    SaveFixture { game, old_zip, settings }
+}
+
+priv fn restore_settings(fixture: SaveFixture) {
+    UncivFiles.save_zipped = fixture.old_zip
+    fixture.settings.save()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/GameSerializationTests.kt#canSerializeGame
+test "canSerializeGame" {
+    let f = prepare_game()
+    let data = GameJson.new().to_json(f.game)
+    restore_settings(f)
+    assert !data.is_empty()
+}
+
+priv fn save_roundtrip(compressed: bool) {
+    let f = prepare_game()
+    let file = TestSandbox.temp_file("unciv-save-", ".json")
+    UncivFiles.save_zipped = compressed
+    f.game.turns = 123
+    if !compressed { f.game.version = CompatibilityVersion.FIRST_WITHOUT }
+    let files = UncivGame.current.files
+    files.save_game(f.game, file)
+    let loaded = files.load_game_from_file(file)
+    let plain = file.read_utf8().starts_with("{")
+    file.delete()
+    restore_settings(f)
+    assert plain != compressed
+    assert loaded.game_id == f.game.game_id
+    assert loaded.turns == f.game.turns
+    if !compressed { assert loaded.version == CompatibilityVersion.CURRENT_COMPATIBILITY_VERSION }
+    assert loaded.get_civilization("Rome").cities.len() == f.game.get_civilization("Rome").cities.len()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/GameSerializationTests.kt#canSaveAndLoadUncompressedGame
+test "canSaveAndLoadUncompressedGame" { save_roundtrip(false) }
+
+// KotlinTest: tests/src/com/unciv/logic/GameSerializationTests.kt#canSaveAndLoadCompressedGame
+test "canSaveAndLoadCompressedGame" { save_roundtrip(true) }
+
+// KotlinTest: tests/src/com/unciv/logic/GameSerializationTests.kt#uncompressedSaveWritesDirectlyToFile
+test "uncompressedSaveWritesDirectlyToFile" {
+    let f = prepare_game()
+    UncivFiles.save_zipped = false
+    // The test handle exposes a streaming writer and rejects writeString.
+    let file = TestFileHandle.writer_only("writer-only")
+    UncivGame.current.files.save_game(f.game, file)
+    let loaded = UncivFiles.game_info_from_string(file.output())
+    restore_settings(f)
+    assert loaded.game_id == f.game.game_id
+    assert file.write_string_calls() == 0
+}
+
+priv fn save_callback(directory: bool) {
+    let f = prepare_game()
+    let file = if directory {
+        TestSandbox.temp_directory("unciv-save-")
+    } else { TestSandbox.temp_file("unciv-save-", ".json") }
+    UncivFiles.save_zipped = false
+    let events = SaveCallbackRecorder.new()
+    UncivGame.current.files.save_game_with_callback(f.game, file, events)
+    file.delete()
+    restore_settings(f)
+    assert events.count() == 1
+    assert events.last_exception().is_some() == directory
+}
+
+// KotlinTest: tests/src/com/unciv/logic/GameSerializationTests.kt#successfulSaveReportsCompletion
+test "successfulSaveReportsCompletion" { save_callback(false) }
+
+// KotlinTest: tests/src/com/unciv/logic/GameSerializationTests.kt#failedSaveReportsException
+test "failedSaveReportsException" { save_callback(true) }
+
+// KotlinTest: tests/src/com/unciv/logic/GameSerializationTests.kt#serializedLaziesTest
+test "serializedLaziesTest" {
+    let f = prepare_game()
+    let serializer = Json.new()
+    serializer.set_ignore_deprecated(true)
+    let lazy_type = KotlinRuntime.synchronized_lazy_class()
+    serializer.set_deprecated(lazy_type, "initializer", true)
+    serializer.set_deprecated(lazy_type, "lock", true)
+    let data = serializer.to_json(f.game)
+    restore_settings(f)
+    let dollar = "$"
+    let pattern = Regex.new("\\{(\\w+)\\${dollar}delegate:\\{class:kotlin.SynchronizedLazyImpl,")
+    assert pattern.count_matches(data) == 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/GameSerializationTests.kt#onlineGameRejectsMissingSpeed
+test "onlineGameRejectsMissingSpeed" {
+    let f = prepare_game()
+    let missing = "MissingCustomSpeed"
+    f.game.game_parameters.is_online_multiplayer = true
+    f.game.game_parameters.speed = missing
+    let result = try f.game.set_global_transients()
+    assert result.is_err()
+    let err = result.err().unwrap()
+    assert err.is_showable()
+    assert err.message.contains(missing)
+    f.game.game_parameters.speed = "Standard"
+    f.game.set_global_transients()
+    assert f.game.speed.name == "Standard"
+    f.game.game_parameters.is_online_multiplayer = false
+    f.game.game_parameters.speed = missing
+    f.game.set_global_transients()
+    assert f.game.speed.name == "Standard"
+    restore_settings(f)
+}
