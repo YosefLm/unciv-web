@@ -1,0 +1,823 @@
+// Original: core/src/com/unciv/ui/components/input/KeyboardBinding.kt
+// Original: core/src/com/unciv/ui/components/input/KeyCharAndCode.kt
+// Original: core/src/com/unciv/Constants.kt
+namespace bindings
+
+@derive(Copy, Eq, Hash)
+pub enum Category {
+    None, MainMenu, WorldScreen, AutoPlayMenu, NextTurnMenu,
+    MapPanning, UnitActions, CityScreen, CityScreenConstructionMenu, Civilopedia,
+    Popups
+}
+
+pub const CATEGORIES: [Category; 11] = [
+    .None, .MainMenu, .WorldScreen, .AutoPlayMenu, .NextTurnMenu,
+    .MapPanning, .UnitActions, .CityScreen, .CityScreenConstructionMenu, .Civilopedia,
+    .Popups
+]
+
+pub fn Category.name(item: Category) -> str {
+    match item {
+        .None => "None"
+        .MainMenu => "MainMenu"
+        .WorldScreen => "WorldScreen"
+        .AutoPlayMenu => "AutoPlayMenu"
+        .NextTurnMenu => "NextTurnMenu"
+        .MapPanning => "MapPanning"
+        .UnitActions => "UnitActions"
+        .CityScreen => "CityScreen"
+        .CityScreenConstructionMenu => "CityScreenConstructionMenu"
+        .Civilopedia => "Civilopedia"
+        .Popups => "Popups"
+    }
+}
+
+pub fn Category.label(category: Category) -> str {
+    match category {
+        .None => "None"
+        .MainMenu => "Main Menu"
+        .WorldScreen => "World Screen"
+        .AutoPlayMenu => "AutoPlay menu"
+        .NextTurnMenu => "NextTurn menu"
+        .MapPanning => "Map Panning"
+        .UnitActions => "Unit Actions"
+        .CityScreen => "City Screen"
+        .CityScreenConstructionMenu => "City Screen Construction Menu"
+        .Civilopedia => "Civilopedia"
+        .Popups => "Popups"
+    }
+}
+
+pub fn Category.check_conflicts_in(category: Category) -> Vec<Category> {
+    match category {
+        .WorldScreen => [.WorldScreen, .MapPanning, .UnitActions]
+        .MapPanning => [.MapPanning, .WorldScreen]
+        .UnitActions => [.WorldScreen]
+        _ => [category]
+    }
+}
+
+// Input symbols are preserved until the platform maps them to key codes.
+@derive(Eq)
+pub enum DefaultKey { Character(u8), Control(u8), Named(str) }
+
+@derive(Copy, Eq, Hash)
+pub enum KeyboardBinding {
+    None, QuitMainMenu, Resume, Quickstart, StartNewGame,
+    MainMenuLoad, Multiplayer, MapEditor, ModManager, Scenarios,
+    MainMenuOptions, DeselectOrQuit, Menu, NextTurn, NextTurnAlternate,
+    AutoPlayMenu, AutoPlay, EmpireOverview, MusicPlayer, DeveloperConsole,
+    PrevIdleButton, NextIdleButton, Cycle, Civilopedia, EmpireOverviewTrades,
+    EmpireOverviewUnits, EmpireOverviewPolitics, SocialPolicies, TechnologyTree, EmpireOverviewNotifications,
+    VictoryScreen, EmpireOverviewStats, EmpireOverviewResources, QuickSave, QuickLoad,
+    ViewCapitalCity, Options, SaveGame, LoadGame, ToggleResourceDisplay,
+    ToggleYieldDisplay, QuitGame, NewGame, Diplomacy, Espionage,
+    Undo, ToggleUI, ToggleWorkedTilesDisplay, ToggleMovementDisplay, ToggleImprovementDisplay,
+    ZoomIn, ZoomOut, PanUp, PanLeft, PanDown,
+    PanRight, PanUpAlternate, PanLeftAlternate, PanDownAlternate, PanRightAlternate,
+    SwapUnits, Automate, ConnectRoad, StopAutomation, StopMovement,
+    ShowUnitDestination, Sleep, SleepUntilHealed, Fortify, FortifyUntilHealed,
+    Explore, StopExploration, Promote, Upgrade, Transform,
+    Pillage, Paradrop, AirSweep, SetUp, FoundCity,
+    ConstructImprovement, Repair, Create, HurryResearch, HurryWonder,
+    HurryBuilding, ConductTradeMission, FoundReligion, TriggerUnique, SpreadReligion,
+    RemoveHeresy, EnhanceReligion, DisbandUnit, GiftUnit, Skip,
+    ShowAdditionalActions, HideAdditionalActions, AddInCapital, AutoPlayMenuEndTurn, AutoPlayMenuMilitary,
+    AutoPlayMenuCivilians, AutoPlayMenuEconomy, NextTurnMenuNextTurn, NextTurnMenuMoveAutomatedUnits, AddConstruction,
+    RaisePriority, LowerPriority, BuyConstruction, BuyTile, BuildUnits,
+    BuildBuildings, BuildWonders, BuildNationalWonders, BuildInternationalProjects, BuildOther,
+    BuildDisabled, NextCity, PreviousCity, ShowStats, ShowStatDetails,
+    CitizenManagement, GreatPeopleDetail, SpecialistDetail, ReligionDetail, BuildingsDetail,
+    ResetCitizens, AvoidGrowth, NoFocus, FoodFocus, ProductionFocus,
+    GoldFocus, ScienceFocus, CultureFocus, FaithFocus, AddConstructionTop,
+    AddConstructionAll, AddConstructionAllTop, RemoveConstructionAll, PediaBuildings, PediaWonders,
+    PediaResources, PediaTerrains, PediaImprovements, PediaUnits, PediaUnitTypes,
+    PediaNations, PediaTechnologies, PediaPromotions, PediaPolicies, PediaBeliefs,
+    PediaUnitNameGroups, PediaTutorials, PediaVictoryTypes, PediaDifficulties, PediaEras,
+    PediaSpeeds, PediaBack, PediaHistory, PediaSearch, Confirm,
+    Cancel, UpgradeAll
+}
+
+pub const KEYBOARD_BINDINGS: [KeyboardBinding; 162] = [
+    .None, .QuitMainMenu, .Resume, .Quickstart, .StartNewGame,
+    .MainMenuLoad, .Multiplayer, .MapEditor, .ModManager, .Scenarios,
+    .MainMenuOptions, .DeselectOrQuit, .Menu, .NextTurn, .NextTurnAlternate,
+    .AutoPlayMenu, .AutoPlay, .EmpireOverview, .MusicPlayer, .DeveloperConsole,
+    .PrevIdleButton, .NextIdleButton, .Cycle, .Civilopedia, .EmpireOverviewTrades,
+    .EmpireOverviewUnits, .EmpireOverviewPolitics, .SocialPolicies, .TechnologyTree, .EmpireOverviewNotifications,
+    .VictoryScreen, .EmpireOverviewStats, .EmpireOverviewResources, .QuickSave, .QuickLoad,
+    .ViewCapitalCity, .Options, .SaveGame, .LoadGame, .ToggleResourceDisplay,
+    .ToggleYieldDisplay, .QuitGame, .NewGame, .Diplomacy, .Espionage,
+    .Undo, .ToggleUI, .ToggleWorkedTilesDisplay, .ToggleMovementDisplay, .ToggleImprovementDisplay,
+    .ZoomIn, .ZoomOut, .PanUp, .PanLeft, .PanDown,
+    .PanRight, .PanUpAlternate, .PanLeftAlternate, .PanDownAlternate, .PanRightAlternate,
+    .SwapUnits, .Automate, .ConnectRoad, .StopAutomation, .StopMovement,
+    .ShowUnitDestination, .Sleep, .SleepUntilHealed, .Fortify, .FortifyUntilHealed,
+    .Explore, .StopExploration, .Promote, .Upgrade, .Transform,
+    .Pillage, .Paradrop, .AirSweep, .SetUp, .FoundCity,
+    .ConstructImprovement, .Repair, .Create, .HurryResearch, .HurryWonder,
+    .HurryBuilding, .ConductTradeMission, .FoundReligion, .TriggerUnique, .SpreadReligion,
+    .RemoveHeresy, .EnhanceReligion, .DisbandUnit, .GiftUnit, .Skip,
+    .ShowAdditionalActions, .HideAdditionalActions, .AddInCapital, .AutoPlayMenuEndTurn, .AutoPlayMenuMilitary,
+    .AutoPlayMenuCivilians, .AutoPlayMenuEconomy, .NextTurnMenuNextTurn, .NextTurnMenuMoveAutomatedUnits, .AddConstruction,
+    .RaisePriority, .LowerPriority, .BuyConstruction, .BuyTile, .BuildUnits,
+    .BuildBuildings, .BuildWonders, .BuildNationalWonders, .BuildInternationalProjects, .BuildOther,
+    .BuildDisabled, .NextCity, .PreviousCity, .ShowStats, .ShowStatDetails,
+    .CitizenManagement, .GreatPeopleDetail, .SpecialistDetail, .ReligionDetail, .BuildingsDetail,
+    .ResetCitizens, .AvoidGrowth, .NoFocus, .FoodFocus, .ProductionFocus,
+    .GoldFocus, .ScienceFocus, .CultureFocus, .FaithFocus, .AddConstructionTop,
+    .AddConstructionAll, .AddConstructionAllTop, .RemoveConstructionAll, .PediaBuildings, .PediaWonders,
+    .PediaResources, .PediaTerrains, .PediaImprovements, .PediaUnits, .PediaUnitTypes,
+    .PediaNations, .PediaTechnologies, .PediaPromotions, .PediaPolicies, .PediaBeliefs,
+    .PediaUnitNameGroups, .PediaTutorials, .PediaVictoryTypes, .PediaDifficulties, .PediaEras,
+    .PediaSpeeds, .PediaBack, .PediaHistory, .PediaSearch, .Confirm,
+    .Cancel, .UpgradeAll
+]
+
+pub fn KeyboardBinding.name(item: KeyboardBinding) -> str {
+    match item {
+        .None => "None"
+        .QuitMainMenu => "QuitMainMenu"
+        .Resume => "Resume"
+        .Quickstart => "Quickstart"
+        .StartNewGame => "StartNewGame"
+        .MainMenuLoad => "MainMenuLoad"
+        .Multiplayer => "Multiplayer"
+        .MapEditor => "MapEditor"
+        .ModManager => "ModManager"
+        .Scenarios => "Scenarios"
+        .MainMenuOptions => "MainMenuOptions"
+        .DeselectOrQuit => "DeselectOrQuit"
+        .Menu => "Menu"
+        .NextTurn => "NextTurn"
+        .NextTurnAlternate => "NextTurnAlternate"
+        .AutoPlayMenu => "AutoPlayMenu"
+        .AutoPlay => "AutoPlay"
+        .EmpireOverview => "EmpireOverview"
+        .MusicPlayer => "MusicPlayer"
+        .DeveloperConsole => "DeveloperConsole"
+        .PrevIdleButton => "PrevIdleButton"
+        .NextIdleButton => "NextIdleButton"
+        .Cycle => "Cycle"
+        .Civilopedia => "Civilopedia"
+        .EmpireOverviewTrades => "EmpireOverviewTrades"
+        .EmpireOverviewUnits => "EmpireOverviewUnits"
+        .EmpireOverviewPolitics => "EmpireOverviewPolitics"
+        .SocialPolicies => "SocialPolicies"
+        .TechnologyTree => "TechnologyTree"
+        .EmpireOverviewNotifications => "EmpireOverviewNotifications"
+        .VictoryScreen => "VictoryScreen"
+        .EmpireOverviewStats => "EmpireOverviewStats"
+        .EmpireOverviewResources => "EmpireOverviewResources"
+        .QuickSave => "QuickSave"
+        .QuickLoad => "QuickLoad"
+        .ViewCapitalCity => "ViewCapitalCity"
+        .Options => "Options"
+        .SaveGame => "SaveGame"
+        .LoadGame => "LoadGame"
+        .ToggleResourceDisplay => "ToggleResourceDisplay"
+        .ToggleYieldDisplay => "ToggleYieldDisplay"
+        .QuitGame => "QuitGame"
+        .NewGame => "NewGame"
+        .Diplomacy => "Diplomacy"
+        .Espionage => "Espionage"
+        .Undo => "Undo"
+        .ToggleUI => "ToggleUI"
+        .ToggleWorkedTilesDisplay => "ToggleWorkedTilesDisplay"
+        .ToggleMovementDisplay => "ToggleMovementDisplay"
+        .ToggleImprovementDisplay => "ToggleImprovementDisplay"
+        .ZoomIn => "ZoomIn"
+        .ZoomOut => "ZoomOut"
+        .PanUp => "PanUp"
+        .PanLeft => "PanLeft"
+        .PanDown => "PanDown"
+        .PanRight => "PanRight"
+        .PanUpAlternate => "PanUpAlternate"
+        .PanLeftAlternate => "PanLeftAlternate"
+        .PanDownAlternate => "PanDownAlternate"
+        .PanRightAlternate => "PanRightAlternate"
+        .SwapUnits => "SwapUnits"
+        .Automate => "Automate"
+        .ConnectRoad => "ConnectRoad"
+        .StopAutomation => "StopAutomation"
+        .StopMovement => "StopMovement"
+        .ShowUnitDestination => "ShowUnitDestination"
+        .Sleep => "Sleep"
+        .SleepUntilHealed => "SleepUntilHealed"
+        .Fortify => "Fortify"
+        .FortifyUntilHealed => "FortifyUntilHealed"
+        .Explore => "Explore"
+        .StopExploration => "StopExploration"
+        .Promote => "Promote"
+        .Upgrade => "Upgrade"
+        .Transform => "Transform"
+        .Pillage => "Pillage"
+        .Paradrop => "Paradrop"
+        .AirSweep => "AirSweep"
+        .SetUp => "SetUp"
+        .FoundCity => "FoundCity"
+        .ConstructImprovement => "ConstructImprovement"
+        .Repair => "Repair"
+        .Create => "Create"
+        .HurryResearch => "HurryResearch"
+        .HurryWonder => "HurryWonder"
+        .HurryBuilding => "HurryBuilding"
+        .ConductTradeMission => "ConductTradeMission"
+        .FoundReligion => "FoundReligion"
+        .TriggerUnique => "TriggerUnique"
+        .SpreadReligion => "SpreadReligion"
+        .RemoveHeresy => "RemoveHeresy"
+        .EnhanceReligion => "EnhanceReligion"
+        .DisbandUnit => "DisbandUnit"
+        .GiftUnit => "GiftUnit"
+        .Skip => "Skip"
+        .ShowAdditionalActions => "ShowAdditionalActions"
+        .HideAdditionalActions => "HideAdditionalActions"
+        .AddInCapital => "AddInCapital"
+        .AutoPlayMenuEndTurn => "AutoPlayMenuEndTurn"
+        .AutoPlayMenuMilitary => "AutoPlayMenuMilitary"
+        .AutoPlayMenuCivilians => "AutoPlayMenuCivilians"
+        .AutoPlayMenuEconomy => "AutoPlayMenuEconomy"
+        .NextTurnMenuNextTurn => "NextTurnMenuNextTurn"
+        .NextTurnMenuMoveAutomatedUnits => "NextTurnMenuMoveAutomatedUnits"
+        .AddConstruction => "AddConstruction"
+        .RaisePriority => "RaisePriority"
+        .LowerPriority => "LowerPriority"
+        .BuyConstruction => "BuyConstruction"
+        .BuyTile => "BuyTile"
+        .BuildUnits => "BuildUnits"
+        .BuildBuildings => "BuildBuildings"
+        .BuildWonders => "BuildWonders"
+        .BuildNationalWonders => "BuildNationalWonders"
+        .BuildInternationalProjects => "BuildInternationalProjects"
+        .BuildOther => "BuildOther"
+        .BuildDisabled => "BuildDisabled"
+        .NextCity => "NextCity"
+        .PreviousCity => "PreviousCity"
+        .ShowStats => "ShowStats"
+        .ShowStatDetails => "ShowStatDetails"
+        .CitizenManagement => "CitizenManagement"
+        .GreatPeopleDetail => "GreatPeopleDetail"
+        .SpecialistDetail => "SpecialistDetail"
+        .ReligionDetail => "ReligionDetail"
+        .BuildingsDetail => "BuildingsDetail"
+        .ResetCitizens => "ResetCitizens"
+        .AvoidGrowth => "AvoidGrowth"
+        .NoFocus => "NoFocus"
+        .FoodFocus => "FoodFocus"
+        .ProductionFocus => "ProductionFocus"
+        .GoldFocus => "GoldFocus"
+        .ScienceFocus => "ScienceFocus"
+        .CultureFocus => "CultureFocus"
+        .FaithFocus => "FaithFocus"
+        .AddConstructionTop => "AddConstructionTop"
+        .AddConstructionAll => "AddConstructionAll"
+        .AddConstructionAllTop => "AddConstructionAllTop"
+        .RemoveConstructionAll => "RemoveConstructionAll"
+        .PediaBuildings => "PediaBuildings"
+        .PediaWonders => "PediaWonders"
+        .PediaResources => "PediaResources"
+        .PediaTerrains => "PediaTerrains"
+        .PediaImprovements => "PediaImprovements"
+        .PediaUnits => "PediaUnits"
+        .PediaUnitTypes => "PediaUnitTypes"
+        .PediaNations => "PediaNations"
+        .PediaTechnologies => "PediaTechnologies"
+        .PediaPromotions => "PediaPromotions"
+        .PediaPolicies => "PediaPolicies"
+        .PediaBeliefs => "PediaBeliefs"
+        .PediaUnitNameGroups => "PediaUnitNameGroups"
+        .PediaTutorials => "PediaTutorials"
+        .PediaVictoryTypes => "PediaVictoryTypes"
+        .PediaDifficulties => "PediaDifficulties"
+        .PediaEras => "PediaEras"
+        .PediaSpeeds => "PediaSpeeds"
+        .PediaBack => "PediaBack"
+        .PediaHistory => "PediaHistory"
+        .PediaSearch => "PediaSearch"
+        .Confirm => "Confirm"
+        .Cancel => "Cancel"
+        .UpgradeAll => "UpgradeAll"
+    }
+}
+
+pub fn KeyboardBinding.from_name(name: str) -> KeyboardBinding {
+    for key in KEYBOARD_BINDINGS {
+        if key.name() == name { return key }
+    }
+    .None
+}
+
+pub fn KeyboardBinding.category(key: KeyboardBinding) -> Category {
+    match key {
+        .None => .None
+        .QuitMainMenu => .MainMenu
+        .Resume => .MainMenu
+        .Quickstart => .MainMenu
+        .StartNewGame => .MainMenu
+        .MainMenuLoad => .MainMenu
+        .Multiplayer => .MainMenu
+        .MapEditor => .MainMenu
+        .ModManager => .MainMenu
+        .Scenarios => .MainMenu
+        .MainMenuOptions => .MainMenu
+        .DeselectOrQuit => .WorldScreen
+        .Menu => .WorldScreen
+        .NextTurn => .WorldScreen
+        .NextTurnAlternate => .WorldScreen
+        .AutoPlayMenu => .WorldScreen
+        .AutoPlay => .WorldScreen
+        .EmpireOverview => .WorldScreen
+        .MusicPlayer => .WorldScreen
+        .DeveloperConsole => .WorldScreen
+        .PrevIdleButton => .WorldScreen
+        .NextIdleButton => .WorldScreen
+        .Cycle => .WorldScreen
+        .Civilopedia => .WorldScreen
+        .EmpireOverviewTrades => .WorldScreen
+        .EmpireOverviewUnits => .WorldScreen
+        .EmpireOverviewPolitics => .WorldScreen
+        .SocialPolicies => .WorldScreen
+        .TechnologyTree => .WorldScreen
+        .EmpireOverviewNotifications => .WorldScreen
+        .VictoryScreen => .WorldScreen
+        .EmpireOverviewStats => .WorldScreen
+        .EmpireOverviewResources => .WorldScreen
+        .QuickSave => .WorldScreen
+        .QuickLoad => .WorldScreen
+        .ViewCapitalCity => .WorldScreen
+        .Options => .WorldScreen
+        .SaveGame => .WorldScreen
+        .LoadGame => .WorldScreen
+        .ToggleResourceDisplay => .WorldScreen
+        .ToggleYieldDisplay => .WorldScreen
+        .QuitGame => .WorldScreen
+        .NewGame => .WorldScreen
+        .Diplomacy => .WorldScreen
+        .Espionage => .WorldScreen
+        .Undo => .WorldScreen
+        .ToggleUI => .WorldScreen
+        .ToggleWorkedTilesDisplay => .WorldScreen
+        .ToggleMovementDisplay => .WorldScreen
+        .ToggleImprovementDisplay => .WorldScreen
+        .ZoomIn => .WorldScreen
+        .ZoomOut => .WorldScreen
+        .PanUp => .MapPanning
+        .PanLeft => .MapPanning
+        .PanDown => .MapPanning
+        .PanRight => .MapPanning
+        .PanUpAlternate => .MapPanning
+        .PanLeftAlternate => .MapPanning
+        .PanDownAlternate => .MapPanning
+        .PanRightAlternate => .MapPanning
+        .SwapUnits => .UnitActions
+        .Automate => .UnitActions
+        .ConnectRoad => .UnitActions
+        .StopAutomation => .UnitActions
+        .StopMovement => .UnitActions
+        .ShowUnitDestination => .UnitActions
+        .Sleep => .UnitActions
+        .SleepUntilHealed => .UnitActions
+        .Fortify => .UnitActions
+        .FortifyUntilHealed => .UnitActions
+        .Explore => .UnitActions
+        .StopExploration => .UnitActions
+        .Promote => .UnitActions
+        .Upgrade => .UnitActions
+        .Transform => .UnitActions
+        .Pillage => .UnitActions
+        .Paradrop => .UnitActions
+        .AirSweep => .UnitActions
+        .SetUp => .UnitActions
+        .FoundCity => .UnitActions
+        .ConstructImprovement => .UnitActions
+        .Repair => .UnitActions
+        .Create => .UnitActions
+        .HurryResearch => .UnitActions
+        .HurryWonder => .UnitActions
+        .HurryBuilding => .UnitActions
+        .ConductTradeMission => .UnitActions
+        .FoundReligion => .UnitActions
+        .TriggerUnique => .UnitActions
+        .SpreadReligion => .UnitActions
+        .RemoveHeresy => .UnitActions
+        .EnhanceReligion => .UnitActions
+        .DisbandUnit => .UnitActions
+        .GiftUnit => .UnitActions
+        .Skip => .UnitActions
+        .ShowAdditionalActions => .UnitActions
+        .HideAdditionalActions => .UnitActions
+        .AddInCapital => .UnitActions
+        .AutoPlayMenuEndTurn => .AutoPlayMenu
+        .AutoPlayMenuMilitary => .AutoPlayMenu
+        .AutoPlayMenuCivilians => .AutoPlayMenu
+        .AutoPlayMenuEconomy => .AutoPlayMenu
+        .NextTurnMenuNextTurn => .NextTurnMenu
+        .NextTurnMenuMoveAutomatedUnits => .NextTurnMenu
+        .AddConstruction => .CityScreen
+        .RaisePriority => .CityScreen
+        .LowerPriority => .CityScreen
+        .BuyConstruction => .CityScreen
+        .BuyTile => .CityScreen
+        .BuildUnits => .CityScreen
+        .BuildBuildings => .CityScreen
+        .BuildWonders => .CityScreen
+        .BuildNationalWonders => .CityScreen
+        .BuildInternationalProjects => .CityScreen
+        .BuildOther => .CityScreen
+        .BuildDisabled => .CityScreen
+        .NextCity => .CityScreen
+        .PreviousCity => .CityScreen
+        .ShowStats => .CityScreen
+        .ShowStatDetails => .CityScreen
+        .CitizenManagement => .CityScreen
+        .GreatPeopleDetail => .CityScreen
+        .SpecialistDetail => .CityScreen
+        .ReligionDetail => .CityScreen
+        .BuildingsDetail => .CityScreen
+        .ResetCitizens => .CityScreen
+        .AvoidGrowth => .CityScreen
+        .NoFocus => .CityScreen
+        .FoodFocus => .CityScreen
+        .ProductionFocus => .CityScreen
+        .GoldFocus => .CityScreen
+        .ScienceFocus => .CityScreen
+        .CultureFocus => .CityScreen
+        .FaithFocus => .CityScreen
+        .AddConstructionTop => .CityScreenConstructionMenu
+        .AddConstructionAll => .CityScreenConstructionMenu
+        .AddConstructionAllTop => .CityScreenConstructionMenu
+        .RemoveConstructionAll => .CityScreenConstructionMenu
+        .PediaBuildings => .Civilopedia
+        .PediaWonders => .Civilopedia
+        .PediaResources => .Civilopedia
+        .PediaTerrains => .Civilopedia
+        .PediaImprovements => .Civilopedia
+        .PediaUnits => .Civilopedia
+        .PediaUnitTypes => .Civilopedia
+        .PediaNations => .Civilopedia
+        .PediaTechnologies => .Civilopedia
+        .PediaPromotions => .Civilopedia
+        .PediaPolicies => .Civilopedia
+        .PediaBeliefs => .Civilopedia
+        .PediaUnitNameGroups => .Civilopedia
+        .PediaTutorials => .Civilopedia
+        .PediaVictoryTypes => .Civilopedia
+        .PediaDifficulties => .Civilopedia
+        .PediaEras => .Civilopedia
+        .PediaSpeeds => .Civilopedia
+        .PediaBack => .Civilopedia
+        .PediaHistory => .Civilopedia
+        .PediaSearch => .Civilopedia
+        .Confirm => .Popups
+        .Cancel => .Popups
+        .UpgradeAll => .Popups
+    }
+}
+
+pub fn KeyboardBinding.hidden(key: KeyboardBinding) -> bool { key.category() == .None }
+
+pub fn KeyboardBinding.label(key: KeyboardBinding) -> str {
+    match key {
+        .None => "None"
+        .QuitMainMenu => "Quit"
+        .Resume => "Resume"
+        .Quickstart => "Quickstart"
+        .StartNewGame => "Start new game"
+        .MainMenuLoad => "Load game"
+        .Multiplayer => "Multiplayer"
+        .MapEditor => "Map editor"
+        .ModManager => "Mods"
+        .Scenarios => "Scenarios"
+        .MainMenuOptions => "Options"
+        .DeselectOrQuit => "Deselect then Quit"
+        .Menu => "Menu"
+        .NextTurn => "Next Turn"
+        .NextTurnAlternate => "Next Turn Alternate"
+        .AutoPlayMenu => "Open AutoPlay menu"
+        .AutoPlay => "Start AutoPlay"
+        .EmpireOverview => "Empire Overview"
+        .MusicPlayer => "Music Player"
+        .DeveloperConsole => "Developer Console"
+        .PrevIdleButton => "Idle Prev"
+        .NextIdleButton => "Idle Next"
+        .Cycle => "Cycle"
+        .Civilopedia => "Civilopedia"
+        .EmpireOverviewTrades => "Empire Overview Trades"
+        .EmpireOverviewUnits => "Empire Overview Units"
+        .EmpireOverviewPolitics => "Empire Overview Politics"
+        .SocialPolicies => "Social Policies"
+        .TechnologyTree => "Technology Tree"
+        .EmpireOverviewNotifications => "Empire Overview Notifications"
+        .VictoryScreen => "Victory status"
+        .EmpireOverviewStats => "Empire Overview Stats"
+        .EmpireOverviewResources => "Empire Overview Resources"
+        .QuickSave => "Quick Save"
+        .QuickLoad => "Quick Load"
+        .ViewCapitalCity => "View Capital City"
+        .Options => "Options"
+        .SaveGame => "Save Game"
+        .LoadGame => "Load Game"
+        .ToggleResourceDisplay => "Toggle Resource Display"
+        .ToggleYieldDisplay => "Toggle Yield Display"
+        .QuitGame => "Quit Game"
+        .NewGame => "New Game"
+        .Diplomacy => "Diplomacy"
+        .Espionage => "Espionage"
+        .Undo => "Undo"
+        .ToggleUI => "Toggle UI"
+        .ToggleWorkedTilesDisplay => "Toggle Worked Tiles Display"
+        .ToggleMovementDisplay => "Toggle Movement Display"
+        .ToggleImprovementDisplay => "Toggle Improvement Display"
+        .ZoomIn => "Zoom In"
+        .ZoomOut => "Zoom Out"
+        .PanUp => "Pan Up"
+        .PanLeft => "Pan Left"
+        .PanDown => "Pan Down"
+        .PanRight => "Pan Right"
+        .PanUpAlternate => "Pan Up Alternate"
+        .PanLeftAlternate => "Pan Left Alternate"
+        .PanDownAlternate => "Pan Down Alternate"
+        .PanRightAlternate => "Pan Right Alternate"
+        .SwapUnits => "Swap units"
+        .Automate => "Automate"
+        .ConnectRoad => "Connect road"
+        .StopAutomation => "Stop automation"
+        .StopMovement => "Stop movement"
+        .ShowUnitDestination => "Show unit destination"
+        .Sleep => "Sleep"
+        .SleepUntilHealed => "Sleep until healed"
+        .Fortify => "Fortify"
+        .FortifyUntilHealed => "Fortify until healed"
+        .Explore => "Explore"
+        .StopExploration => "Stop exploration"
+        .Promote => "Promote"
+        .Upgrade => "Upgrade"
+        .Transform => "Transform"
+        .Pillage => "Pillage"
+        .Paradrop => "Paradrop"
+        .AirSweep => "Air Sweep"
+        .SetUp => "Set up"
+        .FoundCity => "Found city"
+        .ConstructImprovement => "Construct improvement"
+        .Repair => "Repair"
+        .Create => "Create"
+        .HurryResearch => "Hurry Research"
+        .HurryWonder => "Hurry Wonder"
+        .HurryBuilding => "Hurry Construction"
+        .ConductTradeMission => "Conduct Trade Mission"
+        .FoundReligion => "Found a Religion"
+        .TriggerUnique => "Trigger unique"
+        .SpreadReligion => "Spread Religion"
+        .RemoveHeresy => "Remove Heresy"
+        .EnhanceReligion => "Enhance a Religion"
+        .DisbandUnit => "Disband unit"
+        .GiftUnit => "Gift unit"
+        .Skip => "Skip"
+        .ShowAdditionalActions => "Show more"
+        .HideAdditionalActions => "Back"
+        .AddInCapital => "Add in capital"
+        .AutoPlayMenuEndTurn => "AutoPlay End Turn"
+        .AutoPlayMenuMilitary => "AutoPlay Military Once"
+        .AutoPlayMenuCivilians => "AutoPlay Civilians Once"
+        .AutoPlayMenuEconomy => "AutoPlay Economy Once"
+        .NextTurnMenuNextTurn => "Next Turn"
+        .NextTurnMenuMoveAutomatedUnits => "Move Automated Units"
+        .AddConstruction => "Add to or remove from queue"
+        .RaisePriority => "Raise queue priority"
+        .LowerPriority => "Lower queue priority"
+        .BuyConstruction => "Buy Construction"
+        .BuyTile => "Buy Tile"
+        .BuildUnits => "Buildable Units"
+        .BuildBuildings => "Buildable Buildings"
+        .BuildWonders => "Buildable Wonders"
+        .BuildNationalWonders => "Buildable National Wonders"
+        .BuildInternationalProjects => "International Projects"
+        .BuildOther => "Other Constructions"
+        .BuildDisabled => "Disabled Constructions"
+        .NextCity => "Next City"
+        .PreviousCity => "Previous City"
+        .ShowStats => "Show Stats"
+        .ShowStatDetails => "Toggle Stat Details"
+        .CitizenManagement => "Citizen Management"
+        .GreatPeopleDetail => "Great People Detail"
+        .SpecialistDetail => "Specialist Detail"
+        .ReligionDetail => "Religion Detail"
+        .BuildingsDetail => "Buildings Detail"
+        .ResetCitizens => "Reset Citizens"
+        .AvoidGrowth => "Avoid Growth"
+        .NoFocus => "Default Focus"
+        .FoodFocus => "[Food] Focus"
+        .ProductionFocus => "[Production] Focus"
+        .GoldFocus => "[Gold] Focus"
+        .ScienceFocus => "[Science] Focus"
+        .CultureFocus => "[Culture] Focus"
+        .FaithFocus => "[Faith] Focus"
+        .AddConstructionTop => "Add to the top of the queue"
+        .AddConstructionAll => "Add to the queue in all cities"
+        .AddConstructionAllTop => "Add or move to the top in all cities"
+        .RemoveConstructionAll => "Remove from the queue in all cities"
+        .PediaBuildings => "Buildings"
+        .PediaWonders => "Wonders"
+        .PediaResources => "Resources"
+        .PediaTerrains => "Terrains"
+        .PediaImprovements => "Tile Improvements"
+        .PediaUnits => "Units"
+        .PediaUnitTypes => "Unit types"
+        .PediaNations => "Nations"
+        .PediaTechnologies => "Technologies"
+        .PediaPromotions => "Promotions"
+        .PediaPolicies => "Policies"
+        .PediaBeliefs => "Religions and Beliefs"
+        .PediaUnitNameGroups => "Unit Names"
+        .PediaTutorials => "Tutorials"
+        .PediaVictoryTypes => "Victory Types"
+        .PediaDifficulties => "Difficulty levels"
+        .PediaEras => "Eras"
+        .PediaSpeeds => "Speeds"
+        .PediaBack => "Back in history"
+        .PediaHistory => "Show history"
+        .PediaSearch => "Open the Search Dialog"
+        .Confirm => "Confirm Dialog"
+        .Cancel => "Cancel Dialog"
+        .UpgradeAll => "Upgrade All"
+    }
+}
+
+pub fn KeyboardBinding.default_key(key: KeyboardBinding) -> DefaultKey {
+    match key {
+        .None => .Named("UNKNOWN")
+        .QuitMainMenu => .Named("BACK")
+        .Resume => .Character('R')
+        .Quickstart => .Character('Q')
+        .StartNewGame => .Character('N')
+        .MainMenuLoad => .Character('L')
+        .Multiplayer => .Character('M')
+        .MapEditor => .Character('E')
+        .ModManager => .Character('D')
+        .Scenarios => .Character('S')
+        .MainMenuOptions => .Character('O')
+        .DeselectOrQuit => .Named("BACK")
+        .Menu => .Named("TAB")
+        .NextTurn => .Character('N')
+        .NextTurnAlternate => .Named("SPACE")
+        .AutoPlayMenu => .Named("UNKNOWN")
+        .AutoPlay => .Control('a')
+        .EmpireOverview => .Character('E')
+        .MusicPlayer => .Control('m')
+        .DeveloperConsole => .Character('`')
+        .PrevIdleButton => .Character(',')
+        .NextIdleButton => .Character('.')
+        .Cycle => .Character(';')
+        .Civilopedia => .Named("F1")
+        .EmpireOverviewTrades => .Named("F2")
+        .EmpireOverviewUnits => .Named("F3")
+        .EmpireOverviewPolitics => .Named("F4")
+        .SocialPolicies => .Named("F5")
+        .TechnologyTree => .Named("F6")
+        .EmpireOverviewNotifications => .Named("F7")
+        .VictoryScreen => .Named("F8")
+        .EmpireOverviewStats => .Named("F9")
+        .EmpireOverviewResources => .Named("F10")
+        .QuickSave => .Named("F11")
+        .QuickLoad => .Named("F12")
+        .ViewCapitalCity => .Named("HOME")
+        .Options => .Control('o')
+        .SaveGame => .Control('s')
+        .LoadGame => .Control('l')
+        .ToggleResourceDisplay => .Control('r')
+        .ToggleYieldDisplay => .Control('y')
+        .QuitGame => .Control('q')
+        .NewGame => .Control('n')
+        .Diplomacy => .Named("UNKNOWN")
+        .Espionage => .Named("UNKNOWN")
+        .Undo => .Control('z')
+        .ToggleUI => .Control('u')
+        .ToggleWorkedTilesDisplay => .Named("UNKNOWN")
+        .ToggleMovementDisplay => .Named("UNKNOWN")
+        .ToggleImprovementDisplay => .Named("UNKNOWN")
+        .ZoomIn => .Named("NUMPAD_ADD")
+        .ZoomOut => .Named("NUMPAD_SUBTRACT")
+        .PanUp => .Named("UP")
+        .PanLeft => .Named("LEFT")
+        .PanDown => .Named("DOWN")
+        .PanRight => .Named("RIGHT")
+        .PanUpAlternate => .Character('W')
+        .PanLeftAlternate => .Character('A')
+        .PanDownAlternate => .Character('S')
+        .PanRightAlternate => .Character('D')
+        .SwapUnits => .Character('y')
+        .Automate => .Character('m')
+        .ConnectRoad => .Character('c')
+        .StopAutomation => .Character('m')
+        .StopMovement => .Character('m')
+        .ShowUnitDestination => .Character('j')
+        .Sleep => .Character('f')
+        .SleepUntilHealed => .Character('h')
+        .Fortify => .Character('f')
+        .FortifyUntilHealed => .Character('h')
+        .Explore => .Character('x')
+        .StopExploration => .Character('x')
+        .Promote => .Character('o')
+        .Upgrade => .Character('u')
+        .Transform => .Character('k')
+        .Pillage => .Character('p')
+        .Paradrop => .Character('p')
+        .AirSweep => .Character('a')
+        .SetUp => .Character('t')
+        .FoundCity => .Character('c')
+        .ConstructImprovement => .Character('i')
+        .Repair => .Character('r')
+        .Create => .Character('i')
+        .HurryResearch => .Character('g')
+        .HurryWonder => .Character('g')
+        .HurryBuilding => .Character('g')
+        .ConductTradeMission => .Character('g')
+        .FoundReligion => .Character('g')
+        .TriggerUnique => .Character('g')
+        .SpreadReligion => .Character('g')
+        .RemoveHeresy => .Character('h')
+        .EnhanceReligion => .Character('g')
+        .DisbandUnit => .Named("DEL")
+        .GiftUnit => .Named("UNKNOWN")
+        .Skip => .Character('z')
+        .ShowAdditionalActions => .Named("PAGE_DOWN")
+        .HideAdditionalActions => .Named("PAGE_UP")
+        .AddInCapital => .Character('g')
+        .AutoPlayMenuEndTurn => .Character('t')
+        .AutoPlayMenuMilitary => .Character('m')
+        .AutoPlayMenuCivilians => .Character('c')
+        .AutoPlayMenuEconomy => .Character('e')
+        .NextTurnMenuNextTurn => .Character('n')
+        .NextTurnMenuMoveAutomatedUnits => .Character('m')
+        .AddConstruction => .Named("RETURN")
+        .RaisePriority => .Named("UP")
+        .LowerPriority => .Named("DOWN")
+        .BuyConstruction => .Character('b')
+        .BuyTile => .Character('t')
+        .BuildUnits => .Character('u')
+        .BuildBuildings => .Character('l')
+        .BuildWonders => .Character('w')
+        .BuildNationalWonders => .Character('n')
+        .BuildInternationalProjects => .Character('i')
+        .BuildOther => .Character('o')
+        .BuildDisabled => .Control('h')
+        .NextCity => .Named("RIGHT")
+        .PreviousCity => .Named("LEFT")
+        .ShowStats => .Character('s')
+        .ShowStatDetails => .Named("NUMPAD_ADD")
+        .CitizenManagement => .Character('c')
+        .GreatPeopleDetail => .Character('g')
+        .SpecialistDetail => .Character('p')
+        .ReligionDetail => .Character('r')
+        .BuildingsDetail => .Character('d')
+        .ResetCitizens => .Control('r')
+        .AvoidGrowth => .Control('a')
+        .NoFocus => .Control('d')
+        .FoodFocus => .Control('f')
+        .ProductionFocus => .Control('p')
+        .GoldFocus => .Control('g')
+        .ScienceFocus => .Control('s')
+        .CultureFocus => .Control('c')
+        .FaithFocus => .Named("UNKNOWN")
+        .AddConstructionTop => .Character('t')
+        .AddConstructionAll => .Control('a')
+        .AddConstructionAllTop => .Control('t')
+        .RemoveConstructionAll => .Control('r')
+        .PediaBuildings => .Character('b')
+        .PediaWonders => .Character('w')
+        .PediaResources => .Character('r')
+        .PediaTerrains => .Character('t')
+        .PediaImprovements => .Character('i')
+        .PediaUnits => .Character('u')
+        .PediaUnitTypes => .Character('y')
+        .PediaNations => .Character('n')
+        .PediaTechnologies => .Control('t')
+        .PediaPromotions => .Character('p')
+        .PediaPolicies => .Character('o')
+        .PediaBeliefs => .Character('f')
+        .PediaUnitNameGroups => .Character('g')
+        .PediaTutorials => .Named("F1")
+        .PediaVictoryTypes => .Character('v')
+        .PediaDifficulties => .Character('d')
+        .PediaEras => .Character('e')
+        .PediaSpeeds => .Character('s')
+        .PediaBack => .Named("BACKSPACE")
+        .PediaHistory => .Named("F10")
+        .PediaSearch => .Control('f')
+        .Confirm => .Character('y')
+        .Cancel => .Character('n')
+        .UpgradeAll => .Control('a')
+    }
+}
+
+pub fn translation_entries() -> Vec<str> {
+    let entries: Vec<str> = []
+    for category in CATEGORIES { entries.push(category.label()) }
+    for key in KEYBOARD_BINDINGS {
+        let label = key.label()
+        if !label.contains("[") { entries.push(label) }
+    }
+    entries.push("[stat] Focus")
+    entries
+}

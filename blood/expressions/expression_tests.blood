@@ -1,0 +1,48 @@
+// Original: tests/src/com/unciv/uniques/ExpressionTests.kt
+namespace expressions
+
+fn matches_value(value: f64, expected: f64) -> bool {
+    let delta = value - expected
+    let epsilon: f64 = 0.000000000000014210854715202004
+    delta > -epsilon && delta < epsilon
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ExpressionTests.kt#testPrimitiveExpressions
+test "testPrimitiveExpressions" {
+    assert matches_value(Parser.eval(".98234792374").value(), 0.98234792374)
+    assert matches_value(Parser.eval("4 - 2 + 4 + 30 + 6").value(), 42.0)
+    assert matches_value(Parser.eval("2 + 4 * 10").value(), 42.0)
+    assert matches_value(Parser.eval("2 * 4 + 10").value(), 18.0)
+    assert matches_value(Parser.eval("42 / 7 / 2").value(), 3.0)
+    assert matches_value(Parser.eval("42 / 2 / 7").value(), 3.0)
+    assert matches_value(Parser.eval("666.66 % 7").value(), 666.66 - 95.0 * 7.0)
+    assert matches_value(Parser.eval("42424 * -1 % 7").value(), 3.0)
+    assert matches_value(Parser.eval("2 ^ 3 ^ 2").value(), 512.0)
+    assert matches_value(Parser.eval("pi * .5").value(), 1.5707963267948966)
+    assert matches_value(Parser.eval("(2+1.5)*(4+10)").value(), 49.0)
+    assert matches_value(Parser.eval("max(0,1)").value(), 1.0)
+    assert matches_value(Parser.eval("min(0,1)").value(), 0.0)
+    assert matches_value(Parser.eval("max(5,3,7,2)").value(), 7.0)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ExpressionTests.kt#testInvalidExpressions
+test "testInvalidExpressions" {
+    assert Parser.eval("fake_function(2)") == failure(.UnknownIdentifier)
+    assert Parser.eval("98.234.792.374") == failure(.InvalidConstant)
+    assert Parser.eval("") == failure(.MissingOperand)
+    assert Parser.eval("() - 2") == failure(.MissingOperand)
+    assert Parser.eval("((4 + 2) * 2") == failure(.UnmatchedParentheses)
+    assert Parser.eval("(3 + 9) % 2)") == failure(.UnmatchedParentheses)
+    assert Parser.eval("1 + []") == failure(.EmptyBraces)
+    assert Parser.eval("1 + [[Your] Cities]]") == failure(.UnmatchedBraces)
+    assert Parser.eval("[[[embarked] Units] + 1") == failure(.UnmatchedBraces)
+}
+
+// Original: core/src/com/unciv/models/ruleset/unique/expressions/Operator.kt
+test "unary square root and signed binary operators" {
+    assert Parser.eval("√9").value() == 3.0
+    assert Parser.eval("sqrt(16) + floor(2.9) + ceil(0.2)").value() == 7.0
+    assert Parser.eval("abs(-2) + 7 / 0").value() == 2.0
+    assert Parser.eval("-5 % 3").value() == 1.0
+    assert Parser.eval("max(1)") == failure(.InvalidFunctionArity)
+}

@@ -1,0 +1,140 @@
+// Original: core/src/com/unciv/models/ruleset/unique/expressions/Parser.kt
+// Original: core/src/com/unciv/models/ruleset/unique/expressions/Operator.kt
+// Original: core/src/com/unciv/models/ruleset/unique/expressions/Tokenizer.kt
+namespace expressions
+
+@derive(Copy, Eq)
+pub enum Issue {
+    None, MissingOperand, UnknownIdentifier, InvalidConstant, UnmatchedBraces,
+    EmptyBraces, UnmatchedParentheses, InvalidFunctionArity, UnexpectedToken, NeedsContext
+}
+
+pub struct Parser {
+    priv text: str
+    priv pos: u64 = 0
+    priv error: Issue = .None
+}
+
+@derive(Copy, Eq)
+pub struct Evaluation { pub number: f64, pub issue: Issue }
+
+pub fn failure(issue: Issue) -> Evaluation { Evaluation { number: 0.0, issue } }
+
+pub fn Evaluation.value(result: Evaluation) -> f64 {
+    assert result.issue == .None
+    result.number
+}
+
+priv fn Parser.peek(p: Parser) -> u8 {
+    if p.pos < p.text.len() { p.text.byte(p.pos) } else { 0 }
+}
+
+priv fn Parser.skip(mut p: Parser) {
+    while p.pos < p.text.len() && p.peek() <= 32 { p.pos += 1 }
+}
+
+priv fn Parser.reject(mut p: Parser, reason: Issue) -> f64 {
+    if p.error == .None { p.error = reason }
+    0.0
+}
+
+priv fn digit(b: u8) -> bool { b >= '0' && b <= '9' }
+priv fn letter(b: u8) -> bool { (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b >= 128 }
+
+priv fn Parser.operand(mut p: Parser) -> f64 {
+    p.skip()
+    let b = p.peek()
+    if b == 226 && p.pos + 2 < p.text.len() && p.text.byte(p.pos + 1) == 136 && p.text.byte(p.pos + 2) == 154 {
+        p.pos += 3
+        return p.operand().sqrt()
+    }
+    if b == '-' {
+        p.pos += 1
+        return -p.operand()
+    }
+    if b == '(' {
+        p.pos += 1
+        let n = p.expression(0)
+        if p.peek() != ')' { return p.reject(.UnmatchedParentheses) }
+        p.pos += 1
+        return n
+    }
+    if b == '[' { return p.reject(.NeedsContext) }
+    let start = p.pos
+    if digit(b) || b == '.' {
+        while digit(p.peek()) || p.peek() == '.' { p.pos += 1 }
+        let n = std.num.parse_f64(p.text[start..p.pos]) catch {
+            std.Malformed {} => { return p.reject(.InvalidConstant) }
+        }
+        return n
+    }
+    if !letter(b) { return p.reject(.MissingOperand) }
+    while letter(p.peek()) || digit(p.peek()) || p.peek() == '_' { p.pos += 1 }
+    let name = p.text[start..p.pos]
+    if name == "pi" || name == "π" { return 3.141592653589793 }
+    if name == "e" { return 2.718281828459045 }
+    if name == "sqrt" { return p.operand().sqrt() }
+    if name == "floor" { return p.operand().floor() }
+    if name == "ceil" { return p.operand().ceil() }
+    if name == "abs" { return p.operand().abs() }
+    if name != "max" && name != "min" { return p.reject(.UnknownIdentifier) }
+    p.skip()
+    if p.peek() != '(' { return p.reject(.UnexpectedToken) }
+    p.pos += 1
+    let best = p.expression(0)
+    if p.peek() != ',' { return p.reject(.InvalidFunctionArity) }
+    while p.peek() == ',' {
+        p.pos += 1
+        let next = p.expression(0)
+        if (name == "max" && next > best) || (name == "min" && next < best) { best = next }
+    }
+    if p.peek() != ')' { return p.reject(.UnmatchedParentheses) }
+    p.pos += 1
+    best
+}
+
+priv fn Parser.expression(mut p: Parser, minimum: i32) -> f64 {
+    let result = p.operand()
+    p.skip()
+    while p.error == .None {
+        let op = p.peek()
+        let rank: i32 = match op {
+            '+' | '-' => 2
+            '*' | '/' | '%' => 3
+            '^' => 4
+            _ => -1
+        }
+        if rank < minimum { break }
+        p.pos += 1
+        let rhs = p.expression(if op == '^' { rank } else { rank + 1 })
+        result = match op {
+            '+' => result + rhs
+            '-' => result - rhs
+            '*' => result * rhs
+            '/' => if rhs == 0.0 { 0.0 } else { result / rhs }
+            '%' => ((result % rhs) + rhs) % rhs
+            _ => std.f64.pow(result, rhs)
+        }
+        p.skip()
+    }
+    result
+}
+
+pub fn Parser.eval(text: str) -> Evaluation {
+    let depth = 0i32
+    for i in 0..text.len() {
+        if text.byte(i) == '[' { depth += 1 }
+        if text.byte(i) == ']' {
+            if depth == 0 { return failure(.UnmatchedBraces) }
+            if depth == 1 && text.byte(i - 1) == '[' { return failure(.EmptyBraces) }
+            depth -= 1
+        }
+    }
+    if depth != 0 { return failure(.UnmatchedBraces) }
+    let parser = Parser { text: text.clone() }
+    let number = parser.expression(0)
+    if parser.error != .None { return failure(parser.error) }
+    if parser.peek() == ')' { return failure(.UnmatchedParentheses) }
+    if parser.pos != text.len() { return failure(.UnexpectedToken) }
+    Evaluation { number, issue: .None }
+}

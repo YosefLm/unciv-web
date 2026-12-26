@@ -38,3 +38,34 @@ test "Test ModConstants merge" {
     let delta = a.city_strength_base - 6.0
     assert delta >= -0.0000000000000002220446049250313 && delta <= 0.0000000000000002220446049250313
 }
+
+// Golden values captured from the pinned core-5.0.8.jar.
+test "ModConstants JVM hashes and nested cost text" {
+    let m = ModConstants.new()
+    assert m.hash_code() == 670061036
+    m.max_xp_from_barbarians = 99
+    m.city_strength_base = 6.0
+    assert m.hash_code() == 1000388743
+    let other = ModConstants.new()
+    other.unit_upgrade_cost = UnitUpgradeCost { base: 14.0, per_production: 3.0, era_multiplier: 0.1, round_to: 7 }
+    other.max_improvement_tech_eras_forward = 3
+    m.merge(other)
+    assert m.hash_code() == 958374234
+    assert m.to_string() == "{maxXPfromBarbarians:99,cityStrengthBase:6.0,unitUpgradeCost:UnitUpgradeCost(base=14.0, perProduction=3.0, eraMultiplier=0.1, exponent=1.0, roundTo=7),maxImprovementTechErasForward:3}"
+    let before = m.clone()
+    m.merge(ModConstants.defaults())
+    assert m == before
+}
+
+test "Boxed JVM equality distinguishes signed zeros and canonicalizes NaNs" {
+    let a = ModConstants.new()
+    let b = ModConstants.new()
+    a.unit_upgrade_cost.era_multiplier = std.f32.from_bits(0x80000000)
+    assert a != b
+    b.merge(a)
+    assert a == b
+    a.city_strength_base = std.f64.from_bits(0x7ff8000000000001)
+    b.city_strength_base = std.f64.from_bits(0x7ff8000000000002)
+    assert a == b
+    assert a.hash_code() == b.hash_code()
+}

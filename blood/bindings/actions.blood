@@ -1,0 +1,81 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/actions/UiUnitAction.kt
+namespace bindings
+
+@derive(Copy, Eq, Hash)
+pub enum UiUnitActionType {
+    StopEscortFormation, EscortFormation, SwapUnits, Automate, ConnectRoad,
+    StopAutomation, StopMovement, ShowUnitDestination, Sleep, SleepUntilHealed,
+    Fortify, FortifyUntilHealed, Guard, Explore, StopExploration,
+    Promote, Upgrade, Transform, Pillage, Paradrop,
+    AirSweep, SetUp, FoundCity, ConstructImprovement, Repair,
+    CreateImprovement, HurryResearch, HurryPolicy, HurryWonder, HurryBuilding,
+    ConductTradeMission, FoundReligion, TriggerUnique, SpreadReligion, RemoveHeresy,
+    EnhanceReligion, DisbandUnit, GiftUnit, Skip, ShowAdditionalActions,
+    HideAdditionalActions, AddInCapital
+}
+
+pub const UI_UNIT_ACTIONS: [UiUnitActionType; 42] = [
+    .StopEscortFormation, .EscortFormation, .SwapUnits, .Automate, .ConnectRoad,
+    .StopAutomation, .StopMovement, .ShowUnitDestination, .Sleep, .SleepUntilHealed,
+    .Fortify, .FortifyUntilHealed, .Guard, .Explore, .StopExploration,
+    .Promote, .Upgrade, .Transform, .Pillage, .Paradrop,
+    .AirSweep, .SetUp, .FoundCity, .ConstructImprovement, .Repair,
+    .CreateImprovement, .HurryResearch, .HurryPolicy, .HurryWonder, .HurryBuilding,
+    .ConductTradeMission, .FoundReligion, .TriggerUnique, .SpreadReligion, .RemoveHeresy,
+    .EnhanceReligion, .DisbandUnit, .GiftUnit, .Skip, .ShowAdditionalActions,
+    .HideAdditionalActions, .AddInCapital
+]
+
+pub fn UiUnitActionType.name(item: UiUnitActionType) -> str {
+    match item {
+        .StopEscortFormation => "StopEscortFormation"
+        .EscortFormation => "EscortFormation"
+        .SwapUnits => "SwapUnits"
+        .Automate => "Automate"
+        .ConnectRoad => "ConnectRoad"
+        .StopAutomation => "StopAutomation"
+        .StopMovement => "StopMovement"
+        .ShowUnitDestination => "ShowUnitDestination"
+        .Sleep => "Sleep"
+        .SleepUntilHealed => "SleepUntilHealed"
+        .Fortify => "Fortify"
+        .FortifyUntilHealed => "FortifyUntilHealed"
+        .Guard => "Guard"
+        .Explore => "Explore"
+        .StopExploration => "StopExploration"
+        .Promote => "Promote"
+        .Upgrade => "Upgrade"
+        .Transform => "Transform"
+        .Pillage => "Pillage"
+        .Paradrop => "Paradrop"
+        .AirSweep => "AirSweep"
+        .SetUp => "SetUp"
+        .FoundCity => "FoundCity"
+        .ConstructImprovement => "ConstructImprovement"
+        .Repair => "Repair"
+        .CreateImprovement => "CreateImprovement"
+        .HurryResearch => "HurryResearch"
+        .HurryPolicy => "HurryPolicy"
+        .HurryWonder => "HurryWonder"
+        .HurryBuilding => "HurryBuilding"
+        .ConductTradeMission => "ConductTradeMission"
+        .FoundReligion => "FoundReligion"
+        .TriggerUnique => "TriggerUnique"
+        .SpreadReligion => "SpreadReligion"
+        .RemoveHeresy => "RemoveHeresy"
+        .EnhanceReligion => "EnhanceReligion"
+        .DisbandUnit => "DisbandUnit"
+        .GiftUnit => "GiftUnit"
+        .Skip => "Skip"
+        .ShowAdditionalActions => "ShowAdditionalActions"
+        .HideAdditionalActions => "HideAdditionalActions"
+        .AddInCapital => "AddInCapital"
+    }
+}
+
+// The sole explicit override maps CreateImprovement to Create. As in Kotlin,
+// UI-only actions without a corresponding shortcut fall back to None.
+pub fn UiUnitActionType.binding(action: UiUnitActionType) -> KeyboardBinding {
+    if action == .CreateImprovement { return .Create }
+    KeyboardBinding.from_name(action.name())
+}

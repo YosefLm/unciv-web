@@ -1,19 +1,64 @@
 // Original: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt
 namespace civilopedia
+
 priv fn available(page: Page) -> bool { page.entry != "Missing" }
-priv fn save_pottery(h: CivilopediaHistory, destination: Page) {
+
+priv fn save_pottery(mut h: CivilopediaHistory, _destination: Page) -> Option<NavigationError> {
     h.update_scroll(.Technology, "Pottery", 30.0)
+    .None
 }
-priv fn save_mining(h: CivilopediaHistory, destination: Page) {
+
+priv fn save_mining(mut h: CivilopediaHistory, destination: Page) -> Option<NavigationError> {
     h.update_scroll(.Technology, "Mining", 50.0)
     assert destination.scroll == 120.0
+    .None
 }
-priv fn wrong_page(h: CivilopediaHistory, destination: Page) {
+
+priv fn wrong_page(mut h: CivilopediaHistory, _destination: Page) -> Option<NavigationError> {
     h.update_scroll(.Technology, "Agriculture", 20.0)
     h.update_scroll(.Resource, "Pottery", 30.0)
+    .None
 }
-priv fn fail_callback(h: CivilopediaHistory, destination: Page) -> Result<(), NavigationError> {
-    .Err(.CallbackFailed)
+
+priv fn fail_callback(mut _h: CivilopediaHistory, _destination: Page) -> Option<NavigationError> {
+    .Some(.CallbackFailed)
+}
+
+priv fn noop(mut _h: CivilopediaHistory, _destination: Page) -> Option<NavigationError> { .None }
+
+priv fn pottery(mut _h: CivilopediaHistory, page: Page) -> Option<NavigationError> {
+    assert page.entry == "Pottery"
+    .None
+}
+
+priv fn agriculture(mut _h: CivilopediaHistory, page: Page) -> Option<NavigationError> {
+    assert page.entry == "Agriculture"
+    .None
+}
+
+priv fn entry_11(mut _h: CivilopediaHistory, page: Page) -> Option<NavigationError> {
+    assert page.entry == "Entry 11"
+    .None
+}
+
+priv fn selected(h: CivilopediaHistory) -> Page {
+    let .Some(p) = h.current() else {
+        assert false
+        return Page { category: .Technology, entry: "", scroll: 0.0 }
+    }
+    p
+}
+
+priv fn entries(h: CivilopediaHistory) -> Vec<str> {
+    let values: Vec<str> = []
+    for p in h.snapshot() { values.push(p.entry.clone()) }
+    values
+}
+
+priv fn scrolls(h: CivilopediaHistory) -> Vec<f32> {
+    let values: Vec<f32> = []
+    for p in h.snapshot() { values.push(p.scroll) }
+    values
 }
 
 // KotlinTest: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt#historyNavigationSavesTheLeavingPageWithoutOverwritingTheDestination
@@ -22,9 +67,9 @@ test "historyNavigationSavesTheLeavingPageWithoutOverwritingTheDestination" {
     h.clear()
     h.push(.Technology, "Agriculture", 120.0)
     h.push(.Technology, "Pottery", 0.0)
-    h.back_with(save_pottery)
-    assert h.current().unwrap().entry == "Agriculture"
-    assert h.scrolls() == [120.0, 30.0]
+    assert h.back(any_page, save_pottery) == .Ok(true)
+    assert selected(h).entry == "Agriculture"
+    assert scrolls(h) == [120.0, 30.0]
     h.clear()
 }
 
@@ -34,10 +79,10 @@ test "forwardMovesToTheNextEntryAfterGoingBack" {
     h.clear()
     h.push(.Technology, "Agriculture", 0.0)
     h.push(.Technology, "Pottery", 0.0)
-    h.back()
-    assert h.forward().unwrap().entry == "Pottery"
+    assert h.back(any_page, noop) == .Ok(true)
+    assert h.forward(any_page, pottery).is_none()
     assert h.position == 1
-    assert h.current().unwrap().entry == "Pottery"
+    assert selected(h).entry == "Pottery"
     h.clear()
 }
 
@@ -47,10 +92,10 @@ test "emptyHistoryHasNoNavigation" {
     h.clear()
     assert h.is_empty()
     assert h.current() == .None
-    assert !h.has_back()
-    assert !h.has_forward()
-    assert h.back() == .None
-    assert h.forward() == .None
+    assert !h.has_back(any_page)
+    assert !h.has_forward(any_page)
+    assert h.back(any_page, fail_callback) == .Ok(false)
+    assert h.forward(any_page, fail_callback).is_none()
     h.clear()
 }
 
@@ -61,11 +106,11 @@ test "aNewVisitAfterGoingBackReplacesOnlyTheForwardBranch" {
     h.push(.Technology, "Agriculture", 120.0)
     h.push(.Technology, "Pottery", 30.0)
     h.push(.Technology, "Writing", 0.0)
-    h.back()
+    assert h.back(any_page, noop) == .Ok(true)
     h.push(.Technology, "Mining", 0.0)
-    assert h.entries() == ["Agriculture", "Pottery", "Mining"]
-    assert h.scrolls() == [120.0, 30.0, 0.0]
-    assert !h.has_forward()
+    assert entries(h) == ["Agriculture", "Pottery", "Mining"]
+    assert scrolls(h) == [120.0, 30.0, 0.0]
+    assert !h.has_forward(any_page)
     h.clear()
 }
 
@@ -75,11 +120,11 @@ test "reselectingTheCurrentEntryPreservesTheForwardBranch" {
     h.clear()
     h.push(.Technology, "Agriculture", 120.0)
     h.push(.Technology, "Pottery", 0.0)
-    h.back()
+    assert h.back(any_page, noop) == .Ok(true)
     h.push(.Technology, "Agriculture", 150.0)
-    assert h.entries() == ["Agriculture", "Pottery"]
-    assert h.current().unwrap().scroll == 150.0
-    assert h.has_forward()
+    assert entries(h) == ["Agriculture", "Pottery"]
+    assert selected(h).scroll == 150.0
+    assert h.has_forward(any_page)
     h.clear()
 }
 
@@ -90,11 +135,12 @@ test "menuNavigationKeepsTheHistoryChainAndSeparateReadingPositions" {
     h.push(.Technology, "Agriculture", 120.0)
     h.push(.Technology, "Pottery", 0.0)
     h.push(.Technology, "Mining", 10.0)
-    h.navigate_to(0, h.first(), save_mining)
-    assert h.entries() == ["Agriculture", "Pottery", "Mining"]
-    assert h.scrolls() == [120.0, 0.0, 50.0]
+    let first = h.snapshot()[0].clone()
+    assert h.navigate_to(0, first, save_mining).is_none()
+    assert entries(h) == ["Agriculture", "Pottery", "Mining"]
+    assert scrolls(h) == [120.0, 0.0, 50.0]
     assert h.position == 0
-    assert h.has_forward()
+    assert h.has_forward(any_page)
     h.clear()
 }
 
@@ -104,8 +150,8 @@ test "scrollUpdatesMustMatchTheLeavingCategoryAndEntry" {
     h.clear()
     h.push(.Technology, "Agriculture", 120.0)
     h.push(.Technology, "Pottery", 0.0)
-    h.back_with(wrong_page)
-    assert h.scrolls() == [120.0, 0.0]
+    assert h.back(any_page, wrong_page) == .Ok(true)
+    assert scrolls(h) == [120.0, 0.0]
     h.clear()
 }
 
@@ -117,9 +163,9 @@ test "backAndForwardSkipUnavailableEntriesWithoutChangingTheStack" {
     h.push(.Technology, "Missing", 0.0)
     h.push(.Technology, "Pottery", 30.0)
     let original = h.snapshot()
-    assert h.back_valid(available).unwrap().entry == "Agriculture"
+    assert h.back(available, agriculture) == .Ok(true)
     assert h.position == 0
-    assert h.forward_valid(available).unwrap().entry == "Pottery"
+    assert h.forward(available, pottery).is_none()
     assert h.position == 2
     assert original == h.snapshot()
     h.clear()
@@ -131,11 +177,11 @@ test "noValidTargetLeavesThePositionUnchanged" {
     h.clear()
     h.push(.Technology, "Missing", 0.0)
     h.push(.Technology, "Pottery", 30.0)
-    assert !h.has_back_valid(available)
-    assert h.back_valid(available) == .None
+    assert !h.has_back(available)
+    assert h.back(available, fail_callback) == .Ok(false)
     assert h.position == 1
-    assert h.current().unwrap().entry == "Pottery"
-    assert h.current().unwrap().scroll == 30.0
+    assert selected(h).entry == "Pottery"
+    assert selected(h).scroll == 30.0
     h.clear()
 }
 
@@ -143,22 +189,23 @@ test "noValidTargetLeavesThePositionUnchanged" {
 test "capacityIncludesCurrentAndForwardEntries" {
     let h = CivilopediaHistory.new()
     h.clear()
-    let i = 0
+    let i: i32 = 0
     while i < 60 {
-        h.push(.Technology, format("Entry {}", i), i.to_f32())
+        h.push(.Technology, "Entry $i", i.to_f32())
         i += 1
     }
     assert h.count() == 50
-    assert h.first().entry == "Entry 10"
+    assert h.snapshot()[0].entry == "Entry 10"
     assert h.position == 49
     i = 58
     while i >= 10 {
-        assert h.back().unwrap().entry == format("Entry {}", i)
+        assert h.back(any_page, noop) == .Ok(true)
+        assert selected(h).entry == "Entry $i"
         i -= 1
     }
-    assert !h.has_back()
+    assert !h.has_back(any_page)
     assert h.count() == 50
-    assert h.forward().unwrap().entry == "Entry 11"
+    assert h.forward(any_page, entry_11).is_none()
     h.clear()
 }
 
@@ -169,11 +216,11 @@ test "unchangedContextPreservesTheCursorAndReadingPosition" {
     h.set_context(["G&K", "Mod"])
     h.push(.Technology, "Agriculture", 120.0)
     h.push(.Technology, "Pottery", 0.0)
-    h.back()
+    assert h.back(any_page, noop) == .Ok(true)
     h.set_context(["G&K", "Mod"])
     assert h.position == 0
-    assert h.current().unwrap().scroll == 120.0
-    assert h.has_forward()
+    assert selected(h).scroll == 120.0
+    assert h.has_forward(any_page)
     h.clear()
 }
 
@@ -186,8 +233,8 @@ test "switchingBaseRulesetsClearsHistory" {
     h.set_context(["Vanilla"])
     assert h.is_empty()
     assert h.current() == .None
-    assert !h.has_back()
-    assert !h.has_forward()
+    assert !h.has_back(any_page)
+    assert !h.has_forward(any_page)
     h.clear()
 }
 
@@ -206,12 +253,12 @@ test "changingModOrderAlsoChangesTheContext" {
 test "contextIsASnapshotOfTheCallersList" {
     let h = CivilopediaHistory.new()
     h.clear()
-    let names = ModNames.from_array(["G&K", "Mod"])
+    let names: Vec<str> = ["G&K", "Mod"]
     h.set_context(names)
     h.push(.Technology, "Agriculture", 0.0)
-    names.add("Another Mod")
+    names.push("Another Mod")
     h.set_context(["G&K", "Mod"])
-    assert h.current().unwrap().entry == "Agriculture"
+    assert selected(h).entry == "Agriculture"
     h.set_context(names)
     assert h.is_empty()
     h.clear()
@@ -223,8 +270,8 @@ test "aFailedCallbackDoesNotLeaveHistoryInNavigationMode" {
     h.clear()
     h.push(.Technology, "Agriculture", 0.0)
     h.push(.Technology, "Pottery", 0.0)
-    assert h.try_back(fail_callback) == .Err(.CallbackFailed)
+    assert h.back(any_page, fail_callback) == .Err(.CallbackFailed)
     h.push(.Technology, "Mining", 0.0)
-    assert h.entries() == ["Agriculture", "Mining"]
+    assert entries(h) == ["Agriculture", "Mining"]
     h.clear()
 }

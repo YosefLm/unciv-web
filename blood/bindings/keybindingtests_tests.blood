@@ -1,0 +1,25 @@
+// Original: tests/src/com/unciv/ui/KeyBindingTests.kt
+namespace bindings
+
+priv fn difference(a: Set<KeyboardBinding>, b: Set<KeyboardBinding>) -> Set<KeyboardBinding> {
+    let result: Set<KeyboardBinding> = Set.new()
+    for item in a.items_view() {
+        if !b.contains(item) { let _ = result.insert(item) }
+    }
+    result
+}
+
+// KotlinTest: tests/src/com/unciv/ui/KeyBindingTests.kt#allUnitactionBindingsMatch
+test "allUnitactionBindingsMatch" {
+    let actions: Set<KeyboardBinding> = Set.new()
+    for action in UI_UNIT_ACTIONS {
+        let key = action.binding()
+        if key != .None { let _ = actions.insert(key) }
+    }
+    let bindings: Set<KeyboardBinding> = Set.new()
+    for binding in KEYBOARD_BINDINGS {
+        if binding.category() == .UnitActions { let _ = bindings.insert(binding) }
+    }
+    assert difference(actions, bindings).len() == 0
+    assert difference(bindings, actions).len() == 0
+}

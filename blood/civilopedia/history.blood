@@ -1,0 +1,142 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/CivilopediaHistory.kt
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/CivilopediaCategories.kt
+namespace civilopedia
+
+priv const MAX_DEPTH: u64 = 50
+
+@derive(Copy, Eq)
+pub enum Category {
+    Building, Wonder, Resource, Terrain, Improvement, Unit, UnitType, Nation,
+    Personality, Technology, Promotion, Policy, Belief, Tutorial, Victory,
+    UnitNameGroup, Difficulty, Era, Speed
+}
+
+@derive(Eq)
+pub struct Page { pub category: Category, pub entry: str, pub scroll: f32 }
+
+priv fn Page.matches(p: Page, category: Category, name: str) -> bool {
+    p.category == category && p.entry == name
+}
+
+@derive(Copy, Eq)
+pub enum NavigationError { CallbackFailed, MismatchedEntry, PushDuringNavigation }
+
+// Each screen session retains one history across its visits.
+pub struct CivilopediaHistory {
+    priv stack: Vec<Page>
+    pub position: u64
+    priv leaving: Option<u64>
+    priv context: Option<Vec<str>>
+}
+
+pub fn CivilopediaHistory.new() -> CivilopediaHistory {
+    CivilopediaHistory { stack: [], position: 0, leaving: .None, context: .None }
+}
+
+pub fn CivilopediaHistory.clear(mut h: CivilopediaHistory) {
+    h = CivilopediaHistory.new()
+}
+
+pub fn CivilopediaHistory.set_context(mut h: CivilopediaHistory, names: Vec<str>) {
+    if h.context is .Some(old) && old == names { return }
+    h.clear()
+    h.context = .Some(names.clone())
+}
+
+pub fn CivilopediaHistory.set_ruleset(mut h: CivilopediaHistory, name: str, mods: Vec<str>) {
+    if mods.is_empty() { h.set_context([name.clone()]) } else { h.set_context(mods) }
+}
+
+pub fn CivilopediaHistory.count(h: CivilopediaHistory) -> u64 { h.stack.len() }
+pub fn CivilopediaHistory.is_empty(h: CivilopediaHistory) -> bool { h.stack.is_empty() }
+pub fn CivilopediaHistory.snapshot(h: CivilopediaHistory) -> Vec<Page> { h.stack.clone() }
+pub fn CivilopediaHistory.current(h: CivilopediaHistory) -> Option<Page> { h.stack.get_cloned(h.position) }
+
+pub fn CivilopediaHistory.for_each_reversed(h: CivilopediaHistory, visit: (u64, Page) -> ()) {
+    let i = h.count()
+    while i > 0 {
+        i -= 1
+        visit(i, h.stack[i])
+    }
+}
+
+pub fn CivilopediaHistory.update_scroll(mut h: CivilopediaHistory, category: Category, name: str, scroll: f32) {
+    let i = h.leaving ?? h.position
+    if i >= h.count() || !h.stack[i].matches(category, name) { return }
+    if h.stack[i].scroll != scroll { h.stack[i].scroll = scroll }
+}
+
+pub fn CivilopediaHistory.try_push(mut h: CivilopediaHistory, category: Category, name: str, scroll: f32) -> Option<NavigationError> {
+    if h.leaving.is_some() { return .Some(.PushDuringNavigation) }
+    if h.position < h.count() && h.stack[h.position].matches(category, name) {
+        h.update_scroll(category, name, scroll)
+        return .None
+    }
+    while h.count() > h.position + 1 {
+        let last = h.count() - 1
+        let _ = h.stack.try_remove(last)
+    }
+    h.stack.push(Page { category, entry: name.clone(), scroll })
+    if h.count() > MAX_DEPTH { let _ = h.stack.try_remove(0) }
+    h.position = h.count() - 1
+    .None
+}
+
+pub fn CivilopediaHistory.push(mut h: CivilopediaHistory, category: Category, name: str, scroll: f32) {
+    let error = h.try_push(category, name, scroll)
+    assert error.is_none()
+}
+
+priv fn CivilopediaHistory.find_position(h: CivilopediaHistory, ahead: bool, valid: Page -> bool) -> Option<u64> {
+    let i = h.position
+    while true {
+        if ahead {
+            i += 1
+            if i >= h.count() { return .None }
+        } else {
+            if i == 0 { return .None }
+            i -= 1
+        }
+        if valid(h.stack[i]) { return .Some(i) }
+    }
+    .None
+}
+
+pub fn any_page(_p: Page) -> bool { true }
+
+pub fn CivilopediaHistory.has_back(h: CivilopediaHistory, valid: Page -> bool) -> bool {
+    h.find_position(false, valid).is_some()
+}
+
+pub fn CivilopediaHistory.has_forward(h: CivilopediaHistory, valid: Page -> bool) -> bool {
+    h.find_position(true, valid).is_some()
+}
+
+// Return callback errors only after clearing the navigation guard. As in Kotlin,
+// a failing callback still leaves the cursor at its destination.
+pub fn CivilopediaHistory.navigate_to(mut h: CivilopediaHistory, index: u64, page: Page,
+    action: (mut CivilopediaHistory, Page) -> Option<NavigationError>) -> Option<NavigationError> {
+    if index >= h.count() || !h.stack[index].matches(page.category, page.entry) {
+        return .Some(.MismatchedEntry)
+    }
+    h.leaving = .Some(h.position)
+    h.position = index
+    let error = action(mut h, page)
+    h.leaving = .None
+    error
+}
+
+pub fn CivilopediaHistory.back(mut h: CivilopediaHistory, valid: Page -> bool,
+    action: (mut CivilopediaHistory, Page) -> Option<NavigationError>) -> Result<bool, NavigationError> {
+    let .Some(i) = h.find_position(false, valid) else { return .Ok(false) }
+    let page = h.stack[i].clone()
+    if h.navigate_to(i, page, action) is .Some(error) { return .Err(error) }
+    .Ok(true)
+}
+
+pub fn CivilopediaHistory.forward(mut h: CivilopediaHistory, valid: Page -> bool,
+    action: (mut CivilopediaHistory, Page) -> Option<NavigationError>) -> Option<NavigationError> {
+    let .Some(i) = h.find_position(true, valid) else { return .None }
+    let page = h.stack[i].clone()
+    h.navigate_to(i, page, action)
+}

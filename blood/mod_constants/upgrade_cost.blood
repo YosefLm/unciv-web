@@ -1,0 +1,53 @@
+// Original: core/src/com/unciv/models/ModConstants.kt
+// Original: core/src/com/unciv/utils/Randomness.kt
+namespace mods
+
+@derive(Copy)
+pub struct UnitUpgradeCost {
+    pub base: f32 = 10.0
+    pub per_production: f32 = 2.0
+    pub era_multiplier: f32 = 0.0
+    pub exponent: f32 = 1.0
+    pub round_to: i32 = 5
+}
+
+impl std.Eq for UnitUpgradeCost {
+    fn eq(a: UnitUpgradeCost, b: UnitUpgradeCost) -> bool {
+        bits_f32(a.base) == bits_f32(b.base)
+            && bits_f32(a.per_production) == bits_f32(b.per_production)
+            && bits_f32(a.era_multiplier) == bits_f32(b.era_multiplier)
+            && bits_f32(a.exponent) == bits_f32(b.exponent)
+            && a.round_to == b.round_to
+    }
+}
+
+// Java canonicalizes all NaNs for Float.hashCode and Double.hashCode.
+fn bits_f32(n: f32) -> u32 {
+    if n != n { 0x7fc00000 } else { n.to_bits() }
+}
+
+fn bits_f64(n: f64) -> u64 {
+    if n != n { 0x7ff8000000000000 } else { n.to_bits() }
+}
+
+fn hash_double(n: f64) -> i32 {
+    let bits = bits_f64(n)
+    (bits ^ (bits >> 32)).to_i32()
+}
+
+@overflow(wrap)
+pub fn UnitUpgradeCost.hash_code(cost: UnitUpgradeCost) -> i32 {
+    let hash = bits_f32(cost.base).to_i32()
+    hash = hash * 31 + bits_f32(cost.per_production).to_i32()
+    hash = hash * 31 + bits_f32(cost.era_multiplier).to_i32()
+    hash = hash * 31 + bits_f32(cost.exponent).to_i32()
+    hash * 31 + cost.round_to
+}
+
+pub fn UnitUpgradeCost.to_string(cost: UnitUpgradeCost) -> str {
+    "UnitUpgradeCost(base=${cost.base}, perProduction=${cost.per_production}, eraMultiplier=${cost.era_multiplier}, exponent=${cost.exponent}, roundTo=${cost.round_to})"
+}
+
+fn append_field(previous: str, key: str, value: str) -> str {
+    if previous.is_empty() { "${key}:${value}" } else { "${previous},${key}:${value}" }
+}
