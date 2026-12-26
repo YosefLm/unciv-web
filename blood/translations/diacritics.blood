@@ -1,0 +1,128 @@
+// Original: core/src/com/unciv/ui/components/fonts/DiacriticSupport.kt
+// Original: core/src/com/unciv/ui/components/fonts/FontRulesetIcons.kt
+// Original: core/src/com/unciv/models/translations/Translations.kt
+namespace translations
+
+pub struct DiacriticSupport {
+    pub enabled: bool
+    pub first: u32
+    pub last: u32
+    pub left: str
+    pub right: str
+    pub joiners: str
+    pub free: u32 = 63743
+    pub symbols: Map<u32, str>
+    pub combinations: Map<str, u32>
+}
+
+pub fn DiacriticSupport.new(enabled: bool, first: u32, last: u32, left: str, right: str, joiners: str) -> DiacriticSupport {
+    DiacriticSupport { enabled, first, last, left: left.clone(), right: right.clone(),
+        joiners: joiners.clone(), symbols: Map.new(), combinations: Map.new() }
+}
+
+priv fn setting_chars(data: Map<str, str>, name: str) -> str {
+    let entry = data.lookup(name) ?? return ""
+    let tokens = entry.split("#")[0].trim().replace("\"", "").split(" ")
+    let out: str = ""
+    for token in tokens {
+        if token.is_empty() { continue }
+        if token.starts_with("U+") || token.starts_with("u+") {
+            let code: u32 = 0
+            for c: u32 in std.text.lower(token[2..token.len()]).chars() {
+                let digit = if c >= 97 && c <= 102 { c - 87 } else { c - 48 }
+                code = code * 16 + digit
+            }
+            out.push_char(std.text.Char(code))
+        } else { out.push(token) }
+    }
+    out
+}
+
+pub fn DiacriticSupport.from_translations(data: Map<str, str>) -> DiacriticSupport {
+    let enabled = setting_chars(data, "diacritics_support") == "true"
+    let start = setting_chars(data, "unicode_block_start_character")
+    let end = setting_chars(data, "unicode_block_end_character")
+    let first: u32 = 33
+    let last: u32 = 0xffee
+    if !start.is_empty() && !end.is_empty() {
+        first = 65535
+        last = 0
+        for c: u32 in start.chars() { if c < first { first = c } }
+        for c: u32 in end.chars() { if c > last { last = c } }
+        if first > last { first = 33; last = 0xffee }
+    }
+    DiacriticSupport.new(enabled, first, last, setting_chars(data, "left_joining_diacritics"),
+        setting_chars(data, "right_joining_diacritics"), setting_chars(data, "left_and_right_joiners"))
+}
+
+priv fn char_string(c: u32) -> str {
+    let out: str = ""
+    out.push_char(std.text.Char(c))
+    out
+}
+
+pub fn DiacriticSupport.string_for(d: DiacriticSupport, c: u32) -> str {
+    d.symbols.lookup(c) ?? char_string(c)
+}
+
+priv fn category(c: u32) -> u32 {
+    let low: u64 = 0
+    let high = CATEGORY_STARTS.len()
+    while high > low + 1 {
+        let mid = (low + high) / 2
+        if CATEGORY_STARTS[mid] / 4 <= c { low = mid } else { high = mid }
+    }
+    CATEGORY_STARTS[low] % 4
+}
+
+priv fn flush_combo(mut d: DiacriticSupport, mut out: str, combo: str, units: u64) fails { std.Overflow } {
+    if units < 2 { out.push(combo); return }
+    if d.combinations.lookup(combo) is .Some(existing) {
+        out.push_char(std.text.Char(existing))
+        return
+    }
+    if d.free <= 57344 { fail std.Overflow {} }
+    let code = d.free
+    d.free -= 1
+    let _ = d.symbols.insert(code, combo.clone())
+    let _ = d.combinations.insert(combo.clone(), code)
+    out.push_char(std.text.Char(code))
+}
+
+// Blood strings are UTF-8. Supplementary codepoints count as two Kotlin Char units.
+pub fn DiacriticSupport.remap_diacritics(mut d: DiacriticSupport, text: str) -> str fails { std.Overflow } {
+    let out: str = ""
+    let combo: str = ""
+    let units: u64 = 0
+    let expects = false
+    for c: u32 in text.chars() {
+        let token = char_string(c)
+        let both = d.joiners.contains(token)
+        let right = both || d.right.contains(token)
+        let kind = if c > 65535 { 1 } else if c >= d.first && c <= d.last { category(c) } else { 0 }
+        let left = both || (!right && (d.left.contains(token) || kind == 2))
+        let separate = !left && !right && kind == 0
+        if separate || (!left && !expects) {
+            flush_combo(mut d, mut out, combo, units)?
+            combo = ""
+            units = 0
+        }
+        if separate { out.push(token) } else {
+            combo.push(token)
+            units += if c > 65535 { 2 } else { 1 }
+        }
+        expects = right
+    }
+    flush_combo(mut d, mut out, combo, units)?
+    out
+}
+
+pub fn Translations.create_translations(mut t: Translations, language: str, data: Map<str, str>, no_diacritics: bool) -> DiacriticSupport fails { std.Overflow } {
+    let support = DiacriticSupport.from_translations(data)
+    t.language = language.clone()
+    for (key, value) in data.entries() {
+        if support.enabled && !no_diacritics { t.add(key, support.remap_diacritics(value)?) }
+        else { t.add(key, value) }
+    }
+    support
+}

@@ -3,74 +3,78 @@ namespace translations
 
 // KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#iconSuppressionFlagsAffectOnlyTheirIconTypes
 test "iconSuppressionFlagsAffectOnlyTheirIconTypes" {
-    let game = TestGame.setup_unciv_game()
+    let game = Translations.new()
     let name = "Test ruleset object"
     let icon = ""
-    FontRulesetIcons.install(name, icon)
-    defer { FontRulesetIcons.remove(name) }
-    let prod = Stat.Production.glyph() + "Production"
+    let _ = game.ruleset_icons.insert(name.clone(), icon.clone())
+    let prod = "${stats.Stat.Production.glyph()}Production"
     assert game.tr("Production") == prod
     assert game.tr_flags("Production", true, false) == prod
     assert game.tr_flags("Production", false, true) == "Production"
-    assert game.tr(name) == icon + name
+    assert game.tr(name) == "$icon$name"
     assert game.tr_flags(name, true, false) == name
-    assert game.tr_flags(name, false, true) == icon + name
+    assert game.tr_flags(name, false, true) == "$icon$name"
 }
 
 // KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#diacriticsSilentForEnglish
 test "diacriticsSilentForEnglish" {
-    let data = load_translations()
-    DiacriticSupport.reset()
-    let english: Map<str, str> = Map.new()
-    for entry in data.values() {
-        if entry.get("English") is .Some(text) { english.insert(entry.entry, text) }
+    provide { std.sys.SystemFs } {
+        let text = std.sys.Fs.read_text("../../android/assets/jsons/translations/English.properties")?
+        let english: Map<str, str> = Map.new()
+        for raw in text.split("\n") {
+            let line = if raw.ends_with("\r") { raw[0..raw.len() - 1].clone() } else { raw.clone() }
+            if is_comment_line(line) { continue }
+            let offset = line.find(KEY_VALUE_SEPARATOR) ?? continue
+            let value = line[offset + KEY_VALUE_SEPARATOR.len()..line.len()].clone()
+            if value.is_empty() { continue }
+            let _ = english.insert(line[0..offset].clone().replace("\\n","\n"), if value == "\"\"" { "" } else { value.replace("\\n","\n") })
+        }
+        assert !DiacriticSupport.from_translations(english).enabled
     }
-    assert !DiacriticSupport.from_translations(english).is_enabled()
 }
 
 // KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#diacriticsWorkForBangla
 test "diacriticsWorkForBangla" {
-    DiacriticSupport.reset()
     let left = "ঁ ং ঃ ় া ি ী ু ূ ৃ ৄ ে ৈ ো ৌ ্ ৗ ৢ ৣ ৾".replace(" ", "")
     let support = DiacriticSupport.new(true, 0x0980, 0x09fd, left, "", "্")
     for word in ["মানচিত্র সম্পাদক", "দেখুন", "উৎপন্ন করুন", "আংশিক", "খ্রিষ্টপূর্ব", "সংক্ষিপ্ত", "শক্তি", "ষ্ঠ্যে"] {
-        let _ = support.remap_diacritics(word)
+        let _ = support.remap_diacritics(word)?
     }
-    let actual = support.known_combinations()
+    let actual = support.combinations
     let expected = [
         "ম, া", "চ, ি", "ত, ্, র", "ম, ্, প, া", "দ, ে", "খ, ু", "ন, ্, ন", "র, ু", "আ, ং", "শ, ি",
         "খ, ্, র, ি", "ষ, ্, ট", "প, ূ", "র, ্, ব", "স, ং", "ক, ্, ষ, ি", "প, ্, ত", "ক, ্, ত, ি",
         "ষ, ্, ঠ, ্, য, ে"
     ]
     assert actual.len() == expected.len()
-    for group in expected { assert actual.contains(group.replace(", ", "")) }
+    for group in expected { assert actual.lookup(group.replace(", ", "")).is_some() }
 }
 
 // KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#testNonBasePlaneUnicode
 test "testNonBasePlaneUnicode" {
     let data = Translations.new()
     let pairs: Map<str, str> = Map.new()
-    pairs.insert("Test", "Test👍")
-    pairs.insert("diacritics_support", "true")
-    data.create_translations("Test", pairs, false)
-    let game = TestGame.setup_unciv_game()
-    for key in data.keys() { game.translations.insert(key, data.entry(key)) }
-    game.settings.language = "Test"
-    let translated = game.tr("Test")
-    if translated == "Test" { return }
+    let _ = pairs.insert("Test", "Test👍")
+    let _ = pairs.insert("diacritics_support", "true")
+    let support = data.create_translations("Test", pairs, false)?
+    let translated = data.tr("Test")
     let output: str = ""
-    let codes = utf16_units(translated)
-    for code in codes { output.push(DiacriticSupport.string_for(code)) }
+    let codes: Vec<u32> = []
+    for code: u32 in translated.chars() {
+        output.push(support.string_for(code))
+        assert code < 65536
+        codes.push(code)
+    }
     assert output == "Test👍"
     assert translated.starts_with("Test")
     assert codes.len() == 5
-    assert codes[4] > DiacriticSupport.current_free_code()
+    assert codes[4] > support.free
 }
 
 // KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#testNumberTr
 test "testNumberTr" {
-    let game = TestGame.setup_unciv_game()
-    let numbers: [Number; 4] = [.Integer(1), .Integer(-1), .Double(0.123), .Double(-0.123)]
+    let game = Translations.new()
+    let numbers: [LocalNumber; 4] = [.Integer(1), .Integer(-1), .Double(0.123), .Double(-0.123)]
     let english = ["1", "-1", "0.123", "-0.123"]
     let bangla = ["১", "-১", "০.১২৩", "-০.১২৩"]
     for i in 0..numbers.len() {
@@ -82,14 +86,14 @@ test "testNumberTr" {
 
 // KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#testStringsWithNumbers
 test "testStringsWithNumbers" {
-    let game = TestGame.setup_unciv_game()
+    let game = Translations.new()
     let texts = ["1", "+1", "-1", "1.0", "+1.0", "-1.0", "0%", "1/2", "(3/4)", "Population 1234"]
-    game.translations.put("Population 1234", .English, "Citizens 1234")
-    game.translations.put("Population 1234", .Bangla, "নাগরিক 1234")
+    game.add("Population 1234", "Citizens 1234")
     let english = ["1", "+1", "-1", "1.0", "+1.0", "-1.0", "0%", "1/2", "(3/4)", "Citizens 1,234"]
     let bangla = ["১", "+১", "-১", "১.০", "+১.০", "-১.০", "০%", "১/২", "(৩/৪)", "নাগরিক ১,২৩৪"]
-    game.settings.language = "English"
+    game.language = "English"
     for i in 0..texts.len() { assert game.tr(texts[i]) == english[i] }
-    game.settings.language = "Bangla"
+    game.language = "Bangla"
+    game.add("Population 1234", "নাগরিক 1234")
     for i in 0..texts.len() { assert game.tr(texts[i]) == bangla[i] }
 }
