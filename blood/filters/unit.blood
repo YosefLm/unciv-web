@@ -1,0 +1,86 @@
+// Original: core/src/com/unciv/logic/map/mapunit/MapUnit.kt
+// Original: core/src/com/unciv/models/ruleset/unit/BaseUnit.kt
+// Original: core/src/com/unciv/models/ruleset/unit/UnitType.kt
+// Original: core/src/com/unciv/models/ruleset/nation/Nation.kt
+// Original: core/src/com/unciv/logic/civilization/Civilization.kt
+// Original: core/src/com/unciv/Constants.kt
+namespace filters
+
+@derive(std.Json)
+pub struct BaseUnit {
+    pub name: str
+    pub unitType: str
+    pub strength: i32 = 0
+    pub rangedStrength: i32 = 0
+    pub replaces: str = ""
+    pub uniques: Vec<str> = []
+    pub promotions: Vec<str> = []
+    pub requiredTech: str = ""
+}
+
+@derive(std.Json)
+pub struct Nation {
+    pub name: str
+    pub cityStateType: str = ""
+    pub uniques: Vec<str> = []
+}
+
+pub struct MapUnit {
+    pub base: BaseUnit
+    pub nation: Nation
+    pub position: hex.HexCoord
+    pub movement_type: str
+    pub transported: bool = false
+    pub embarked: bool = false
+    pub human: bool = false
+    pub health: i32 = 100
+    pub statuses: Vec<str> = []
+    pub extra_tags: Vec<str> = []
+}
+
+pub fn BaseUnit.military(base: BaseUnit) -> bool { base.rangedStrength > 0 || base.strength > 0 }
+
+priv fn tagged(uniques: Vec<str>, filter: str) -> bool {
+    for unique in uniques { if basics.placeholder(unique) == filter { return true } }
+    false
+}
+
+priv fn BaseUnit.matches(base: BaseUnit, filter: str, movement: str) -> bool {
+    match filter {
+        "all" | "All" => true
+        "Military" => base.military()
+        "Civilian" => !base.military()
+        "Melee" => base.rangedStrength <= 0 && base.strength > 0
+        "Ranged" => base.rangedStrength > 0
+        "Land" | "Water" | "Air" => filter == movement
+        "non-air" => movement != "Air"
+        _ => filter == base.unitType || filter == base.name ||
+            (!base.replaces.is_empty() && filter == base.replaces) ||
+            (!base.requiredTech.is_empty() && filter == base.requiredTech) || tagged(base.uniques, filter)
+    }
+}
+
+// Default GameContext.EmptyState. The owner is the viewer for civilization
+// filters, so its own nation is known and friendly.
+pub fn MapUnit.matches_filter(unit: MapUnit, filter: str) -> bool {
+    if MultiFilter.is_and(filter) {
+        for term in MultiFilter.get_and_filters(filter) {
+            if !unit.matches_filter(term) { return false }
+        }
+        return true
+    }
+    if MultiFilter.is_not(filter) { return !unit.matches_filter(MultiFilter.get_not_filter(filter)) }
+    match filter {
+        "other" | "Non-City" | "Known" | "Friendly" => true
+        "Wounded" | "wounded units" => unit.health < 100
+        "Barbarians" | "Barbarian" => unit.nation.name == "Barbarians"
+        "City-State" | "City-States" => !unit.nation.cityStateType.is_empty()
+        "Major" => unit.nation.cityStateType.is_empty() && unit.nation.name != "Barbarians" && unit.nation.name != "Spectator"
+        "AI player" => !unit.human
+        "Human player" => unit.human
+        "Embarked" => unit.embarked
+        _ => unit.base.matches(filter, unit.movement_type) || unit.nation.name == filter ||
+            tagged(unit.nation.uniques, filter) || unit.extra_tags.contains(filter) ||
+            unit.base.promotions.contains(filter) || unit.statuses.contains(filter)
+    }
+}

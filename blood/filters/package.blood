@@ -3,5 +3,8 @@ Package {
     name: "filters"
     caps: []
     test_caps: [.Fs]
-    deps: [Dep { name: "basics", source: .Path { path: "../basics" } }]
+    deps: [
+        Dep { name: "basics", source: .Path { path: "../basics" } },
+        Dep { name: "hex", source: .Path { path: "../hex" }, allow_ffi: true }
+    ]
 }
