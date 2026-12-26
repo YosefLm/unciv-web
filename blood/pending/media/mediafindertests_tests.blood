@@ -8,25 +8,6 @@ priv fn sounds() -> SoundFinder {
     SoundFinder.new()
 }
 
-// KotlinTest: tests/src/com/unciv/logic/MediaFinderTests.kt#Sound finder finds Chimes
-test "Sound finder finds Chimes" {
-    assert sounds().find_media(UncivSound.Chimes.file_name()) != .None
-}
-
-// KotlinTest: tests/src/com/unciv/logic/MediaFinderTests.kt#Sound finder does not find bullshit
-test "Sound finder does not find bullshit" {
-    assert sounds().find_media("bullshit.nul") == .None
-}
-
-// KotlinTest: tests/src/com/unciv/logic/MediaFinderTests.kt#Sound listing includes Chimes
-test "Sound listing includes Chimes" {
-    let found = false
-    for file in sounds().list_media_files() {
-        if file.name_without_extension() == "chimes" { found = true }
-    }
-    assert found
-}
-
 // KotlinTest: tests/src/com/unciv/logic/MediaFinderTests.kt#Sound listing does not include bullshit
 test "Sound listing does not include bullshit" {
     // Kotlin @Ignore: internal names omit attack and ambient sounds. Keep disabled at integration.

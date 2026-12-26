@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/ui/screens/devconsole/DevConsoleTests.kt
+namespace console
+
+// KotlinTest: tests/src/com/unciv/ui/screens/devconsole/DevConsoleTests.kt#allFunctionDescriptionsMatch
+test "allFunctionDescriptionsMatch" {
+    let failures = 0i32
+    for command in enumerate_commands() {
+        let prefix = if command.parent == "" { command.key.clone() } else { "${command.parent} ${command.key}" }
+        if command.description != prefix && !command.description.starts_with("$prefix ") {
+            failures += 1
+        }
+    }
+    assert failures == 0
+}

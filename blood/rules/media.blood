@@ -1,0 +1,62 @@
+// Original: core/src/com/unciv/logic/files/IMediaFinder.kt
+// Original: core/src/com/unciv/models/UncivSound.kt
+namespace rules
+
+pub const AUDIO_EXTENSIONS: [str; 3] = [".mp3", ".ogg", ".wav"]
+
+@derive(Eq)
+pub struct MediaFile { pub folder: str, pub name: str }
+
+pub fn MediaFile.name_without_extension(file: MediaFile) -> str {
+    let stem_end = file.name.len()
+    for i in 0..file.name.len() {
+        if file.name.byte(i) == '.' { stem_end = i }
+    }
+    file.name[0..stem_end].clone()
+}
+
+pub struct SoundFinder { priv folders: Vec<str> }
+
+// Mod roots are resolved by the host. Keep active mods before permanent
+// audiovisual mods and fall back to the unpacked internal assets.
+pub fn SoundFinder.new(root: str, active: [str], visual: [str]) -> SoundFinder {
+    let folders: Vec<str> = []
+    for path in active { folders.push("$path/sounds") }
+    for path in visual { folders.push("$path/sounds") }
+    folders.push("$root/sounds")
+    SoundFinder { folders }
+}
+
+pub fn SoundFinder.list_media_folders(f: SoundFinder) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let existing: Vec<str> = []
+    for folder in f.folders {
+        if !std.sys.Fs.exists(folder)? { continue }
+        let path = std.path.OsPath.from_str(folder)
+        if std.sys.Fs.stat_follow_os(path)?.kind is .Dir { existing.push(folder.clone()) }
+    }
+    existing
+}
+
+pub fn SoundFinder.find_media(f: SoundFinder, name: str) -> Option<MediaFile> needs { std.sys.Fs } fails { std.sys.IoError } {
+    for folder in f.list_media_folders()? {
+        for ext in AUDIO_EXTENSIONS {
+            let file = "$name$ext"
+            if std.sys.Fs.exists("$folder/$file")? {
+                return .Some(MediaFile { folder: folder.clone(), name: file })
+            }
+        }
+    }
+    .None
+}
+
+pub fn SoundFinder.list_media_files(f: SoundFinder) -> Vec<MediaFile> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let files: Vec<MediaFile> = []
+    for folder in f.list_media_folders()? {
+        // Desktop Gdx returns the whole directory, including unregistered
+        // ambient and unit effects. Only findMedia restricts extensions.
+        for entry in std.sys.Fs.list(folder)? {
+            files.push(MediaFile { folder: folder.clone(), name: entry.name.clone() })
+        }
+    }
+    files
+}

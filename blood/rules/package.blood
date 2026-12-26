@@ -1,2 +1,2 @@
 // Original: core/src/com/unciv/Constants.kt
-Package { name: "rules", caps: [] }
+Package { name: "rules", caps: [], test_caps: [.Fs] }

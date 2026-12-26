@@ -1,0 +1,83 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/DevConsoleCommand.kt
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleTriggerAction.kt
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleUnitCommands.kt
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleCityCommands.kt
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleTileCommands.kt
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleCivCommands.kt
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleGameCommands.kt
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleDiplomacyCommands.kt
+// Original: core/src/com/unciv/ui/screens/devconsole/DevConsolePopup.kt
+namespace console
+
+pub struct Descriptor { pub parent: str, pub key: str, pub description: str }
+
+pub fn enumerate_commands() -> Vec<Descriptor> {
+    [
+        Descriptor { parent: "unit", key: "checkfilter", description: "unit checkfilter <unitFilter>" },
+        Descriptor { parent: "unit", key: "add", description: "unit add <civName> <unitName>" },
+        Descriptor { parent: "unit", key: "remove", description: "unit remove [all]" },
+        Descriptor { parent: "unit", key: "addpromotion", description: "unit addpromotion <promotionName>" },
+        Descriptor { parent: "unit", key: "removepromotion", description: "unit removepromotion <promotionName>" },
+        Descriptor { parent: "unit", key: "setmovement", description: "unit setmovement [amount]" },
+        Descriptor { parent: "unit", key: "sethealth", description: "unit sethealth [amount]" },
+        Descriptor { parent: "unit", key: "setxp", description: "unit setxp [amount]" },
+        Descriptor { parent: "unit", key: "activatetrigger", description: "unit activatetrigger <triggeredUnique|triggeredUnitUniqueTemplate> [uniqueParam]..." },
+        Descriptor { parent: "unit", key: "action", description: "unit action <unitAction>" },
+        Descriptor { parent: "city", key: "checkfilter", description: "city checkfilter <cityFilter>" },
+        Descriptor { parent: "city", key: "add", description: "city add <civName>" },
+        Descriptor { parent: "city", key: "remove", description: "city remove" },
+        Descriptor { parent: "city", key: "setpop", description: "city setpop <amount>" },
+        Descriptor { parent: "city", key: "setname", description: "city setname <\"name\">" },
+        Descriptor { parent: "city", key: "addtile", description: "city addtile <cityName> [radius]" },
+        Descriptor { parent: "city", key: "removetile", description: "city removetile" },
+        Descriptor { parent: "city", key: "religion", description: "city religion <religionName> <±pressure>" },
+        Descriptor { parent: "city", key: "sethealth", description: "city sethealth [amount]" },
+        Descriptor { parent: "city", key: "addbuilding", description: "city addbuilding <buildingName>" },
+        Descriptor { parent: "city", key: "removebuilding", description: "city removebuilding <buildingName>" },
+        Descriptor { parent: "city", key: "setpuppet", description: "city setpuppet <boolean>" },
+        Descriptor { parent: "tile", key: "checkfilter", description: "tile checkfilter <tileFilter>" },
+        Descriptor { parent: "tile", key: "setimprovement", description: "tile setimprovement <improvementName> [civName]" },
+        Descriptor { parent: "tile", key: "removeimprovement", description: "tile removeimprovement" },
+        Descriptor { parent: "tile", key: "setpillaged", description: "tile setpillaged <boolean>" },
+        Descriptor { parent: "tile", key: "removeroad", description: "tile removeroad" },
+        Descriptor { parent: "tile", key: "addfeature", description: "tile addfeature <featureName>" },
+        Descriptor { parent: "tile", key: "removefeature", description: "tile removefeature <featureName>" },
+        Descriptor { parent: "tile", key: "setterrain", description: "tile setterrain <terrainName>" },
+        Descriptor { parent: "tile", key: "setresource", description: "tile setresource <resourceName> [amount]" },
+        Descriptor { parent: "tile", key: "removeresource", description: "tile removeresource" },
+        Descriptor { parent: "tile", key: "addriver", description: "tile addriver <direction>" },
+        Descriptor { parent: "tile", key: "removeriver", description: "tile removeriver <direction>" },
+        Descriptor { parent: "tile", key: "setowner", description: "tile setowner [civName|cityName]" },
+        Descriptor { parent: "tile", key: "find", description: "tile find <tileFilter>" },
+        Descriptor { parent: "tile", key: "spawn-barbarian-encampment", description: "tile spawn-barbarian-encampment" },
+        Descriptor { parent: "civ", key: "addstat", description: "civ addstat <stat> <amount> [civ]" },
+        Descriptor { parent: "civ", key: "setplayertype", description: "civ setplayertype <civName> <ai/human>" },
+        Descriptor { parent: "civ", key: "revealmap", description: "civ revealmap [civName]" },
+        Descriptor { parent: "civ", key: "activatetrigger", description: "civ activatetrigger <triggeredUnique|triggeredCivUniqueTemplate> [uniqueParam]..." },
+        Descriptor { parent: "civ", key: "addpolicy", description: "civ addpolicy <civName> <policyName>" },
+        Descriptor { parent: "civ", key: "removepolicy", description: "civ removepolicy <civName> <policyName>" },
+        Descriptor { parent: "civ", key: "addtechnology", description: "civ addtechnology <civName> <techName>" },
+        Descriptor { parent: "civ", key: "removetechnology", description: "civ removetechnology <civName> <techName>" },
+        Descriptor { parent: "civ", key: "checkcountable", description: "civ checkcountable <countable> [civName]" },
+        Descriptor { parent: "civ", key: "add", description: "civ add <newCivName>" },
+        Descriptor { parent: "civ", key: "remove", description: "civ remove <civName>" },
+        Descriptor { parent: "civ", key: "addgpp", description: "civ addgpp <gpName> <amount> [civName]" },
+        Descriptor { parent: "civ", key: "addquest", description: "civ addquest <cityState> <quest> [civName]" },
+        Descriptor { parent: "civ", key: "removequests", description: "civ removequests <cityState> [civName]" },
+        Descriptor { parent: "", key: "history", description: "history" },
+        Descriptor { parent: "game", key: "setdifficulty", description: "game setdifficulty <difficulty>" },
+        Descriptor { parent: "game", key: "setturn", description: "game setturn <nonNegativeAmount>" },
+        Descriptor { parent: "game", key: "add-spectator", description: "game add-spectator" },
+        Descriptor { parent: "game", key: "remove-spectator", description: "game remove-spectator" },
+        Descriptor { parent: "diplomacy", key: "list", description: "diplomacy list <civName> <civName>" },
+        Descriptor { parent: "diplomacy", key: "meet", description: "diplomacy meet <civName> <civName>" },
+        Descriptor { parent: "diplomacy", key: "declare-war", description: "diplomacy declare-war <civName> <civName>" },
+        Descriptor { parent: "diplomacy", key: "make-peace", description: "diplomacy make-peace <civName> <civName>" },
+        Descriptor { parent: "diplomacy", key: "setflag", description: "diplomacy setflag <civName> <civName> <diplomacyFlag> <amount>" },
+        Descriptor { parent: "diplomacy", key: "removeflag", description: "diplomacy removeflag <civName> <civName> <diplomacyFlag>" },
+        Descriptor { parent: "diplomacy", key: "addmodifier", description: "diplomacy addmodifier <civName> <civName> <diplomaticModifier> <amount>" },
+        Descriptor { parent: "diplomacy", key: "removemodifier", description: "diplomacy removemodifier <civName> <civName> <diplomaticModifier>" },
+        Descriptor { parent: "diplomacy", key: "setinfluence", description: "diplomacy setinfluence <civName> <civName> <amount>" },
+        Descriptor { parent: "diplomacy", key: "denounce", description: "diplomacy denounce <civName> <civName>" },
+    ]
+}

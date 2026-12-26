@@ -9,15 +9,3 @@ test "listAllCommands" {
         println(command.format)
     }
 }
-
-// KotlinTest: tests/src/com/unciv/ui/screens/devconsole/DevConsoleTests.kt#allFunctionDescriptionsMatch
-test "allFunctionDescriptionsMatch" {
-    let failures = 0
-    for command in DevConsolePopup.enumerate_commands() {
-        let prefix = command.nodes.join(" ")
-        if command.format != prefix && !command.format.starts_with(format("{} ", prefix)) {
-            failures += 1
-        }
-    }
-    assert failures == 0
-}
