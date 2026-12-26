@@ -10,9 +10,11 @@ Source [YosefLm/unciv-web](https://github.com/YosefLm/unciv-web/tree/0e86d086558
 
 ## Tests first
 
-Application conversion is paused until all 945 original methods have Blood test translations. At this checkpoint 42 methods have active test mappings, 201 have pending drafts and 702 remain unmapped. The [test index](web/build/blood/test-index.csv) records the exact source method, fork line, Blood test and package status. Run python blood/check_sources.py --index for current counts.
+Application conversion is paused until all 945 original methods have Blood test translations. At this checkpoint 42 methods have active test mappings, 887 have pending drafts and 16 remain unmapped. The [test index](web/build/blood/test-index.csv) records the exact source method, fork line, Blood test and package status. Run python blood/check_sources.py --index for current counts.
 
-The active suite passed 170 Blood tests, including extra cases. Files under [pending](blood/pending) are isolated because they depend on missing APIs such as TestGame, FixedPointMovement, LongPriorityQueue and IdChecker. They need compilation, behavioral review and execution before they can be counted as passing. The source audit verifies references only.
+The active suite passed 170 Blood tests, including extra cases. Files under [pending](blood/pending) are isolated because they depend on missing APIs such as TestGame, FixedPointMovement, LongPriorityQueue and IdChecker. They need compilation, behavioral review and execution before they can be counted as passing. The source audit verifies references only. It also records 13 JUnit methods marked @Ignore in the original. The active Blood set includes an extra run of the originally ignored statMathStressTest. Run bash blood/check_pending.sh with the configured compiler to detect parser failures separately from missing dependencies.
+
+The fresh [browser run](web/build/validation/blood/parity-f2qql8nn) passed all 13 PNG and RGBA comparisons. The two interactive Pi sessions returned empty replies on several requests despite normal stop codes. Both returned final text after follow-up. The launcher now checks its own session log and retries at most twice for a normal stop with no final text. Unreviewed output is excluded from the counts.
 
 The Pi review answered **NO** at the prior commit. The project still requires Kotlin and the selected browser checkpoints cover only part of the UI. Both psmux workers now run interactively in Windows Terminal. Review their live.jsonl drafts before integration.
 
@@ -40,7 +42,7 @@ Other converted logic, including map sizing, coordinate serialization, stat form
 
 From the worktree root, run `./blood/run.ps1 -Serve` and open [the local game](http://127.0.0.1:18083/). Use `./blood/run.ps1 -Verify` for the browser comparisons. Add `-RebuildWeb` after changing Kotlin or web assets. The first run needs Java 21, Python, Node, Chrome, WSL Ubuntu 24.04, Clang 18, lld 18 and Blood 0.0.23. Set `-Compiler` to a different Linux path if needed.
 
-The [source index](web/build/blood/source-index.csv) lists all 850 Kotlin paths, pinned GitHub links and corresponding Blood files. It is regenerated locally. The index distinguishes standalone translations, partial work, dependency references and tests. The current review lists 16 standalone translations, 48 partial or under review, 5 dependency-only references, 33 test-only references and 748 unreferenced Kotlin files. No complete Kotlin runtime cutover has been verified.
+The [source index](web/build/blood/source-index.csv) lists all 850 Kotlin paths, pinned GitHub links and corresponding Blood files. It is regenerated locally. The index distinguishes standalone translations, partial work, dependency references and tests. The current review lists 16 standalone translations, 48 partial or under review, 5 dependency-only references, 107 test-only references and 674 unreferenced Kotlin files. No complete Kotlin runtime cutover has been verified.
 
 ## Reproduce from this worktree
 

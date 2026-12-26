@@ -1,0 +1,50 @@
+// Original: tests/src/com/unciv/logic/filter/TechFilterTests.kt
+namespace ruleset
+
+priv fn expect_techs(ruleset: Ruleset, names: [str], filter: str, expected: [str]) {
+    let found = StringList.new()
+    for name in names {
+        if ruleset.technologies.get(name) is .Some(tech) {
+            if tech.matches_filter(filter) { found.add(tech.name) }
+        }
+    }
+    assert found.len == expected.len
+    for name in expected { assert found.contains(name) }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/filter/TechFilterTests.kt#testEraMatchesFilter
+test "testEraMatchesFilter" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(3)
+    let civ = game.add_civ()
+    let state = GameContext.new(civ)
+    let ancient = game.ruleset.eras.get("Ancient era").unwrap()
+    let industrial = game.ruleset.eras.get("Industrial era").unwrap()
+    for filter in ["any era", "Ancient era", "Starting Era", "pre-[Industrial era]"] {
+        assert ancient.matches_filter(filter, state)
+    }
+    for filter in ["Industrial era", "pre-[Ancient era]", "post-[Ancient era]", "Invalid Filter"] {
+        assert !ancient.matches_filter(filter, state)
+    }
+    for filter in ["any era", "Industrial era", "post-[Ancient era]", "post-[Classical era]", "pre-[Modern era]"] {
+        assert industrial.matches_filter(filter, state)
+    }
+    for filter in ["Ancient era", "Starting Era", "post-[Industrial era]", "pre-[Industrial era]", "pre-[Classical era]", "pre-[Invalid era]", "post-[Invalid era]"] {
+        assert !industrial.matches_filter(filter, state)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/filter/TechFilterTests.kt#testTechMatchesFilter
+test "testTechMatchesFilter" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(3)
+    let civ = game.add_civ()
+    let names = ["Agriculture", "Pottery", "Sailing", "Animal Husbandry", "Optics"]
+    expect_techs(game.ruleset, names, "All", names)
+    expect_techs(game.ruleset, names, "Ancient era", ["Sailing", "Agriculture", "Pottery", "Animal Husbandry"])
+    expect_techs(game.ruleset, names, "Classical era", ["Optics"])
+    expect_techs(game.ruleset, names, "Modern era", [])
+    expect_techs(game.ruleset, names, "Starting tech", ["Agriculture"])
+    expect_techs(game.ruleset, names, "Pottery", ["Pottery"])
+    expect_techs(game.ruleset, names, "Archery", [])
+}

@@ -1,0 +1,403 @@
+// Original: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt
+namespace ruleset
+
+priv const VERIFY_POLICY_CONSISTENCY: bool = true
+priv const VERIFY_POLICY_REFERENCES: bool = false
+
+priv fn get_gnk_ruleset() -> Ruleset {
+    if RulesetCache.is_empty() || !VERIFY_POLICY_REFERENCES { RulesetCache.load_without_mods() }
+    RulesetCache.get(BaseRuleset.Civ_V_GnK.full_name())
+}
+
+priv fn load_techs(target: Ruleset, data: str) {
+    for column in TechColumn.list_from_json(data) {
+        target.tech_columns.add(column)
+        for tech in column.techs {
+            if tech.cost == 0 { tech.cost = column.tech_cost }
+            tech.column = column
+            tech.origin_ruleset = target.name
+            target.technologies[tech.name] = tech
+        }
+    }
+}
+
+priv fn load_policies(target: Ruleset, data: str) {
+    for branch in PolicyBranch.list_from_json(data) {
+        target.policy_branches[branch.name] = branch
+        branch.requires = StringList.new()
+        branch.branch = branch
+        target.policies[branch.name] = branch
+        for policy in branch.policies {
+            policy.branch = branch
+            policy.origin_ruleset = target.name
+            if policy.requires == .None { policy.requires = .Some(StringList.from([branch.name])) }
+            target.policies[policy.name] = policy
+        }
+    }
+}
+
+priv fn branch_json(name: str, names: [str]) -> JsonObject {
+    let branch = JsonObject.new()
+    branch.put_string("name", name)
+    branch.put_string("era", "Ancient era")
+    branch.put_strings("uniques", ["[+1 Culture] [in capital]"])
+    let members = JsonArray.new()
+    for i in 0..names.len {
+        let member = JsonObject.new()
+        member.put_string("name", names[i])
+        member.put_int("row", 1)
+        member.put_int("column", i.to_i32() + 1)
+        members.add(member)
+    }
+    branch.put_array("policies", members)
+    branch
+}
+
+priv fn with_policies(name: str, branches: [JsonObject], remove: [str], remove_branches: [str]) -> Ruleset {
+    let result = Ruleset.new()
+    result.name = name
+    load_policies(result, JsonArray.from(branches).to_json())
+    result.mod_options.policies_to_remove.add_all(remove)
+    result.mod_options.policy_branches_to_remove.add_all(remove_branches)
+    result
+}
+
+priv struct Col {
+    number: i32
+    names: StringList
+}
+
+priv fn col(number: i32, names: [str]) -> Col {
+    Col { number: number, names: StringList.from(names) }
+}
+
+priv fn with_techs(name: str, cost: i32, columns: [Col], remove: [str]) -> Ruleset {
+    let result = Ruleset.new()
+    result.name = name
+    let data = JsonArray.new()
+    for spec in columns {
+        let obj = JsonObject.new()
+        obj.put_int("columnNumber", spec.number)
+        obj.put_string("era", name + " era " + spec.number.to_str())
+        obj.put_int("techCost", cost + spec.number)
+        obj.put_int("buildingCost", cost + spec.number + 1)
+        obj.put_int("wonderCost", cost + spec.number + 2)
+        let techs = JsonArray.new()
+        for tech_name in spec.names {
+            let tech = JsonObject.new()
+            tech.put_string("name", tech_name)
+            tech.put_int("row", 1)
+            techs.add(tech)
+        }
+        obj.put_array("techs", techs)
+        data.add(obj)
+    }
+    load_techs(result, data.to_json())
+    result.mod_options.techs_to_remove.add_all(remove)
+    result
+}
+
+priv fn assert_consistent(rules: Ruleset) {
+    if VERIFY_POLICY_CONSISTENCY {
+        for key in rules.policies.keys {
+            let policy = rules.policies[key]
+            assert policy.name == key
+            if VERIFY_POLICY_REFERENCES {
+                assert same_object(policy.branch, rules.policy_branches[policy.branch.name])
+            }
+            if policy.name != policy.branch.name {
+                assert policy.branch.policies.contains_identity(policy)
+            }
+        }
+        for key in rules.policy_branches.keys {
+            let branch = rules.policy_branches[key]
+            assert branch.name == key
+            if !VERIFY_POLICY_REFERENCES { continue }
+            assert same_object(branch, rules.policies[branch.name])
+            for member in branch.policies {
+                assert same_object(member, rules.policies[member.name])
+                assert same_object(branch, member.branch)
+            }
+        }
+    }
+    for key in rules.technologies.keys { assert rules.technologies[key].name == key }
+    let count = 0u64
+    for i in 0..rules.tech_columns.len {
+        let column = rules.tech_columns[i]
+        assert column.column_number == i.to_i32()
+        for tech in column.techs {
+            assert same_object(column, tech.column)
+            assert same_object(tech, rules.technologies[tech.name])
+            count += 1
+        }
+    }
+    assert count == rules.technologies.len
+}
+
+priv fn snapshot(rulesets: [Ruleset]) -> SnapshotMap {
+    let saved = SnapshotMap.new()
+    for rules in rulesets {
+        let snap = RulesetSnapshot.new()
+        for branch in rules.policy_branches.values {
+            snap.branches.add(branch)
+            snap.members.add(branch.policies.to_list())
+        }
+        for key in rules.policies.keys {
+            let policy = rules.policies[key]
+            snap.policy_names.add(key)
+            snap.policies.add(policy)
+            snap.policy_branches.add(policy.branch)
+            snap.policy_requirements.add(policy.requires.copy_list_if_present())
+        }
+        for c in rules.tech_columns {
+            snap.columns.add(TechColumnSnapshot {
+                column: c, number: c.column_number, techs: c.techs.to_list(), era: c.era,
+                tech_cost: c.tech_cost, building_cost: c.building_cost, wonder_cost: c.wonder_cost
+            })
+        }
+        for tech in rules.technologies.values {
+            snap.techs.add(tech)
+            snap.tech_columns.add(tech.column)
+            snap.properties.add(TechSnapshot {
+                tech: tech, column: tech.column, row: tech.row, cost: tech.cost,
+                origin_ruleset: tech.origin_ruleset, prerequisites: tech.prerequisites.to_list(),
+                uniques: tech.uniques.to_list()
+            })
+        }
+        saved[rules.name] = snap
+    }
+    saved
+}
+
+priv fn verify_snapshot(before: SnapshotMap, rulesets: [Ruleset]) {
+    let after = snapshot(rulesets)
+    for rules in rulesets {
+        let old = before[rules.name]
+        let now = after[rules.name]
+        if VERIFY_POLICY_REFERENCES {
+            assert old.branches.same_items_in_order(now.branches)
+            assert old.members.len == now.members.len
+            for i in 0..old.members.len { assert old.members[i].same_items_in_order(now.members[i]) }
+            assert old.policy_names == now.policy_names
+            assert old.policies.same_items_in_order(now.policies)
+            assert old.policy_branches.same_items_in_order(now.policy_branches)
+            assert old.policy_requirements == now.policy_requirements
+        }
+        assert old.columns == now.columns
+        assert old.properties == now.properties
+        assert old.techs.same_items_in_order(now.techs)
+        assert old.tech_columns.same_items_in_order(now.tech_columns)
+        for i in 0..old.columns.len {
+            assert old.columns[i].techs.same_items_in_order(now.columns[i].techs)
+        }
+    }
+}
+
+priv fn merge(base: Ruleset, incoming: Ruleset) -> Ruleset {
+    let result = Ruleset.new()
+    result.add(base)
+    result.add(incoming)
+    result
+}
+
+priv fn merge_and_check(base: Ruleset, incoming: Ruleset) -> Ruleset {
+    let before = snapshot([base, incoming])
+    let result = merge(base, incoming)
+    verify_snapshot(before, [base, incoming])
+    assert_consistent(result)
+    result
+}
+
+priv fn complex_test_mod() -> Ruleset {
+    let rules = Ruleset.new()
+    rules.name = "Test mod"
+    rules.mod_options.policy_branches_to_remove.add_all(["Honor", "Order", "Autocracy", "Freedom"])
+    rules.mod_options.policies_to_remove.add_all(["[Piety] branch", "Educated Elite", "Commerce Complete"])
+    rules.mod_options.techs_to_remove.add_all(["Rifling", "Renaissance era"])
+    load_policies(rules, " [ { \"name\": \"Patronage\", \"era\": \"Renaissance era\", \"policies\": [ { \"name\": \"Nepotism\", \"row\": 2, \"column\": 2 }, ] } ] ")
+    load_techs(rules, " [ { \"columnNumber\": -1, \"era\": \"Prehistoric era\", \"techCost\": 10, \"buildingCost\": 20, \"wonderCost\": 100, \"techs\": [ { \"name\": \"Breathing\", \"row\": 6, \"uniques\": [\"Starting tech\"] } ] }, { \"columnNumber\": 0, \"era\": \"Ancient era\", \"techCost\": 20, \"buildingCost\": 40, \"wonderCost\": 185, \"techs\": [ { \"name\": \"Agriculture\", \"row\": 6, \"prerequisites\": [\"Breathing\"], } ] }, { \"columnNumber\": 3, \"era\": \"Classical era\", \"techCost\": 105, \"buildingCost\": 100, \"wonderCost\": 42, \"techs\": [ { \"name\": \"Grooming\", \"row\": 3, \"prerequisites\": [\"Trapping\"] } ] } ] ")
+    rules
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#builtInIsConsistent
+test "builtInIsConsistent" {
+    assert_consistent(get_gnk_ruleset())
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#testComplexMod
+test "testComplexMod" {
+    let combined = merge_and_check(get_gnk_ruleset(), complex_test_mod())
+    let eras = ["Prehistoric", "Ancient", "Ancient", "Ancient", "Classical", "Classical", "Medieval", "Medieval", "Industrial", "Industrial", "Modern", "Modern", "Atomic", "Atomic", "Information", "Information", "Future"]
+    let counts = [1i32, 1, 4, 7, 5, 5, 4, 6, 5, 4, 5, 4, 4, 4, 6, 5, 1]
+    assert combined.tech_columns.len == counts.len
+    for index in 0..counts.len {
+        let column = combined.tech_columns[index]
+        assert column.era == eras[index] + " era"
+        assert column.techs.len.to_i32() == counts[index]
+    }
+    assert combined.technologies["Agriculture"].quote == ""
+    assert combined.tech_columns[4].wonder_cost == 42
+    assert combined.policy_branches.len == 6
+    assert combined.policy_branches["Tradition"].policies.names() == ["Aristocracy", "Legalism", "Oligarchy", "Landed Elite", "Monarchy", "Tradition Complete"]
+    assert combined.policy_branches["Liberty"].policies.names() == ["Republic", "Citizenship", "Collective Rule", "Representation", "Meritocracy", "Liberty Complete"]
+    assert combined.policy_branches["Piety"].policies.is_empty()
+    assert combined.policy_branches["Patronage"].policies.names() == ["Nepotism"]
+    assert combined.policy_branches["Commerce"].policies.names() == ["Naval Tradition", "Trade Unions", "Merchant Navy", "Mercantilism", "Protectionism"]
+    assert combined.policy_branches["Rationalism"].policies.names() == ["Secularism", "Humanism", "Free Thought", "Sovereignty", "Scientific Revolution", "Rationalism Complete"]
+    assert combined.policy_branches["Patronage"].era == "Renaissance era"
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#removedBranchLeavesNoTraceInPolicies
+test "removedBranchLeavesNoTraceInPolicies" {
+    assume_true(VERIFY_POLICY_REFERENCES, "needs policy merge fix")
+    let base = with_policies("base", [branch_json("A", ["a1", "A Complete"]), branch_json("B", ["b1", "B Complete"])], [], [])
+    let incoming = with_policies("mod", [], [], ["B"])
+    let result = merge_and_check(base, incoming)
+    assert result.policy_branches.keys.to_list() == ["A"]
+    assert !result.policies.values.has_branch_named("B")
+    assert result.policies["B"] == .None
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#removingPolicyOfBaseBranchDoesNotModifyBase
+test "removingPolicyOfBaseBranchDoesNotModifyBase" {
+    assume_true(VERIFY_POLICY_REFERENCES, "needs policy merge fix")
+    let base = with_policies("base", [branch_json("A", ["a1", "a2", "A Complete"])], [], [])
+    let incoming = with_policies("mod", [], ["a1"], [])
+    let result = merge_and_check(base, incoming)
+    assert result.policy_branches["A"].policies.names() == ["a2", "A Complete"]
+    assert result.policies["a1"] == .None
+    assert base.policy_branches["A"].policies.names() == ["a1", "a2", "A Complete"]
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#modsOwnPolicyIsNotRemovedByItsOwnRemovalList
+test "modsOwnPolicyIsNotRemovedByItsOwnRemovalList" {
+    assume_true(VERIFY_POLICY_REFERENCES, "needs policy merge fix")
+    let base = with_policies("base", [branch_json("A", ["a1", "A Complete"])], [], [])
+    let incoming = with_policies("mod", [branch_json("C", ["c1", "c2", "C Complete"])], ["c1"], [])
+    let result = merge_and_check(base, incoming)
+    assert result.policy_branches["C"].policies.names() == ["c1", "c2", "C Complete"]
+    assert result.policies["c1"] != .None
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#overridingBranchReplacesAllItsOldPolicies
+test "overridingBranchReplacesAllItsOldPolicies" {
+    let base = with_policies("base", [branch_json("A", ["a1", "A Complete"]), branch_json("B", ["b1", "B Complete"])], [], [])
+    let incoming = with_policies("mod", [branch_json("A", ["x1", "A Complete"])], [], [])
+    let result = merge_and_check(base, incoming)
+    assert result.policy_branches["A"].policies.names() == ["x1", "A Complete"]
+    if !VERIFY_POLICY_REFERENCES { return }
+    assert result.policies["a1"] == .None
+    assert same_object(incoming.policy_branches["A"], result.policy_branches["A"])
+    assert same_object(base.policy_branches["B"], result.policy_branches["B"])
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#untouchedBranchesStayShared
+test "untouchedBranchesStayShared" {
+    let base = with_policies("base", [branch_json("A", ["a1", "A Complete"]), branch_json("B", ["b1", "B Complete"])], [], [])
+    let incoming = with_policies("mod", [], ["a1"], [])
+    let result = merge_and_check(base, incoming)
+    assert same_object(base.policy_branches["B"], result.policy_branches["B"])
+    assert same_object(base.policies["b1"], result.policies["b1"])
+    if VERIFY_POLICY_REFERENCES { assert !same_object(base.policy_branches["A"], result.policy_branches["A"]) }
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#builtInRulesetsAreNotModifiedByPolicyRemoval
+test "builtInRulesetsAreNotModifiedByPolicyRemoval" {
+    assume_true(VERIFY_POLICY_REFERENCES, "needs policy merge fix")
+    let built_in = get_gnk_ruleset()
+    let before = snapshot(RulesetCache.values)
+    let policy_mod = with_policies("mod", [], ["Aristocracy"], ["Piety"])
+    let result = merge(built_in, policy_mod)
+    assert_consistent(result)
+    assert result.policies["Aristocracy"] == .None
+    assert result.policy_branches["Piety"] == .None
+    assert built_in.policies["Aristocracy"] != .None
+    let complex = RulesetCache.get_complex_ruleset(built_in, [policy_mod])
+    assert_consistent(complex)
+    verify_snapshot(before, RulesetCache.values)
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#incomingColumnsAreRenumberedFromZero
+test "incomingColumnsAreRenumberedFromZero" {
+    let incoming = with_techs("mod", 10, [col(-1, ["a"]), col(0, ["b"])], [])
+    let result = merge_and_check(Ruleset.new(), incoming)
+    assert result.tech_columns.numbers() == [0, 1]
+    assert incoming.tech_columns.numbers() == [-1, 0]
+    assert result.tech_columns[0].era == "mod era -1"
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#unsortedIncomingColumnsAreMergedInOrder
+test "unsortedIncomingColumnsAreMergedInOrder" {
+    let base = with_techs("base", 100, [col(0, ["a"]), col(1, ["b"])], [])
+    let incoming = with_techs("mod", 200, [col(3, ["d"]), col(2, ["c"])], [])
+    assert merge_and_check(base, incoming).tech_names_by_column() == [["a"], ["b"], ["c"], ["d"]]
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#sameColumnNumberMergesAndIncomingEraAndCostsWin
+test "sameColumnNumberMergesAndIncomingEraAndCostsWin" {
+    let base = with_techs("base", 100, [col(0, ["a"]), col(1, ["b"])], [])
+    let incoming = with_techs("mod", 200, [col(1, ["c"])], [])
+    let result = merge_and_check(base, incoming)
+    assert result.tech_names_by_column() == [["a"], ["b", "c"]]
+    assert result.tech_columns[1].era == "mod era 1"
+    assert result.tech_columns[1].tech_cost == 201
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#columnsEmptiedByRemovalAreDroppedAndNewOnesFitByNumber
+test "columnsEmptiedByRemovalAreDroppedAndNewOnesFitByNumber" {
+    let base = with_techs("base", 100, [col(0, ["a"]), col(1, ["b"]), col(2, ["c"])], [])
+    let incoming = with_techs("mod", 200, [col(1, ["d"])], ["b"])
+    assert merge_and_check(base, incoming).tech_names_by_column() == [["a"], ["d"], ["c"]]
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#partiallyPrunedColumnIsClonedNotModified
+test "partiallyPrunedColumnIsClonedNotModified" {
+    let base = with_techs("base", 100, [col(0, ["a", "b"])], [])
+    let incoming = with_techs("mod", 200, [], ["b"])
+    let result = merge_and_check(base, incoming)
+    assert result.tech_names_by_column() == [["a"]]
+    assert !same_object(base.tech_columns[0], result.tech_columns[0])
+    assert !same_object(base.technologies["a"], result.technologies["a"])
+    assert base.tech_columns[0].techs.names() == ["a", "b"]
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#untouchedColumnsAreSharedNotCloned
+test "untouchedColumnsAreSharedNotCloned" {
+    let base = with_techs("base", 100, [col(0, ["a"]), col(1, ["b"])], [])
+    let incoming = with_techs("mod", 200, [col(2, ["c"])], [])
+    let result = merge_and_check(base, incoming)
+    assert same_object(base.tech_columns[0], result.tech_columns[0])
+    assert same_object(base.technologies["b"], result.technologies["b"])
+    assert same_object(incoming.technologies["c"], result.technologies["c"])
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#redefinedTechMovesToNewColumnAndModInstanceWins
+test "redefinedTechMovesToNewColumnAndModInstanceWins" {
+    let base = with_techs("base", 100, [col(0, ["a"]), col(1, ["b"]), col(2, ["c"])], [])
+    let incoming = with_techs("mod", 200, [col(0, ["c"])], [])
+    let result = merge_and_check(base, incoming)
+    assert result.tech_names_by_column() == [["a", "c"], ["b"]]
+    assert result.technologies["c"].origin_ruleset == "mod"
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#clonedRulesetHasConsistentTechs
+test "clonedRulesetHasConsistentTechs" {
+    let base = with_techs("base", 100, [col(0, ["a"]), col(1, ["b"])], [])
+    let copy = base.clone()
+    assert_consistent(copy)
+    assert copy.tech_names_by_column() == base.tech_names_by_column()
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#builtInRulesetsAreNotModifiedByTechRemoval
+test "builtInRulesetsAreNotModifiedByTechRemoval" {
+    let built_in = get_gnk_ruleset()
+    let tech_mod = with_techs("tech mod", 1000, [col(1, ["Extra"])], ["Agriculture"])
+    let before = snapshot(RulesetCache.values)
+    let result = merge(built_in, tech_mod)
+    assert_consistent(result)
+    assert result.technologies["Agriculture"] == .None
+    assert built_in.technologies["Agriculture"] != .None
+    let complex = RulesetCache.get_complex_ruleset(built_in, [tech_mod])
+    if VERIFY_POLICY_REFERENCES { assert_consistent(complex) }
+    verify_snapshot(before, RulesetCache.values)
+}

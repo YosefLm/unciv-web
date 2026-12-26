@@ -1,0 +1,196 @@
+// Original: tests/src/com/unciv/logic/TranslationTests.kt
+namespace translations
+
+// All three tests in this file are local diagnostics marked @Ignore in Kotlin.
+priv fn group_report(data: Translations, label: str, names: Vec<str>) -> str {
+    let keys: Map<str, bool> = Map.new()
+    for name in names { keys.insert(name, true) }
+    let total: u64 = 0
+    let languages = data.languages()
+    TestLog.line("--- $label ---")
+    for key in data.keys() {
+        if keys.lookup(data.entry(key).entry).is_none() { continue }
+        for language in languages {
+            let output = data.get_text(key, language)
+            if output == key { continue }
+            TestLog.line("\t\"$key\" is \"$output\" in $language")
+            total += 1
+        }
+    }
+    let size = keys.len()
+    let count = languages.len()
+    let percent = total.to_f32() * 100.0 / size.to_f32() / count.to_f32()
+    "$total ($percent%) $label were translated differently than their original over $size candidates and $count languages"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#listTranslatedNames
+test "listTranslatedNames" {
+    let data = load_translations()
+    RulesetCache.load_without_mods()
+    let rules = RulesetCache.get(BaseRuleset.Civ_V_GnK.full_name())
+    let leaders: Vec<str> = []
+    let cities: Vec<str> = []
+    let spies: Vec<str> = []
+    let people: Vec<str> = []
+    for nation in rules.nations.values_view() {
+        leaders.push(nation.leader_name)
+        for city in nation.cities { cities.push(city) }
+        for spy in nation.spy_names { spies.push(spy) }
+    }
+    for group in rules.unit_name_groups.values_view() {
+        for name in group.unit_names { people.push(name) }
+    }
+    let summaries = [
+        group_report(data, "leader names", leaders),
+        group_report(data, "city names", cities),
+        group_report(data, "spy names", spies),
+        group_report(data, "person names", people)
+    ]
+    for summary in summaries { TestLog.line(summary) }
+}
+
+priv fn simple(line: FormattedLine) -> str {
+    let text: str = ""
+    if line.header > 0 {
+        for _ in 1..line.header { text.push(" ") }
+    } else {
+        for _ in 0..(1 + line.indent) { text.push("\t") }
+    }
+    text.push(line.text)
+    text
+}
+
+priv fn civilopedia(rules: Ruleset) -> Vec<str> {
+    let lines: Vec<str> = []
+    let last: str = ""
+    for item in rules.all_civilopedia_text() {
+        let name = item.simple_class_name() ?? "anonymous"
+        if name != last {
+            last = name
+            lines.push(name)
+        }
+        if item.header() is .Some(header) { lines.push(simple(header)) }
+        for line in item.civilopedia_text_lines(rules) {
+            if !line.text.trim().is_empty() { lines.push(simple(line)) }
+        }
+    }
+    lines
+}
+
+priv fn generated() -> Vec<str> {
+    let lines: Vec<str> = []
+    let alphabet = [" ", "1", "a", "[", "]", "."]
+    let count: u64 = 1
+    for len in 0..7 {
+        for k in 0..count {
+            let n = k
+            let line: str = ""
+            for _ in 0..len {
+                line.push(alphabet[n % alphabet.len()])
+                n /= alphabet.len()
+            }
+            lines.push(line)
+        }
+        count *= alphabet.len()
+    }
+    // Three spaces, NBSP, narrow NBSP, then the exact non-contiguous Kotlin digit set.
+    let chars = utf16_units("     -+,.12345780abcdefghijklmnop<>[]{}")
+    let random = KotlinRandom.seeded(42)
+    for _ in 0..10000 {
+        let line: str = ""
+        for _ in 0..42 {
+            line.push(from_utf16_unit(chars[random.next_index(chars.len())]))
+        }
+        lines.push(line)
+    }
+    lines
+}
+
+priv struct ResultLine { elapsed_ms: f64, hash: str }
+
+priv fn run_lines(mut game: UncivGame, rules: Ruleset, key: str, folder: Option<str>) -> ResultLine {
+    game.settings.language = if key == "generated" { "English" } else { key }
+    TranslationCache.invalidate_language()
+    let lines = if key == "generated" { generated() } else { civilopedia(rules) }
+    let elapsed: f64 = 0.0
+    let digest = if folder.is_some() { .Some(Sha256.new()) } else { .None }
+    let writer = if folder is .Some(path) {
+        .Some(TestFiles.utf8_writer(path + "/" + key + ".txt", 0x8000))
+    } else { .None }
+    for line in lines {
+        let input = if key == "generated" { line } else { line.trim_start() }
+        let start = TestClock.monotonic_ns()
+        // Convert thrown errors to "SimpleClassName: message", just as the JVM helper does.
+        let output = game.tr_or_exception_text(input)
+        elapsed += (TestClock.monotonic_ns() - start).to_f64() / 1000000.0
+        if digest is .Some(md) {
+            md.update_utf8(output)
+            md.update_byte(0)
+        }
+        if writer is .Some(file) {
+            file.write(line + " → " + output.trim_start_chars(" \t") + "\n")
+        }
+    }
+    if writer is .Some(file) { file.close() }
+    let hash = if digest is .Some(md) { md.finish_hex() } else { "" }
+    ResultLine { elapsed_ms: elapsed, hash }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#translateAndHashCivilopedia
+test "translateAndHashCivilopedia" {
+    let branch = GitInfo.current_branch_sanitized_or_commit() ?? "unknown"
+    let folder = "../../tests/build/TranslationTest." + branch
+    let expected: Map<str, str> = Map.new()
+    expected.insert("English", "61209d506bcf6c76d58df5b239c20a985935bb4bd84b5886bcb1ee041cd04ab0")
+    expected.insert("Bangla", "104235b2045b0593795bb2aab8157ac038de5edcc2512cdd8937e281baad75f2")
+    expected.insert("French", "215bdbd3c1eb9540665b53d9de45e0b849654e8281bb6d4e9ee4204b95386cc3")
+    expected.insert("Hungarian", "c3d4d2c26bb74b9e263fb839f063d1a478b7f59d0db7c51244d583d3a980b0f3")
+    expected.insert("Japanese", "d785720f7ccc3924396ee113527c091096e506f0131d897cb318f7c9ac3385b6")
+    expected.insert("Maltese", "3ca88caee228aed32f986662c27812467b449a09003cf469ed52f8c57eb12310")
+    expected.insert("Russian", "d4ac55e23bb20405a246ef2d026dca49cf62fc2a8c06b287bb0e945d66977dd8")
+    expected.insert("Simplified_Chinese", "bf73ef9eb54d24a30f1dfdcfa4f4786c6a9de6b4de9f7865ab6cce8de26d925f")
+    expected.insert("Swedish", "9bd56a8f06e78c94ae3cf5a1272749f545a20ac6892dd086db834532d70fb2a5")
+    expected.insert("Vietnamese", "34c5cba47b42d0811b143e3d336260fc5f12733be6b3c8bbb97ad6943fca3388")
+    expected.insert("generated", "a6345ccfbd590a652696acd8cb4fb5acf7868784055d37f4673ebecb2ac66c40")
+    let game = translation_game()
+    RulesetCache.load_without_mods()
+    let rules = RulesetCache.get(BaseRuleset.Civ_V_GnK.full_name())
+    let failures: u64 = 0
+    let duration: f64 = 0.0
+    for key in expected.keys_view() {
+        let result = run_lines(game, rules, key, .Some(folder))
+        duration += result.elapsed_ms
+        if expected.lookup(key) != .Some(result.hash) { failures += 1 }
+        TestLog.line(key + " " + result.hash)
+    }
+    let description = GitInfo.sanitized_description_or_commit_with_dirty_flag() ?? "unknown"
+    TestFiles.write_utf8(folder + "/Created by " + description, "")
+    TestLog.line("Aggregate tr() duration: $duration ms")
+    assert failures == 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#measureTranslateCivilopedia
+test "measureTranslateCivilopedia" {
+    let game = translation_game()
+    RulesetCache.load_without_mods()
+    let rules = RulesetCache.get(BaseRuleset.Civ_V_GnK.full_name())
+    let keys = ["English", "Bangla", "French", "Hungarian", "Japanese", "Maltese",
+        "Russian", "Swedish", "Simplified_Chinese", "Vietnamese", "generated"]
+    let measurements: Vec<f64> = []
+    for i in 0..49 {
+        let duration: f64 = 0.0
+        for key in keys { duration += run_lines(game, rules, key, .None).elapsed_ms }
+        if i >= 5 { measurements.push(duration) }
+    }
+    measurements.sort()
+    let sum: f64 = 0.0
+    for i in 1..43 { sum += measurements[i] }
+    let mean = sum / 42.0
+    let residual: f64 = 0.0
+    for i in 1..43 {
+        let difference = measurements[i] - mean
+        residual += difference * difference
+    }
+    let deviation = (residual / 41.0).sqrt()
+    TestLog.line("Average aggregate tr() duration: $mean ms ± $deviation ms")
+}

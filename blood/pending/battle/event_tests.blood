@@ -1,0 +1,184 @@
+// Original: tests/src/com/unciv/logic/battle/AttackEventTest.kt
+namespace battle
+
+priv fn completed_event(attacker: MapUnit, defender: MapUnit, target: Tile) -> AttackEvent {
+    attacker.health = 75
+    defender.health = 40
+    let recorder = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), target)
+    recorder.snapshot_target_for_testing(MapUnitCombatant.new(defender))
+    recorder.record_damage_for_testing(attacker, 9)
+    attacker.take_damage(9)
+    recorder.record_damage_for_testing(defender, 5)
+    defender.take_damage(5)
+    recorder.finish_for_testing(.Completed)
+}
+
+priv fn assert_participant_equals(expected: AttackParticipant, actual: AttackParticipant) {
+    assert expected.unit_id == actual.unit_id
+    assert expected.civ_id == actual.civ_id
+    assert expected.name == actual.name
+    assert expected.instance_name == actual.instance_name
+    assert expected.position == actual.position
+    assert expected.health_before == actual.health_before
+    assert expected.health_after == actual.health_after
+    assert expected.damage_received == actual.damage_received
+    assert expected.outcome == actual.outcome
+    assert expected.civ_ids_that_know_me == actual.civ_ids_that_know_me
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackEventTest.kt#identity endpoints and witnesses remain those observed before movement or renaming
+test "identity endpoints and witnesses remain those observed before movement or renaming" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let observer = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    attacker.instance_name = "Original archers"
+    defender.instance_name = "Original defenders"
+    attacking_civ.viewable_tiles = TileSet.from([source, target])
+    defending_civ.viewable_tiles = TileSet.from([target])
+    observer.viewable_tiles = TileSet.from([source, target])
+    game.turns = 12
+    let recorder = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), target)
+    recorder.snapshot_target_for_testing(MapUnitCombatant.new(defender))
+    attacker.movement.move_to_tile(test_game.get_tile(coord(-1, 0)))
+    defender.movement.move_to_tile(test_game.get_tile(coord(2, 0)))
+    attacker.instance_name = "Renamed archers"
+    defender.instance_name = "Renamed defenders"
+    defending_civ.viewable_tiles = test_game.tile_map.values.to_set()
+    observer.viewable_tiles = TileSet.new()
+    game.turns += 1
+    let event = recorder.finish_for_testing(AttackResolution.Completed)
+    assert event.turn == 12
+    assert event.source_tile == source.position
+    assert event.target_tile == target.position
+    assert event.attacker.civ_id == attacking_civ.civ_id
+    assert event.civ_ids_knowing_attack_source == CivIdSet.from([attacking_civ.civ_id, observer.civ_id])
+    assert event.civ_ids_knowing_attack_target == CivIdSet.from([attacking_civ.civ_id, defending_civ.civ_id, observer.civ_id])
+    assert event.attacker.instance_name == "Original archers"
+    assert event.targets.single().instance_name == "Original defenders"
+    assert event.attacker.position == source.position
+    assert event.targets.single().position == target.position
+    assert !event.attacker.civ_ids_that_know_me.contains(defending_civ.civ_id)
+    assert event.attacker.civ_ids_that_know_me.contains(observer.civ_id)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackEventTest.kt#invisible origin requires a matching current detector rather than a stale tile cache
+test "invisible origin requires a matching current detector rather than a stale tile cache" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let observer = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    attacker.instance_name = "Original archers"
+    defender.instance_name = "Original defenders"
+    attacking_civ.viewable_tiles = TileSet.from([source, target])
+    defending_civ.viewable_tiles = TileSet.from([target])
+    observer.viewable_tiles = TileSet.from([source, target])
+    attacker.promotions.add_promotion(test_game.create_unit_promotion(UniqueType.Invisible.text).name)
+    defending_civ.viewable_tiles = TileSet.from([source, target])
+    let undetected = AttackEvent.new(MapUnitCombatant.new(attacker), target)
+    assert !undetected.civ_ids_knowing_attack_source.contains(defending_civ.civ_id)
+    assert !undetected.attacker.civ_ids_that_know_me.contains(defending_civ.civ_id)
+    assert undetected.civ_ids_knowing_attack_target.contains(defending_civ.civ_id)
+    assert undetected.civ_ids_knowing_attack_source.contains(attacking_civ.civ_id)
+    test_game.add_default_melee_unit_with_uniques(defending_civ, test_game.get_tile(coord(-1, 0)),
+        "Can see invisible [Melee] units")
+    defending_civ.viewable_tiles = TileSet.from([source, target])
+    let wrong_detector = AttackEvent.new(MapUnitCombatant.new(attacker), target)
+    assert !wrong_detector.civ_ids_knowing_attack_source.contains(defending_civ.civ_id)
+    test_game.add_default_melee_unit_with_uniques(defending_civ, test_game.get_tile(coord(0, 1)),
+        "Can see invisible [Ranged] units")
+    defending_civ.viewable_tiles = TileSet.from([source, target])
+    let detected = AttackEvent.new(MapUnitCombatant.new(attacker), target)
+    assert detected.civ_ids_knowing_attack_source.contains(defending_civ.civ_id)
+    assert detected.attacker.civ_ids_that_know_me.contains(defending_civ.civ_id)
+    assert !undetected.civ_ids_knowing_attack_source.contains(defending_civ.civ_id)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackEventTest.kt#cloning deeply detaches participant data and all witness collections
+test "cloning deeply detaches participant data and all witness collections" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let observer = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    attacker.instance_name = "Original archers"
+    defender.instance_name = "Original defenders"
+    attacking_civ.viewable_tiles = TileSet.from([source, target])
+    defending_civ.viewable_tiles = TileSet.from([target])
+    observer.viewable_tiles = TileSet.from([source, target])
+    let event = completed_event(attacker, defender, target)
+    let clone = event.clone()
+    assert !same_object(event, clone)
+    assert !same_object(event.attacker, clone.attacker)
+    assert !same_object(event.targets, clone.targets)
+    assert !same_object(event.targets.single(), clone.targets.single())
+    assert !same_object(event.attacker.civ_ids_that_know_me, clone.attacker.civ_ids_that_know_me)
+    assert !same_object(event.targets.single().civ_ids_that_know_me, clone.targets.single().civ_ids_that_know_me)
+    assert_participant_equals(event.attacker, clone.attacker)
+    assert_participant_equals(event.targets.single(), clone.targets.single())
+    clone.civ_ids_knowing_attack_source.add(defending_civ.civ_id)
+    clone.civ_ids_knowing_attack_target.clear()
+    clone.attacker.civ_ids_that_know_me.clear()
+    clone.targets.single().civ_ids_that_know_me.clear()
+    clone.targets.single().instance_name = "Changed clone"
+    clone.targets.single().damage_received = 99
+    clone.targets.clear()
+    assert !event.civ_ids_knowing_attack_source.contains(defending_civ.civ_id)
+    assert event.civ_ids_knowing_attack_target.contains(defending_civ.civ_id)
+    assert event.attacker.civ_ids_that_know_me.contains(attacking_civ.civ_id)
+    assert event.targets.single().civ_ids_that_know_me.contains(defending_civ.civ_id)
+    assert event.targets.single().instance_name == "Original defenders"
+    assert event.targets.single().damage_received == 5
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackEventTest.kt#event JSON round trip preserves outcomes identity health and observation permissions
+test "event JSON round trip preserves outcomes identity health and observation permissions" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let observer = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    attacker.instance_name = "Original archers"
+    defender.instance_name = "Original defenders"
+    attacking_civ.viewable_tiles = TileSet.from([source, target])
+    defending_civ.viewable_tiles = TileSet.from([target])
+    observer.viewable_tiles = TileSet.from([source, target])
+    game.turns = 12
+    let event = completed_event(attacker, defender, target)
+    let restored = AttackEvent.from_json(event.to_json())
+    assert restored.turn == event.turn
+    assert restored.source_tile == event.source_tile
+    assert restored.target_tile == event.target_tile
+    assert restored.attacker.civ_id == event.attacker.civ_id
+    assert restored.resolution == event.resolution
+    assert restored.civ_ids_knowing_attack_source == event.civ_ids_knowing_attack_source
+    assert restored.civ_ids_knowing_attack_target == event.civ_ids_knowing_attack_target
+    assert_participant_equals(event.attacker, restored.attacker)
+    assert_participant_equals(event.targets.single(), restored.targets.single())
+    restored.attacker.civ_ids_that_know_me.clear()
+    restored.targets.clear()
+    assert event.attacker.civ_ids_that_know_me.contains(attacking_civ.civ_id)
+    assert event.targets.len == 1
+}

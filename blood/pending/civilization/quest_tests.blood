@@ -1,0 +1,169 @@
+// Original: tests/src/com/unciv/logic/civilization/QuestTests.kt
+namespace civilization
+
+priv const ROUTE_AND_PERSON: str = "{\"assignedQuests\":[{\"questName\":\"Acquire Great Person\",\"assigner\":\"Nation-1\",\"assignee\":\"Nation-0\",\"assignedOnTurn\":37,\"data1\":\"Great Artist\"},{\"questName\":\"Route\",\"assigner\":\"Nation-1\",\"assignee\":\"Nation-0\",\"assignedOnTurn\":42}],\"globalQuestCountdown\":33,\"individualQuestCountdown\":{\"Nation-0\":12}}"
+priv const CAMP: str = "{\"assignedQuests\":[{\"questName\":\"Clear Barbarian Camp\",\"assigner\":\"Nation-1\",\"assignee\":\"Nation-0\",\"assignedOnTurn\":37,\"data1\":0,\"data2\":0}],\"globalQuestCountdown\":3,\"individualQuestCountdown\":{\"Nation-0\":3}}"
+
+priv fn load_manager(state: Civilization, data: str) {
+    state.quest_manager = QuestManager.from_json(data)
+    state.quest_manager.set_transients(state)
+}
+
+priv fn set_up_camp(game: TestGame, state: Civilization) -> Tile {
+    let tile = game.get_tile(coord(0, 0))
+    game.game_info.barbarians.set_transients(game.game_info)
+    game.game_info.barbarians.create_new_camp(tile)
+    load_manager(state, CAMP)
+    tile
+}
+
+priv fn check_fulfillment(state: Civilization, civ: Civilization, kind: QuestName, influence: f32) {
+    state.quest_manager.end_turn()
+    for quest in state.quest_manager.get_assigned_quests_for(civ) {
+        assert quest.quest_name_instance != kind
+    }
+    assert state.get_diplomacy_manager(civ).get_influence() == influence
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/QuestTests.kt#testSerializeQuestManager
+test "testSerializeQuestManager" {
+    let game = TestGame.new()
+    let civ = game.add_civ()
+    let state = game.add_city_state("Maritime")
+    civ.diplomacy_functions.make_civilizations_meet(state)
+    game.make_hexagonal_map(3)
+    let city = game.add_city(civ, game.get_tile(coord(-2, 0)))
+    game.add_city(state, game.get_tile(coord(2, 0)))
+    game.game_info.turns = QuestManager.INDIVIDUAL_QUEST_FIRST_POSSIBLE_TURN
+    for i in 0..QuestManager.INDIVIDUAL_QUEST_FIRST_POSSIBLE_TURN_RAND {
+        state.quest_manager.end_turn()
+        game.game_info.turns += 1
+    }
+    let data = state.quest_manager.to_json()
+    assert data.contains("\"assignedQuests\":[{\"questName\":\"")
+    assert data.contains("\"assigner\":\"Nation-1\",\"assignee\":\"Nation-0\"")
+    assert data.contains("\"individualQuestCountdown\":{\"Nation-0\":")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/QuestTests.kt#testDeserializeQuestManager
+test "testDeserializeQuestManager" {
+    let game = TestGame.new()
+    let civ = game.add_civ()
+    let state = game.add_city_state("Maritime")
+    civ.diplomacy_functions.make_civilizations_meet(state)
+    game.make_hexagonal_map(3)
+    let city = game.add_city(civ, game.get_tile(coord(-2, 0)))
+    game.add_city(state, game.get_tile(coord(2, 0)))
+    game.game_info.turns = QuestManager.INDIVIDUAL_QUEST_FIRST_POSSIBLE_TURN
+    load_manager(state, ROUTE_AND_PERSON)
+    let assigned_quests = state.quest_manager.get_assigned_quests_for(civ)
+    assert assigned_quests.len == 2
+    assert assigned_quests[0].quest_name_instance == QuestName.GreatPerson
+    assert assigned_quests[0].data1 == "Great Artist"
+    assert assigned_quests[1].quest_name_instance == QuestName.Route
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/QuestTests.kt#testFulfillGreatPeson
+test "testFulfillGreatPeson" {
+    let game = TestGame.new()
+    let civ = game.add_civ()
+    let state = game.add_city_state("Maritime")
+    civ.diplomacy_functions.make_civilizations_meet(state)
+    game.make_hexagonal_map(3)
+    let city = game.add_city(civ, game.get_tile(coord(-2, 0)))
+    game.add_city(state, game.get_tile(coord(2, 0)))
+    game.game_info.turns = QuestManager.INDIVIDUAL_QUEST_FIRST_POSSIBLE_TURN
+    load_manager(state, ROUTE_AND_PERSON)
+    let influence = state.quest_manager.get_assigned_quests_for(civ)[0].quest.influence
+    game.add_unit("Great Artist", civ, game.get_tile(coord(-2, 0)))
+    check_fulfillment(state, civ, QuestName.GreatPerson, influence)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/QuestTests.kt#testFulfillRoute
+test "testFulfillRoute" {
+    let game = TestGame.new()
+    let civ = game.add_civ()
+    let state = game.add_city_state("Maritime")
+    civ.diplomacy_functions.make_civilizations_meet(state)
+    game.make_hexagonal_map(3)
+    let city = game.add_city(civ, game.get_tile(coord(-2, 0)))
+    game.add_city(state, game.get_tile(coord(2, 0)))
+    game.game_info.turns = QuestManager.INDIVIDUAL_QUEST_FIRST_POSSIBLE_TURN
+    load_manager(state, ROUTE_AND_PERSON)
+    let influence = state.quest_manager.get_assigned_quests_for(civ)[1].quest.influence
+    civ.tech.add_technology("The Wheel", false)
+    game.get_tile(coord(-1, 0)).set_improvement("Road", civ)
+    game.get_tile(coord(0, 0)).set_improvement("Road", civ)
+    game.get_tile(coord(1, 0)).set_improvement("Road", civ)
+    civ.cache.update_cities_connected_to_capital()
+    check_fulfillment(state, civ, QuestName.Route, influence)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/QuestTests.kt#testFulfillClearBarbarianCamp
+test "testFulfillClearBarbarianCamp" {
+    let game = TestGame.new()
+    let civ = game.add_civ()
+    let state = game.add_city_state("Maritime")
+    civ.diplomacy_functions.make_civilizations_meet(state)
+    game.make_hexagonal_map(3)
+    let city = game.add_city(civ, game.get_tile(coord(-2, 0)))
+    game.add_city(state, game.get_tile(coord(2, 0)))
+    game.game_info.turns = QuestManager.INDIVIDUAL_QUEST_FIRST_POSSIBLE_TURN
+    let camp_tile = set_up_camp(game, state)
+    let influence = state.quest_manager.get_assigned_quests_for(civ)[0].quest.influence
+    let clearer = game.add_unit("Warrior", civ, game.get_tile(coord(-1, 0)))
+    clearer.movement.head_towards(camp_tile)
+    check_fulfillment(state, civ, .ClearBarbarianCamp, influence)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/QuestTests.kt#testClearBarbarianCampObsoletedByExpansion
+test "testClearBarbarianCampObsoletedByExpansion" {
+    let game = TestGame.new()
+    let civ = game.add_civ()
+    let state = game.add_city_state("Maritime")
+    civ.diplomacy_functions.make_civilizations_meet(state)
+    game.make_hexagonal_map(3)
+    let city = game.add_city(civ, game.get_tile(coord(-2, 0)))
+    game.add_city(state, game.get_tile(coord(2, 0)))
+    game.game_info.turns = QuestManager.INDIVIDUAL_QUEST_FIRST_POSSIBLE_TURN
+    let tile = set_up_camp(game, state)
+    assert tile.owning_city == .None
+    civ.player_type = .Human
+    civ.add_gold(city.expansion.get_gold_cost_of_tile(tile))
+    city.expansion.buy_tile(tile).unwrap()
+    assert tile.owning_city == .Some(city)
+    assert !state.quest_manager.have_quests_for(civ)
+    let notified = false
+    for notification in civ.notifications {
+        if notification.text.contains(QuestName.ClearBarbarianCamp.value) { notified = true }
+    }
+    assert notified
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/QuestTests.kt#testAlternativeBarbarianCampsAreUsed
+test "testAlternativeBarbarianCampsAreUsed" {
+    let game = TestGame.new()
+    let civ = game.add_civ()
+    let state = game.add_city_state("Maritime")
+    civ.diplomacy_functions.make_civilizations_meet(state)
+    game.make_hexagonal_map(3)
+    let city = game.add_city(civ, game.get_tile(coord(-2, 0)))
+    game.add_city(state, game.get_tile(coord(2, 0)))
+    game.game_info.turns = QuestManager.INDIVIDUAL_QUEST_FIRST_POSSIBLE_TURN
+    game.make_hexagonal_map(9)
+    for i in 0..3 { game.create_tile_improvement("Marks a barbarian camp") }
+    game.add_civ_from_nation(game.ruleset.nations["Barbarians"])
+    let tile = set_up_camp(game, state)
+    let barbs = game.game_info.barbarians
+    for i in 0..9 { barbs.place_barbarian_encampment(true) }
+    assert barbs.encampments.len > 0
+    for encampment in barbs.encampments {
+        assert game.get_tile(encampment.position).improvement != .None
+    }
+    let sampled = ImprovementSet.new()
+    for seed in 0..30 {
+        barbs.create_new_camp_with_rng(tile, KotlinRandom.new(seed))
+        sampled.insert(tile.improvement)
+    }
+    assert sampled.len > 1
+}

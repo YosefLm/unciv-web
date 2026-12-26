@@ -1,0 +1,44 @@
+// Original: tests/src/com/unciv/uniques/AllObjectsTests.kt
+namespace uniques
+
+// KotlinTest: tests/src/com/unciv/uniques/AllObjectsTests.kt#allRulesetObjects should not return duplicate references
+test "allRulesetObjects should not return duplicate references" {
+    if RulesetCache.isEmpty() { RulesetCache.loadWithoutMods() }
+    for base in BaseRuleset.entries() {
+        let rules = RulesetCache.get(base.fullName())
+        let seen: Vec<ObjectIdentity> = []
+        for item in rules.allRulesetObjects() {
+            let identity = item.referenceIdentity()
+            assert !seen.contains(identity)
+            seen.push(identity)
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/AllObjectsTests.kt#allICivilopediaText should not return duplicate references
+test "allICivilopediaText should not return duplicate references" {
+    if RulesetCache.isEmpty() { RulesetCache.loadWithoutMods() }
+    for base in BaseRuleset.entries() {
+        let rules = RulesetCache.get(base.fullName())
+        let seen: Vec<ObjectIdentity> = []
+        for item in rules.allICivilopediaText() {
+            let identity = item.referenceIdentity()
+            assert !seen.contains(identity)
+            seen.push(identity)
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/AllObjectsTests.kt#allUniques should not return duplicate references
+test "allUniques should not return duplicate references" {
+    if RulesetCache.isEmpty() { RulesetCache.loadWithoutMods() }
+    for base in BaseRuleset.entries() {
+        let rules = RulesetCache.get(base.fullName())
+        let seen: Vec<ObjectIdentity> = []
+        for item in rules.allUniques() {
+            let identity = item.referenceIdentity()
+            assert !seen.contains(identity)
+            seen.push(identity)
+        }
+    }
+}

@@ -1,0 +1,43 @@
+// Original: tests/src/com/unciv/view/BorderViewTest.kt
+namespace views
+priv fn shared_neighbors(view: GameView, center: TileView, neighbor: TileView) -> TileViews {
+    let map = view.tile_map_view
+    let tiles = TileViews.new()
+    tiles.add_if_present(map.get_left_shared_neighbor(center, neighbor))
+    tiles.add_if_present(map.get_right_shared_neighbor(center, neighbor))
+    tiles
+}
+
+// KotlinTest: tests/src/com/unciv/view/BorderViewTest.kt#ownedTilesReuseTheOwnerViewWithinOnePerspective
+test "ownedTilesReuseTheOwnerViewWithinOnePerspective" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(3)
+    let viewer = game.add_civ()
+    let owner = game.add_civ()
+    let view = GameView.new(game.game_info, viewer, false)
+    let center = game.get_tile(0, 0)
+    game.add_city(owner, center)
+    let tile = view.get_tile(center)
+    let owner_view = view.get_foreign_civ_view(owner)
+    assert owner_view.same_instance(tile.get_owner())
+    assert owner_view.same_instance(view.get_tile(center.neighbors.first()).get_owner())
+    assert !owner_view.same_instance(GameView.new(game.game_info, owner, false).get_tile(center).get_owner())
+}
+
+// KotlinTest: tests/src/com/unciv/view/BorderViewTest.kt#sharedNeighborUsesCachedTileOnlyWhileExplored
+test "sharedNeighborUsesCachedTileOnlyWhileExplored" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(3)
+    let viewer = game.add_civ()
+    let owner = game.add_civ()
+    let view = GameView.new(game.game_info, viewer, false)
+    let center = game.get_tile(0, 0)
+    let neighbor = center.neighbors.first()
+    let shared = center.neighbors.intersect(neighbor.neighbors).first()
+    shared.set_explored(viewer, true)
+    let c = view.get_tile(center)
+    let n = view.get_tile(neighbor)
+    assert view.get_tile(shared).same_instance(shared_neighbors(view, c, n).single())
+    shared.set_explored(viewer, false)
+    assert shared_neighbors(view, c, n).is_empty()
+}

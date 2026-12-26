@@ -1,0 +1,29 @@
+// Original: tests/src/com/unciv/logic/filter/TileFilterTests.kt
+namespace ruleset
+
+priv fn tile_count(game: TestGame, civ: Civilization, filter: str) -> i32 {
+    let count = 0i32
+    for tile in game.tile_map.tile_list {
+        if tile.matches_filter(filter, civ) { count += 1 }
+    }
+    count
+}
+
+// KotlinTest: tests/src/com/unciv/logic/filter/TileFilterTests.kt#testTileFilters
+test "testTileFilters" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(3)
+    let civ = game.add_civ()
+    game.add_city(civ, game.get_tile(coord(2, 0)))
+    for x in [-3, 3] {
+        let effect = Unique.new("Turn this tile into a [Coast] tile")
+        UniqueTriggerActivation.trigger_unique(effect, civ, game.get_tile(coord(x, 0)))
+    }
+    game.add_city_with_population(civ, game.get_tile(coord(-2, 0)), 9)
+    assert tile_count(game, civ, "All") == 37
+    assert tile_count(game, civ, "worked") == 8
+    assert tile_count(game, civ, "Coastal") == 6
+    assert tile_count(game, civ, "Coast") == 2
+    assert tile_count(game, civ, "Land") == 35
+    assert tile_count(game, civ, "Farm") == 0
+}

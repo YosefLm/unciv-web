@@ -1,0 +1,373 @@
+// Original: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt
+namespace battle
+
+priv fn deal_damage(recorder: AttackRecorder, unit: MapUnit, amount: i32) {
+    recorder.record_damage_for_testing(unit, amount)
+    unit.take_damage(amount)
+}
+
+// Equivalent inspection hooks for the original reflection assertions.
+priv fn assert_released(recorder: AttackRecorder) {
+    assert recorder.event_for_testing() == .None
+    assert recorder.game_info_for_testing() == .None
+    assert recorder.participants_for_testing().is_empty()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#explicit damage and healing retain cumulative HP loss rather than net damage
+test "explicit damage and healing retain cumulative HP loss rather than net damage" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    defender.health = 60
+    let recorder = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), target)
+    recorder.snapshot_target_for_testing(MapUnitCombatant.new(defender))
+    deal_damage(recorder, defender, 10)
+    recorder.mark_unit_affected_for_testing(defender)
+    defender.heal_by(80)
+    deal_damage(recorder, defender, 7)
+    let record = recorder.finish_for_testing().targets.single()
+    assert record.health_before == 60
+    assert defender.health == 93
+    assert record.health_after == 93
+    assert record.damage_received == 17
+    assert record.outcome == AttackParticipantOutcome.Survived
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#reported actual HP loss stays distinct from the raw overkill amount
+test "reported actual HP loss stays distinct from the raw overkill amount" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    defender.health = 5
+    let recorder = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), target)
+    recorder.record_damage_for_testing(defender, 5)
+    defender.take_damage(500)
+    let record = recorder.finish_for_testing().targets.single()
+    assert defender.is_destroyed
+    assert defending_civ.units.get_unit_by_id(defender.id) == .None
+    assert record.health_before == 5
+    assert record.health_after == 0
+    assert record.damage_received == 5
+    assert record.outcome == AttackParticipantOutcome.Destroyed
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#explicit destruction retains positive HP without inventing damage
+test "explicit destruction retains positive HP without inventing damage" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    defender.health = 60
+    let recorder = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), target)
+    recorder.record_destruction_for_testing(defender)
+    defender.destroy()
+    let record = recorder.finish_for_testing().targets.single()
+    assert defender.is_destroyed
+    assert record.unit_id == defender.id
+    assert record.health_before == 60
+    assert record.health_after == 60
+    assert record.damage_received == 0
+    assert record.outcome == AttackParticipantOutcome.Destroyed
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#healing alone records the affected unit before its HP changes
+test "healing alone records the affected unit before its HP changes" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    defender.health = 60
+    let recorder = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), target)
+    recorder.mark_unit_affected_for_testing(defender)
+    defender.heal_by(50)
+    let record = recorder.finish_for_testing().targets.single()
+    assert record.unit_id == defender.id
+    assert record.health_before == 60
+    assert record.health_after == 100
+    assert record.damage_received == 0
+    assert record.outcome == AttackParticipantOutcome.Survived
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#zero and negative damage do not invent HP loss or additional targets
+test "zero and negative damage do not invent HP loss or additional targets" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    attacker.health = 60
+    let recorder = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), target)
+    deal_damage(recorder, attacker, 0)
+    deal_damage(recorder, attacker, -9)
+    deal_damage(recorder, defender, 0)
+    let event = recorder.finish_for_testing()
+    assert event.attacker.health_after == 69
+    assert event.attacker.damage_received == 0
+    assert event.targets.is_empty()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#overlapping recorders attribute only their explicit effects
+test "overlapping recorders attribute only their explicit effects" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    let outer = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), target)
+    deal_damage(outer, attacker, 2)
+    let inner = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), target)
+    deal_damage(inner, attacker, 3)
+    deal_damage(outer, attacker, 5)
+    attacker.take_damage(7)
+    defender.take_damage(11)
+    let inner_event = inner.finish_for_testing()
+    deal_damage(outer, attacker, 11)
+    let outer_event = outer.finish_for_testing()
+    assert inner_event.attacker.damage_received == 3
+    assert inner_event.attacker.health_after == 83
+    assert outer_event.attacker.damage_received == 18
+    assert outer_event.attacker.health_after == 72
+    assert inner_event.targets.is_empty()
+    assert outer_event.targets.is_empty()
+    assert defender.health == 89
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#intended target is retained once even when it receives no damage
+test "intended target is retained once even when it receives no damage" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    let recorder = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), target)
+    recorder.snapshot_target_for_testing(MapUnitCombatant.new(defender))
+    recorder.snapshot_target_for_testing(MapUnitCombatant.new(defender))
+    let record = recorder.finish_for_testing().targets.single()
+    assert record.unit_id == defender.id
+    assert record.health_before == 100
+    assert record.health_after == 100
+    assert record.damage_received == 0
+    assert record.outcome == AttackParticipantOutcome.Survived
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#another game with identical save and unit IDs is rejected before mutation
+test "another game with identical save and unit IDs is rejected before mutation" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    let other_game = TestGame.new()
+    other_game.make_hexagonal_map(4)
+    other_game.game_info.game_id = game.game_id
+    let other_civ = other_game.add_civ()
+    let other_unit = other_game.add_unit("Archer", other_civ, other_game.get_tile(coord(0, 0)))
+    other_unit.health = 60
+    assert other_unit.id == attacker.id
+    let recorder = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), target)
+    assert new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), other_game.get_tile(coord(1, 0))).unwrap_err().kind == .IllegalArgument
+    for amount in [0, -9, 9] {
+        assert recorder.record_damage_for_testing(other_unit, amount).unwrap_err().kind == .IllegalArgument
+    }
+    assert recorder.mark_unit_affected_for_testing(other_unit).unwrap_err().kind == .IllegalArgument
+    assert recorder.record_destruction_for_testing(other_unit).unwrap_err().kind == .IllegalArgument
+    assert recorder.snapshot_target_for_testing(MapUnitCombatant.new(other_unit)).unwrap_err().kind == .IllegalArgument
+    assert recorder.record_outcome_for_testing(MapUnitCombatant.new(other_unit), AttackParticipantOutcome.Withdrew).unwrap_err().kind == .IllegalArgument
+    assert other_unit.health == 60
+    assert same_object(other_unit, other_civ.units.get_unit_by_id(other_unit.id))
+    assert same_object(other_unit, other_game.get_tile(coord(0, 0)).military_unit)
+    deal_damage(recorder, attacker, 2)
+    let event = recorder.finish_for_testing()
+    assert event.attacker.damage_received == 2
+    assert event.targets.is_empty()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#finished recorder rejects reuse before unit changes and releases live state
+test "finished recorder rejects reuse before unit changes and releases live state" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    let recorder = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), target)
+    deal_damage(recorder, attacker, 7)
+    let event = recorder.finish_for_testing()
+    for amount in [0, -3, 3] {
+        assert recorder.record_damage_for_testing(attacker, amount).unwrap_err().kind == .IllegalState
+    }
+    assert recorder.mark_unit_affected_for_testing(attacker).unwrap_err().kind == .IllegalState
+    assert recorder.record_destruction_for_testing(attacker).unwrap_err().kind == .IllegalState
+    assert recorder.snapshot_target_for_testing(MapUnitCombatant.new(defender)).unwrap_err().kind == .IllegalState
+    assert recorder.record_outcome_for_testing(MapUnitCombatant.new(defender), AttackParticipantOutcome.Withdrew).unwrap_err().kind == .IllegalState
+    assert recorder.finish_for_testing().unwrap_err().kind == .IllegalState
+    assert recorder.finish_incomplete_for_testing().unwrap_err().kind == .IllegalState
+    assert attacker.health == 93
+    assert !(attacker.is_destroyed)
+    assert same_object(attacker, attacking_civ.units.get_unit_by_id(attacker.id))
+    assert event.attacker.health_after == 93
+    assert event.attacker.damage_received == 7
+    assert_released(recorder)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#incomplete finalization preserves partial effects without rolling them back
+test "incomplete finalization preserves partial effects without rolling them back" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    let recorder = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), target)
+    recorder.snapshot_target_for_testing(MapUnitCombatant.new(defender))
+    deal_damage(recorder, defender, 7)
+    assert recorder.finish_for_testing(.None).unwrap_err().kind == .IllegalArgument
+    let event = recorder.finish_incomplete_for_testing()
+    assert recorder.record_damage_for_testing(defender, 3).unwrap_err().kind == .IllegalState
+    defender.take_damage(11)
+    assert defender.health == 82
+    assert event.resolution == .None
+    assert event.targets.single().health_after == 93
+    assert event.targets.single().damage_received == 7
+    assert event.targets.single().outcome == AttackParticipantOutcome.Survived
+    assert_released(recorder)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#final health follows an unreported upgrade by stable ID without rewriting original identity
+test "final health follows an unreported upgrade by stable ID without rewriting original identity" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    attacker.health = 63
+    attacker.instance_name = "Original archers"
+    let recorder = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), target)
+    deal_damage(recorder, attacker, 4)
+    attacker.upgrade.perform_upgrade(attacker.upgrade.get_upgrades().find_upgrade("Composite Bowman"), true)
+    let successor = attacking_civ.units.get_unit_by_id(attacker.id)
+    successor.instance_name = "New composite bowmen"
+    successor.take_damage(9)
+    let record = recorder.finish_for_testing().attacker
+    assert !same_object(attacker, successor)
+    assert successor.name == "Composite Bowman"
+    assert record.unit_id == attacker.id
+    assert record.name == "Archer"
+    assert record.instance_name == "Original archers"
+    assert record.health_before == 63
+    assert record.health_after == 50
+    assert record.damage_received == 4
+    assert record.outcome == AttackParticipantOutcome.Survived
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#recording APIs do not apply damage healing destruction or movement themselves
+test "recording APIs do not apply damage healing destruction or movement themselves" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    defender.health = 60
+    let recorder = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), target)
+    recorder.snapshot_target_for_testing(MapUnitCombatant.new(defender))
+    recorder.record_damage_for_testing(attacker, 7)
+    recorder.mark_unit_affected_for_testing(defender)
+    recorder.record_destruction_for_testing(defender)
+    assert attacker.health == 100
+    assert defender.health == 60
+    assert !(defender.is_destroyed)
+    assert attacker.get_tile() == source
+    assert defender.get_tile() == target
+    assert attacker.attacks_this_turn == 0
+    assert same_object(defender, defending_civ.units.get_unit_by_id(defender.id))
+    let event = recorder.finish_for_testing()
+    assert event.attacker.damage_received == 7
+    assert event.attacker.health_after == 100
+    assert event.targets.single().outcome == AttackParticipantOutcome.Survived
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt#capture and explicit withdrawal retain the participant's original owner and tile
+test "capture and explicit withdrawal retain the participant's original owner and tile" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let game = test_game.game_info
+    let attacking_civ = test_game.add_civ()
+    let defending_civ = test_game.add_civ()
+    let source = test_game.get_tile(coord(0, 0))
+    let target = test_game.get_tile(coord(1, 0))
+    let attacker = test_game.add_unit("Archer", attacking_civ, source)
+    let defender = test_game.add_unit("Warrior", defending_civ, target)
+    let capture_recorder = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), target)
+    capture_recorder.snapshot_target_for_testing(MapUnitCombatant.new(defender))
+    let original_owner = defender.civ.civ_id
+    defender.captured_by(attacking_civ)
+    let captured = capture_recorder.finish_for_testing().targets.single()
+    assert captured.civ_id == original_owner
+    assert captured.unit_id == defender.id
+    assert captured.outcome == AttackParticipantOutcome.Captured
+    assert captured.damage_received == 0
+    let withdrawing = test_game.add_unit("Warrior", defending_civ, test_game.get_tile(coord(2, 0)))
+    let original_position = withdrawing.get_tile().position
+    let withdrawal_recorder = new_attack_recorder_for_testing(MapUnitCombatant.new(attacker), withdrawing.get_tile())
+    withdrawal_recorder.snapshot_target_for_testing(MapUnitCombatant.new(withdrawing))
+    withdrawing.movement.move_to_tile(test_game.get_tile(coord(2, 1)))
+    withdrawal_recorder.record_outcome_for_testing(MapUnitCombatant.new(withdrawing), AttackParticipantOutcome.Withdrew)
+    let withdrawn_event = withdrawal_recorder.finish_for_testing(AttackResolution.Withdrawn)
+    let withdrawn = withdrawn_event.targets.single()
+    assert withdrawn_event.resolution == AttackResolution.Withdrawn
+    assert withdrawn.position == original_position
+    assert withdrawn.outcome == AttackParticipantOutcome.Withdrew
+    assert withdrawn.damage_received == 0
+}

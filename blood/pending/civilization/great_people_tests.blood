@@ -1,0 +1,222 @@
+// Original: tests/src/com/unciv/logic/civilization/GreatPersonSelectionTest.kt
+namespace civilization
+
+priv struct PersonScenario {
+    game: TestGame
+    civ: Civilization
+}
+
+priv fn create_scenario(base: BaseRuleset, nation: str, add_city: bool) -> PersonScenario {
+    let game = TestGame.new()
+    game.make_hexagonal_map_with_terrain(1, "Grassland")
+    let ruleset = match base {
+        .Civ_V_GnK => game.ruleset
+        .Civ_V_Vanilla => RulesetCache.get(base.full_name()).clone()
+    }
+    game.game_info.ruleset = ruleset
+    game.game_info.game_parameters.base_ruleset = base.full_name()
+    game.tile_map.ruleset = ruleset
+    for unit in ruleset.units.values { unit.set_ruleset(ruleset) }
+    for building in ruleset.buildings.values { building.ruleset = ruleset }
+    for tile in game.tile_map.tile_list { tile.set_terrain_transients() }
+    game.game_info.set_global_transients()
+    let civ = Civilization.new(ruleset.nations[nation])
+    civ.game_info = game.game_info
+    civ.cache.update_state()
+    game.game_info.civilizations.add(civ)
+    civ.set_transients()
+    civ.tech.add_technology(ruleset.technologies.first_by_era().name)
+    if add_city { game.add_city(civ, game.get_tile(coord(0, 0))) }
+    PersonScenario { game: game, civ: civ }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/GreatPersonSelectionTest.kt#normal choice grants the civilization equivalent in both base rulesets
+test "normal choice grants the civilization equivalent in both base rulesets" {
+    for base_ruleset in BASE_RULESET_ENTRIES {
+        let scenario = create_scenario(base_ruleset, "Mongolia", true)
+        let manager = scenario.civ.great_people
+        manager.free_great_people = 1
+        manager.long_count_gp_pool = StringSet.from(["Great Scientist", "stored value"])
+        let original_pool = manager.long_count_gp_pool.to_set()
+        let options = manager.get_free_great_person_options()
+        assert options.contains_name("Khan")
+        assert !(options.contains_name("Great General"))
+        assert manager.choose_free_great_person("Great General") == .None
+        assert manager.free_great_people == 1
+        let placed_option = manager.choose_free_great_person("Khan")
+        assert placed_option != .None
+        let placed = placed_option.unwrap()
+        assert placed.name == "Khan"
+        assert same_object(scenario.civ, placed.civ)
+        assert placed.owner == scenario.civ.civ_id
+        assert scenario.civ.units.get_civ_units().contains_identity(placed)
+        assert same_object(placed, placed.get_tile().civilian_unit)
+        assert same_object(placed.get_tile(), scenario.game.get_tile(placed.get_tile().position))
+        assert manager.free_great_people == 0
+        assert manager.maya_limited_free_gp == 0
+        assert manager.long_count_gp_pool == original_pool
+        let live_units = scenario.civ.units.get_civ_units().to_list()
+        assert manager.choose_free_great_person("Great Scientist") == .None
+        assert scenario.civ.units.get_civ_units().to_list() == live_units
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/GreatPersonSelectionTest.kt#Maya choice uses only the current pool and consumes it after placement
+test "Maya choice uses only the current pool and consumes it after placement" {
+    let scenario = create_scenario(BaseRuleset.Civ_V_GnK, "The Maya", true)
+    let manager = scenario.civ.great_people
+    manager.free_great_people = 2
+    manager.maya_limited_free_gp = 1
+    manager.long_count_gp_pool = StringSet.from(["Great Scientist", "stale choice"])
+    assert manager.get_free_great_person_options().names() == StringSet.from(["Great Scientist"])
+    let units_before_rejected_choice = scenario.civ.units.get_civ_units().to_list()
+    assert manager.choose_free_great_person("Great Engineer") == .None
+    assert manager.free_great_people == 2
+    assert manager.maya_limited_free_gp == 1
+    assert manager.long_count_gp_pool == StringSet.from(["Great Scientist", "stale choice"])
+    assert scenario.civ.units.get_civ_units().to_list() == units_before_rejected_choice
+    let stale_options = manager.get_free_great_person_options()
+    manager.long_count_gp_pool.remove("Great Scientist")
+    assert stale_options.contains_name("Great Scientist")
+    assert manager.choose_free_great_person("Great Scientist") == .None
+    assert manager.free_great_people == 2
+    assert manager.maya_limited_free_gp == 1
+    manager.long_count_gp_pool.add("Great Scientist")
+    let placed_option = manager.choose_free_great_person("Great Scientist")
+    assert placed_option != .None
+    let placed = placed_option.unwrap()
+    assert placed.name == "Great Scientist"
+    assert manager.free_great_people == 1
+    assert manager.maya_limited_free_gp == 0
+    assert manager.long_count_gp_pool == StringSet.from(["stale choice"])
+    assert manager.get_free_great_person_options().contains_name("Great Engineer")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/GreatPersonSelectionTest.kt#invalid exhausted stale and cityless choices preserve state
+test "invalid exhausted stale and cityless choices preserve state" {
+    let scenario = create_scenario(BaseRuleset.Civ_V_GnK, "Rome", true)
+    let manager = scenario.civ.great_people
+    manager.free_great_people = 1
+    manager.long_count_gp_pool = StringSet.from(["stored value"])
+    let original_pool = manager.long_count_gp_pool.to_set()
+    let original_notifications = scenario.civ.notifications.to_list()
+    let original_units = scenario.civ.units.get_civ_units().to_list()
+    assert manager.choose_free_great_person("does not exist") == .None
+    assert manager.choose_free_great_person("Warrior") == .None
+    assert manager.free_great_people == 1
+    assert manager.long_count_gp_pool == original_pool
+    assert scenario.civ.notifications == original_notifications
+    assert scenario.civ.units.get_civ_units().to_list() == original_units
+    let stale_name = manager.get_free_great_person_options().first().name
+    manager.free_great_people = 0
+    assert manager.get_free_great_person_options().is_empty()
+    assert manager.choose_free_great_person(stale_name) == .None
+    assert manager.free_great_people == 0
+    assert scenario.civ.units.get_civ_units().to_list() == original_units
+    manager.free_great_people = -1
+    assert manager.get_free_great_person_options().is_empty()
+    assert manager.choose_free_great_person("Great Scientist") == .None
+    assert manager.free_great_people == -1
+    let cityless = create_scenario(BaseRuleset.Civ_V_GnK, "Rome", false)
+    cityless.civ.great_people.free_great_people = 1
+    assert cityless.civ.great_people.get_free_great_person_options().is_empty()
+    assert cityless.civ.great_people.choose_free_great_person("Great Scientist") == .None
+    assert cityless.civ.great_people.free_great_people == 1
+    assert cityless.civ.units.get_civ_units().none()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/GreatPersonSelectionTest.kt#blocked placement preserves counters pool live units and notifications
+test "blocked placement preserves counters pool live units and notifications" {
+    let game = TestGame.new()
+    let civ = game.add_player_civ()
+    let city = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let blocker = game.add_unit("Worker", civ, city.get_center_tile())
+    let manager = civ.great_people
+    manager.free_great_people = 1
+    manager.maya_limited_free_gp = 1
+    manager.long_count_gp_pool = StringSet.from(["Great Scientist"])
+    assert manager.get_free_great_person_options().names() == StringSet.from(["Great Scientist"])
+    let original_units = civ.units.get_civ_units().to_list()
+    let original_map_units = game.tile_map.all_units_snapshot()
+    let original_notifications = civ.notifications.to_list()
+    let placed = manager.choose_free_great_person("Great Scientist")
+    assert placed == .None
+    assert manager.free_great_people == 1
+    assert manager.maya_limited_free_gp == 1
+    assert manager.long_count_gp_pool == StringSet.from(["Great Scientist"])
+    assert civ.units.get_civ_units().to_list() == original_units
+    assert game.tile_map.all_units_snapshot() == original_map_units
+    assert same_object(blocker, city.get_center_tile().civilian_unit)
+    assert civ.notifications == original_notifications
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/GreatPersonSelectionTest.kt#automation commits its preferred available great person
+test "automation commits its preferred available great person" {
+    let scenario = create_scenario(BaseRuleset.Civ_V_GnK, "Rome", true)
+    let manager = scenario.civ.great_people
+    manager.free_great_people = 1
+    NextTurnAutomation.choose_great_person(GameView.new(scenario.civ.game_info, scenario.civ).civ_view)
+    assert manager.free_great_people == 0
+    assert scenario.civ.units.get_civ_great_people().contains_name("Great Scientist")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/GreatPersonSelectionTest.kt#automation retains a pick when its chosen unit cannot be placed
+test "automation retains a pick when its chosen unit cannot be placed" {
+    let game = TestGame.new()
+    let civ = game.add_civ()
+    let city = game.add_city(civ, game.get_tile(coord(0, 0)))
+    let blocker = game.add_unit("Worker", civ, city.get_center_tile())
+    civ.great_people.free_great_people = 1
+    let original_units = civ.units.get_civ_units().to_list()
+    NextTurnAutomation.choose_great_person(GameView.new(civ.game_info, civ).civ_view)
+    assert civ.great_people.free_great_people == 1
+    assert civ.units.get_civ_units().to_list() == original_units
+    assert same_object(blocker, city.get_center_tile().civilian_unit)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/GreatPersonSelectionTest.kt#deferred pending choice remains the next turn action and reopens its picker
+test "deferred pending choice remains the next turn action and reopens its picker" {
+    let scenario = create_scenario(.Civ_V_GnK, "Rome", true)
+    scenario.civ.great_people.free_great_people = 1
+    // A test double reads its pending flag from the same live civilization
+    // and records calls to open the picker.
+    let world = RecordingWorldScreen.new(scenario.civ)
+    world.defer_free_great_person_picker = true
+    world.auto_play = MockAutoPlay.new()
+    world.is_players_turn = true
+    let action = NextTurnButton.get_next_turn_action(world)
+    assert action == .PickGreatPerson
+    assert NextTurnAction.PickGreatPerson.is_choice(world)
+    NextTurnAction.PickGreatPerson.action(world)
+    assert world.picker_open_calls == 1
+    scenario.civ.great_people.free_great_people = 0
+    assert !NextTurnAction.PickGreatPerson.is_choice(world)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/GreatPersonSelectionTest.kt#option query follows settings and returns independent sets without mutation
+test "option query follows settings and returns independent sets without mutation" {
+    let game = TestGame.new()
+    game.make_hexagonal_map_with_terrain(1, "Grassland")
+    let civ = game.add_civ()
+    game.add_city(civ, game.get_tile(coord(0, 0)))
+    let conditional_great_person = game.create_base_unit_with_uniques("Civilian", ["Great Person - [Test]", "Only available <when espionage is enabled>"])
+    let manager = civ.great_people
+    manager.free_great_people = 1
+    manager.long_count_gp_pool = StringSet.from(["stored value"])
+    assert !(manager.get_free_great_person_options().contains(conditional_great_person))
+    game.game_info.game_parameters.espionage_enabled = true
+    let units_before = civ.units.get_civ_units().to_list()
+    let notifications_before = civ.notifications.to_list()
+    let options = manager.get_free_great_person_options()
+    let repeated_options = manager.get_free_great_person_options()
+    assert options.contains(conditional_great_person)
+    assert repeated_options == options
+    assert !same_object(options, repeated_options)
+    let _ = options.try_clear()
+    assert manager.get_free_great_person_options().contains(conditional_great_person)
+    assert manager.free_great_people == 1
+    assert manager.maya_limited_free_gp == 0
+    assert manager.long_count_gp_pool == StringSet.from(["stored value"])
+    assert civ.units.get_civ_units().to_list() == units_before
+    assert civ.notifications == notifications_before
+}

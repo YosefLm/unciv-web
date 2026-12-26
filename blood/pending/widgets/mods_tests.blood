@@ -1,0 +1,59 @@
+// Original: tests/src/com/unciv/ui/components/fonts/ModFontsTests.kt
+namespace widgets
+
+priv fn data_dir() -> FileHandle {
+    let folder = TestFiles.temp_directory("unciv-mod-fonts")
+    let fonts = folder.child("mods/Font Mod/fonts")
+    fonts.mkdirs()
+    fonts.child("MyFont.ttf").write_utf8("not a real font")
+    fonts.child("Other.OTF").write_utf8("not a real font")
+    fonts.child("readme.txt").write_utf8("not a font")
+    folder.child("mods/Mod Without Fonts").mkdirs()
+    folder
+}
+
+priv fn check_mod_fonts(files: UncivFiles) {
+    let fonts = ModFonts.scan(files.mods_folder()).collect_blocking()
+    let names: Map<str, bool> = Map.new()
+    for font in fonts {
+        names.insert(font.local_name, true)
+        assert files.local_file(font.file_path.unwrap()).is_file()
+    }
+    assert names.len() == 2
+    assert names.lookup("MyFont (Font Mod)").is_some()
+    assert names.lookup("Other (Font Mod)").is_some()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/fonts/ModFontsTests.kt#finds fonts in the mods folder of a custom data directory
+test "finds fonts in the mods folder of a custom data directory" {
+    let root = data_dir()
+    defer { root.delete_directory() }
+    check_mod_fonts(UncivFiles.new(Gdx.files, .Some(root.absolute_path())))
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/fonts/ModFontsTests.kt#finds fonts in a local mods folder
+test "finds fonts in a local mods folder" {
+    let root = data_dir()
+    defer { root.delete_directory() }
+    let local = Gdx.files.local("mods")
+    if local.exists() { return }
+    root.child("mods").copy_tree_exclusive(local)
+    defer { local.delete_directory() }
+    check_mod_fonts(UncivFiles.new(Gdx.files, .None))
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/fonts/ModFontsTests.kt#skips handles that are not plain filesystem folders
+test "skips handles that are not plain filesystem folders" {
+    let root = data_dir()
+    defer { root.delete_directory() }
+    assert ModFonts.scan(Gdx.files.internal("mods")).collect_blocking().is_empty()
+    assert ModFonts.scan(Gdx.files.classpath("mods")).collect_blocking().is_empty()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/fonts/ModFontsTests.kt#missing mods folder yields no fonts
+test "missing mods folder yields no fonts" {
+    let root = data_dir()
+    defer { root.delete_directory() }
+    let files = UncivFiles.new(Gdx.files, .Some(root.child("nonexistent").absolute_path()))
+    assert ModFonts.scan(files.mods_folder()).collect_blocking().is_empty()
+}

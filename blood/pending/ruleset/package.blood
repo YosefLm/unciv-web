@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/testing/BasicTests.kt
+Package { name: "ruleset", caps: [] }

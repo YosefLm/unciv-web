@@ -1,0 +1,51 @@
+// Original: tests/src/com/unciv/logic/SerializationTests.kt
+namespace saves
+
+// KotlinTest: tests/src/com/unciv/logic/SerializationTests.kt#test DurationSerializer
+test "test DurationSerializer" {
+    let json = GameJson.new()
+    let values = [Duration.ZERO, Duration.of_hours(666), Duration.parse("P1DT2H3M4.058S")]
+    let data = json.to_json(values)
+    assert !data.trim().is_empty()
+    assert json.from_json<Vec<Duration>>(data) == values
+}
+
+// KotlinTest: tests/src/com/unciv/logic/SerializationTests.kt#test KeyboardBindings serialization roundtrip
+test "test KeyboardBindings serialization roundtrip" {
+    let json = GameJson.new()
+    let keys = KeyboardBindings.new()
+    keys.insert(.DeveloperConsole, KeyCharAndCode.TAB)
+    keys.insert(.NextTurn, KeyCharAndCode.from_char("X"))
+    keys.insert(.NextTurnAlternate, KeyCharAndCode.ctrl("X"))
+    keys.insert(.Menu, KeyCharAndCode.BACK)
+    let data = json.to_json(keys)
+    assert !data.trim().is_empty()
+    assert json.from_json<KeyboardBindings>(data) == keys
+}
+
+// KotlinTest: tests/src/com/unciv/logic/SerializationTests.kt#test Notification serialization roundtrip
+test "test Notification serialization roundtrip" {
+    let json = GameJson.new()
+    let values: Vec<Notification> = [
+        Notification.new("hello", [], [], .Espionage),
+        Notification.new("Oh my goddesses", ["ReligionIcons/Pray"], [.Civilopedia("Tutorial/Religion")], .Religion),
+        Notification.new("There's Horses", ["ResourceIcons/Horses"], [.Location(coord(0, 0)), .Location(coord(1, 0))], .General),
+        Notification.new("An evil overlord has arisen", ["PersonalityIcons/Devil"], [.Diplomacy("Russia")], .War),
+        Notification.new("Here's a Wizzard", ["EmojiIcons/Great Scientist"], [.MapUnit(coord(0, 1), 42)], .Units)
+    ]
+    let data = json.to_json(values)
+    assert !data.trim().is_empty()
+    let restored = json.from_json<Vec<Notification>>(data)
+    for i in 0..values.len() {
+        let a = values[i]
+        let b = restored[i]
+        assert a.text == b.text
+        assert a.category == b.category
+        assert a.icons == b.icons
+        assert a.actions.len() == b.actions.len()
+        for j in 0..a.actions.len() {
+            assert a.actions[j].kind() == b.actions[j].kind()
+            assert json.to_json(a.actions[j]) == json.to_json(b.actions[j])
+        }
+    }
+}

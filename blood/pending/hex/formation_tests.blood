@@ -1,0 +1,344 @@
+// Original: tests/src/com/unciv/logic/map/UnitFormationTests.kt
+namespace hex
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitFormationTests.kt#basic formation functionality civilian
+test "basic formation functionality civilian" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map_on(1, "Desert")
+    let civ_info = test_game.add_civ()
+    let center_tile = test_game.tile_map.at(0,0)
+    let civilian_unit = test_game.add_unit("Worker", civ_info, center_tile)
+    let military_unit = test_game.add_unit("Warrior", civ_info, center_tile)
+    assert civilian_unit.get_other_escort_unit().is_some()
+    assert !(civilian_unit.is_escorting())
+    civilian_unit.start_escorting()
+    assert civilian_unit.is_escorting()
+    assert military_unit.is_escorting()
+    assert civilian_unit.get_other_escort_unit().is_some()
+    civilian_unit.stop_escorting()
+    assert !(civilian_unit.is_escorting())
+    assert !(military_unit.is_escorting())
+    assert civilian_unit.get_other_escort_unit().is_some()
+    DebugUtils.VISIBLE_MAP = false
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitFormationTests.kt#basic formation functionality military
+test "basic formation functionality military" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map_on(1, "Desert")
+    let civ_info = test_game.add_civ()
+    let center_tile = test_game.tile_map.at(0,0)
+    let civilian_unit = test_game.add_unit("Worker", civ_info, center_tile)
+    let military_unit = test_game.add_unit("Warrior", civ_info, center_tile)
+    assert military_unit.get_other_escort_unit().is_some()
+    assert !(military_unit.is_escorting())
+    military_unit.start_escorting()
+    assert military_unit.is_escorting()
+    assert civilian_unit.is_escorting()
+    assert military_unit.get_other_escort_unit().is_some()
+    military_unit.stop_escorting()
+    assert !(military_unit.is_escorting())
+    assert !(civilian_unit.is_escorting())
+    assert military_unit.get_other_escort_unit().is_some()
+    DebugUtils.VISIBLE_MAP = false
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitFormationTests.kt#basic formation not available functionality
+test "basic formation not available functionality" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map_on(1, "Desert")
+    let civ_info = test_game.add_civ()
+    let center_tile = test_game.tile_map.at(0,0)
+    let civilian_unit = test_game.add_unit("Worker", civ_info, center_tile)
+    assert !(civilian_unit.get_other_escort_unit().is_some())
+    assert !(civilian_unit.is_escorting())
+    civilian_unit.start_escorting()
+    assert !(civilian_unit.is_escorting())
+    civilian_unit.destroy()
+    let military_unit = test_game.add_unit("Warrior", civ_info, center_tile)
+    assert !(military_unit.get_other_escort_unit().is_some())
+    assert !(military_unit.is_escorting())
+    military_unit.start_escorting()
+    assert !(military_unit.is_escorting())
+    DebugUtils.VISIBLE_MAP = false
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitFormationTests.kt#formation idle units
+test "formation idle units" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map_on(1, "Desert")
+    let civ_info = test_game.add_civ()
+    let center_tile = test_game.tile_map.at(0,0)
+    let civilian_unit = test_game.add_unit("Worker", civ_info, center_tile)
+    let military_unit = test_game.add_unit("Warrior", civ_info, center_tile)
+    civilian_unit.start_escorting()
+    assert civilian_unit.is_idle()
+    assert military_unit.is_idle()
+    civilian_unit.current_movement = 0.0
+    assert !(civilian_unit.is_idle())
+    assert !(military_unit.is_idle())
+    civilian_unit.current_movement = 2.0
+    civ_info.tech.techs_researched.insert(test_game.ruleset.tile_improvements["Farm"].tech_required)
+    center_tile.start_working_on_improvement(test_game.ruleset.tile_improvements["Farm"], civ_info, civilian_unit)
+    assert !(civilian_unit.is_idle())
+    assert !(military_unit.is_idle())
+    DebugUtils.VISIBLE_MAP = false
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitFormationTests.kt#formation movement
+test "formation movement" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map_on(3, "Desert")
+    let civ_info = test_game.add_civ()
+    let center_tile = test_game.tile_map.at(0,0)
+    let civilian_unit = test_game.add_unit("Worker", civ_info, center_tile)
+    let military_unit = test_game.add_unit("Warrior", civ_info, center_tile)
+    civilian_unit.start_escorting()
+    let target_tile = test_game.tile_map.at(0,2)
+    civilian_unit.movement.move_to_tile(target_tile)
+    assert civilian_unit.get_tile() == target_tile
+    assert military_unit.get_tile() == target_tile
+    assert civilian_unit.is_escorting()
+    assert military_unit.is_escorting()
+    DebugUtils.VISIBLE_MAP = false
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitFormationTests.kt#stop formation movement
+test "stop formation movement" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map_on(3, "Desert")
+    let civ_info = test_game.add_civ()
+    let center_tile = test_game.tile_map.at(0,0)
+    let civilian_unit = test_game.add_unit("Worker", civ_info, center_tile)
+    let military_unit = test_game.add_unit("Warrior", civ_info, center_tile)
+    civilian_unit.start_escorting()
+    civilian_unit.stop_escorting()
+    let target_tile = test_game.tile_map.at(0,2)
+    civilian_unit.movement.move_to_tile(target_tile)
+    assert civilian_unit.get_tile() == target_tile
+    assert military_unit.get_tile() == center_tile
+    assert !(civilian_unit.is_escorting())
+    assert !(military_unit.is_escorting())
+    DebugUtils.VISIBLE_MAP = false
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitFormationTests.kt#formation canMoveTo
+test "formation canMoveTo" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map_on(3, "Desert")
+    let civ_info = test_game.add_civ()
+    let center_tile = test_game.tile_map.at(0,0)
+    let civilian_unit = test_game.add_unit("Worker", civ_info, center_tile)
+    let military_unit = test_game.add_unit("Warrior", civ_info, center_tile)
+    let target_tile = test_game.tile_map.at(0,2)
+    let blocking_civilian_unit = test_game.add_unit("Worker", civ_info, target_tile)
+    assert !(civilian_unit.movement.can_move_to(target_tile))
+    assert military_unit.movement.can_move_to(target_tile)
+    civilian_unit.start_escorting()
+    assert !(military_unit.movement.can_move_to(target_tile))
+    DebugUtils.VISIBLE_MAP = false
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitFormationTests.kt#formation canMoveTo water
+test "formation canMoveTo water" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map_on(3, "Ocean")
+    let civ_info = test_game.add_civ()
+    let center_tile = test_game.tile_map.at(0,0)
+    center_tile.base_terrain = "Coast"
+    center_tile.is_water = true
+    center_tile.is_land = false
+    civ_info.tech.embarked_units_can_enter_ocean = true
+    civ_info.tech.add_technology("Astronomy")
+    let civilian_unit = test_game.add_unit("Work Boats", civ_info, center_tile)
+    let military_unit = test_game.add_unit("Trireme", civ_info, center_tile)
+    let target_tile = test_game.tile_map.at(0,1)
+    target_tile.is_water = true
+    target_tile.is_land = false
+    target_tile.is_ocean = true
+    assert !(military_unit.movement.can_move_to(target_tile))
+    assert civilian_unit.movement.can_move_to(target_tile)
+    civilian_unit.start_escorting()
+    assert !(civilian_unit.movement.can_move_to(target_tile))
+    DebugUtils.VISIBLE_MAP = false
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitFormationTests.kt#formation head towards with faster units
+test "formation head towards with faster units" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map_on(5, "Desert")
+    let civ_info = test_game.add_civ()
+    let center_tile = test_game.tile_map.at(0,0)
+    let civilian_unit = test_game.add_unit("Worker", civ_info, center_tile)
+    let military_unit = test_game.add_unit("Horseman", civ_info, center_tile)
+    civilian_unit.start_escorting()
+    let target_tile = test_game.tile_map.at(0,4)
+    let excpected_tile = test_game.tile_map.at(0,2)
+    military_unit.movement.head_towards(target_tile)
+    assert civilian_unit.get_tile() == excpected_tile
+    assert military_unit.get_tile() == excpected_tile
+    assert civilian_unit.is_escorting()
+    assert military_unit.is_escorting()
+    assert military_unit.current_movement == 2.0
+    assert !(military_unit.is_idle())
+    DebugUtils.VISIBLE_MAP = false
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitFormationTests.kt#getDistanceToTiles when in formation
+test "getDistanceToTiles when in formation" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map_on(5, "Desert")
+    let civ_info = test_game.add_civ()
+    let center_tile = test_game.tile_map.at(0,0)
+    let civilian_unit = test_game.add_unit("Worker", civ_info, center_tile)
+    let military_unit = test_game.add_unit("Horseman", civ_info, center_tile)
+    civilian_unit.start_escorting()
+    let civilian_distance_to_tiles = civilian_unit.movement.get_distance_to_tiles()
+    for key in military_unit.movement.get_distance_to_tiles().keys_view() { assert civilian_distance_to_tiles.contains(key) }
+    civilian_unit.stop_escorting()
+    military_unit.movement.get_distance_to_tiles()
+    civilian_unit.movement.get_distance_to_tiles()
+    civilian_unit.start_escorting()
+    civilian_distance_to_tiles = civilian_unit.movement.get_distance_to_tiles()
+    for key in military_unit.movement.get_distance_to_tiles().keys_view() { assert civilian_distance_to_tiles.contains(key) }
+    DebugUtils.VISIBLE_MAP = false
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitFormationTests.kt#test escort attack and move civilian unit
+test "test escort attack and move civilian unit" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map_on(3, "Desert")
+    let civ_info = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    civ_info.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ_info.get_diplomacy_manager(enemy_civ).declare_war()
+    let center_tile = test_game.tile_map.at(0,0)
+    let enemy_tile = test_game.tile_map.at(2,2)
+    let scout = test_game.add_unit("Warrior", civ_info, center_tile)
+    let civilian_unit = test_game.add_unit("Worker", civ_info, center_tile)
+    let enemy_unit = test_game.add_unit("Warrior", enemy_civ , enemy_tile)
+    enemy_unit.health = 1
+    scout.start_escorting()
+    assert scout.is_escorting()
+    assert civilian_unit.is_escorting()
+    assert 1 == (TargetHelper.get_attackable_enemies(scout, scout.movement.get_distance_to_tiles()).len())
+    Battle.attack(MapUnitCombatant.new(scout), MapUnitCombatant.new(enemy_unit))
+    assert 0 == (enemy_unit.health)
+    assert enemy_tile == (scout.get_tile())
+    assert enemy_tile == (civilian_unit.get_tile())
+    assert scout.is_escorting()
+    assert civilian_unit.is_escorting()
+    DebugUtils.VISIBLE_MAP = false
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitFormationTests.kt#test escort attack with ranged unit
+test "test escort attack with ranged unit" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map_on(3, "Desert")
+    let civ_info = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    DebugUtils.VISIBLE_MAP = true
+    civ_info.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ_info.get_diplomacy_manager(enemy_civ).declare_war()
+    let center_tile = test_game.tile_map.at(0,0)
+    let enemy_tile = test_game.tile_map.at(3,3)
+    let archer = test_game.add_unit("Archer", civ_info, center_tile)
+    let civilian_unit = test_game.add_unit("Worker", civ_info, center_tile)
+    let enemy_unit = test_game.add_unit("Warrior", enemy_civ , enemy_tile)
+    enemy_unit.health = 1
+    archer.start_escorting()
+    assert archer.is_escorting()
+    assert civilian_unit.is_escorting()
+    assert 1 == (TargetHelper.get_attackable_enemies(archer, archer.movement.get_distance_to_tiles()).len())
+    Battle.attack(MapUnitCombatant.new(archer), MapUnitCombatant.new(enemy_unit))
+    assert 0 == (enemy_unit.health)
+    assert archer.is_escorting()
+    assert civilian_unit.is_escorting()
+    assert archer.get_tile() == (civilian_unit.get_tile())
+    DebugUtils.VISIBLE_MAP = false
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitFormationTests.kt#test escort attack with military unit having ignoreTerrainCost
+test "test escort attack with military unit having ignoreTerrainCost" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map_on(3, "Desert")
+    let civ_info = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    civ_info.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ_info.get_diplomacy_manager(enemy_civ).declare_war()
+    let center_tile = test_game.tile_map.at(0,0)
+    let forest_tile = test_game.tile_map.at(1,1)
+    let enemy_tile = test_game.tile_map.at(2,2)
+    let scout = test_game.add_unit("Warrior", civ_info, center_tile)
+    let civilian_unit = test_game.add_unit("Worker", civ_info, center_tile)
+    let enemy_unit = test_game.add_unit("Warrior", enemy_civ , enemy_tile)
+    enemy_unit.health = 1
+    forest_tile.add_terrain_feature("Forest")
+    scout.start_escorting()
+    assert scout.is_escorting()
+    assert civilian_unit.is_escorting()
+    assert TargetHelper.get_attackable_enemies(scout, scout.movement.get_distance_to_tiles()).is_empty()
+    DebugUtils.VISIBLE_MAP = false
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitFormationTests.kt#test escort path with hills one turn civilian
+test "test escort path with hills one turn civilian" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map_on(3, "Desert")
+    let civ_info = test_game.add_civ()
+    let center_tile = test_game.tile_map.at(0,0)
+    let hill_tile = test_game.tile_map.at(1,1)
+    let destination_tile = test_game.tile_map.at(1,2)
+    let military_unit = test_game.add_unit("Mechanized Infantry", civ_info, center_tile)
+    let civilian_unit = test_game.add_unit("Worker", civ_info, center_tile)
+    hill_tile.add_terrain_feature("Hill")
+    destination_tile.add_terrain_feature("Hill")
+    civilian_unit.start_escorting()
+    civilian_unit.movement.move_to_tile(destination_tile)
+    assert civilian_unit.get_tile() == (destination_tile)
+    assert military_unit.get_tile() == (destination_tile)
+    DebugUtils.VISIBLE_MAP = false
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitFormationTests.kt#test escort path with hills one turn military
+test "test escort path with hills one turn military" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map_on(3, "Desert")
+    let civ_info = test_game.add_civ()
+    let center_tile = test_game.tile_map.at(0,0)
+    let hill_tile = test_game.tile_map.at(1,1)
+    let destination_tile = test_game.tile_map.at(1,2)
+    let military_unit = test_game.add_unit("Mechanized Infantry", civ_info, center_tile)
+    let civilian_unit = test_game.add_unit("Worker", civ_info, center_tile)
+    hill_tile.add_terrain_feature("Hill")
+    destination_tile.add_terrain_feature("Hill")
+    military_unit.start_escorting()
+    military_unit.movement.move_to_tile(destination_tile)
+    assert civilian_unit.get_tile() == (destination_tile)
+    assert military_unit.get_tile() == (destination_tile)
+    DebugUtils.VISIBLE_MAP = false
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitFormationTests.kt#test escort with ignore terrain cost unit
+test "test escort with ignore terrain cost unit" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map_on(5, "Desert")
+    let civ_info = test_game.add_civ()
+    let center_tile = test_game.tile_map.at(0,0)
+    let marsh = test_game.tile_map.at(1,1)
+    marsh.add_terrain_feature("Marsh")
+    let jungle = test_game.tile_map.at(2,2)
+    jungle.add_terrain_feature("Jungle")
+    test_game.tile_map.at(3,3).add_terrain_feature("Hill")
+    test_game.tile_map.at(3,4).add_terrain_feature("Hill")
+    let destination_tile = test_game.tile_map.at(4,5)
+    let tile_reached = test_game.tile_map.at(1,2)
+    let military_unit = test_game.add_unit("Scout", civ_info, center_tile)
+    let civilian_unit = test_game.add_unit("Worker", civ_info, center_tile)
+    military_unit.start_escorting()
+    let shortest_path = military_unit.movement.get_shortest_path(destination_tile)
+    assert true == (shortest_path.len() == 3)
+    assert false == (shortest_path.contains(jungle))
+    assert false == (shortest_path.contains(marsh))
+    DebugUtils.VISIBLE_MAP = false
+}

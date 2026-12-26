@@ -1,0 +1,100 @@
+// Original: tests/src/com/unciv/logic/civilization/CapitalConnectionsFinderTests.kt
+namespace civilization
+
+priv fn create_medium(game: TestGame, start: i32, end: i32, status: RoadStatus) {
+    let i = start
+    while i <= end {
+        let tile = game.get_tile(coord(0, i))
+        tile.road_status = status
+        i += 1
+    }
+}
+
+priv fn set_borders(ours: Civilization, other: Civilization, open: bool) {
+    let diplomacy = ours.get_diplomacy_manager(other)
+    diplomacy.make_peace()
+    diplomacy.has_open_borders = open
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/CapitalConnectionsFinderTests.kt#Own cities are connected by road
+test "Own cities are connected by road" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(5)
+    let our_civ = test_game.add_civ()
+    our_civ.tech.add_technology(test_game.ruleset.tile_improvements["Road"].tech_required.unwrap())
+    our_civ.tech.add_technology(test_game.ruleset.tile_improvements["Railroad"].tech_required.unwrap())
+    let capital = test_game.add_city(our_civ, test_game.get_tile(coord(0, 0)))
+    let connected_city = test_game.add_city(our_civ, test_game.get_tile(coord(0, -2)))
+    let not_connected_city = test_game.add_city(our_civ, test_game.get_tile(coord(0, 2)))
+    create_medium(test_game, -2, 0, RoadStatus.Road)
+    our_civ.cache.update_cities_connected_to_capital()
+    assert connected_city.is_connected_to_capital()
+    assert !(not_connected_city.is_connected_to_capital())
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/CapitalConnectionsFinderTests.kt#Own cities are connected by railroad
+test "Own cities are connected by railroad" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(5)
+    let our_civ = test_game.add_civ()
+    our_civ.tech.add_technology(test_game.ruleset.tile_improvements["Road"].tech_required.unwrap())
+    our_civ.tech.add_technology(test_game.ruleset.tile_improvements["Railroad"].tech_required.unwrap())
+    let capital = test_game.add_city(our_civ, test_game.get_tile(coord(0, 0)))
+    let connected_city = test_game.add_city(our_civ, test_game.get_tile(coord(0, 2)))
+    let not_connected_city = test_game.add_city(our_civ, test_game.get_tile(coord(0, -2)))
+    create_medium(test_game, 0, 2, RoadStatus.Railroad)
+    our_civ.cache.update_cities_connected_to_capital()
+    assert connected_city.is_connected_to_capital()
+    assert !(not_connected_city.is_connected_to_capital())
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/CapitalConnectionsFinderTests.kt#Cities are connected by roads via Open Borders
+test "Cities are connected by roads via Open Borders" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(5)
+    let our_civ = test_game.add_civ()
+    our_civ.tech.add_technology(test_game.ruleset.tile_improvements["Road"].tech_required.unwrap())
+    our_civ.tech.add_technology(test_game.ruleset.tile_improvements["Railroad"].tech_required.unwrap())
+    let capital = test_game.add_city(our_civ, test_game.get_tile(coord(0, 0)))
+    let connected_city = test_game.add_city(our_civ, test_game.get_tile(coord(0, 4)))
+    let not_connected_city = test_game.add_city(our_civ, test_game.get_tile(coord(0, -4)))
+    let open_civ = test_game.add_civ()
+    let open_civ_capital = test_game.add_city(open_civ, test_game.get_tile(coord(0, 2)))
+    set_borders(our_civ, open_civ, true)
+    let closed_civ = test_game.add_civ()
+    let closed_civ_capital = test_game.add_city(closed_civ, test_game.get_tile(coord(0, -2)))
+    set_borders(our_civ, closed_civ, false)
+    create_medium(test_game, -4,-2, RoadStatus.Road)
+    create_medium(test_game, -2,0, RoadStatus.Railroad)
+    create_medium(test_game, 0,2, RoadStatus.Road)
+    create_medium(test_game, 2,4, RoadStatus.Railroad)
+    our_civ.cache.update_cities_connected_to_capital()
+    assert connected_city.is_connected_to_capital()
+    assert !(not_connected_city.is_connected_to_capital())
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/CapitalConnectionsFinderTests.kt#Cities are connected by roads via City-States
+test "Cities are connected by roads via City-States" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(5)
+    let our_civ = test_game.add_civ()
+    our_civ.tech.add_technology(test_game.ruleset.tile_improvements["Road"].tech_required.unwrap())
+    our_civ.tech.add_technology(test_game.ruleset.tile_improvements["Railroad"].tech_required.unwrap())
+    let capital = test_game.add_city(our_civ, test_game.get_tile(coord(0, 0)))
+    let connected_city = test_game.add_city(our_civ, test_game.get_tile(coord(0, 4)))
+    let not_connected_city = test_game.add_city(our_civ, test_game.get_tile(coord(0, -4)))
+    let open_civ = test_game.add_city_state("Cultured")
+    let open_civ_capital = test_game.add_city(open_civ, test_game.get_tile(coord(0, 2)))
+    our_civ.get_diplomacy_manager(open_civ).make_peace()
+    let closed_civ = test_game.add_city_state("Cultured")
+    let closed_civ_capital = test_game.add_city(closed_civ, test_game.get_tile(coord(0, -2)))
+    our_civ.diplomacy_functions.make_civilizations_meet(closed_civ)
+    our_civ.get_diplomacy_manager(closed_civ).declare_war()
+    create_medium(test_game, -4,-2, RoadStatus.Railroad)
+    create_medium(test_game, -2,0, RoadStatus.Road)
+    create_medium(test_game, 0,2, RoadStatus.Railroad)
+    create_medium(test_game, 2,4, RoadStatus.Road)
+    our_civ.cache.update_cities_connected_to_capital()
+    assert connected_city.is_connected_to_capital()
+    assert !(not_connected_city.is_connected_to_capital())
+}

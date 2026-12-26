@@ -1,0 +1,167 @@
+// Original: tests/src/com/unciv/logic/automation/civilization/NextTurnAutomationTest.kt
+namespace hex
+
+// Test double forwards getDamageFromTerrain after firing the action once.
+priv fn on_first_automation(unit: MapUnit, action: AutomationHook) {
+    let spy = MapUnitSpy.new(unit)
+    unit.civ.units.remove_unit(unit)
+    unit.civ.units.add_unit(spy, false)
+    spy.before_first_terrain_damage_then_call_real(unit.current_tile, action)
+}
+
+priv fn combat_civilian(game: TestGame) -> BaseUnit {
+    let base = game.create_base_unit_of_kind("Civilian")
+    base.movement = 2
+    base.strength = 8
+    base
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/civilization/NextTurnAutomationTest.kt#automateSettlerEscorting replaces low hp escort
+test "automateSettlerEscorting replaces low hp escort" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(7)
+        let civ_info = test_game.add_civ()
+        let capital = test_game.add_city(civ_info, test_game.tile_map.at(0, 0))
+        assert capital.is_capital()
+        let settler = test_game.add_unit("Settler", civ_info, test_game.tile_map.at(0,2))
+        let high_hp_warrior = test_game.add_unit("Warrior", civ_info, test_game.tile_map.at(0,1))
+        let low_hp_warrior = test_game.add_unit("Warrior", civ_info, test_game.tile_map.at(0,2))
+        low_hp_warrior.take_damage(90)
+        low_hp_warrior.start_escorting()
+        assert settler.is_escorting()
+        NextTurnAutomation.automate_settler_escorting(GameView.new(civ_info.game_info, civ_info).civ_view)
+        assert test_game.tile_map.at(0,2) == (settler.current_tile)
+        assert test_game.tile_map.at(0,2) == (high_hp_warrior.current_tile)
+        assert test_game.tile_map.at(0,1) == (low_hp_warrior.current_tile)
+        assert high_hp_warrior == (settler.get_other_escort_unit())
+        assert settler == (high_hp_warrior.get_other_escort_unit())
+        assert .None == (low_hp_warrior.get_other_escort_unit())
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/civilization/NextTurnAutomationTest.kt#automateSettlerEscorting replaces low hp escort even with no movement
+test "automateSettlerEscorting replaces low hp escort even with no movement" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(7)
+        let civ_info = test_game.add_civ()
+        let capital = test_game.add_city(civ_info, test_game.tile_map.at(0, 0))
+        assert capital.is_capital()
+        let settler1 = test_game.add_unit("Settler", civ_info, test_game.tile_map.at(0,2))
+        let settler2 = test_game.add_unit("Settler", civ_info, test_game.tile_map.at(0,1))
+        let high_hp_warrior = test_game.add_unit("Warrior", civ_info, test_game.tile_map.at(0,1))
+        let low_hp_warrior = test_game.add_unit("Warrior", civ_info, test_game.tile_map.at(0,2))
+        low_hp_warrior.take_damage(90)
+        low_hp_warrior.start_escorting()
+        settler2.current_movement = 0.0
+        assert low_hp_warrior == (settler1.get_other_escort_unit())
+        assert high_hp_warrior == (settler2.get_other_escort_unit())
+        NextTurnAutomation.automate_settler_escorting(GameView.new(civ_info.game_info, civ_info).civ_view)
+        assert test_game.tile_map.at(0,2) == (settler1.current_tile)
+        assert test_game.tile_map.at(0,1) == (settler2.current_tile)
+        assert test_game.tile_map.at(0,2) == (high_hp_warrior.current_tile)
+        assert test_game.tile_map.at(0,1) == (low_hp_warrior.current_tile)
+        assert high_hp_warrior == (settler1.get_other_escort_unit())
+        assert settler1 == (high_hp_warrior.get_other_escort_unit())
+        assert low_hp_warrior == (settler2.get_other_escort_unit())
+        assert settler2 == (low_hp_warrior.get_other_escort_unit())
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/civilization/NextTurnAutomationTest.kt#unit destroyed during an earlier promotion is not promoted or automated
+test "unit destroyed during an earlier promotion is not promoted or automated" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(7)
+        let civ_info = test_game.add_civ()
+        let capital = test_game.add_city(civ_info, test_game.tile_map.at(0, 0))
+        assert capital.is_capital()
+        let actor_base = combat_civilian(test_game)
+        let victim_base = combat_civilian(test_game)
+        let bystander_base = combat_civilian(test_game)
+        let doom = test_game.create_unit_promotion("[This Unit] is destroyed")
+        let lead = test_game.create_unit_promotion("[${victim_base.name}] units gain the [${doom.name}] promotion")
+        lead.unit_types = ["Civilian"]
+        let actor = test_game.add_unit(actor_base.name, civ_info, test_game.tile_map.at(1, 0))
+        let victim = test_game.add_unit(victim_base.name, civ_info, test_game.tile_map.at(0, 1))
+        let bystander = test_game.add_unit(bystander_base.name, civ_info, test_game.tile_map.at(0, 2))
+        let victim_tile = victim.current_tile
+        actor.health = 10
+        victim.health = 40
+        bystander.health = 100
+        actor.promotions.xp = 10
+        victim.promotions.xp = 10
+        bystander.promotions.xp = 10
+        let bystander_start = bystander.current_tile
+        NextTurnAutomation.automate_civ_moves(civ_info, false)
+        assert actor.promotions.promotions.contains(lead.name)
+        assert victim.is_destroyed
+        assert victim.promotions.promotions.contains(doom.name)
+        assert !(victim.promotions.promotions.contains(lead.name))
+        assert !same_instance(victim_tile.military_unit, victim)
+        assert bystander.promotions.promotions.contains(lead.name)
+        assert !(bystander.is_destroyed)
+        assert bystander.current_tile != bystander_start || bystander.current_movement < 2.0
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/civilization/NextTurnAutomationTest.kt#settler transferred to barbarians during the pass is not automated
+test "settler transferred to barbarians during the pass is not automated" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(7)
+        let civ_info = test_game.add_civ()
+        let capital = test_game.add_city(civ_info, test_game.tile_map.at(0, 0))
+        assert capital.is_capital()
+        let barbarians = test_game.add_barbarian_civ()
+        let spaceship = test_game.add_unit("SS Engine", civ_info, test_game.tile_map.at(2, 0))
+        spaceship.current_movement = 0.0
+        let settler = test_game.add_unit("Settler", civ_info, test_game.tile_map.at(3, 0))
+        let settler_tile = settler.current_tile
+        let bystander = test_game.add_unit("Warrior", civ_info, test_game.tile_map.at(0, 2))
+        let bystander_start = bystander.current_tile
+        on_first_automation(spaceship, .Capture(settler, barbarians))
+        NextTurnAutomation.automate_civ_moves(civ_info, false)
+        assert settler.civ.is_barbarian
+        assert same_instance(barbarians, settler.civ)
+        assert !(civ_info.units.get_civ_units().contains_instance(settler))
+        assert barbarians.units.get_civ_units().contains_instance(settler)
+        assert same_instance(settler_tile, settler.current_tile)
+        assert 1 == (civ_info.cities.len())
+        assert bystander.current_tile != bystander_start || bystander.current_movement < 2.0
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/civilization/NextTurnAutomationTest.kt#warrior gifted to another civ during the pass is not automated
+test "warrior gifted to another civ during the pass is not automated" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(7)
+        let civ_info = test_game.add_civ()
+        let capital = test_game.add_city(civ_info, test_game.tile_map.at(0, 0))
+        assert capital.is_capital()
+        let other_civ = test_game.add_civ()
+        let actor_base = test_game.create_base_unit_of_kind("Civilian")
+        let actor = test_game.add_unit(actor_base.name, civ_info, test_game.tile_map.at(2, 2))
+        actor.current_movement = 0.0
+        let victim = test_game.add_unit("Warrior", civ_info, test_game.tile_map.at(2, 0))
+        let victim_tile = victim.current_tile
+        let victim_movement = victim.current_movement
+        let bystander = test_game.add_unit("Warrior", civ_info, test_game.tile_map.at(0, 2))
+        let bystander_start = bystander.current_tile
+        on_first_automation(actor, .Gift(victim, other_civ))
+        NextTurnAutomation.automate_civ_moves(civ_info, false)
+        assert same_instance(other_civ, victim.civ)
+        assert other_civ.units.get_civ_units().contains_instance(victim)
+        assert !(civ_info.units.get_civ_units().contains_instance(victim))
+        assert same_instance(victim_tile, victim.current_tile)
+        assert (victim_movement - victim.current_movement).abs() <= 0.01
+        assert bystander.current_tile != bystander_start || bystander.current_movement < 2.0
+    }
+}

@@ -1,0 +1,170 @@
+// Original: tests/src/com/unciv/logic/civilization/diplomacy/CityStateTributeTests.kt
+namespace civilization
+
+priv struct TributeRules {
+    global: i32 = 100
+    local: i32 = 100
+    population: i32 = 4
+    with_protector: bool = false
+    with_nearby_unit: bool = true
+    ranked: bool = true
+    unique: str = ""
+}
+
+priv struct TributeScenario {
+    game: TestGame
+    demander: Civilization
+    city_state: Civilization
+}
+
+priv fn tribute(r: TributeRules) -> TributeScenario {
+    let game = TestGame.new()
+    let demander = if r.unique == "" { game.add_player_civ() } else { game.add_player_civ_with_unique(r.unique) }
+    let city_state = game.add_city_state("Cultured")
+    game.make_hexagonal_map(8)
+    game.ruleset.mod_options.constants.tribute_global_modifier = r.global
+    game.ruleset.mod_options.constants.tribute_local_modifier = r.local
+    city_state.city_state_personality = .Neutral
+    game.add_city_with_population(city_state, game.get_tile(coord(0, 0)), r.population)
+    if r.ranked {
+        let x = if r.with_nearby_unit { 2 } else { 6 }
+        game.add_unit("Giant Death Robot", demander, game.get_tile(coord(x, 0)))
+    }
+    if r.with_protector || !r.ranked {
+        let rival = game.add_civ()
+        game.add_unit("Giant Death Robot", rival, game.get_tile(coord(-6, 0)))
+        if r.with_protector {
+            game.add_unit("Giant Death Robot", rival, game.get_tile(coord(-7, 0)))
+            city_state.diplomacy_functions.make_civilizations_meet(rival)
+            city_state.get_diplomacy_manager(rival).diplomatic_status = .Protector
+        }
+        rival.reset_military_might_cache()
+    }
+    city_state.diplomacy_functions.make_civilizations_meet(demander)
+    game.game_info.current_player_civ = demander
+    demander.reset_military_might_cache()
+    TributeScenario { game: game, demander: demander, city_state: city_state }
+}
+
+priv fn TributeScenario.modifiers(s: TributeScenario) -> TributeModifiers {
+    s.city_state.city_state_functions.get_tribute_modifiers(s.demander, false, false)
+}
+
+priv fn TributeScenario.assert_willingness(s: TributeScenario, expected: i32, worker: bool) -> TributeModifiers {
+    let functions = s.city_state.city_state_functions
+    let full = functions.get_tribute_modifiers(s.demander, worker, true)
+    assert full.values.sum() == expected
+    let value = functions.get_tribute_willingness(s.demander, worker)
+    if expected >= 0 { assert value == expected }
+    else { assert value < 0 }
+    full
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/CityStateTributeTests.kt#nearbyMilitaryCanMakeGoldTributeAvailable
+test "nearbyMilitaryCanMakeGoldTributeAvailable" {
+    let scenario = tribute(TributeRules { global: 50, local: 150, with_protector: true })
+    let modifiers = scenario.assert_willingness(45, false)
+    assert modifiers["Has Protector"] == -20
+    assert modifiers["Military Rank"] == 25
+    assert modifiers["Military near City-State"] == 150
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/CityStateTributeTests.kt#militaryCanOffsetTheRecentTributePenalty
+test "militaryCanOffsetTheRecentTributePenalty" {
+    let scenario = tribute(TributeRules { global: 400, local: 50 })
+    scenario.city_state.add_flag("RecentlyBullied", 20)
+    let modifiers = scenario.assert_willingness(40, false)
+    assert modifiers["Very recently paid tribute"] == -300
+    assert modifiers["Military Rank"] == 400
+    assert modifiers["Military near City-State"] == 50
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/CityStateTributeTests.kt#zeroAllowsGoldButDoesNotMakeTheCityStateAfraid
+test "zeroAllowsGoldButDoesNotMakeTheCityStateAfraid" {
+    for score in [-1, 0, 1] {
+        let scenario = tribute(TributeRules {
+            global: 0, local: 110 + score,
+            unique: "Gain [5] Influence per turn with City-States you could demand tribute from"
+        })
+        let _ = scenario.assert_willingness(score, false)
+        let diplomacy = scenario.city_state.get_diplomacy_manager(scenario.demander)
+        let expected = if score > 0 { RelationshipLevel.Afraid } else { RelationshipLevel.Neutral }
+        assert diplomacy.relationship_level() == expected
+        diplomacy.next_turn()
+        let influence = if score > 0 { 5.0f32 } else { 0.0f32 }
+        assert diplomacy.get_influence() == influence
+        assert diplomacy.has_flag(.NotifiedAfraid) == (score > 0)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/CityStateTributeTests.kt#intimidationCanMakeGoldTributeAvailableAfterRanking
+test "intimidationCanMakeGoldTributeAvailableAfterRanking" {
+    let scenario = tribute(TributeRules { global: 50, local: 100, with_protector: true,
+        unique: "Units are [+25]% more effective at intimidating City-States" })
+    let modifiers = scenario.assert_willingness(26, false)
+    assert modifiers["Intimidation bonus"] == 31
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/CityStateTributeTests.kt#intimidationCanMakeGoldTributeAvailableBeforeRanking
+test "intimidationCanMakeGoldTributeAvailableBeforeRanking" {
+    let scenario = tribute(TributeRules { unique: "Units are [+150]% more effective at intimidating City-States" })
+    scenario.city_state.add_flag("RecentlyBullied", 20)
+    let modifiers = scenario.assert_willingness(90, false)
+    assert modifiers["Intimidation bonus"] == 300
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/CityStateTributeTests.kt#workerWillingnessIncludesBothWorkerPenalties
+test "workerWillingnessIncludesBothWorkerPenalties" {
+    let small_city_state = tribute(TributeRules { global: 50, local: 150, with_protector: true, population: 3 })
+    let _ = small_city_state.assert_willingness(45, false)
+    let small_city_modifiers = small_city_state.assert_willingness(-285, true)
+    assert small_city_modifiers["Demanding a Worker"] == -30
+    assert small_city_modifiers["Demanding a Worker from small City-State"] == -300
+    let large_city_state = tribute(TributeRules { global: 50, local: 150, with_protector: true, population: 4 })
+    let _ = large_city_state.assert_willingness(45, false)
+    let large_city_modifiers = large_city_state.assert_willingness(15, true)
+    assert large_city_modifiers["Demanding a Worker"] == -30
+    assert !(large_city_modifiers.contains_key("Demanding a Worker from small City-State"))
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/CityStateTributeTests.kt#militaryCanOffsetTheSmallCityWorkerPenaltyAtZero
+test "militaryCanOffsetTheSmallCityWorkerPenaltyAtZero" {
+    let scenario = tribute(TributeRules { global: 0, local: 440, population: 3 })
+    let _ = scenario.assert_willingness(0, true)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/CityStateTributeTests.kt#stillSkipsMilitaryCalculationWhenTributeIsImpossible
+test "stillSkipsMilitaryCalculationWhenTributeIsImpossible" {
+    let recent_tribute = tribute(TributeRules {})
+    recent_tribute.city_state.add_flag("RecentlyBullied", 20)
+    let _ = recent_tribute.assert_willingness(-210, false)
+    let before_rank = recent_tribute.modifiers()
+    assert !(before_rank.contains_key("Military Rank"))
+    assert !(before_rank.contains_key("Military near City-State"))
+    let with_protector = tribute(TributeRules { global: 50, local: 100, with_protector: true })
+    let _ = with_protector.assert_willingness(-5, false)
+    let after_rank = with_protector.modifiers()
+    assert after_rank["Military Rank"] == 25
+    assert !(after_rank.contains_key("Military near City-State"))
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/CityStateTributeTests.kt#negativeMilitaryConstantsUseTheFullCalculation
+test "negativeMilitaryConstantsUseTheFullCalculation" {
+    let negative_global = tribute(TributeRules { global: -80, local: 180, with_protector: true })
+    let _ = negative_global.assert_willingness(10, false)
+    let negative_local = tribute(TributeRules { global: 150, local: -200, with_nearby_unit: false })
+    let _ = negative_local.assert_willingness(40, false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/CityStateTributeTests.kt#largeMilitaryConstantsDoNotOverflowTheUpperBound
+test "largeMilitaryConstantsDoNotOverflowTheUpperBound" {
+    let scenario = tribute(TributeRules { global: 1_200_000_000, local: 1_200_000_000, with_nearby_unit: false })
+    let _ = scenario.assert_willingness(1_199_999_890, false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/CityStateTributeTests.kt#civilizationOutsideTheRankingUsesTheFullCalculation
+test "civilizationOutsideTheRankingUsesTheFullCalculation" {
+    let scenario = tribute(TributeRules { global: 60, local: 0, ranked: false })
+    let modifiers = scenario.assert_willingness(10, false)
+    assert modifiers["Military Rank"] == 120
+}

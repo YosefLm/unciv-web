@@ -1,0 +1,91 @@
+// Original: tests/src/com/unciv/logic/files/FileConversionsTest.kt
+namespace files
+priv struct Payload { name: str, number: i32 }
+
+priv fn payload(size: i32) -> Payload {
+    Payload { name: "x".repeat(size), number: 42 }
+}
+
+priv fn check_payload(expected: Payload, actual: Option<Payload>) {
+    let result = actual.unwrap()
+    assert expected.name == result.name
+    assert expected.number == result.number
+}
+
+priv fn check_stream(size: i32, zipped: bool, long_plain: bool) {
+    let expected = payload(size)
+    let plain = Json.encode(expected)
+    if long_plain { assert plain.len() > 1024 }
+    let data = if zipped { FileConversions.zip(plain) } else { plain }
+    check_payload(expected, FileConversions.read_payload_stream(ByteStream.utf8(data)))
+}
+
+priv fn check_file(size: i32, zipped: bool) {
+    let expected = payload(size)
+    let plain = Json.encode(expected)
+    let file = TempFile.scoped("FileConversionsTest", ".json")
+    file.write_utf8(if zipped { FileConversions.zip(plain) } else { plain })
+    check_payload(expected, FileConversions.read_payload(file.handle()))
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#readsZippedJson
+test "readsZippedJson" {
+    check_stream(10, true, false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#readsPlainJsonShorterThanMarkWindow
+test "readsPlainJsonShorterThanMarkWindow" {
+    check_stream(10, false, false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#readsPlainJsonLongerThanMarkWindow
+test "readsPlainJsonLongerThanMarkWindow" {
+    check_stream(5000, false, true)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#readsLargeZippedJson
+test "readsLargeZippedJson" {
+    check_stream(2000000, true, false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#emptyStreamReturnsNull
+test "emptyStreamReturnsNull" {
+    assert FileConversions.read_payload_stream(ByteStream.utf8("")) == .None
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#closesStream
+test "closesStream" {
+    let text = Json.encode(payload(10))
+    let zipped = TrackingStream.utf8(FileConversions.zip(text))
+    FileConversions.read_payload_stream(zipped)
+    assert zipped.closed
+    let plain = TrackingStream.utf8(text)
+    FileConversions.read_payload_stream(plain)
+    assert plain.closed
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#readsZippedJsonFromFile
+test "readsZippedJsonFromFile" {
+    check_file(5000, true)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#readsPlainJsonFromFile
+test "readsPlainJsonFromFile" {
+    check_file(5000, false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#readsShortPlainJsonFromFile
+test "readsShortPlainJsonFromFile" {
+    check_file(10, false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/FileConversionsTest.kt#writeJsonThenReadJsonRoundTripsZippedAndPlain
+test "writeJsonThenReadJsonRoundTripsZippedAndPlain" {
+    let expected = payload(5000)
+    for zip in [true, false] {
+        let file = TempFile.scoped("FileConversionsTest", ".json")
+        let handle = file.handle()
+        FileConversions.write_json(handle, expected, zip)
+        check_payload(expected, FileConversions.read_payload(handle))
+    }
+}

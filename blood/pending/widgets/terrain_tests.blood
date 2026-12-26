@@ -1,0 +1,33 @@
+// Original: tests/src/com/unciv/ui/components/tilegroups/TileLayerTerrainTest.kt
+namespace widgets
+
+// KotlinTest: tests/src/com/unciv/ui/components/tilegroups/TileLayerTerrainTest.kt#buyingATileShowsTheOwnersTileStyle
+test "buyingATileShowsTheOwnersTileStyle" {
+    let game = TestGame.new()
+    Fonts.install(FontDesktop.new())
+    ImageGetter.set_new_ruleset(game.ruleset)
+    TileSetCache.load_tile_set_configs()
+    game.make_hexagonal_map(3)
+    let civ = game.add_civ()
+    let city = game.add_city(civ, game.tile(0, 0))
+    let tile = game.tile(2, 0)
+    assert tile.owner().is_none()
+    let view = GameView.new(game.game_info, civ)
+    let group = TileGroup.new(view.tile_map_view.get_tile(tile), TileSetStrings.new())
+    group.update(view.civ_view)
+    assert !group.terrain.tile_base_images.is_empty()
+    let expected: Vec<str> = []
+    let style = civ.nation.get_style_or_civ_name()
+    for image in group.terrain.tile_base_images {
+        let base = image.name.trim_end_digits()
+        let styled = "$base-$style"
+        let existing = ImageGetter.texture_region_drawables.get(image.name).unwrap()
+        ImageGetter.texture_region_drawables.insert(styled, existing)
+        expected.push(styled)
+    }
+    city.expansion.take_ownership(tile)
+    group.update(view.civ_view)
+    let actual: Vec<str> = []
+    for image in group.terrain.tile_base_images { actual.push(image.name) }
+    assert actual == expected
+}

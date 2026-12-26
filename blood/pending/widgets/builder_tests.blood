@@ -1,0 +1,184 @@
+// Original: tests/src/com/unciv/ui/screens/UniqueBuilderScreenTests.kt
+namespace widgets
+
+priv fn builder() -> UniqueBuilderScreen {
+    let game = TestGame.new()
+    Fonts.install(FontDesktop.new())
+    UncivGame.current.settings.alternative_rendering = true
+    if !GdxTestRunner.ui_ready() {
+        let gl = MockGL20.new()
+        gl.set_shader_program_buffer_texture_ids(1, 1, 1, 1)
+        gl.set_info_logs("", "")
+        gl.on_shader_query({ name => if name == GL_COMPILE_STATUS || name == GL_LINK_STATUS { 1 } else { 0 } })
+        gl.on_program_query({ name => if name == GL_COMPILE_STATUS || name == GL_LINK_STATUS { 1 } else { 0 } })
+        Gdx.install_gl_and_gl20(gl)
+        ImageGetter.set_new_ruleset(game.ruleset)
+        GdxTestRunner.mark_ui_ready()
+    }
+    BaseScreen.recreate_batch()
+    UniqueBuilderScreen.new(game.ruleset)
+}
+
+priv fn actors(screen: UniqueBuilderScreen) -> Vec<Actor> {
+    let queue: Vec<Actor> = []
+    for actor in screen.stage.actors { queue.push(actor) }
+    let i: u64 = 0
+    while i < queue.len() {
+        let actor = queue[i]
+        if actor.as_group() is .Some(group) {
+            for child in group.children { queue.push(child) }
+        }
+        i += 1
+    }
+    queue
+}
+
+priv fn labels(screen: UniqueBuilderScreen) -> Vec<str> {
+    let result: Vec<str> = []
+    for actor in actors(screen) {
+        let .Some(header) = actor.as_label() else { continue }
+        if header.text != "Whole unique:" { continue }
+        for child in header.parent.children {
+            if child.as_label() is .Some(label) { result.push(label.text) }
+        }
+        return result
+    }
+    assert false
+    result
+}
+
+priv fn unacceptable(screen: UniqueBuilderScreen) -> Vec<str> {
+    let found: Vec<str> = []
+    let marker = "contains the modifier \""
+    for text in labels(screen) {
+        if !text.contains("not an acceptable modifier") { continue }
+        assert text.contains(marker)
+        found.push(text.split(marker)[1].split("\"")[0])
+    }
+    found
+}
+
+priv fn boxes(screen: UniqueBuilderScreen, kind: ItemType) -> Vec<SelectBox> {
+    let values: Vec<SelectBox> = []
+    for actor in actors(screen) {
+        let .Some(box) = actor.as_select_box() else { continue }
+        if !box.items.is_empty() && box.items[0].kind() == kind { values.push(box) }
+    }
+    values
+}
+
+priv fn fields(screen: UniqueBuilderScreen) -> Vec<TextField> {
+    let result: Vec<TextField> = []
+    for actor in actors(screen) {
+        if actor.as_text_field() is .Some(field) && field.message_text != "Search" { result.push(field) }
+    }
+    result
+}
+
+priv fn choose(mut box: SelectBox, item: SelectItem) {
+    assert box.items.contains(item)
+    box.selected = item
+    assert box.selected == item
+}
+
+priv fn enter(mut field: TextField, text: str) {
+    field.text = text
+    field.fire(ChangeEvent.new())
+}
+
+priv fn main_unique(screen: UniqueBuilderScreen, target: UniqueTarget, kind: UniqueType, text: str) {
+    choose(boxes(screen, .UniqueTarget)[0], .Target(target))
+    choose(boxes(screen, .UniqueType)[0], .Unique(kind))
+    enter(fields(screen)[0], text)
+}
+
+priv fn modifier(screen: UniqueBuilderScreen, target: UniqueTarget, kind: UniqueType, text: str) {
+    let button = actors(screen).first({ it => it.is_text_button() && it.text == "Add Modifier" })
+    let listener = button.listeners.first({ it => it.is_activation_listener() })
+    let event = InputEvent.new()
+    event.listener_actor = button
+    listener.tap(event, 0.0, 0.0, 1, 0)
+    choose(boxes(screen, .UniqueTarget).last(), .Target(target))
+    choose(boxes(screen, .UniqueType).last(), .Unique(kind))
+    enter(fields(screen).last(), text)
+}
+
+priv fn worker(screen: UniqueBuilderScreen) {
+    main_unique(screen, .Unit, .BuildImprovements, "Can build [Land] improvements on tiles")
+    modifier(screen, .UnitActionModifier, .UnitActionConsumeUnit, "by consuming this unit")
+    modifier(screen, .UnitActionModifier, .UnitActionLimitedTimes, "[3] times")
+}
+
+// KotlinTest: tests/src/com/unciv/ui/screens/UniqueBuilderScreenTests.kt#builderInitializesWithWholeUniqueStatus
+test "builderInitializesWithWholeUniqueStatus" {
+    let screen = builder()
+    defer { screen.dispose() }
+    let text = labels(screen)
+    assert text.contains("Whole unique:")
+    assert text.contains("Errors:")
+}
+
+// KotlinTest: tests/src/com/unciv/ui/screens/UniqueBuilderScreenTests.kt#reportedWorkerModifiersShowIncompatibility
+test "reportedWorkerModifiersShowIncompatibility" {
+    let screen = builder()
+    defer { screen.dispose() }
+    worker(screen)
+    assert screen.description_label.text == "Can build [Land] improvements on tiles <by consuming this unit> <[3] times>"
+    assert unacceptable(screen) == ["by consuming this unit", "3 times"]
+    assert screen.right_side_button.text == "Copy to clipboard"
+    assert screen.right_side_button.visible
+    assert !screen.right_side_button.disabled
+}
+
+// KotlinTest: tests/src/com/unciv/ui/screens/UniqueBuilderScreenTests.kt#aggregateErrorsClearAndReturnWithoutStaleLabels
+test "aggregateErrorsClearAndReturnWithoutStaleLabels" {
+    let screen = builder()
+    defer { screen.dispose() }
+    worker(screen)
+    assert unacceptable(screen) == ["by consuming this unit", "3 times"]
+    main_unique(screen, .Unit, .ConstructImprovementInstantly, "Can instantly construct a [Farm] improvement")
+    assert unacceptable(screen).is_empty()
+    assert labels(screen).contains("No errors!")
+    main_unique(screen, .Unit, .BuildImprovements, "Can build [Land] improvements on tiles")
+    assert unacceptable(screen) == ["by consuming this unit", "3 times"]
+    assert !labels(screen).contains("No errors!")
+}
+
+// KotlinTest: tests/src/com/unciv/ui/screens/UniqueBuilderScreenTests.kt#unknownModifierIsReportedOnTheAssembledUnique
+test "unknownModifierIsReportedOnTheAssembledUnique" {
+    let screen = builder()
+    defer { screen.dispose() }
+    main_unique(screen, .Unit, .BuildImprovements, "Can build [Land] improvements on tiles")
+    modifier(screen, .UnitActionModifier, .UnitActionConsumeUnit, "not a real modifier")
+    assert labels(screen).any({ it => it.contains("unknown type") && it.contains("not a real modifier") })
+}
+
+// KotlinTest: tests/src/com/unciv/ui/screens/UniqueBuilderScreenTests.kt#targetChangeRevalidatesTimedStrengthUnique
+test "targetChangeRevalidatesTimedStrengthUnique" {
+    let screen = builder()
+    defer { screen.dispose() }
+    let text = "[-5]% Strength <for [3] turns> <upon damaging a [Warrior] unit>"
+    main_unique(screen, .Promotion, .Strength, "[-5]% Strength")
+    modifier(screen, .MetaModifier, .ConditionalTimedUnique, "for [3] turns")
+    modifier(screen, .UnitTriggerCondition, .TriggerUponDamagingUnit, "upon damaging a [Warrior] unit")
+    assert screen.description_label.text == text
+    assert unacceptable(screen).is_empty()
+    assert labels(screen).contains("No errors!")
+    let main_text = fields(screen)[0]
+    let selected = boxes(screen, .UniqueType)[0].selected
+    for target in [UniqueTarget.Global, UniqueTarget.Unit] {
+        let box = boxes(screen, .UniqueTarget)[0]
+        box.selected = .Target(target)
+        assert boxes(screen, .UniqueType)[0].selected == selected
+        assert main_text.text == "[-5]% Strength"
+        assert screen.description_label.text == text
+        let warned = unacceptable(screen)
+        if target == .Global {
+            assert warned.len() == 1
+            assert warned[0].contains("damaging") && warned[0].contains("Warrior")
+        } else {
+            assert warned.is_empty()
+            assert labels(screen).contains("No errors!")
+        }
+    }
+}

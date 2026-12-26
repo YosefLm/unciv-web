@@ -1,0 +1,82 @@
+// Original: tests/src/com/unciv/logic/civilization/InternationalProjectTest.kt
+namespace civilization
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/InternationalProjectTest.kt#test international project contributions and completion
+test "test international project contributions and completion" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(5)
+    let civ1 = game.add_player_civ()
+    let civ2 = game.add_civ()
+    let city1 = game.add_city(civ1, game.get_tile(coord(0, 0)))
+    let city2 = game.add_city(civ2, game.get_tile(coord(2, 2)))
+    let building = game.create_building_with_uniques([
+        "Gain [10] [Gold] <if our contribution is the highest>",
+        "Gain [10] [Culture] <if contribution is above [[100] / [Remaining [Major] Civilizations]]%>"
+    ])
+    building.cost = 10
+    building.building_type = .InternationalProject
+    let project = game.game_info.get_or_create_international_project(building.name)
+    assert !(project.is_constructed())
+    project.contributions[civ1.civ_id] = 15
+    project.contributions[civ2.civ_id] = 5
+    assert project.get_total_contributions() == 20
+    assert project.is_greatest_contributor(civ1)
+    assert !(project.is_greatest_contributor(civ2))
+    assert project.is_constructed()
+    assert project.has_contribution_above(civ1, 74)
+    assert !(project.has_contribution_above(civ1, 75))
+    project.contributions[civ2.civ_id] = 15
+    assert project.is_greatest_contributor(civ1) && project.is_greatest_contributor(civ2)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/InternationalProjectTest.kt#test international project construction queue logic
+test "test international project construction queue logic" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(5)
+    let civ1 = game.add_player_civ()
+    let civ2 = game.add_civ()
+    let city1 = game.add_city(civ1, game.get_tile(coord(0, 0)))
+    let city2 = game.add_city(civ2, game.get_tile(coord(2, 2)))
+    let building = game.create_building_with_uniques([
+        "Gain [10] [Gold] <if our contribution is the highest>",
+        "Gain [10] [Culture] <if contribution is above [[100] / [Remaining [Major] Civilizations]]%>"
+    ])
+    building.cost = 10
+    building.building_type = .InternationalProject
+    let project = game.game_info.get_or_create_international_project(building.name)
+    project.contributions[civ1.civ_id] = 20
+    city1.constructions.set_current_construction(building.name)
+    city2.constructions.set_current_construction(building.name)
+    city1.constructions.construct_if_enough()
+    assert !(city2.constructions.get_current_construction() == building)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/InternationalProjectTest.kt#project completion uniques happen (only once)
+test "project completion uniques happen (only once)" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(5)
+    let civ1 = game.add_player_civ()
+    let civ2 = game.add_civ()
+    let city1 = game.add_city(civ1, game.get_tile(coord(0, 0)))
+    let city2 = game.add_city(civ2, game.get_tile(coord(2, 2)))
+    let building = game.create_building_with_uniques([
+        "Gain [10] [Gold] <if our contribution is the highest>",
+        "Gain [10] [Culture] <if contribution is above [[100] / [Remaining [Major] Civilizations]]%>"
+    ])
+    building.cost = 10
+    building.building_type = .InternationalProject
+    let project = game.game_info.get_or_create_international_project(building.name)
+    let civ1_gold_before = civ1.gold
+    let civ2_gold_before = civ2.gold
+    project.contributions[civ1.civ_id] = 15
+    project.contributions[civ2.civ_id] = 5
+    city1.constructions.set_current_construction(building.name)
+    city1.constructions.construct_if_enough()
+    assert civ1.gold == civ1_gold_before + 10
+    assert !(civ2.gold > civ2_gold_before)
+    let civ1_gold_after_completion = civ1.gold
+    assert !(project.complete_construction())
+    city1.constructions.set_current_construction(building.name)
+    city1.constructions.construct_if_enough()
+    assert civ1.gold == civ1_gold_after_completion
+}

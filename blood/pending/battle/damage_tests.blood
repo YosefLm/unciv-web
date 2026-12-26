@@ -1,0 +1,173 @@
+// Original: tests/src/com/unciv/logic/battle/BattleDamageTest.kt
+namespace battle
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleDamageTest.kt#should retrieve modifiers from policies
+test "should retrieve modifiers from policies" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    let default_attacker_tile = test_game.get_tile(coord(1, 1))
+    let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, default_attacker_tile)
+    let default_defender_tile = test_game.get_tile(coord(0, 1))
+    let default_defender_unit = test_game.add_unit("Warrior", defender_civ, default_defender_tile)
+    let policy = test_game.create_policy("[+25]% Strength <when attacking> <for [Military] units>")
+    attacker_civ.policies.adopt(policy, true)
+    let attack_modifiers = BattleDamage.get_attack_modifiers(MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(default_defender_unit), default_attacker_tile)
+    assert attack_modifiers.len == 1
+    assert attack_modifiers.sum_values() == 25
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleDamageTest.kt#should keep promotion modifiers in ruleset order
+test "should keep promotion modifiers in ruleset order" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    let default_attacker_tile = test_game.get_tile(coord(1, 1))
+    let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, default_attacker_tile)
+    let default_defender_tile = test_game.get_tile(coord(0, 1))
+    let default_defender_unit = test_game.add_unit("Warrior", defender_civ, default_defender_tile)
+    let alpha_promotion = test_game.create_unit_promotion("[+10]% Strength <when attacking>")
+    test_game.ruleset.unit_promotions.remove(alpha_promotion.name)
+    alpha_promotion.name = "Alpha"
+    test_game.ruleset.unit_promotions[alpha_promotion.name] = alpha_promotion
+    let zeta_promotion = test_game.create_unit_promotion("[+20]% Strength <when attacking>")
+    test_game.ruleset.unit_promotions.remove(zeta_promotion.name)
+    zeta_promotion.name = "Zeta"
+    test_game.ruleset.unit_promotions[zeta_promotion.name] = zeta_promotion
+    default_attacker_unit.promotions.promotions.add(alpha_promotion.name)
+    default_attacker_unit.promotions.promotions.add(zeta_promotion.name)
+    default_attacker_unit.update_uniques()
+    let attack_modifiers = BattleDamage.get_attack_modifiers(
+        MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(default_defender_unit), default_attacker_tile
+    )
+    assert attack_modifiers.keys.len == 2
+    assert attack_modifiers.keys[0].contains("Alpha")
+    assert !attack_modifiers.keys[1].contains("Alpha")
+    assert attack_modifiers.keys[1].contains("Zeta")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleDamageTest.kt#should retrieve modifiers from buldings
+test "should retrieve modifiers from buldings" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    let default_attacker_tile = test_game.get_tile(coord(1, 1))
+    let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, default_attacker_tile)
+    let default_defender_tile = test_game.get_tile(coord(0, 1))
+    let default_defender_unit = test_game.add_unit("Warrior", defender_civ, default_defender_tile)
+    let building = test_game.create_building("[+15]% Strength <for [Military] units>")
+    let attacker_city = test_game.add_city(attacker_civ, test_game.get_tile(coord(0, 0)))
+    attacker_city.constructions.add_building(building.name)
+    let attack_modifiers = BattleDamage.get_attack_modifiers(MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(default_defender_unit), default_attacker_tile)
+    assert attack_modifiers.len == 1
+    assert attack_modifiers.sum_values() == 15
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleDamageTest.kt#should retrieve modifiers from national abilities
+test "should retrieve modifiers from national abilities" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    let default_attacker_tile = test_game.get_tile(coord(1, 1))
+    let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, default_attacker_tile)
+    let default_defender_tile = test_game.get_tile(coord(0, 1))
+    let default_defender_unit = test_game.add_unit("Warrior", defender_civ, default_defender_tile)
+    let civ = test_game.add_civ_with_unique("[+10]% Strength <for [All] units> <during a Golden Age>")
+    civ.golden_ages.enter_golden_age(2)
+    let attacker_tile = test_game.get_tile(coord(0, 0))
+    let attacker_unit = test_game.add_unit("Warrior", civ, attacker_tile)
+    let attack_modifiers = BattleDamage.get_attack_modifiers(MapUnitCombatant.new(attacker_unit), MapUnitCombatant.new(default_defender_unit), attacker_tile)
+    assert attack_modifiers.len == 1
+    assert attack_modifiers.sum_values() == 10
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleDamageTest.kt#should retrieve modifiers from lack of strategic resource
+test "should retrieve modifiers from lack of strategic resource" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    let default_attacker_tile = test_game.get_tile(coord(1, 1))
+    let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, default_attacker_tile)
+    let default_defender_tile = test_game.get_tile(coord(0, 1))
+    let default_defender_unit = test_game.add_unit("Warrior", defender_civ, default_defender_tile)
+    default_attacker_tile.military_unit = .None
+    let attacker_tile = test_game.get_tile(coord(0, 0))
+    let attacker_unit = test_game.add_unit("Horseman", attacker_civ, attacker_tile)
+    let attack_modifiers = BattleDamage.get_attack_modifiers(MapUnitCombatant.new(attacker_unit), MapUnitCombatant.new(default_defender_unit), attacker_tile)
+    assert attack_modifiers.len == 1
+    assert attack_modifiers.sum_values() == BattleConstants.MISSING_RESOURCES_MALUS
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleDamageTest.kt#should retrieve attacking flank bonus modifiers
+test "should retrieve attacking flank bonus modifiers" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    let default_attacker_tile = test_game.get_tile(coord(1, 1))
+    let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, default_attacker_tile)
+    let default_defender_tile = test_game.get_tile(coord(0, 1))
+    let default_defender_unit = test_game.add_unit("Warrior", defender_civ, default_defender_tile)
+    let flanking_attacker_tile = test_game.get_tile(coord(0, 0))
+    test_game.add_unit("Warrior", attacker_civ, flanking_attacker_tile)
+    let attack_modifiers = BattleDamage.get_attack_modifiers(MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(default_defender_unit), default_attacker_tile)
+    assert attack_modifiers.len == 1
+    assert attack_modifiers.sum_values() == BattleConstants.BASE_FLANKING_BONUS.to_i32()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleDamageTest.kt#should retrieve defence fortification modifiers
+test "should retrieve defence fortification modifiers" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    let default_attacker_tile = test_game.get_tile(coord(1, 1))
+    let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, default_attacker_tile)
+    let default_defender_tile = test_game.get_tile(coord(0, 1))
+    let default_defender_unit = test_game.add_unit("Warrior", defender_civ, default_defender_tile)
+    default_defender_unit.current_movement = 2.0f32
+    default_defender_unit.fortify()
+    TurnManager.new(defender_civ).end_turn()
+    let defence_modifiers = BattleDamage.get_defence_modifiers(MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(default_defender_unit), default_attacker_tile)
+    assert defence_modifiers.len == 1
+    assert defence_modifiers.sum_values() == BattleConstants.FORTIFICATION_BONUS
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleDamageTest.kt#should retrieve defence terrain modifiers
+test "should retrieve defence terrain modifiers" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    let default_attacker_tile = test_game.get_tile(coord(1, 1))
+    let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, default_attacker_tile)
+    let default_defender_tile = test_game.get_tile(coord(0, 1))
+    let default_defender_unit = test_game.add_unit("Warrior", defender_civ, default_defender_tile)
+    test_game.set_tile_features(default_defender_tile.position, ["Hill"])
+    let defence_modifiers = BattleDamage.get_defence_modifiers(MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(default_defender_unit), default_attacker_tile)
+    assert defence_modifiers.len == 1
+    assert defence_modifiers.sum_values() == 25
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleDamageTest.kt#should not retrieve defence terrain modifiers when unit doesn't get them
+test "should not retrieve defence terrain modifiers when unit doesn't get them" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(4)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    let default_attacker_tile = test_game.get_tile(coord(1, 1))
+    let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, default_attacker_tile)
+    let default_defender_tile = test_game.get_tile(coord(0, 1))
+    let default_defender_unit = test_game.add_unit("Warrior", defender_civ, default_defender_tile)
+    let defender_tile = test_game.get_tile(coord(0, 0))
+    test_game.set_tile_features(defender_tile.position, ["Hill"])
+    let defender_unit = test_game.add_default_melee_unit_with_uniques(defender_civ, defender_tile, "No defensive terrain bonus")
+    let defence_modifiers = BattleDamage.get_defence_modifiers(MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(defender_unit), default_attacker_tile)
+    assert defence_modifiers.is_empty()
+    assert defence_modifiers.sum_values() == 0
+}

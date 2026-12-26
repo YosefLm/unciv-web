@@ -1,0 +1,38 @@
+// Original: tests/src/com/unciv/logic/civilization/diplomacy/CityStateGreatPersonGiftTests.kt
+namespace civilization
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/CityStateGreatPersonGiftTests.kt#landlocked civ is not gifted a water Great Person
+test "landlocked civ is not gifted a water Great Person" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    game.keep_only_great_people(["Great Admiral", "Great Engineer"])
+    let patron = game.add_civ()
+    let city_state = game.add_city_state("Cultured")
+    game.add_city(patron, game.get_tile(coord(0, 0)))
+    game.add_city(city_state, game.get_tile(coord(3, 0)))
+    city_state.diplomacy_functions.make_civilizations_meet(patron)
+    city_state.city_state_functions.give_great_person_to_patron(patron)
+    let gifted = patron.units.get_civ_units().single()
+    assert gifted.name == "Great Engineer"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/CityStateGreatPersonGiftTests.kt#water Great Person gift spawns at a coastal city even when a landlocked city is closer
+test "water Great Person gift spawns at a coastal city even when a landlocked city is closer" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(6)
+    game.keep_only_great_people(["Great Admiral"])
+    let coast_tile = game.get_tile(coord(-4, 0))
+    coast_tile.base_terrain = "Coast"
+    coast_tile.set_transients()
+    let patron = game.add_civ()
+    let city_state = game.add_city_state("Cultured")
+    game.add_city(patron, game.get_tile(coord(0, 0)))
+    let coastal_city = game.add_city(patron, game.get_tile(coord(-3, 0)))
+    game.add_city(city_state, game.get_tile(coord(4, 0)))
+    city_state.diplomacy_functions.make_civilizations_meet(patron)
+    assert coastal_city.is_naval()
+    city_state.city_state_functions.give_great_person_to_patron(patron)
+    let admiral = patron.units.get_civ_units().single()
+    assert admiral.name == "Great Admiral"
+    assert admiral.get_tile() == coastal_city.get_center_tile()
+}

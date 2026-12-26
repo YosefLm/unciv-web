@@ -1,0 +1,129 @@
+// Original: tests/src/com/unciv/view/GameViewMovementHistoryTest.kt
+namespace views
+
+
+// KotlinTest: tests/src/com/unciv/view/GameViewMovementHistoryTest.kt#foreign movement history requires every remembered and current tile to be visible
+test "foreign movement history requires every remembered and current tile to be visible" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(2)
+    let player = game.add_player_nation("Germany")
+    let enemy = game.add_nation("Egypt")
+    let spectator = game.add_nation(Constants.spectator)
+    spectator.viewable_tiles = game.tile_map.values().to_set()
+    let view = GameView.new(game.game_info, player, true)
+    let spectator_view = GameView.new(game.game_info, spectator, true)
+    let origin = game.get_tile(0, 0)
+    let previous = game.get_tile(0, 1)
+    let current = game.get_tile(1, 1)
+    let unit = game.add_unit("Warrior", enemy, current)
+    unit.movement_memories = [MovementMemory.new(origin.position, .UnitMoved), MovementMemory.new(previous.position, .UnitMoved)]
+    let path = TileSet.from_array([origin, previous, current])
+    for tile in path { tile.set_explored(player, true) }
+    for tile in path {
+        player.viewable_tiles = path.without(tile)
+        assert view.units_with_visible_movement_history().is_empty()
+        assert spectator_view.units_with_visible_movement_history().single().id == unit.id
+    }
+    player.viewable_tiles = path
+    let visible = view.units_with_visible_movement_history().single()
+    assert visible.id == unit.id
+    assert view.same_instance(visible.game_view)
+    assert visible.spectator_mode
+}
+
+// KotlinTest: tests/src/com/unciv/view/GameViewMovementHistoryTest.kt#invisible foreign movement history requires detection on the current tile
+test "invisible foreign movement history requires detection on the current tile" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(2)
+    let player = game.add_player_nation("Germany")
+    let enemy = game.add_nation("Egypt")
+    let spectator = game.add_nation(Constants.spectator)
+    spectator.viewable_tiles = game.tile_map.values().to_set()
+    let view = GameView.new(game.game_info, player, true)
+    let spectator_view = GameView.new(game.game_info, spectator, true)
+    let origin = game.get_tile(0, 0)
+    let current = game.get_tile(1, 0)
+    let unit = game.add_default_melee_unit_with_uniques(enemy, current, UniqueType.Invisible.text)
+    unit.movement_memories = [MovementMemory.new(origin.position, .UnitMoved)]
+    player.viewable_tiles = TileSet.from_array([origin, current])
+    assert view.units_with_visible_movement_history().is_empty()
+    assert spectator_view.units_with_visible_movement_history().single().id == unit.id
+    player.viewable_invisible_units_tiles = DetectionMap.all_at(origin)
+    assert view.units_with_visible_movement_history().is_empty()
+    player.viewable_invisible_units_tiles = DetectionMap.all_at(current)
+    assert view.units_with_visible_movement_history().single().id == unit.id
+}
+
+// KotlinTest: tests/src/com/unciv/view/GameViewMovementHistoryTest.kt#own movement history stays visible after its old tiles leave sight
+test "own movement history stays visible after its old tiles leave sight" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(2)
+    let player = game.add_player_nation("Germany")
+    let enemy = game.add_nation("Egypt")
+    let spectator = game.add_nation(Constants.spectator)
+    spectator.viewable_tiles = game.tile_map.values().to_set()
+    let view = GameView.new(game.game_info, player, true)
+    let spectator_view = GameView.new(game.game_info, spectator, true)
+    let origin = game.get_tile(0, 0)
+    let current = game.get_tile(1, 0)
+    let unit = game.add_unit("Warrior", player, current)
+    unit.movement_memories = [MovementMemory.new(origin.position, .UnitMoved)]
+    player.viewable_tiles = TileSet.from_array([current])
+    assert view.units_with_visible_movement_history().single().id == unit.id
+}
+
+// KotlinTest: tests/src/com/unciv/view/GameViewMovementHistoryTest.kt#foreign live and stored attacks are visible when either endpoint is in sight
+test "foreign live and stored attacks are visible when either endpoint is in sight" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(2)
+    let player = game.add_player_nation("Germany")
+    let enemy = game.add_nation("Egypt")
+    let spectator = game.add_nation(Constants.spectator)
+    spectator.viewable_tiles = game.tile_map.values().to_set()
+    let view = GameView.new(game.game_info, player, true)
+    let spectator_view = GameView.new(game.game_info, spectator, true)
+    let origin = game.get_tile(0, 0)
+    let target = game.get_tile(1, 0)
+    let stored_source = game.get_tile(0, 1)
+    let stored_target = game.get_tile(1, 1)
+    let unit = game.add_unit("Warrior", enemy, origin)
+    unit.attacks_since_turn_start.add(target.position)
+    enemy.attacks_since_turn_start.add(HistoricalAttackMemory.new(.None, stored_source.position, stored_target.position))
+    let live = AttackPair.new(origin.position, target.position)
+    let stored = AttackPair.new(stored_source.position, stored_target.position)
+    for tile in [origin, target, stored_source, stored_target] { tile.set_explored(player, true) }
+    player.viewable_tiles = TileSet.new()
+    assert view.visible_attacks().is_empty()
+    assert spectator_view.visible_attacks().to_set() == AttackSet.from_array([live, stored])
+    for tile in [origin, target] {
+        player.viewable_tiles = TileSet.from_array([tile])
+        assert view.visible_attacks().to_array() == [live]
+    }
+    for tile in [stored_source, stored_target] {
+        player.viewable_tiles = TileSet.from_array([tile])
+        assert view.visible_attacks().to_array() == [stored]
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/view/GameViewMovementHistoryTest.kt#own live and stored attacks stay visible when neither endpoint is in sight
+test "own live and stored attacks stay visible when neither endpoint is in sight" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(2)
+    let player = game.add_player_nation("Germany")
+    let enemy = game.add_nation("Egypt")
+    let spectator = game.add_nation(Constants.spectator)
+    spectator.viewable_tiles = game.tile_map.values().to_set()
+    let view = GameView.new(game.game_info, player, true)
+    let spectator_view = GameView.new(game.game_info, spectator, true)
+    let origin = game.get_tile(0, 0)
+    let target = game.get_tile(1, 0)
+    let stored_source = game.get_tile(0, 1)
+    let stored_target = game.get_tile(1, 1)
+    let unit = game.add_unit("Warrior", player, origin)
+    unit.attacks_since_turn_start.add(target.position)
+    player.attacks_since_turn_start.add(HistoricalAttackMemory.new(.Some("Archer"), stored_source.position, stored_target.position))
+    let live = AttackPair.new(origin.position, target.position)
+    let stored = AttackPair.new(stored_source.position, stored_target.position)
+    player.viewable_tiles = TileSet.new()
+    assert view.visible_attacks().to_set() == AttackSet.from_array([live, stored])
+}

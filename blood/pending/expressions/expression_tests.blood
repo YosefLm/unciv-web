@@ -1,0 +1,50 @@
+// Original: tests/src/com/unciv/uniques/ExpressionTests.kt
+namespace expressions
+
+fn matches_value(value: f64, expected: f64) -> bool {
+    let delta = value - expected
+    let epsilon: f64 = 0.000000000000014210854715202004
+    delta > -epsilon && delta < epsilon
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ExpressionTests.kt#testPrimitiveExpressions
+test "testPrimitiveExpressions" {
+    assert matches_value(Parser.eval(".98234792374").unwrap(), 0.98234792374)
+    assert matches_value(Parser.eval("4 - 2 + 4 + 30 + 6").unwrap(), 42.0)
+    assert matches_value(Parser.eval("2 + 4 * 10").unwrap(), 42.0)
+    assert matches_value(Parser.eval("2 * 4 + 10").unwrap(), 18.0)
+    assert matches_value(Parser.eval("42 / 7 / 2").unwrap(), 3.0)
+    assert matches_value(Parser.eval("42 / 2 / 7").unwrap(), 3.0)
+    assert matches_value(Parser.eval("666.66 % 7").unwrap(), 666.66 - 95.0 * 7.0)
+    assert matches_value(Parser.eval("42424 * -1 % 7").unwrap(), 3.0)
+    assert matches_value(Parser.eval("2 ^ 3 ^ 2").unwrap(), 512.0)
+    assert matches_value(Parser.eval("pi * .5").unwrap(), 1.5707963267948966)
+    assert matches_value(Parser.eval("(2+1.5)*(4+10)").unwrap(), 49.0)
+    assert matches_value(Parser.eval("max(0,1)").unwrap(), 1.0)
+    assert matches_value(Parser.eval("min(0,1)").unwrap(), 0.0)
+    assert matches_value(Parser.eval("max(5,3,7,2)").unwrap(), 7.0)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ExpressionTests.kt#testInvalidExpressions
+test "testInvalidExpressions" {
+    assert Parser.eval("fake_function(2)") == .Err(.UnknownIdentifier)
+    assert Parser.eval("98.234.792.374") == .Err(.InvalidConstant)
+    assert Parser.eval("") == .Err(.MissingOperand)
+    assert Parser.eval("() - 2") == .Err(.MissingOperand)
+    assert Parser.eval("((4 + 2) * 2") == .Err(.UnmatchedParentheses)
+    assert Parser.eval("(3 + 9) % 2)") == .Err(.UnmatchedParentheses)
+    assert Parser.eval("1 + []") == .Err(.EmptyBraces)
+    assert Parser.eval("1 + [[Your] Cities]]") == .Err(.UnmatchedBraces)
+    assert Parser.eval("[[[embarked] Units] + 1") == .Err(.UnmatchedBraces)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ExpressionTests.kt#testExpressionsWithCountables
+test "testExpressionsWithCountables" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(2)
+    let civ = game.add_civ()
+    let city = game.add_city(civ, game.get_tile(0, 0))
+    let context = GameContext.new(city)
+    assert matches_value(Parser.eval_in("√[[Your] Cities]", context).unwrap(), 1.0)
+    assert matches_value(Parser.eval_in("[Owned [worked] Tiles] / [Owned [unimproved] Tiles] * 100", context).unwrap(), 100.0 / 6.0)
+}

@@ -54,8 +54,10 @@ Push-Location $folder
 try {
     $Source | Set-Content source.txt
     $prompt | Set-Content task.txt -Encoding utf8
+    $watch = Start-Job -FilePath (Join-Path $PSScriptRoot 'pi-retry.ps1') -ArgumentList $Slot,(Join-Path $folder 'live.jsonl')
     pi --agent-dir $config --session live.jsonl --no-extensions --no-skills --no-context-files --no-tools --thinking off --provider unciv --model $model '@task.txt' 'Translate the supplied source.'
     $LASTEXITCODE | Set-Content exit.txt
 } finally {
+    if ($watch) { Remove-Job -Job $watch -Force }
     Pop-Location
 }

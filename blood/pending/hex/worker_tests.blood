@@ -1,0 +1,223 @@
+// Original: tests/src/com/unciv/logic/automation/unit/WorkerAutomationTest.kt
+namespace hex
+
+priv struct WorkerWorld {
+    priv game: TestGame
+    priv civ: Civilization
+    priv automation: WorkerAutomation
+}
+
+priv fn worker_world(techs: Vec<str>) -> WorkerWorld {
+    let game = TestGame.new()
+    UncivGame.current.settings.use_a_star_pathfinding = true
+    game.make_hexagonal_map(7)
+    let civ = game.add_civ()
+    let automation = WorkerAutomation.new(civ, 3)
+    for name in techs {
+        civ.tech.techs_researched.insert(game.ruleset.tile_improvements[name].tech_required.unwrap())
+    }
+    WorkerWorld { game, civ, automation }
+}
+
+priv fn run_worker(w: WorkerWorld, unit: MapUnit) {
+    let view = GameView.new(w.civ.game_info, w.civ).get_map_unit_view(unit)
+    w.automation.automate_worker_action(view, Set.new(), AutomationCache.new())
+}
+
+priv fn expect_job(w: WorkerWorld, tile: Tile, expected: str) -> bool {
+    let unit = w.game.add_unit("Worker", w.civ, tile)
+    run_worker(w, unit)
+    tile.improvement_in_progress == .Some(expected) && tile.turns_to_improvement > 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/WorkerAutomationTest.kt#should replace already existing improvement to enable resource
+test "should replace already existing improvement to enable resource" {
+    let w = worker_world(["Road", "Farm", "Mine"])
+    w.civ.tech.techs_researched.insert(w.game.ruleset.tile_resources["Iron"].revealed_by.unwrap())
+    w.game.add_city(w.civ, w.game.tile_map.at(0, 0))
+    let tile = w.game.tile_map.at(1, 1)
+    tile.set_improvement_basic("Farm")
+    tile.set_tile_resource("Iron")
+    assert expect_job(w, tile, "Mine")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/WorkerAutomationTest.kt#should remove terrain feature enable resource
+test "should remove terrain feature enable resource" {
+    let w = worker_world(["Remove Forest", "Plantation"])
+    w.game.add_city(w.civ, w.game.tile_map.at(0, 0))
+    let tile = w.game.tile_map.at(1, 1)
+    tile.add_terrain_feature("Hill")
+    tile.add_terrain_feature("Forest")
+    tile.set_tile_resource("Citrus")
+    tile.resource_amount = 1
+    assert expect_job(w, tile, "Remove Forest")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/WorkerAutomationTest.kt#should build improvement on unseen resource
+test "should build improvement on unseen resource" {
+    let w = worker_world(["Road", "Farm"])
+    let tile = w.game.tile_map.at(1, 1)
+    let city = w.game.add_city(w.civ, w.game.tile_map.at(0, 0))
+    city.clear_worked_tiles()
+    city.work_tile(tile)
+    tile.base_terrain = "Grassland"
+    tile.set_tile_resource("Iron")
+    assert expect_job(w, tile, "Farm")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/WorkerAutomationTest.kt#should prioritise better tiles
+test "should prioritise better tiles" {
+    let w = worker_world(["Road", "Farm", "Mine"])
+    let center = w.game.tile_map.at(0, 0)
+    w.game.add_city(w.civ, center)
+    for t in center.tiles_in_distance(3) { t.base_terrain = "Grassland" }
+    let tile = w.game.tile_map.at(1, 1)
+    tile.base_terrain = "Grassland"
+    tile.add_terrain_feature("Hill")
+    tile.set_tile_resource("Gold Ore")
+    assert expect_job(w, tile, "Mine")
+}
+
+priv fn simulate_workers(w: WorkerWorld, cities: Vec<City>, turns: u64, suppress_science: bool, roads_only: bool) {
+    let worker = w.game.add_unit("Worker", w.civ, cities[0].get_center_tile())
+    for _ in 0..turns {
+        worker.current_movement = 2.0
+        for unit in w.civ.units.get_civ_units() {
+            if unit != worker && unit.is_civilian() { unit.disband() }
+        }
+        w.civ.add_gold(-w.civ.gold)
+        w.civ.policies.free_policies = 0
+        if suppress_science { w.civ.add_stat(.Science, -100000) }
+        NextTurnAutomation.automate_civ_moves(w.civ, true)
+        TurnManager.new(w.civ).end_turn()
+        w.game.game_info.turns += 1
+        if roads_only {
+            w.civ.tech.techs_researched.remove(w.game.ruleset.tile_improvements["Farm"].tech_required.unwrap())
+        } else {
+            for city in cities {
+                let n = city.population.population
+                if n != 1 { city.population.add_population(1 - n) }
+            }
+        }
+    }
+}
+
+priv fn enough_improvements(centers: Vec<Tile>, radius: i32, roads_only: bool) -> bool {
+    let checked: Set<HexCoord> = Set.new()
+    let finished = 0
+    let pending = 0
+    for center in centers {
+        for tile in center.tiles_in_distance(radius) {
+            if !checked.insert(tile.position) { continue }
+            let built = if roads_only { tile.road_status != .None } else { tile.improvement.is_some() }
+            if built && !tile.is_city_center() { finished += 1 }
+            if tile.turns_to_improvement != 0 { pending += 1 }
+        }
+    }
+    pending <= 1 && finished >= 5
+}
+
+priv fn buy_worker_tiles(w: WorkerWorld, cities: Vec<City>, grass: bool) {
+    w.civ.add_gold(100000000)
+    for city in cities {
+        for t in city.get_center_tile().tiles_in_distance(3) {
+            if t.owning_city.is_none() { city.expansion.buy_tile(t) }
+            if grass { t.base_terrain = "Grassland" }
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/WorkerAutomationTest.kt#should build improvements in turns
+test "should build improvements in turns" {
+    let w = worker_world(["Road", "Farm"])
+    let center = w.game.tile_map.at(0, 0)
+    let city = w.game.add_city(w.civ, center)
+    w.civ.add_gold(100000000)
+    for t in center.tiles_in_distance_range(2, 3) { city.expansion.buy_tile(t) }
+    for t in center.tiles_in_distance(3) { t.base_terrain = "Plains" }
+    city.reassign_all_population()
+    simulate_workers(w, [city], 38, true, false)
+    assert enough_improvements([center], 3, false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/WorkerAutomationTest.kt#should build improvements in turns without roads
+test "should build improvements in turns without roads" {
+    let w = worker_world(["Farm"])
+    let a = w.game.add_city(w.civ, w.game.tile_map.at(-2, 1))
+    let b = w.game.add_city(w.civ, w.game.tile_map.at(2, -1))
+    buy_worker_tiles(w, [a, b], true)
+    for city in [a, b] { city.reassign_all_population() }
+    simulate_workers(w, [a, b], 38, true, false)
+    assert enough_improvements([a.get_center_tile(), b.get_center_tile()], 3, false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/WorkerAutomationTest.kt#should build roads in turns
+test "should build roads in turns" {
+    let w = worker_world(["Road"])
+    w.civ.tech.techs_researched.remove(w.game.ruleset.tile_improvements["Farm"].tech_required.unwrap())
+    let a = w.game.add_city(w.civ, w.game.tile_map.at(3, 3))
+    let b = w.game.add_city(w.civ, w.game.tile_map.at(-3, -3))
+    for i in [3, 2, 1, 0] { w.game.tile_map.at(i, i).set_road_status(.Railroad, w.civ) }
+    buy_worker_tiles(w, [a, b], false)
+    for city in [a, b] {
+        city.population.add_population(10)
+        for _ in 0..3 { city.city_constructions.add_building("Stock Exchange") }
+    }
+    simulate_workers(w, [a, b], 25, false, true)
+    assert enough_improvements([w.game.tile_map.at(0, 0)], 5, true)
+    w.civ.cache.update_cities_connected_to_capital()
+    assert b.is_connected_to_capital()
+}
+
+// Kotlin @Ignore.
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/WorkerAutomationTest.kt#should connect small cities with roads despite competing farm tiles
+test "should connect small cities with roads despite competing farm tiles" {
+    let w = worker_world(["Road", "Farm"])
+    let a = w.game.add_city(w.civ, w.game.tile_map.at(3, 3))
+    let b = w.game.add_city(w.civ, w.game.tile_map.at(-3, -3))
+    buy_worker_tiles(w, [a, b], true)
+    simulate_workers(w, [a, b], 38, false, false)
+    w.civ.cache.update_cities_connected_to_capital()
+    assert b.is_connected_to_capital()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/WorkerAutomationTest.kt#should repair pillaged tile
+test "should repair pillaged tile" {
+    let w = worker_world(["Mine"])
+    w.civ.tech.techs_researched.insert(w.game.ruleset.tile_resources["Iron"].revealed_by.unwrap())
+    w.game.add_city(w.civ, w.game.tile_map.at(0, 0))
+    let tile = w.game.tile_map.at(1, 1)
+    tile.set_tile_resource("Iron")
+    tile.set_improvement("Mine")
+    tile.set_pillaged()
+    assert expect_job(w, tile, "Repair")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/WorkerAutomationTest.kt#automated workers should not target CreatesOneImprovement markers
+test "automated workers should not target CreatesOneImprovement markers" {
+    let w = worker_world(["Farm"])
+    let city = w.game.add_city(w.civ, w.game.tile_map.at(0, 0))
+    let marked = w.game.tile_map.at(1, 1)
+    marked.base_terrain = "Grassland"
+    marked.improvement_functions.mark_for_creates_one_improvement("Farm")
+    let worker = w.game.add_unit("Worker", w.civ, city.get_center_tile())
+    worker.current_movement = 2.0
+    run_worker(w, worker)
+    assert worker.get_tile() != marked
+    assert marked.is_marked_for_creates_one_improvement()
+    assert marked.improvement_in_progress == .Some("Farm")
+    assert marked.turns_to_improvement == -1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/WorkerAutomationTest.kt#worker orders should not overwrite CreatesOneImprovement markers
+test "worker orders should not overwrite CreatesOneImprovement markers" {
+    let w = worker_world(["Farm"])
+    w.game.add_city(w.civ, w.game.tile_map.at(0, 0))
+    let marked = w.game.tile_map.at(1, 1)
+    marked.base_terrain = "Grassland"
+    marked.improvement_functions.mark_for_creates_one_improvement("Farm")
+    let worker = w.game.add_unit("Worker", w.civ, marked)
+    marked.start_working_on_improvement(w.game.ruleset.tile_improvements["Farm"], w.civ, worker)
+    assert marked.improvement_in_progress == .Some("Farm")
+    assert marked.turns_to_improvement == -1
+}

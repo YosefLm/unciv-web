@@ -1,0 +1,61 @@
+// Original: tests/src/com/unciv/ui/components/tilegroups/EditorMapHolderMemoryTest.kt
+namespace widgets
+
+priv fn editor_game() -> TestGame {
+    let game = TestGame.new()
+    Fonts.install(FontDesktop.new())
+    ImageGetter.set_new_ruleset(game.ruleset)
+    TileSetCache.load_tile_set_configs()
+    game.make_rectangular_map(100, 100)
+    game
+}
+
+priv fn measure_tiles(tiles: Vec<Tile>, view: TileMapView, strings: TileSetStrings) -> (Vec<TileGroup>, i64) {
+    MemorySnapshots.measure({ =>
+        tiles.map({ tile => TileGroup.new(view.get_tile(tile), strings) })
+    })
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/tilegroups/EditorMapHolderMemoryTest.kt#tileGroupMemoryFor100x100Map
+test "tileGroupMemoryFor100x100Map" {
+    let game = editor_game()
+    let view = TileMapView.new(game.tile_map, .None)
+    let strings = TileSetStrings.new()
+    let (groups, allocated) = measure_tiles(game.tile_map.values(), view, strings)
+    let count = groups.len().to_i64()
+    let per_tile = if count > 0 { allocated / count } else { 0 }
+    TestLog.line("$allocated bytes for $count tiles ($per_tile bytes/tile)")
+    assert allocated < 200 * 1024 * 1024
+}
+
+// Local measurement tool, marked @Ignore by Kotlin.
+// KotlinTest: tests/src/com/unciv/ui/components/tilegroups/EditorMapHolderMemoryTest.kt#tileGroupMemoryBreakdown
+test "tileGroupMemoryBreakdown" {
+    let game = editor_game()
+    let tiles = game.tile_map.values()
+    let n = tiles.len().to_i64()
+    let strings = TileSetStrings.new()
+    let view = TileMapView.new(game.tile_map, .None)
+    let (_, total) = measure_tiles(tiles, view, strings)
+    let bpt = total / n
+    let groups = MemorySnapshots.measure_many(n * 12, { => Group.new() })
+    let yields = MemorySnapshots.measure_many(n, { => YieldGroup.new() })
+    let images = MemorySnapshots.measure_many(n, { => ImageGetter.get_image(.None) })
+    let maps = MemorySnapshots.measure_many(n * 3, { => Map<Actor, Actor>.new() })
+    let lists = MemorySnapshots.measure_many(n * 3, { => Vec<Actor>.new() })
+    game.make_rectangular_map(1, 1)
+    let small_view = TileMapView.new(game.tile_map, .None)
+    let small = game.tile_map.values()
+    let (_, singleton) = measure_tiles(small, small_view, strings)
+    let edges = bpt - singleton / small.len().to_i64()
+    let owned = MemorySnapshots.measure_many(n * 10, { => Vec<Actor>.new() })
+    let accounted = groups / n + yields / n + images / n + maps / n + lists / n + edges + owned / n
+    TestLog.line("$total bytes, $bpt per tile")
+    for pair in [("12 Group objects", groups / n), ("YieldGroup", yields / n), ("terrainOverlay", images / n),
+        ("3 HashMaps", maps / n), ("3 ArrayLists", lists / n), ("neighborEdgeData", edges),
+        ("10 ownedActors", owned / n), ("Subtotal", accounted), ("Remainder", bpt - accounted)] {
+        let (name, value) = pair
+        let pct = value.to_f64() * 100.0 / bpt.to_f64()
+        TestLog.line("$name $value bytes/tile ($pct%)")
+    }
+}

@@ -1,0 +1,44 @@
+// Original: tests/src/com/unciv/logic/multiplayer/chat/ChatStoreTest.kt
+namespace chat
+
+
+// KotlinTest: tests/src/com/unciv/logic/multiplayer/chat/ChatStoreTest.kt#message for another game should not go into the chat that is open
+test "message for another game should not go into the chat that is open" {
+    let game = TestGame.new()
+    let app = MockApp.scoped_immediate_post_runnable()
+    let open = Uuid.random()
+    let other = Uuid.random()
+    ChatStore.clear()
+    let popup = MockChatPopup.new(ChatStore.get_chat_by_game_id(open))
+    ChatStore.chat_popup = .Some(popup)
+    ChatStore.relay_chat_message(Response.Chat("Rome", "Salve", other.to_string()))
+    let current = ChatStore.get_chat_by_game_id(open)
+    let second = ChatStore.get_chat_by_game_id(other)
+    assert current.messages() == [Chat.INITIAL_MESSAGE]
+    assert second.messages() == [Chat.INITIAL_MESSAGE, ChatMessage.new("Rome", "Salve")]
+    assert second.unread_count == 1
+    assert current.unread_count == 0
+    assert popup.add_message_calls("Rome", "Salve") == 0
+    ChatStore.chat_popup = .None
+    ChatStore.clear()
+    app.restore()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/multiplayer/chat/ChatStoreTest.kt#message for the open chat should be stored and shown without counting as unread
+test "message for the open chat should be stored and shown without counting as unread" {
+    let game = TestGame.new()
+    let app = MockApp.scoped_immediate_post_runnable()
+    let open = Uuid.random()
+    let other = Uuid.random()
+    ChatStore.clear()
+    let popup = MockChatPopup.new(ChatStore.get_chat_by_game_id(open))
+    ChatStore.chat_popup = .Some(popup)
+    ChatStore.relay_chat_message(Response.Chat("Rome", "Salve", open.to_string()))
+    let current = ChatStore.get_chat_by_game_id(open)
+    assert current.messages() == [Chat.INITIAL_MESSAGE, ChatMessage.new("Rome", "Salve")]
+    assert current.unread_count == 0
+    assert popup.add_message_calls("Rome", "Salve") == 1
+    ChatStore.chat_popup = .None
+    ChatStore.clear()
+    app.restore()
+}

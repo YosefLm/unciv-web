@@ -1,0 +1,364 @@
+// Original: tests/src/com/unciv/uniques/CountableTests.kt
+namespace uniques
+
+priv fn moddedGame(uniques: Vec<str>) -> TestGame {
+    let game = TestGame.withGlobalUniques(uniques)
+    game.makeHexagonalMap(3)
+    game
+}
+
+priv fn countableFixture(uniques: Vec<str>) -> (TestGame, Civilization, City) {
+    let game = moddedGame(uniques)
+    let civ = game.addCiv()
+    let city = game.addCity(civ, game.getTile(2, 0))
+    (game, civ, city)
+}
+
+priv fn verifyStats(civ: Civilization, context: GameContext) {
+    for stat in Stat.entries {
+        let actual = Countables.Stats.eval(stat.name, context)
+        let expected = if stat == Stat.Happiness { civ.getHappiness() } else { context.getStatAmount(stat) }
+        assert actual == expected
+    }
+}
+
+priv fn known(context: GameContext, filter: str) -> Option<i32> {
+    Countables.getCountableAmount("Known [$filter] Civilizations", context)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testCountableConventions
+test "testCountableConventions" {
+    // Method metadata includes the inherited signature and checks that the base method is overridable.
+    for kind in Countables.entries {
+        let direct = kind.hasOverrideFor("matches", ["String"])
+        let withRules = kind.hasOverrideFor("matches", ["String", "Ruleset"])
+        assert !(direct && withRules)
+        if direct { assert !kind.matchesWithRuleset }
+        if withRules { assert kind.matchesWithRuleset }
+        assert !kind.text.is_empty() || direct || withRules
+        let hasErrors = kind.hasOverrideFor("getErrorSeverity", ["String", "Ruleset"])
+        assert kind.noPlaceholders != hasErrors
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testAllCountableParametersAreUniqueParameterTypes
+test "testAllCountableParametersAreUniqueParameterTypes" {
+    for kind in Countables.entries {
+        for param in kind.text.getPlaceholderParameters() {
+            assert UniqueParameterType.safeValueOf(param) != UniqueParameterType.Unknown
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testAllCountableAutocompleteValuesMatch
+test "testAllCountableAutocompleteValuesMatch" {
+    RulesetCache.loadWithoutMods()
+    let rules = RulesetCache.getVanillaRuleset()
+    for kind in Countables.entries {
+        for value in kind.getKnownValuesForAutocomplete(rules) {
+            assert Countables.getMatching(value, rules) == kind
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testPlaceholderParams
+test "testPlaceholderParams" {
+    let text = "when number of [Iron] is equal to [3 * 2 + [Iron] + [bob]]"
+    let placeholderText = text.getPlaceholderText()
+    assert placeholderText == "when number of [] is equal to []"
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testRulesetValidation
+test "testRulesetValidation" {
+    let cases = [
+        ("[+42 Faith] <when number of [turns] is less than [42]>", 0),
+        ("[-1 Faith] <for every [turns]> <when number of [turns] is between [0] and [41]>", 0),
+        ("[+1 Happiness] <for every [City-States]>", 0),
+        ("[+1 Happiness] <for every [Remaining [City-State] Civilizations]>", 0),
+        ("[+1 Happiness] <for every [[42] Monkeys]>", 1),
+        ("[+1 Gold] <when number of [year] is equal to [countable]>", 1),
+        ("[+1 Food] <when number of [-0] is different than [+0]>", 0),
+        ("[+1 Food] <when number of [[~Nonexisting~] Cities] is between [[Annexed] Cities] and [Cities]>", 1),
+        ("[+1 Food] <when number of [[Paratrooper] Units] is between [[Air] Units] and [Units]>", 0),
+        ("[+1 Food] <when number of [[~Bogus~] Units] is between [[Land] Units] and [[Air] Units]>", 1),
+        ("[+1 Food] <when number of [[Barbarian] Units] is between [[Japanese] Units] and [[Embarked] Units]>", 1),
+        ("[+1 Food] <when number of [[Science] Buildings] is between [[Wonder] Buildings] and [[All] Buildings]>", 0),
+        ("[+1 Food] <when number of [[42] Buildings] is between [[Universe] Buildings] and [[Library] Buildings]>", 2),
+        ("[+1 Food] <when number of [Adopted [Tradition] Policies] is between [Adopted [[Tradition] branch] Policies] and [Adopted [all] Policies]>", 0),
+        ("[+1 Food] <when number of [Adopted [[Legalism] branch] Policies] is between [Adopted [Folklore] Policies] and [Completed Policy branches]>", 2),
+        ("[+1 Food] <when number of [Remaining [Human player] Civilizations] is between [Remaining [City-State] Civilizations] and [Remaining [Major] Civilizations]>", 0),
+        ("[+1 Food] <when number of [Remaining [city-state] Civilizations] is between [Remaining [la la la] Civilizations] and [Remaining [all] Civilizations]>", 2),
+        ("[+1 Food] <when number of [Owned [Land] Tiles] is between [Owned [Desert] Tiles] and [Owned [All] Tiles]>", 0),
+        ("[+1 Food] <when number of [Owned [worked] Tiles] is between [Owned [Camp] Tiles] and [Owned [Forest] Tiles]>", 0),
+        ("[+1 Food] <when number of [Owned [Barbarians] Tiles] is between [Owned [Food] Tiles] and [Owned [strategic Resource] Tiles]>", 2),
+        ("[+1 Food] <when number of [Iron] is between [Whales] and [Crab]>", 0),
+        ("[+1 Food] <when number of [Cocoa] is between [Bison] and [Maryjane]>", 3),
+    ]
+    let uniques: Vec<str> = []
+    let total: u64 = 0
+    for pair in cases {
+        let (input, expected) = pair
+        uniques.push(input)
+        total += expected
+    }
+    let game = moddedGame(uniques)
+    game.ruleset.modOptions.isBaseRuleset = true
+    let errors = RulesetValidator.create(game.ruleset).getErrorList()
+    let bad = Regex.new(".*parameter \"(.*)\" " + UniqueValidator.whichDoesNotFitParameterType + " countable.*")
+    for pair in cases {
+        let (input, expected) = pair
+        assert errors.count({ it => it.text.contains(input) && bad.matches(it.text) }) == expected
+    }
+    let deprecated = Regex.new("Countable.*deprecated.*")
+    let monkeys = Regex.new(".*Monkeys.*not fit.*countable.*")
+    assert errors.count({ it => deprecated.matches(it.text) }) == 1
+    assert errors.count({ it => monkeys.matches(it.text) }) == 1
+    assert errors.count({ it => bad.matches(it.text) }) == total
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testForEveryWithInvalidCountable
+test "testForEveryWithInvalidCountable" {
+    let (game, civ, city) = countableFixture([
+        "[+42 Faith] <when number of [turns] is less than [42]>",
+        "[+1 Happiness] <for every [City-States]>",
+        "[+1 Happiness] <for every [[42] Monkeys]>"])
+    let cityState = game.addCityState(game.ruleset.cityStateTypes.keys.first())
+    game.addCity(cityState, game.getTile(-2,0), true)
+    civ.updateStatsForNextTurn()
+    let happiness = Countables.getCountableAmount("Happiness", GameContext.new(civ, city))
+    assert happiness == .Some(6)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testPerCountableForGlobalAndLocalResources
+test "testPerCountableForGlobalAndLocalResources" {
+    let (game, civ, city) = countableFixture([])
+    let providesCoal = game.createBuilding("Provides [1] [Coal]")
+    city.cityConstructions.addBuilding(providesCoal)
+    UniqueTriggerActivation.triggerUnique(Unique.new("Provides [1] [Coal] <for [2] turns>"), civ)
+    let providesFaithPerCoal = game.createBuilding("[+1 Faith] [in this city] <for every [Coal]>")
+    city.cityConstructions.addBuilding(providesFaithPerCoal)
+    assert city.cityStats.currentCityStats.faith == 2.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testStatOrResourcePerTurn
+test "testStatOrResourcePerTurn" {
+    let (game, civ, city) = countableFixture([])
+    city.cityConstructions.addBuilding(game.createBuilding(
+        "Provides [5] [Coal]",
+        "[+1 Gold, +3 Culture] [in this city]"))
+    let context = GameContext.new(civ)
+    assert Countables.getCountableAmount("[Gold] Per Turn", context) == .Some(4)
+    assert Countables.getCountableAmount("[Culture] Per Turn", context) == .Some(4)
+    assert Countables.getCountableAmount("[Coal] Per Turn", context) == .Some(5)
+    assert Countables.getCountableAmount("[Iron] Per Turn", context) == .Some(0)
+    assert Countables.getCountableAmount("[Null] Per Turn", context) == .None
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testStatsCountables
+test "testStatsCountables" {
+    let (game, civ, city) = countableFixture([])
+    let providesStats =
+        game.createBuilding("[+1 Gold, +2 Food, +3 Production, +4 Happiness, +3 Science, +2 Culture, +1 Faith] [in this city] <when number of [Cities] is equal to [1]>")
+    city.cityConstructions.addBuilding(providesStats)
+    verifyStats(civ, GameContext.new(civ, city))
+    let city2 = game.addCity(civ, game.getTile(-2,0))
+    let providesStats2 =
+        game.createBuilding("[+3 Gold, +2 Food, +1 Production, -4 Happiness, +1 Science, +2 Culture, +3 Faith] [in this city] <when number of [Cities] is more than [1]>")
+    city2.cityConstructions.addBuilding(providesStats2)
+    verifyStats(civ, GameContext.new(civ, city2))
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testKnownCivsCountable
+test "testKnownCivsCountable" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(12)
+    let ourCiv = game.addCiv()
+    let otherMajorCiv = game.addCiv()
+    let cityState = game.addCityState(game.ruleset.cityStateTypes.keys.first())
+    game.addCity(ourCiv, game.getTile(0,0))
+    game.addCity(otherMajorCiv, game.getTile(10,0))
+    game.addCity(cityState, game.getTile(-10,0))
+    let context = GameContext.new(ourCiv)
+    assert known(context, "Major") == .Some(0)
+    ourCiv.diplomacyFunctions.makeCivilizationsMeet(cityState)
+    assert known(context, "Major") == .Some(0)
+    assert known(context, "City-State") == .Some(1)
+    ourCiv.diplomacyFunctions.makeCivilizationsMeet(otherMajorCiv)
+    assert known(context, "Major") == .Some(1)
+    assert known(context, "all") == .Some(2)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testOwnedTilesCountable
+test "testOwnedTilesCountable" {
+    let (game, civ, city) = countableFixture([])
+    UniqueTriggerActivation.triggerUnique(Unique.new("Turn this tile into a [Coast] tile"), civ, game.getTile(-3,0))
+    UniqueTriggerActivation.triggerUnique(Unique.new("Turn this tile into a [Coast] tile"), civ, game.getTile(3,0))
+    game.addCity(civ, game.getTile(-2,0), InitialPopulation.new(9))
+    let context = GameContext.new(civ)
+    assert Countables.getCountableAmount("Owned [All] Tiles", context) == .Some(14)
+    assert Countables.getCountableAmount("Owned [worked] Tiles", context) == .Some(8)
+    assert Countables.getCountableAmount("Owned [Coastal] Tiles", context) == .Some(6)
+    assert Countables.getCountableAmount("Owned [Coast] Tiles", context) == .Some(2)
+    assert Countables.getCountableAmount("Owned [Land] Tiles", context) == .Some(12)
+    assert Countables.getCountableAmount("Owned [Farm] Tiles", context) == .Some(0)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testFilteredCitiesCountable
+test "testFilteredCitiesCountable" {
+    let (game, civ, city) = countableFixture([])
+    UniqueTriggerActivation.triggerUnique(Unique.new("Turn this tile into a [Coast] tile"), civ, game.getTile(-3,0))
+    let city2 = game.addCity(civ, game.getTile(-2,0), InitialPopulation.new(9))
+    city2.isPuppet = true
+    let context = GameContext.new(civ)
+    assert Countables.getCountableAmount("[Capital] Cities", context) == .Some(1)
+    assert Countables.getCountableAmount("[Puppeted] Cities", context) == .Some(1)
+    assert Countables.getCountableAmount("[Coastal] Cities", context) == .Some(1)
+    assert Countables.getCountableAmount("[Your] Cities", context) == .Some(2)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testFilteredCitiesByCivsFollowingOurReligionCountable
+test "testFilteredCitiesByCivsFollowingOurReligionCountable" {
+    let game = moddedGame([])
+    let foundingCiv = game.addCiv()
+    let otherCiv = game.addCiv()
+    let religion = game.addReligion(foundingCiv)
+    let foundingCivCity = game.addCity(foundingCiv, game.getTile(2,0))
+    let otherCivCity = game.addCity(otherCiv, game.getTile(-2,0))
+    foundingCivCity.religion.addPressure(religion.name, 1000)
+    otherCivCity.religion.addPressure(religion.name, 1000)
+    let countable = "[[in cities following our religion] Cities of [All] Civilizations]"
+    assert Countables.getCountableAmount(countable, GameContext.new(foundingCiv)) == .Some(2)
+    let gameInfoOnlyContext = GameContext.fromGameInfo(game.gameInfo)
+    assert Countables.getCountableAmount(countable, gameInfoOnlyContext) == .Some(1)
+    assert Countables.getCountableAmount("[[Your] Cities of [All] Civilizations]", gameInfoOnlyContext) == .Some(2)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testFilteredBuildingsCountable
+test "testFilteredBuildingsCountable" {
+    let game = moddedGame([])
+    let building = game.createBuilding("Ancestor Tree")
+    building[Stat.Culture] = 1.0
+    let civ = game.addCiv(
+        "[+1 Culture] from all [Ancestor Tree] buildings <for every [1] [[Ancestor Tree] Buildings]> <when number of [[Ancestor Tree] Buildings] is more than [1]>",
+        "[+50]% [Culture] from every [Ancestor Tree] <when number of [[Ancestor Tree] Buildings] is more than [0]>")
+    let city = game.addCity(civ, game.getTile(2,0))
+    city.cityConstructions.addBuilding(building)
+    let city2 = game.addCity(civ, game.getTile(-2,0))
+    city2.cityConstructions.addBuilding(building)
+    for city3 in civ.cities { city3.cityStats.update(false) }
+    civ.updateStatsForNextTurn()
+    let capitalCulture = city.cityStats.currentCityStats.culture
+    let city2Culture = city2.cityStats.currentCityStats.culture
+    let civCulture = civ.stats.statsForNextTurn.culture
+    assert abs((capitalCulture) - (6.0)) <= 0.005
+    assert abs((city2Culture) - (4.5)) <= 0.005
+    assert abs((civCulture) - (10.5)) <= 0.005
+    let civ2 = game.addCiv()
+    let civ2city = game.addCity(civ2, game.getTile(-2, -2))
+    game.addCity(civ2, game.getTile(2, 2))
+    civ2city.cityConstructions.addBuilding(building)
+    let tests = [
+        ("[Ancestor Tree] Buildings", 2),
+        ("[Ancestor Tree] Buildings by [All] Civilizations", 3),
+        ("[Ancestor Tree] Buildings by [${civ.civName}] Civilizations", 2),
+        ("[Ancestor Tree] Buildings by [${civ2.civName}] Civilizations", 1),
+        ("[Ancestor Tree] Buildings by [City-State] Civilizations", 0)
+    ]
+    for pair in tests {
+        let (input, expected) = pair
+        let actual = Countables.getCountableAmount(input, GameContext.new(civ))
+        assert actual == .Some(expected)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testPoliciesCountables
+test "testPoliciesCountables" {
+    let (game, civ, city) = countableFixture([])
+    for name in ["Tradition", "Aristocracy", "Legalism", "Oligarchy", "Landed Elite", "Monarchy", "Liberty", "Citizenship", "Honor", "Piety"] {
+        civ.policies.freePolicies += 1
+        civ.policies.adopt(civ.policies.getPolicyByName(name))
+    }
+    let tagged = game.createPolicyBranch("Some marker")
+    civ.policies.freePolicies += 1
+    civ.policies.adopt(tagged)
+    let civ2 = game.addCiv()
+    game.addCity(civ2, game.getTile(2,2))
+    civ2.policies.freePolicies += 2
+    civ2.policies.adopt(civ2.policies.getPolicyByName("Tradition"))
+    civ2.policies.adopt(civ2.policies.getPolicyByName("Oligarchy"))
+    let context = GameContext.new(civ)
+    assert Countables.getCountableAmount("Completed Policy branches", context) == .Some(2)
+    assert Countables.getCountableAmount("Adopted [Tradition Complete] Policies", context) == .Some(1)
+    assert Countables.getCountableAmount("Adopted [[Tradition] branch] Policies", context) == .Some(7)
+    assert Countables.getCountableAmount("Adopted [Liberty Complete] Policies", context) == .Some(0)
+    assert Countables.getCountableAmount("Adopted [[Liberty] branch] Policies", context) == .Some(2)
+    assert Countables.getCountableAmount("Adopted [Some marker] Policies", context) == .Some(1)
+    assert Countables.getCountableAmount("Adopted [Military Tradition] Policies by [All] Civilizations", context) == .Some(0)
+    assert Countables.getCountableAmount("Adopted [Some marker] Policies by [All] Civilizations", context) == .Some(1)
+    assert Countables.getCountableAmount("Adopted [Oligarchy] Policies by [All] Civilizations", context) == .Some(2)
+    assert Countables.getCountableAmount("Adopted [Oligarchy] Policies by [City-State] Civilizations", context) == .Some(0)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testEraNumberCountable
+test "testEraNumberCountable" {
+    let (game, civ, city) = countableFixture([])
+    let context = GameContext.new(civ)
+    civ.tech.addTechnology("Agriculture", false)
+    assert Countables.getCountableAmount("Era number", context) == .Some(0)
+    civ.tech.addTechnology("Optics", false)
+    assert Countables.getCountableAmount("Era number", context) == .Some(1)
+    civ.tech.addTechnology("Archery", false)
+    assert Countables.getCountableAmount("Era number", context) == .Some(1)
+    civ.tech.addTechnology("Navigation", false)
+    assert Countables.getCountableAmount("Era number", context) == .Some(3)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testTimeCountables
+test "testTimeCountables" {
+    let (game, civ, city) = countableFixture([])
+    let context = GameContext.new(civ)
+    game.gameInfo.turns = 7
+    assert Countables.getCountableAmount("[year] - ([-4000] + [40] * [turns])", context) == .Some(0)
+    game.gameInfo.turns = 42
+    assert Countables.getCountableAmount("[year] - (-4000 + 40 * [turns])", context) == .Some(0)
+    game.gameInfo.turns = 124
+    assert Countables.getCountableAmount("[year]", context) == .Some(225)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testSpeedModifierCountable
+test "testSpeedModifierCountable" {
+    let (game, civ, city) = countableFixture([])
+    let context = GameContext.new(civ)
+    game.gameInfo.gameParameters.speed = "Quick"
+    game.gameInfo.setGlobalTransients()
+    assert Countables.getCountableAmount("Speed modifier for [Production]", context) == .Some(67)
+    game.gameInfo.gameParameters.speed = "Standard"
+    game.gameInfo.setGlobalTransients()
+    assert Countables.getCountableAmount("Speed modifier for [Gold]", context) == .Some(100)
+    game.gameInfo.gameParameters.speed = "Marathon"
+    game.gameInfo.setGlobalTransients()
+    assert Countables.getCountableAmount("Speed modifier for [Faith]", context) == .Some(300)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#countableCanUseContext
+test "countableCanUseContext" {
+    let (game, civ, city) = countableFixture([])
+    let cityCount = Countables.getCountableAmount("Cities", civ.state)
+    assert cityCount == .Some(1)
+    let unit = game.createBaseUnit()
+    let fakeUnit = game.createBaseUnitWithUniques(["[This Unit] is destroyed", "Free [${unit.name}] appears <for every [[Cities] + [3]]>"])
+    civ.units.placeUnitNearTile(city.location, fakeUnit)
+    let unitCount = Countables.getCountableAmount("Units", civ.state)
+    assert unitCount == .Some(4)
+    let (nextGame, nextCiv, nextCity) = countableFixture([])
+    let resource = nextGame.createResource("Stockpiled")
+    let localResource = nextGame.createResource("Stockpiled", "City-level resource")
+    let building1 = nextGame.createBuilding("Instantly provides [5] [${resource.name}]")
+    let building2 = nextGame.createBuilding("Instantly provides [1] [${localResource.name}] <for every [[${resource.name}] - [3]]>")
+    nextCity.cityConstructions.addBuilding(building1)
+    nextCity.cityConstructions.addBuilding(building2)
+    let resourceAmount = Countables.getCountableAmount(localResource.name, nextCiv.state)
+    assert resourceAmount == .Some(0)
+    resourceAmount = Countables.getCountableAmount(localResource.name, nextCity.state)
+    assert resourceAmount == .Some(2)
+}

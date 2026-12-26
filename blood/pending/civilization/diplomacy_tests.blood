@@ -1,0 +1,480 @@
+// Original: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt
+namespace civilization
+
+priv fn armed_state(game: TestGame, kind: str, tile: Option<Tile>) -> Civilization {
+    let state = game.add_city_state(kind)
+    game.add_unit("Warrior", state, tile)
+    state
+}
+
+priv fn meet(first: Civilization, second: Civilization) {
+    first.diplomacy_functions.make_civilizations_meet(second)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#getCommonKnownCivs does not include either DiplomacyManagers's civs
+test "getCommonKnownCivs does not include either DiplomacyManagers's civs" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    meet(a, b)
+    let common_known_civs = a.get_diplomacy_manager(b).get_common_known_civs()
+    assert !common_known_civs.contains(a)
+    assert !common_known_civs.contains(b)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#getCommonKnownCivs includes civs met by both civs
+test "getCommonKnownCivs includes civs met by both civs" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    meet(a,b)
+    meet(b,c)
+    meet(c,a)
+    let common_known_civs = a.get_diplomacy_manager(b).get_common_known_civs()
+    assert common_known_civs.contains(c)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#getCommonKnownCivs does not include civs met by only one civ
+test "getCommonKnownCivs does not include civs met by only one civ" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    meet(a,b)
+    meet(a,c)
+    let common_known_civs = a.get_diplomacy_manager(b).get_common_known_civs()
+    assert !common_known_civs.contains(c)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#getCommonKnownCivsIsEqualForMirroredDiplomacyManagers
+test "getCommonKnownCivsIsEqualForMirroredDiplomacyManagers" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    meet(a,b)
+    meet(a,c)
+    meet(b,c)
+    meet(a,d)
+    meet(b,d)
+    assert a.get_diplomacy_manager(b).get_common_known_civs() == b.get_diplomacy_manager(a).get_common_known_civs()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should have 0 opinion when just met
+test "should have 0 opinion when just met" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    meet(a, b)
+    let opinion_of_other_civ = a.get_diplomacy_manager(b).opinion_of_other_civ()
+    assert opinion_of_other_civ == 0.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should change opinion when denouncing
+test "should change opinion when denouncing" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    meet(a, b)
+    a.get_diplomacy_manager(b).denounce()
+    let a_opinion_of_b = a.get_diplomacy_manager(b).opinion_of_other_civ()
+    let b_opinion_of_a = b.get_diplomacy_manager(a).opinion_of_other_civ()
+    assert b_opinion_of_a == DiplomacyManager.INITIAL_OPINION_CHANGE_WHEN_DENOUNCED
+    assert a_opinion_of_b == 0.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should change opinions when liberating city
+test "should change opinions when liberating city" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    meet(a, b)
+    meet(a, c)
+    meet(c, b)
+    meet(a, d)
+    meet(b, d)
+    meet(c, d)
+    test_game.game_info.current_player_civ = armed_civ(test_game)
+    test_game.game_info.current_player = test_game.game_info.current_player_civ.civ_id
+    let b_city = test_game.add_city_with_population(b, test_game.get_tile(coord(0, 0)), 2)
+    test_game.add_city(b, test_game.get_tile(coord(1, 1)))
+    b_city.puppet_city(c)
+    b_city.liberate_city(a)
+    let a_opinion_of_b = a.get_diplomacy_manager(b).opinion_of_other_civ()
+    let b_opinion_of_a = b.get_diplomacy_manager(a).opinion_of_other_civ()
+    let c_opinion_of_a = c.get_diplomacy_manager(a).opinion_of_other_civ()
+    let d_opinion_of_a = d.get_diplomacy_manager(a).opinion_of_other_civ()
+    assert a_opinion_of_b == 0.0f32
+    assert b_opinion_of_a == 66.0f32
+    assert c_opinion_of_a == 0.0f32
+    assert d_opinion_of_a == 6.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should change opinions when conquering city
+test "should change opinions when conquering city" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    meet(a, b)
+    meet(a, c)
+    meet(c, b)
+    test_game.game_info.current_player_civ = armed_civ(test_game)
+    test_game.game_info.current_player = test_game.game_info.current_player_civ.civ_id
+    let b_city = test_game.add_city_with_population(b, test_game.get_tile(coord(0, 0)), 2)
+    test_game.add_city(b, test_game.get_tile(coord(1, 1)))
+    b_city.puppet_city(a)
+    let a_opinion_of_b = a.get_diplomacy_manager(b).opinion_of_other_civ()
+    let b_opinion_of_a = b.get_diplomacy_manager(a).opinion_of_other_civ()
+    let c_opinion_of_a = c.get_diplomacy_manager(a).opinion_of_other_civ()
+    assert a_opinion_of_b == 0.0f32
+    assert b_opinion_of_a == -85.0f32
+    assert c_opinion_of_a == -8.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should make city state friend when over threshold
+test "should make city state friend when over threshold" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    let city_state = armed_state(test_game, "Militaristic", .None)
+    meet(a, city_state)
+    city_state.get_diplomacy_manager(a).add_influence(31.0f32)
+    assert city_state.get_diplomacy_manager(a).is_relationship_level_eq(RelationshipLevel.Friend)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should make city state allied when over threshold and no other civ are allied
+test "should make city state allied when over threshold and no other civ are allied" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    let city_state = armed_state(test_game, "Militaristic", .None)
+    meet(a, city_state)
+    city_state.get_diplomacy_manager(a).add_influence(61.0f32)
+    assert city_state.get_diplomacy_manager(a).is_relationship_level_eq(RelationshipLevel.Ally)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should not make city state allied when over threshold and other civ has more influence
+test "should not make city state allied when over threshold and other civ has more influence" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    let city_state = armed_state(test_game, "Militaristic", .None)
+    meet(a, city_state)
+    meet(b, city_state)
+    city_state.get_diplomacy_manager(a).add_influence(70.0f32)
+    city_state.get_diplomacy_manager(b).add_influence(61.0f32)
+    assert city_state.get_diplomacy_manager(a).is_relationship_level_eq(RelationshipLevel.Ally)
+    assert city_state.get_diplomacy_manager(b).is_relationship_level_eq(RelationshipLevel.Friend)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should make city state allied when over threshold and most influencial
+test "should make city state allied when over threshold and most influencial" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    let city_state = armed_state(test_game, "Militaristic", .None)
+    meet(a, b)
+    meet(a, city_state)
+    meet(b, city_state)
+    city_state.get_diplomacy_manager(a).add_influence(61.0f32)
+    city_state.get_diplomacy_manager(b).add_influence(70.0f32)
+    assert city_state.get_diplomacy_manager(a).is_relationship_level_eq(RelationshipLevel.Friend)
+    assert city_state.get_diplomacy_manager(b).is_relationship_level_eq(RelationshipLevel.Ally)
+    assert a.get_diplomacy_manager(b).diplomatic_modifiers["StoleOurAlly"] == -10.0f32
+    assert !(b.get_diplomacy_manager(a).has_modifier(DiplomaticModifiers.StoleOurAlly))
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should cap stole city-state ally penalty at -100
+test "should cap stole city-state ally penalty at -100" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    let city_state = armed_state(test_game, "Militaristic", .None)
+    meet(a, b)
+    meet(a, city_state)
+    meet(b, city_state)
+    city_state.get_diplomacy_manager(a).set_influence(61.0f32)
+    a.get_diplomacy_manager(b).set_modifier(DiplomaticModifiers.StoleOurAlly, -95.0f32)
+    city_state.get_diplomacy_manager(b).set_influence(70.0f32)
+    assert a.get_diplomacy_manager(b).diplomatic_modifiers["StoleOurAlly"] == -100.0f32
+    city_state.get_diplomacy_manager(a).set_influence(80.0f32)
+    city_state.get_diplomacy_manager(b).set_influence(90.0f32)
+    assert a.get_diplomacy_manager(b).diplomatic_modifiers["StoleOurAlly"] == -100.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should cap stole city-state ally penalty after repeated alternating steals
+test "should cap stole city-state ally penalty after repeated alternating steals" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    let city_state = armed_state(test_game, "Militaristic", .None)
+    meet(a, b)
+    meet(a, city_state)
+    meet(b, city_state)
+    let influence = 60.0f32
+    city_state.get_diplomacy_manager(a).set_influence(influence)
+    for i in 0..12 {
+        influence += 10.0f32
+        city_state.get_diplomacy_manager(b).set_influence(influence)
+        influence += 10.0f32
+        city_state.get_diplomacy_manager(a).set_influence(influence)
+    }
+    assert a.get_diplomacy_manager(b).diplomatic_modifiers["StoleOurAlly"] == -100.0f32
+    assert b.get_diplomacy_manager(a).diplomatic_modifiers["StoleOurAlly"] == -100.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should clamp legacy stole city-state ally penalty on next turn
+test "should clamp legacy stole city-state ally penalty on next turn" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    meet(a, b)
+    meet(a, c)
+    meet(a, d)
+    let a_to_b = a.get_diplomacy_manager(b)
+    let a_to_c = a.get_diplomacy_manager(c)
+    let a_to_d = a.get_diplomacy_manager(d)
+    a_to_b.set_modifier(DiplomaticModifiers.StoleOurAlly, -272.0f32)
+    a_to_c.set_modifier(DiplomaticModifiers.StoleOurAlly, -40.0f32)
+    a_to_b.next_turn()
+    a_to_c.next_turn()
+    a_to_d.next_turn()
+    let clamped = a_to_b.diplomatic_modifiers["StoleOurAlly"]
+    assert clamped >= -100.0f32 && clamped < 0.0f32
+    let decayed = a_to_c.diplomatic_modifiers["StoleOurAlly"]
+    assert decayed > -40.0f32 && decayed < 0.0f32
+    assert !(a_to_d.has_modifier(DiplomaticModifiers.StoleOurAlly))
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should make city state angry when at war regardless of previous influence
+test "should make city state angry when at war regardless of previous influence" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    let city_state = armed_state(test_game, "Militaristic", .None)
+    meet(a, city_state)
+    city_state.get_diplomacy_manager(a).add_influence(61.0f32)
+    a.get_diplomacy_manager(city_state).declare_war()
+    assert city_state.get_diplomacy_manager(a).is_relationship_level_eq(RelationshipLevel.Unforgivable)
+    assert city_state.get_diplomacy_manager(a).get_influence() == -60.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should gain previous influence in city state after indirect war
+test "should gain previous influence in city state after indirect war" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    let city_state = armed_state(test_game, "Militaristic", .Some(test_game.get_tile(coord(0, 0))))
+    let e = test_game.add_civ()
+    test_game.add_unit("Warrior", e, .Some(test_game.get_tile(coord(1,0))))
+    meet(e, city_state)
+    city_state.get_diplomacy_manager(e).add_influence(31.0f32)
+    city_state.get_diplomacy_manager(e).declare_war(DeclareWarReason.new(WarType.DefensivePactWar, a))
+    e.get_diplomacy_manager(city_state).make_peace()
+    assert city_state.get_diplomacy_manager(e).is_relationship_level_eq(RelationshipLevel.Friend)
+    assert city_state.get_diplomacy_manager(e).get_influence() == 31.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should degrade influence in city state on next turn
+test "should degrade influence in city state on next turn" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    let city_state = armed_state(test_game, "Mercantile", .None)
+    city_state.city_state_personality = CityStatePersonality.Neutral
+    meet(a, city_state)
+    city_state.get_diplomacy_manager(a).add_influence(30.0f32)
+    city_state.get_diplomacy_manager(a).next_turn()
+    assert city_state.get_diplomacy_manager(a).get_influence() == 29.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should degrade influence in hostile city state on next turn
+test "should degrade influence in hostile city state on next turn" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    let city_state = armed_state(test_game, "Militaristic", .None)
+    city_state.city_state_personality = CityStatePersonality.Hostile
+    meet(a, city_state)
+    city_state.get_diplomacy_manager(a).add_influence(30.0f32)
+    city_state.get_diplomacy_manager(a).next_turn()
+    assert city_state.get_diplomacy_manager(a).get_influence() == 28.5f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should degrade influence in city state when sharing religion on next turn
+test "should degrade influence in city state when sharing religion on next turn" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    let city_state = armed_state(test_game, "Mercantile", .None)
+    city_state.city_state_personality = CityStatePersonality.Neutral
+    meet(a, city_state)
+    test_game.add_city(a, test_game.get_tile(coord(0, 0)))
+    let city_state_capital = test_game.add_city_with_population(city_state, test_game.get_tile(coord(1,0)), 2)
+    let religion = test_game.add_religion(a)
+    let belief = test_game.create_belief(BeliefType.Founder, "[+1 Food] from every [Shrine]")
+    religion.add_beliefs([belief])
+    city_state_capital.religion.add_pressure(religion.name, 1000)
+    city_state.get_diplomacy_manager(a).add_influence(30.0f32)
+    city_state.get_diplomacy_manager(a).next_turn()
+    assert city_state.get_diplomacy_manager(a).get_influence() == 29.25f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should increase influence in city state when under resting points
+test "should increase influence in city state when under resting points" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    let city_state = armed_state(test_game, "Mercantile", .None)
+    city_state.city_state_personality = CityStatePersonality.Neutral
+    meet(a, city_state)
+    city_state.get_diplomacy_manager(a).add_influence(-30.0f32)
+    city_state.get_diplomacy_manager(a).next_turn()
+    assert city_state.get_diplomacy_manager(a).get_influence() == -29.0f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should increase influence in city state when under resting points and sharing religion
+test "should increase influence in city state when under resting points and sharing religion" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    let city_state = armed_state(test_game, "Mercantile", .None)
+    city_state.city_state_personality = CityStatePersonality.Neutral
+    meet(a, city_state)
+    test_game.add_city(a, test_game.get_tile(coord(0, 0)))
+    let city_state_capital = test_game.add_city_with_population(city_state, test_game.get_tile(coord(1,0)), 2)
+    let religion = test_game.add_religion(a)
+    let belief = test_game.create_belief(BeliefType.Founder, "[+1 Food] from every [Shrine]")
+    religion.add_beliefs([belief])
+    city_state_capital.religion.add_pressure(religion.name, 1000)
+    city_state.get_diplomacy_manager(a).add_influence(-30.0f32)
+    city_state.get_diplomacy_manager(a).next_turn()
+    assert city_state.get_diplomacy_manager(a).get_influence() == -28.5f32
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#should give science for research agreement
+test "should give science for research agreement" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    meet(a, b)
+    test_game.add_city_with_population(a, test_game.get_tile(coord(0, 0)), 10)
+    test_game.add_city_with_population(b, test_game.get_tile(coord(1,0)), 20)
+    let expected_science_per_turn_civ_a = 13
+    let turns = 10
+    a.get_diplomacy_manager(b).set_flag(DiplomacyFlags.ResearchAgreement, turns)
+    b.get_diplomacy_manager(a).set_flag(DiplomacyFlags.ResearchAgreement, turns)
+    for i in 0..turns {
+        a.get_diplomacy_manager(b).next_turn()
+        b.get_diplomacy_manager(a).next_turn()
+    }
+    assert !(a.get_diplomacy_manager(b).has_flag(DiplomacyFlags.ResearchAgreement))
+    assert !(b.get_diplomacy_manager(a).has_flag(DiplomacyFlags.ResearchAgreement))
+    assert a.tech.science_from_research_agreements == expected_science_per_turn_civ_a * turns
+    assert b.tech.science_from_research_agreements == expected_science_per_turn_civ_a * turns
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt#liberating city-state keeps third-party influence and applies Civ5 liberator formula
+test "liberating city-state keeps third-party influence and applies Civ5 liberator formula" {
+    let test_game = TestGame.new()
+    let a = armed_civ(test_game)
+    let b = armed_civ(test_game)
+    let c = armed_civ(test_game)
+    let d = armed_civ(test_game)
+    test_game.make_hexagonal_map(4)
+    let city_state = armed_state(test_game, "Militaristic", .None)
+    let liberator = armed_civ(test_game)
+    let conqueror = armed_civ(test_game)
+    let ally = armed_civ(test_game)
+    let rival = armed_civ(test_game)
+    meet(liberator, city_state)
+    meet(conqueror, city_state)
+    meet(ally, city_state)
+    meet(rival, city_state)
+    meet(liberator, conqueror)
+    meet(liberator, ally)
+    meet(liberator, rival)
+    test_game.game_info.current_player_civ = armed_civ(test_game)
+    test_game.game_info.current_player = test_game.game_info.current_player_civ.civ_id
+    let cs_city = test_game.add_city_with_population(city_state, test_game.get_tile(coord(0, 0)), 2)
+    city_state.get_diplomacy_manager(ally).set_influence(93.0f32)
+    city_state.get_diplomacy_manager(rival).set_influence(-20.0f32)
+    city_state.get_diplomacy_manager(liberator).set_influence(19.0f32)
+    cs_city.puppet_city(conqueror)
+    assert city_state.is_defeated()
+    assert (city_state.get_diplomacy_manager(ally).get_influence() - (93.0f32)).abs() <= 0.01f32
+    assert (city_state.get_diplomacy_manager(rival).get_influence() - (-20.0f32)).abs() <= 0.01f32
+    cs_city.liberate_city(liberator)
+    assert !(city_state.is_defeated())
+    assert cs_city.civ == city_state
+    assert (city_state.get_diplomacy_manager(ally).get_influence() - (93.0f32)).abs() <= 0.01f32
+    assert (city_state.get_diplomacy_manager(rival).get_influence() - (-20.0f32)).abs() <= 0.01f32
+    assert (city_state.get_diplomacy_manager(liberator).get_influence() - (198.0f32)).abs() <= 0.01f32
+}

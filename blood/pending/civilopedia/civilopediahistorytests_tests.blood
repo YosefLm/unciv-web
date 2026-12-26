@@ -1,0 +1,230 @@
+// Original: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt
+namespace civilopedia
+priv fn available(page: Page) -> bool { page.entry != "Missing" }
+priv fn save_pottery(h: CivilopediaHistory, destination: Page) {
+    h.update_scroll(.Technology, "Pottery", 30.0)
+}
+priv fn save_mining(h: CivilopediaHistory, destination: Page) {
+    h.update_scroll(.Technology, "Mining", 50.0)
+    assert destination.scroll == 120.0
+}
+priv fn wrong_page(h: CivilopediaHistory, destination: Page) {
+    h.update_scroll(.Technology, "Agriculture", 20.0)
+    h.update_scroll(.Resource, "Pottery", 30.0)
+}
+priv fn fail_callback(h: CivilopediaHistory, destination: Page) -> Result<(), NavigationError> {
+    .Err(.CallbackFailed)
+}
+
+// KotlinTest: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt#historyNavigationSavesTheLeavingPageWithoutOverwritingTheDestination
+test "historyNavigationSavesTheLeavingPageWithoutOverwritingTheDestination" {
+    let h = CivilopediaHistory.new()
+    h.clear()
+    h.push(.Technology, "Agriculture", 120.0)
+    h.push(.Technology, "Pottery", 0.0)
+    h.back_with(save_pottery)
+    assert h.current().unwrap().entry == "Agriculture"
+    assert h.scrolls() == [120.0, 30.0]
+    h.clear()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt#forwardMovesToTheNextEntryAfterGoingBack
+test "forwardMovesToTheNextEntryAfterGoingBack" {
+    let h = CivilopediaHistory.new()
+    h.clear()
+    h.push(.Technology, "Agriculture", 0.0)
+    h.push(.Technology, "Pottery", 0.0)
+    h.back()
+    assert h.forward().unwrap().entry == "Pottery"
+    assert h.position == 1
+    assert h.current().unwrap().entry == "Pottery"
+    h.clear()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt#emptyHistoryHasNoNavigation
+test "emptyHistoryHasNoNavigation" {
+    let h = CivilopediaHistory.new()
+    h.clear()
+    assert h.is_empty()
+    assert h.current() == .None
+    assert !h.has_back()
+    assert !h.has_forward()
+    assert h.back() == .None
+    assert h.forward() == .None
+    h.clear()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt#aNewVisitAfterGoingBackReplacesOnlyTheForwardBranch
+test "aNewVisitAfterGoingBackReplacesOnlyTheForwardBranch" {
+    let h = CivilopediaHistory.new()
+    h.clear()
+    h.push(.Technology, "Agriculture", 120.0)
+    h.push(.Technology, "Pottery", 30.0)
+    h.push(.Technology, "Writing", 0.0)
+    h.back()
+    h.push(.Technology, "Mining", 0.0)
+    assert h.entries() == ["Agriculture", "Pottery", "Mining"]
+    assert h.scrolls() == [120.0, 30.0, 0.0]
+    assert !h.has_forward()
+    h.clear()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt#reselectingTheCurrentEntryPreservesTheForwardBranch
+test "reselectingTheCurrentEntryPreservesTheForwardBranch" {
+    let h = CivilopediaHistory.new()
+    h.clear()
+    h.push(.Technology, "Agriculture", 120.0)
+    h.push(.Technology, "Pottery", 0.0)
+    h.back()
+    h.push(.Technology, "Agriculture", 150.0)
+    assert h.entries() == ["Agriculture", "Pottery"]
+    assert h.current().unwrap().scroll == 150.0
+    assert h.has_forward()
+    h.clear()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt#menuNavigationKeepsTheHistoryChainAndSeparateReadingPositions
+test "menuNavigationKeepsTheHistoryChainAndSeparateReadingPositions" {
+    let h = CivilopediaHistory.new()
+    h.clear()
+    h.push(.Technology, "Agriculture", 120.0)
+    h.push(.Technology, "Pottery", 0.0)
+    h.push(.Technology, "Mining", 10.0)
+    h.navigate_to(0, h.first(), save_mining)
+    assert h.entries() == ["Agriculture", "Pottery", "Mining"]
+    assert h.scrolls() == [120.0, 0.0, 50.0]
+    assert h.position == 0
+    assert h.has_forward()
+    h.clear()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt#scrollUpdatesMustMatchTheLeavingCategoryAndEntry
+test "scrollUpdatesMustMatchTheLeavingCategoryAndEntry" {
+    let h = CivilopediaHistory.new()
+    h.clear()
+    h.push(.Technology, "Agriculture", 120.0)
+    h.push(.Technology, "Pottery", 0.0)
+    h.back_with(wrong_page)
+    assert h.scrolls() == [120.0, 0.0]
+    h.clear()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt#backAndForwardSkipUnavailableEntriesWithoutChangingTheStack
+test "backAndForwardSkipUnavailableEntriesWithoutChangingTheStack" {
+    let h = CivilopediaHistory.new()
+    h.clear()
+    h.push(.Technology, "Agriculture", 120.0)
+    h.push(.Technology, "Missing", 0.0)
+    h.push(.Technology, "Pottery", 30.0)
+    let original = h.snapshot()
+    assert h.back_valid(available).unwrap().entry == "Agriculture"
+    assert h.position == 0
+    assert h.forward_valid(available).unwrap().entry == "Pottery"
+    assert h.position == 2
+    assert original == h.snapshot()
+    h.clear()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt#noValidTargetLeavesThePositionUnchanged
+test "noValidTargetLeavesThePositionUnchanged" {
+    let h = CivilopediaHistory.new()
+    h.clear()
+    h.push(.Technology, "Missing", 0.0)
+    h.push(.Technology, "Pottery", 30.0)
+    assert !h.has_back_valid(available)
+    assert h.back_valid(available) == .None
+    assert h.position == 1
+    assert h.current().unwrap().entry == "Pottery"
+    assert h.current().unwrap().scroll == 30.0
+    h.clear()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt#capacityIncludesCurrentAndForwardEntries
+test "capacityIncludesCurrentAndForwardEntries" {
+    let h = CivilopediaHistory.new()
+    h.clear()
+    let i = 0
+    while i < 60 {
+        h.push(.Technology, format("Entry {}", i), i.to_f32())
+        i += 1
+    }
+    assert h.count() == 50
+    assert h.first().entry == "Entry 10"
+    assert h.position == 49
+    i = 58
+    while i >= 10 {
+        assert h.back().unwrap().entry == format("Entry {}", i)
+        i -= 1
+    }
+    assert !h.has_back()
+    assert h.count() == 50
+    assert h.forward().unwrap().entry == "Entry 11"
+    h.clear()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt#unchangedContextPreservesTheCursorAndReadingPosition
+test "unchangedContextPreservesTheCursorAndReadingPosition" {
+    let h = CivilopediaHistory.new()
+    h.clear()
+    h.set_context(["G&K", "Mod"])
+    h.push(.Technology, "Agriculture", 120.0)
+    h.push(.Technology, "Pottery", 0.0)
+    h.back()
+    h.set_context(["G&K", "Mod"])
+    assert h.position == 0
+    assert h.current().unwrap().scroll == 120.0
+    assert h.has_forward()
+    h.clear()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt#switchingBaseRulesetsClearsHistory
+test "switchingBaseRulesetsClearsHistory" {
+    let h = CivilopediaHistory.new()
+    h.clear()
+    h.set_context(["G&K"])
+    h.push(.Resource, "Salt", 0.0)
+    h.set_context(["Vanilla"])
+    assert h.is_empty()
+    assert h.current() == .None
+    assert !h.has_back()
+    assert !h.has_forward()
+    h.clear()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt#changingModOrderAlsoChangesTheContext
+test "changingModOrderAlsoChangesTheContext" {
+    let h = CivilopediaHistory.new()
+    h.clear()
+    h.set_context(["G&K", "A", "B"])
+    h.push(.Technology, "Agriculture", 0.0)
+    h.set_context(["G&K", "B", "A"])
+    assert h.is_empty()
+    h.clear()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt#contextIsASnapshotOfTheCallersList
+test "contextIsASnapshotOfTheCallersList" {
+    let h = CivilopediaHistory.new()
+    h.clear()
+    let names = ModNames.from_array(["G&K", "Mod"])
+    h.set_context(names)
+    h.push(.Technology, "Agriculture", 0.0)
+    names.add("Another Mod")
+    h.set_context(["G&K", "Mod"])
+    assert h.current().unwrap().entry == "Agriculture"
+    h.set_context(names)
+    assert h.is_empty()
+    h.clear()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt#aFailedCallbackDoesNotLeaveHistoryInNavigationMode
+test "aFailedCallbackDoesNotLeaveHistoryInNavigationMode" {
+    let h = CivilopediaHistory.new()
+    h.clear()
+    h.push(.Technology, "Agriculture", 0.0)
+    h.push(.Technology, "Pottery", 0.0)
+    assert h.try_back(fail_callback) == .Err(.CallbackFailed)
+    h.push(.Technology, "Mining", 0.0)
+    assert h.entries() == ["Agriculture", "Mining"]
+    h.clear()
+}

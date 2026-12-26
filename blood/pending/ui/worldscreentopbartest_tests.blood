@@ -1,0 +1,30 @@
+// Original: tests/src/com/unciv/ui/screens/worldscreen/WorldScreenTopBarTest.kt
+namespace ui
+priv fn left_width(screen: MockWorldScreen, bar: WorldScreenTopBar, civ: Civilization) -> f32 {
+    screen.selected_civ = civ
+    bar.update(civ)
+    bar.validate()
+    for control in bar.child_tables() { control.validate() }
+    bar.background_actors().min_by_x().width
+}
+
+// KotlinTest: tests/src/com/unciv/ui/screens/worldscreen/WorldScreenTopBarTest.kt#leftAttachmentFollowsTheCurrentNameOnTheFirstUpdate
+test "leftAttachmentFollowsTheCurrentNameOnTheFirstUpdate" {
+    let game = TestGame.new()
+    Fonts.set_implementation(FontDesktop.new())
+    ImageGetter.set_new_ruleset(game.ruleset)
+    let rome = game.add_civ(game.ruleset.nations.get("Rome"))
+    let netherlands = game.add_civ(game.ruleset.nations.get("The Netherlands"))
+    let stage = Stage.new(StretchViewport.new(600.0, 800.0), MockBatch.new())
+    let screen = MockWorldScreen.new(game.game_info, stage)
+    let bar = WorldScreenTopBar.new(screen)
+    stage.add_actor(bar)
+    let short_width = left_width(screen, bar, rome)
+    let long_width = left_width(screen, bar, netherlands)
+    let settled = left_width(screen, bar, netherlands)
+    let restored = left_width(screen, bar, rome)
+    stage.dispose()
+    assert settled > short_width
+    assert (restored - short_width).abs() <= 0.01
+    assert (settled - long_width).abs() <= 0.01
+}

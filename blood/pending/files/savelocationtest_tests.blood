@@ -1,0 +1,43 @@
+// Original: tests/src/com/unciv/logic/files/SaveLocationTest.kt
+namespace files
+
+
+// KotlinTest: tests/src/com/unciv/logic/files/SaveLocationTest.kt#listsVirtualLocalSavesWithoutNativeFiles
+test "listsVirtualLocalSavesWithoutNativeFiles" {
+    let backend = MockFiles.no_external_storage()
+    let folder = backend.virtual_local("SaveFiles", true)
+    let save = backend.virtual_local("SaveFiles/game", true)
+    folder.set_listing([save])
+    assert UncivFiles.new(backend).get_saves().to_array() == [save]
+    assert backend.external_calls == 0
+    assert save.file_calls == 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/SaveLocationTest.kt#unavailableExternalStorageUsesVirtualLocalHandle
+test "unavailableExternalStorageUsesVirtualLocalHandle" {
+    let backend = MockFiles.no_external_storage()
+    let local = backend.virtual_local("SaveFiles/game", false)
+    assert UncivFiles.new(backend).get_save("game").same_handle(local)
+    assert backend.external_calls == 0
+    assert local.file_calls == 0
+    assert local.parent().mkdirs_calls == 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/SaveLocationTest.kt#availableStoragePreservesExistingSaveAndPreferenceSelection
+test "availableStoragePreservesExistingSaveAndPreferenceSelection" {
+    for prefer in [false, true] {
+        let preference = StoragePreference.scoped(prefer)
+        for has_local in [false, true] {
+            for has_external in [false, true] {
+                let backend = MockFiles.with_external_storage()
+                let local = backend.map_local("SaveFiles/game", "local/SaveFiles/game", has_local)
+                let external = backend.map_external("SaveFiles/game", "external/SaveFiles/game", has_external)
+                let use_external = if has_external == has_local { prefer } else { has_external }
+                let expected = if use_external { external } else { local }
+                assert UncivFiles.new(backend).get_save("game").same_handle(expected)
+                assert expected.parent().mkdirs_calls == 1
+            }
+        }
+        preference.restore()
+    }
+}

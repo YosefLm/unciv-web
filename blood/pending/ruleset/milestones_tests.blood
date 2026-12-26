@@ -1,0 +1,59 @@
+// Original: tests/src/com/unciv/models/ruleset/VictoryMilestoneTests.kt
+namespace ruleset
+
+priv fn victory_with_milestones(milestones: [str]) -> Victory {
+    let object = JsonObject.new()
+    object.put_string("name", "Test")
+    object.put_strings("milestones", milestones)
+    Victory.from_json(object.to_json())
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryMilestoneTests.kt#milestones of a countable victory can be completed in any order
+test "milestones of a countable victory can be completed in any order" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(2)
+    let victory = victory_with_milestones([
+        "Have at least [1] [Owned [Farm] Tiles]",
+        "Build [Granary]",
+        "Have at least [1] [Adopted [Tradition] Policies]"
+    ])
+    test_game.ruleset.victories[victory.name] = victory
+    test_game.game_info.game_parameters.victory_types = [victory.name]
+    let civ = test_game.add_civ()
+    let city = test_game.add_city(civ, test_game.get_tile(coord(0, 0)))
+    let farm_milestone = victory.milestone_objects[0]
+    let policy_milestone = victory.milestone_objects[2]
+    assert !(farm_milestone.has_been_completed_by(civ))
+    civ.policies.free_policies = 1
+    civ.policies.adopt(test_game.ruleset.policies["Tradition"], false)
+    assert policy_milestone.has_been_completed_by(civ)
+    city.constructions.add_building("Granary")
+    assert civ.victory_manager.get_victory_type_achieved() == .None
+    let farm_tile = test_game.get_tile(coord(1, 0))
+    test_game.add_tile_to_city(city, farm_tile)
+    farm_tile.set_improvement("Farm")
+    assert farm_milestone.has_been_completed_by(civ)
+    assert civ.victory_manager.get_victory_type_achieved() == .Some("Test")
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryMilestoneTests.kt#countable milestone shows its progress
+test "countable milestone shows its progress" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(2)
+    let victory = victory_with_milestones(["Have at least [3] [Cities]"])
+    let civ = test_game.add_civ()
+    let milestone = victory.milestone_objects[0]
+    assert milestone.get_victory_screen_button_header_text(false, civ) == "{Have at least [3] [Cities]} (0/3)"
+    test_game.add_city(civ, test_game.get_tile(coord(0, 0)))
+    assert milestone.get_victory_screen_button_header_text(false, civ) == "{Have at least [3] [Cities]} (1/3)"
+    assert !(milestone.has_been_completed_by(civ))
+}
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryMilestoneTests.kt#an invalid amount or countable is a ruleset error
+test "an invalid amount or countable is a ruleset error" {
+    let test_game = TestGame.new()
+    let victory = victory_with_milestones(["Have at least [lots] [No Such Countable]"])
+    test_game.ruleset.victories[victory.name] = victory
+    let errors = RulesetValidator.create(test_game.ruleset).get_error_list()
+    assert !errors.with_text_containing("Have at least [lots] [No Such Countable]").is_empty()
+}

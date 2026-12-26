@@ -1,0 +1,204 @@
+// Original: tests/src/com/unciv/uniques/RulesetValidatorTests.kt
+namespace uniques
+
+priv fn addPersonality(mut game: TestGame, name: str, uniques: Vec<str>) {
+    let p = Personality.new()
+    p.name = name
+    p.uniques.addAll(uniques)
+    game.ruleset.personalities[name] = p
+}
+
+priv fn hasRecursiveResourceUniqueError(game: TestGame, modifier: str) -> bool {
+    game.ruleset.getErrorList().any({ it => it.errorSeverityToReport == RulesetErrorSeverity.Error &&
+        it.text.contains(modifier) && it.text.contains("recursive evaluation loop") })
+}
+
+priv fn hasSelfReplacementError(game: TestGame, name: str) -> bool {
+    game.ruleset.getErrorList().any({ it => it.errorSeverityToReport == RulesetErrorSeverity.Error &&
+        it.text == "$name replaces itself!" })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator rejects building that replaces itself
+test "ruleset validator rejects building that replaces itself" {
+    let game = TestGame.new()
+    let building = game.createBuilding()
+    building.uniqueTo = "Test nation"
+    building.replaces = building.name
+    assert hasSelfReplacementError(game, building.name)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator accepts building that replaces another building
+test "ruleset validator accepts building that replaces another building" {
+    let game = TestGame.new()
+    let replacedBuilding = game.createBuilding()
+    let replacementBuilding = game.createBuilding()
+    replacementBuilding.replaces = replacedBuilding.name
+    replacementBuilding.uniqueTo = "Test nation"
+    assert !(hasSelfReplacementError(game, replacementBuilding.name))
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator rejects unit that replaces itself
+test "ruleset validator rejects unit that replaces itself" {
+    let game = TestGame.new()
+    let unit = game.createBaseUnit()
+    unit.uniqueTo = "Test nation"
+    unit.replaces = unit.name
+    assert hasSelfReplacementError(game, unit.name)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator accepts unit that replaces another unit
+test "ruleset validator accepts unit that replaces another unit" {
+    let game = TestGame.new()
+    let replacedUnit = game.createBaseUnit()
+    let replacementUnit = game.createBaseUnit()
+    replacementUnit.replaces = replacedUnit.name
+    replacementUnit.uniqueTo = "Test nation"
+    assert !(hasSelfReplacementError(game, replacementUnit.name))
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator rejects tile improvement that replaces itself
+test "ruleset validator rejects tile improvement that replaces itself" {
+    let game = TestGame.new()
+    let improvement = game.createTileImprovement()
+    improvement.uniqueTo = "Test nation"
+    improvement.replaces = improvement.name
+    assert hasSelfReplacementError(game, improvement.name)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator accepts tile improvement that replaces another improvement
+test "ruleset validator accepts tile improvement that replaces another improvement" {
+    let game = TestGame.new()
+    let replacedImprovement = game.createTileImprovement()
+    let replacementImprovement = game.createTileImprovement()
+    replacementImprovement.replaces = replacedImprovement.name
+    replacementImprovement.uniqueTo = "Test nation"
+    assert !(hasSelfReplacementError(game, replacementImprovement.name))
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator warns about spy name collision with ruleset object
+test "ruleset validator warns about spy name collision with ruleset object" {
+    let game = TestGame.new()
+    let park = Building.new()
+    park.name = "Park"
+    park.originRuleset = "Test mod"
+    park.uniques.add("Unbuildable")
+    game.ruleset.buildings["Park"] = park
+    game.ruleset.nations.values.first().spyNames = ["Park"]
+    let errors = game.ruleset.getErrorList()
+    assert errors.any({ it => it.errorSeverityToReport == RulesetErrorSeverity.OK && it.text.contains("\"Park\"") && it.text.contains("Building") && it.text.contains("Nation.spyNames") })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator warns about non ruleset object name collisions
+test "ruleset validator warns about non ruleset object name collisions" {
+    let game = TestGame.new()
+    game.ruleset.name = "Test mod"
+    let park = Building.new()
+    park.name = "Park"
+    park.originRuleset = "Test mod"
+    park.uniques.add("Unbuildable")
+    game.ruleset.buildings["Park"] = park
+    game.ruleset.religions.add("Park")
+    let errors = game.ruleset.getErrorList()
+    assert errors.any({ it => it.errorSeverityToReport == RulesetErrorSeverity.OK && it.text.contains("\"Park\"") && it.text.contains("Building") && it.text.contains("Religion") })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator warns when mod name collision has empty origin
+test "ruleset validator warns when mod name collision has empty origin" {
+    let game = TestGame.new()
+    game.ruleset.name = ""
+    let park = Building.new()
+    park.name = "Park"
+    park.originRuleset = BaseRuleset.Civ_V_GnK.fullName
+    park.uniques.add("Unbuildable")
+    game.ruleset.buildings["Park"] = park
+    game.ruleset.religions.add("Park")
+    let errors = game.ruleset.getErrorList()
+    assert errors.any({ it => it.errorSeverityToReport == RulesetErrorSeverity.OK && it.text.contains("\"Park\"") && it.text.contains("Building") && it.text.contains("Religion") })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator warns about leader name collisions
+test "ruleset validator warns about leader name collisions" {
+    let game = TestGame.new()
+    let park = Building.new()
+    park.name = "Park"
+    park.originRuleset = "Test mod"
+    park.uniques.add("Unbuildable")
+    game.ruleset.buildings["Park"] = park
+    game.ruleset.nations.values.first().leaderName = "Park"
+    let errors = game.ruleset.getErrorList()
+    assert errors.any({ it => it.errorSeverityToReport == RulesetErrorSeverity.OK && it.text.contains("\"Park\"") && it.text.contains("Building") && it.text.contains("Nation.leaderName") })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator warns about city name collisions
+test "ruleset validator warns about city name collisions" {
+    let game = TestGame.new()
+    let park = Building.new()
+    park.name = "Park"
+    park.originRuleset = "Test mod"
+    park.uniques.add("Unbuildable")
+    game.ruleset.buildings["Park"] = park
+    game.ruleset.nations.values.first().cities = ["Park"]
+    let errors = game.ruleset.getErrorList()
+    assert errors.any({ it => it.errorSeverityToReport == RulesetErrorSeverity.OK && it.text.contains("\"Park\"") && it.text.contains("Building") && it.text.contains("Nation.cities") })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator accepts personality without uniques
+test "ruleset validator accepts personality without uniques" {
+    let game = TestGame.new()
+    addPersonality(game, "Reserved", [])
+    let errors = game.ruleset.getErrorList()
+    assert !(errors.any({ it => it.text.contains("Personality Uniques are not supported") }))
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator accepts supported personality uniques
+test "ruleset validator accepts supported personality uniques" {
+    let game = TestGame.new()
+    let unique = UniqueType.WillNotBuild.text.fillPlaceholders("Melee")
+    addPersonality(game, "Builder Avoider", [unique])
+    let errors = game.ruleset.getErrorList()
+    assert !(errors.any({ it => it.text.contains("Personality Uniques are not supported") }))
+    assert !(errors.any({ it => it.text.contains(unique) }))
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator warns about non personality uniques on personalities
+test "ruleset validator warns about non personality uniques on personalities" {
+    let game = TestGame.new()
+    addPersonality(game, "Unsupported Unique Holder", [UniqueType.Unbuildable.text])
+    let errors = game.ruleset.getErrorList()
+    assert errors.any({ it => it.errorSeverityToReport == RulesetErrorSeverity.Warning && it.text.contains(UniqueType.Unbuildable.text) && it.text.contains("not allowed on its target type") })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator rejects resource unique for every citywide resource countable
+test "ruleset validator rejects resource unique for every citywide resource countable" {
+    let game = TestGame.new()
+    let citywideResource = game.createResource(UniqueType.CityResource.text)
+    let providedResource = game.createResource()
+    game.createBuilding("Provides [1] [${providedResource.name}] <for every [${citywideResource.name}]>")
+    assert hasRecursiveResourceUniqueError(game, "for every [${citywideResource.name}]")
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator rejects resource unique when above citywide resource conditional
+test "ruleset validator rejects resource unique when above citywide resource conditional" {
+    let game = TestGame.new()
+    let citywideResource = game.createResource(UniqueType.CityResource.text)
+    let providedResource = game.createResource()
+    game.createBuilding("Provides [1] [${providedResource.name}] <when above [1] [${citywideResource.name}]>")
+    assert hasRecursiveResourceUniqueError(game, "when above [1] [${citywideResource.name}]")
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator accepts resource unique for every normal resource countable
+test "ruleset validator accepts resource unique for every normal resource countable" {
+    let game = TestGame.new()
+    let normalResource = game.createResource()
+    let providedResource = game.createResource()
+    game.createBuilding("Provides [1] [${providedResource.name}] <for every [${normalResource.name}]>")
+    assert !(hasRecursiveResourceUniqueError(game, "for every [${normalResource.name}]"))
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/RulesetValidatorTests.kt#ruleset validator accepts resource unique for every non resource countable
+test "ruleset validator accepts resource unique for every non resource countable" {
+    let game = TestGame.new()
+    let providedResource = game.createResource()
+    game.createBuilding("Provides [1] [${providedResource.name}] <for every [Cities]>")
+    assert !(hasRecursiveResourceUniqueError(game, "for every [Cities]"))
+}

@@ -30,3 +30,7 @@ Source links refer to the original [fork revision](https://github.com/YosefLm/un
 ## B006 · City context in building filters
 
 **Deferred upstream TODO.** [CityCivFilterTests.testBuildingFilters](tests/src/com/unciv/logic/filter/CityCivFilterTests.kt) expects the Culture count to stay at one after adding the conditional building. The original test attributes this to missing city context. [The Blood test](blood/pending/city/filters_tests.blood) preserves that expectation pending game fixtures.
+
+## B007 · Defensive pact assertion checks the same direction twice
+
+[DefensivePactTests](tests/src/com/unciv/logic/civilization/DefensivePactTests.kt) repeats the check from B to A on both sides of an OR in “Civs with Defensive Pacts are called in”. Preserved for parity in the [civilization tests](blood/pending/civilization).

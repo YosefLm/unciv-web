@@ -1,0 +1,762 @@
+// Original: tests/src/com/unciv/logic/battle/BattleTest.kt
+namespace battle
+// Original: tests/src/com/unciv/testing/TestRunnerFactory.kt
+// Each method is parameterized over classic pathfinding and A*.
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#defender should withdraw from melee attack if has the unique to do so
+test "defender should withdraw from melee attack if has the unique to do so" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let defender_unit = test_game.add_default_melee_unit_with_uniques(attacker_civ, test_game.get_tile(coord(0, 1)), UniqueType.WithdrawsBeforeMeleeCombat.text)
+        defender_unit.current_movement = 2.0f32
+        let damage_dealt = Battle.attack(MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(defender_unit))
+        assert damage_dealt.attacker_dealt == 0
+        assert damage_dealt.defender_dealt == 0
+        assert !(defender_unit.get_tile().position.eq(0,1))
+        assert default_attacker_unit.get_tile().position.eq(1,0)
+        assert default_attacker_unit.current_movement == 0.0f32
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#both defender and attacker should do damage when are melee
+test "both defender and attacker should do damage when are melee" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let damage_dealt = Battle.attack(MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(default_defender_unit))
+        assert damage_dealt.attacker_dealt == 31
+        assert damage_dealt.defender_dealt == 31
+        assert default_attacker_unit.health == 69
+        assert default_defender_unit.health == 69
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#only attacker should do damage when he's ranged
+test "only attacker should do damage when he's ranged" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let attacker_unit = test_game.add_unit("Archer", attacker_civ, test_game.get_tile(coord(0, 1)))
+        let damage_dealt = Battle.attack(MapUnitCombatant.new(attacker_unit), MapUnitCombatant.new(default_defender_unit))
+        assert damage_dealt.attacker_dealt == 28
+        assert damage_dealt.defender_dealt == 0
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should move to enemy position when melee killing
+test "should move to enemy position when melee killing" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        default_defender_unit.health = 1
+        Battle.attack(MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(default_defender_unit))
+        assert default_attacker_unit.get_tile().position.eq(0,0)
+        assert default_defender_unit.is_destroyed
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should stay in original position when ranged killing
+test "should stay in original position when ranged killing" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let attacker_unit = test_game.add_unit("Archer", attacker_civ, test_game.get_tile(coord(0, 1)))
+        attacker_unit.current_movement = 2.0f32
+        default_defender_unit.health = 1
+        Battle.attack(MapUnitCombatant.new(attacker_unit), MapUnitCombatant.new(default_defender_unit))
+        assert attacker_unit.get_tile().position.eq(0,1)
+        assert default_defender_unit.is_destroyed
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#both attacker and defender should earn XP
+test "both attacker and defender should earn XP" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        Battle.attack(MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(default_defender_unit))
+        assert default_attacker_unit.promotions.xp == 5
+        assert default_defender_unit.promotions.xp == 4
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should earn XP when fighting barbarian and below XP cap
+test "should earn XP when fighting barbarian and below XP cap" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let barbarian_civ = test_game.add_barbarian_civ()
+        let barbarian_unit = test_game.add_unit("Brute", barbarian_civ, test_game.get_tile(coord(0, 1)))
+        Battle.attack(MapUnitCombatant.new(barbarian_unit), MapUnitCombatant.new(default_defender_unit))
+        assert barbarian_unit.promotions.xp == 5
+        assert default_defender_unit.promotions.xp == 4
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should not earn XP when fighting barbarian if exceeding XP cap
+test "should not earn XP when fighting barbarian if exceeding XP cap" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let barbarian_civ = test_game.add_barbarian_civ()
+        let barbarian_unit = test_game.add_unit("Brute", barbarian_civ, test_game.get_tile(coord(0, 1)))
+        default_defender_unit.promotions.xp = 35
+        Battle.attack(MapUnitCombatant.new(barbarian_unit), MapUnitCombatant.new(default_defender_unit))
+        assert barbarian_unit.promotions.xp == 5
+        assert default_defender_unit.promotions.xp == 35
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#attacker should expend all movement points to attack without uniques
+test "attacker should expend all movement points to attack without uniques" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        Battle.attack(MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(default_defender_unit))
+        assert default_attacker_unit.current_movement == 0.0f32
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#attacker should still have movement points left with 'additional attack per turn' unique
+test "attacker should still have movement points left with 'additional attack per turn' unique" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let attacker_unit = test_game.add_default_melee_unit_with_uniques(attacker_civ, test_game.get_tile(coord(0, 1)), "[1] additional attacks per turn")
+        attacker_unit.current_movement = 2.0f32
+        Battle.attack(MapUnitCombatant.new(attacker_unit), MapUnitCombatant.new(default_defender_unit))
+        assert attacker_unit.current_movement == 1.0f32
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#attacker should still have movement points left with 'can move after attacking' unique
+test "attacker should still have movement points left with 'can move after attacking' unique" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let attacker_unit = test_game.add_default_melee_unit_with_uniques(attacker_civ, test_game.get_tile(coord(0, 1)), "Can move after attacking")
+        attacker_unit.current_movement = 2.0f32
+        Battle.attack(MapUnitCombatant.new(attacker_unit), MapUnitCombatant.new(default_defender_unit))
+        assert attacker_unit.current_movement == 1.0f32
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should capture civilian
+test "should capture civilian" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let defender_unit = test_game.add_unit("Worker", defender_civ, test_game.get_tile(coord(2, 0)))
+        let attack = Battle.attack(MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(defender_unit))
+        assert attack.attacker_dealt == 0
+        assert attack.defender_dealt == 0
+        assert default_attacker_unit.get_tile().position == coord(2, 0)
+        assert default_attacker_unit.get_tile().civilian_unit.civ == attacker_civ
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should transform settler into worker upon capture
+test "should transform settler into worker upon capture" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let defender_unit = test_game.add_unit("Settler", defender_civ, test_game.get_tile(coord(2, 0)))
+        let attack = Battle.attack(MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(defender_unit))
+        assert attack.attacker_dealt == 0
+        assert attack.defender_dealt == 0
+        assert default_attacker_unit.get_tile().position.eq(2,0)
+        assert default_attacker_unit.get_tile().civilian_unit.civ == attacker_civ
+        assert default_attacker_unit.get_tile().civilian_unit.base_unit.name == "Worker"
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should earn Great General from combat
+test "should earn Great General from combat" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        Battle.attack(MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(default_defender_unit))
+        assert attacker_civ.great_people.great_general_points_counter["Great General"] == 5
+        assert defender_civ.great_people.great_general_points_counter["Great General"] == 4
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should not earn Great General from combat against barbarians
+test "should not earn Great General from combat against barbarians" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let barbarian_civ = test_game.add_barbarian_civ()
+        let barbarian_unit = test_game.add_unit("Brute", barbarian_civ, test_game.get_tile(coord(0, 1)))
+        Battle.attack(MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(barbarian_unit))
+        assert attacker_civ.great_people.great_general_points_counter["Great General"] == 0
+        assert barbarian_civ.great_people.great_general_points_counter["Great General"] == 0
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should earn more Great General Points from uniques
+test "should earn more Great General Points from uniques" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let attacker_unit = test_game.add_default_melee_unit_with_uniques(attacker_civ, test_game.get_tile(coord(0, 1)), "[Great General] is earned [100]% faster")
+        Battle.attack(MapUnitCombatant.new(attacker_unit), MapUnitCombatant.new(default_defender_unit))
+        assert attacker_civ.great_people.great_general_points_counter["Great General"] == 10
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should conquer city when defeated and melee attacked
+test "should conquer city when defeated and melee attacked" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let defender_city = test_game.add_city_with_population(defender_civ, test_game.get_tile(coord(0, 1)), 1)
+        defender_city.health = 1
+        test_game.game_info.current_player_civ = test_game.add_civ()
+        test_game.game_info.current_player = test_game.game_info.current_player_civ.civ_id
+        Battle.attack(MapUnitCombatant.new(default_attacker_unit), CityCombatant.new(defender_city))
+        assert defender_city.civ == attacker_civ
+        assert defender_city.previous_owner == defender_civ.civ_id
+        assert defender_city.founding_civ_object == defender_civ
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should not conquer city when defeated and ranged attacked
+test "should not conquer city when defeated and ranged attacked" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let attacker_unit = test_game.add_unit("Archer", attacker_civ, test_game.get_tile(coord(0, 2)))
+        let defender_city = test_game.add_city_with_population(defender_civ, test_game.get_tile(coord(0, 1)), 1)
+        defender_city.health = 1
+        Battle.attack(MapUnitCombatant.new(attacker_unit), CityCombatant.new(defender_city))
+        assert defender_city.civ == defender_civ
+        assert defender_city.health == 1
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should not conquer city when unit has 'unable to capture cities' unique
+test "should not conquer city when unit has 'unable to capture cities' unique" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let attacker_unit = test_game.add_default_melee_unit_with_uniques(attacker_civ, test_game.get_tile(coord(0, 2)), "Unable to capture cities")
+        let defender_city = test_game.add_city_with_population(defender_civ, test_game.get_tile(coord(0, 1)), 1)
+        defender_city.health = 1
+        Battle.attack(MapUnitCombatant.new(attacker_unit), CityCombatant.new(defender_city))
+        assert defender_city.civ == defender_civ
+        assert defender_city.health == 1
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should not gain XP when attacking defeated city
+test "should not gain XP when attacking defeated city" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let attacker_unit = test_game.add_unit("Archer", attacker_civ, test_game.get_tile(coord(0, 2)))
+        let defender_city = test_game.add_city_with_population(defender_civ, test_game.get_tile(coord(0, 1)), 1)
+        defender_city.health = 1
+        Battle.attack(MapUnitCombatant.new(attacker_unit), CityCombatant.new(defender_city))
+        assert attacker_unit.promotions.xp == 0
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should earn prizes when defeating units
+test "should earn prizes when defeating units" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let attacker_policy = test_game.create_policy(
+            "Earn [100]% of killed [Military] unit's [Strength] as [Culture]",
+            "Earn [100]% of killed [Military] unit's [Strength] as [Gold]"
+        )
+        attacker_civ.policies.adopt(attacker_policy, true)
+        default_defender_unit.health = 1
+        Battle.attack(MapUnitCombatant.new(default_attacker_unit), MapUnitCombatant.new(default_defender_unit))
+        assert attacker_civ.gold == 8
+        assert attacker_civ.policies.stored_culture == 8
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should heal when defeating units if has unique
+test "should heal when defeating units if has unique" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let attacker_unit = test_game.add_default_ranged_unit_with_uniques(attacker_civ, test_game.get_tile(coord(0, 1)), "Heals [10] damage if it kills a unit")
+        attacker_unit.health = 90
+        attacker_unit.current_movement = 2.0f32
+        default_defender_unit.health = 1
+        Battle.attack(MapUnitCombatant.new(attacker_unit), MapUnitCombatant.new(default_defender_unit))
+        assert attacker_unit.health == 100
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should declare war when nuking neutral civs
+test "should declare war when nuking neutral civs" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let third_civ = test_game.add_civ()
+        test_game.add_unit("Warrior", third_civ, test_game.get_tile(coord(0, 2)))
+        test_game.add_city(attacker_civ, test_game.get_tile(coord(0, 1)))
+        let attacker_unit = test_game.add_unit("Atomic Bomb", attacker_civ, test_game.get_tile(coord(0, 1)))
+        attacker_civ.diplomacy_functions.make_civilizations_meet(defender_civ)
+        attacker_civ.diplomacy_functions.make_civilizations_meet(third_civ)
+        assert attacker_civ.get_diplomacy_manager(defender_civ).diplomatic_status == DiplomaticStatus.Peace
+        assert attacker_civ.get_diplomacy_manager(third_civ).diplomatic_status == DiplomaticStatus.Peace
+        Battle.attack_or_nuke(MapUnitCombatant.new(attacker_unit), AttackableTile.new(attacker_unit.get_tile(), default_defender_unit.current_tile, 0.0f32, .None))
+        assert attacker_civ.get_diplomacy_manager(defender_civ).diplomatic_status == DiplomaticStatus.War
+        assert attacker_civ.get_diplomacy_manager(third_civ).diplomatic_status == DiplomaticStatus.War
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#barbarians may nuke civs they have no diplomacy with
+test "barbarians may nuke civs they have no diplomacy with" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let barbarians = test_game.add_barbarian_civ()
+        let nuke_unit = test_game.create_base_unit("Sword", "Nuclear weapon of Strength [1]")
+        nuke_unit.range = 2
+        let nuke = test_game.add_unit(nuke_unit.name, barbarians, test_game.get_tile(coord(0, 2)))
+        let target_tile = default_defender_unit.get_tile()
+        target_tile.set_explored(barbarians, true)
+        assert barbarians.get_diplomacy_manager(defender_civ) == .None
+        let may_use_nuke = Nuke.may_use_nuke(MapUnitCombatant.new(nuke), target_tile)
+        assert may_use_nuke
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should give diplomacy penality for using a nuke
+test "should give diplomacy penality for using a nuke" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let third_civ = test_game.add_civ()
+        test_game.add_unit("Warrior", third_civ, test_game.get_tile(coord(0, -3)))
+        test_game.add_city(attacker_civ, test_game.get_tile(coord(0, 1)))
+        let attacker_unit = test_game.add_unit("Atomic Bomb", attacker_civ, test_game.get_tile(coord(0, 1)))
+        attacker_civ.diplomacy_functions.make_civilizations_meet(defender_civ)
+        attacker_civ.diplomacy_functions.make_civilizations_meet(third_civ)
+        Battle.attack_or_nuke(MapUnitCombatant.new(attacker_unit), AttackableTile.new(attacker_unit.get_tile(), default_defender_unit.current_tile, 0.0f32, .None))
+        assert defender_civ.get_diplomacy_manager(attacker_civ).opinion_of_other_civ() == -75.0f32
+        assert third_civ.get_diplomacy_manager(attacker_civ).opinion_of_other_civ() == -5.0f32
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should always destroy unit directly hit by nuke
+test "should always destroy unit directly hit by nuke" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let mega_warrior = test_game.create_base_unit("Sword")
+        mega_warrior.strength = 1_000_000
+        let defender_unit = test_game.add_unit(mega_warrior.name, defender_civ, test_game.get_tile(coord(0, 1)))
+        test_game.add_city(attacker_civ, test_game.get_tile(coord(0, 1)))
+        let attacker_unit = test_game.add_unit("Atomic Bomb", attacker_civ, test_game.get_tile(coord(0, 1)))
+        attacker_civ.resource_stockpiles["Uranium"] = 1
+        Battle.attack_or_nuke(MapUnitCombatant.new(attacker_unit), AttackableTile.new(attacker_unit.get_tile(), defender_unit.current_tile, 0.0f32, .None))
+        assert defender_unit.is_destroyed
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should damage ALL units in blast radius
+test "should damage ALL units in blast radius" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let third_civ = test_game.add_civ()
+        let third_civ_unit = test_game.add_unit("Warrior", third_civ, test_game.get_tile(coord(0, 2)))
+        let defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 1)))
+        test_game.add_city(attacker_civ, test_game.get_tile(coord(0, 1)))
+        let attacker_unit = test_game.add_unit("Atomic Bomb", attacker_civ, test_game.get_tile(coord(0, 1)))
+        Battle.attack_or_nuke(MapUnitCombatant.new(attacker_unit), AttackableTile.new(attacker_unit.get_tile(), default_defender_unit.current_tile, 0.0f32, .None))
+        assert defender_unit.health < 100
+        assert third_civ_unit.health < 100
+        assert default_attacker_unit.health < 100
+        assert default_defender_unit.health < 100
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should kill people in city
+test "should kill people in city" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let defender_city = test_game.add_city_with_population(defender_civ, test_game.get_tile(coord(2, 0)), 10)
+        test_game.add_city(attacker_civ, test_game.get_tile(coord(0, 1)))
+        let attacker_unit = test_game.add_unit("Atomic Bomb", attacker_civ, test_game.get_tile(coord(0, 1)))
+        Battle.attack_or_nuke(MapUnitCombatant.new(attacker_unit), AttackableTile.new(attacker_unit.get_tile(), defender_city.get_center_tile(), 0.0f32, .None))
+        assert defender_city.population.population >= 3 && defender_city.population.population <= 7
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should kill fewer people in city with bomb shelter
+test "should kill fewer people in city with bomb shelter" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let defender_city = test_game.add_city_with_population(defender_civ, test_game.get_tile(coord(2, 0)), 10)
+        let building = test_game.create_building("Population loss from nuclear attacks [-100]% [in this city]")
+        defender_city.constructions.add_building(building.name)
+        test_game.add_city(attacker_civ, test_game.get_tile(coord(0, 1)))
+        let attacker_unit = test_game.add_unit("Atomic Bomb", attacker_civ, test_game.get_tile(coord(0, 1)))
+        Battle.attack_or_nuke(MapUnitCombatant.new(attacker_unit), AttackableTile.new(attacker_unit.get_tile(), defender_city.get_center_tile(), 0.0f32, .None))
+        assert defender_city.population.population == 10
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should not destroy city with nuclear missile when capital
+test "should not destroy city with nuclear missile when capital" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let defender_city = test_game.add_city_with_population(defender_civ, test_game.get_tile(coord(2, 0)), 1)
+        test_game.add_city(attacker_civ, test_game.get_tile(coord(0, 1)))
+        let attacker_unit = test_game.add_unit("Nuclear Missile", attacker_civ, test_game.get_tile(coord(0, 1)))
+        Battle.attack_or_nuke(MapUnitCombatant.new(attacker_unit), AttackableTile.new(attacker_unit.get_tile(), defender_city.get_center_tile(), 0.0f32, .None))
+        assert test_game.get_tile(coord(2, 0)).is_city_center()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should destroy city with nuclear missile when not capital and below population threshold
+test "should destroy city with nuclear missile when not capital and below population threshold" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        test_game.add_city_with_population(defender_civ, test_game.get_tile(coord(2, 0)), 1)
+        let non_capital_defender_city = test_game.add_city_with_population(defender_civ, test_game.get_tile(coord(3, 0)), 1)
+        test_game.add_city(attacker_civ, test_game.get_tile(coord(0, 1)))
+        let attacker_unit = test_game.add_unit("Nuclear Missile", attacker_civ, test_game.get_tile(coord(0, 1)))
+        Battle.attack_or_nuke(MapUnitCombatant.new(attacker_unit), AttackableTile.new(attacker_unit.get_tile(), non_capital_defender_city.get_center_tile(), 0.0f32, .None))
+        assert !(test_game.get_tile(coord(3, 0)).is_city_center())
+        assert test_game.get_tile(coord(3, 0)).terrain_features.contains("Fallout")
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should not destroy city with nuclear missile when not capital and above population threshold
+test "should not destroy city with nuclear missile when not capital and above population threshold" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        test_game.add_city_with_population(defender_civ, test_game.get_tile(coord(2, 0)), 1)
+        let non_capital_defender_city = test_game.add_city_with_population(defender_civ, test_game.get_tile(coord(3, 0)), 7)
+        test_game.add_city(attacker_civ, test_game.get_tile(coord(0, 1)))
+        let attacker_unit = test_game.add_unit("Nuclear Missile", attacker_civ, test_game.get_tile(coord(0, 1)))
+        Battle.attack_or_nuke(MapUnitCombatant.new(attacker_unit), AttackableTile.new(attacker_unit.get_tile(), non_capital_defender_city.get_center_tile(), 0.0f32, .None))
+        assert test_game.get_tile(coord(3, 0)).is_city_center()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should consume nuke on usage
+test "should consume nuke on usage" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        test_game.add_city(attacker_civ, test_game.get_tile(coord(0, 1)))
+        let attacker_unit = test_game.add_unit("Atomic Bomb", attacker_civ, test_game.get_tile(coord(0, 1)))
+        Battle.attack_or_nuke(MapUnitCombatant.new(attacker_unit), AttackableTile.new(attacker_unit.get_tile(), default_defender_unit.get_tile(), 0.0f32, .None))
+        assert attacker_unit.is_destroyed
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#should trigger damage triggers when ranged attacking
+test "should trigger damage triggers when ranged attacking" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let unit_type = test_game.create_base_unit("Archery",
+            "[This Unit] takes [5] damage <upon damaging a [Test] unit>")
+        unit_type.ranged_strength = 10
+        let attacker_unit = test_game.add_unit(unit_type.name, attacker_civ, test_game.get_tile(coord(0, 1)))
+        attacker_unit.current_movement = 2.0f32
+        default_defender_unit.health = 1
+        default_defender_unit.set_status("Test", 1)
+        Battle.attack(MapUnitCombatant.new(attacker_unit), MapUnitCombatant.new(default_defender_unit))
+        assert attacker_unit.health == 95
+        assert default_defender_unit.is_destroyed
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#Perform extra ranged attack if unique is present
+test "Perform extra ranged attack if unique is present" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let attacker_unit = test_game.add_default_melee_unit_with_uniques(attacker_civ, test_game.get_tile(coord(0, 1)), "Before engaging in combat performs an extra ranged attack with [50]% of melee combat strength")
+        let damage_dealt = Battle.attack(MapUnitCombatant.new(attacker_unit), MapUnitCombatant.new(default_defender_unit))
+        assert damage_dealt.attacker_dealt == 50
+        assert damage_dealt.defender_dealt == 27
+        assert attacker_unit.health == 73
+        assert default_defender_unit.health == 50
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/BattleTest.kt#extra ranged attack vs barbarians
+test "extra ranged attack vs barbarians" {
+    for use_a_star in [false, true] {
+        let test_game = TestGame.new()
+        test_game.set_use_a_star_pathfinding(use_a_star)
+        test_game.make_hexagonal_map(4)
+        let attacker_civ = test_game.add_civ()
+        let defender_civ = test_game.add_civ()
+        let default_attacker_unit = test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+        default_attacker_unit.current_movement = 2.0
+        let default_defender_unit = test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(0, 0)))
+        default_defender_unit.current_movement = 2.0
+        let attacker_unit = test_game.add_default_melee_unit_with_uniques(attacker_civ, test_game.get_tile(coord(0, 1)), "Before engaging in combat performs an extra ranged attack with [50]% of melee combat strength")
+        attacker_unit.promotions.xp = 28
+        let barbarian_civ = test_game.add_barbarian_civ()
+        let barbarian_unit = test_game.add_unit("Brute", barbarian_civ, test_game.get_tile(coord(0, 2)))
+        let damage_dealt = Battle.attack(MapUnitCombatant.new(attacker_unit), MapUnitCombatant.new(barbarian_unit))
+        assert attacker_unit.promotions.xp == 33
+    }
+}

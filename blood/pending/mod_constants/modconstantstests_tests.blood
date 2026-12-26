@@ -1,0 +1,40 @@
+// Original: tests/src/com/unciv/logic/ModConstantsTests.kt
+namespace mods
+
+
+// KotlinTest: tests/src/com/unciv/logic/ModConstantsTests.kt#Test ModConstants hashCode
+test "Test ModConstants hashCode" {
+    assert ModConstants.defaults().hash_code() == ModConstants.new().hash_code()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/ModConstantsTests.kt#Test ModConstants equals
+test "Test ModConstants equals" {
+    let a = ModConstants.new()
+    a.max_xp_from_barbarians = 99
+    let b = ModConstants.new()
+    b.city_strength_base = 6.0
+    assert a != b
+    a.city_strength_base = b.city_strength_base
+    b.max_xp_from_barbarians = a.max_xp_from_barbarians
+    assert a == b
+}
+
+// KotlinTest: tests/src/com/unciv/logic/ModConstantsTests.kt#Test ModConstants toString
+test "Test ModConstants toString" {
+    let a = ModConstants.new()
+    a.max_xp_from_barbarians = 99
+    a.city_strength_base = 6.0
+    assert a.to_string() == "{maxXPfromBarbarians:99,cityStrengthBase:6.0}"
+    assert ModConstants.defaults().to_string() == "defaults"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/ModConstantsTests.kt#Test ModConstants merge
+test "Test ModConstants merge" {
+    let a = ModConstants.new()
+    a.max_xp_from_barbarians = 99
+    let b = ModConstants.new()
+    b.city_strength_base = 6.0
+    a.merge(b)
+    let delta = a.city_strength_base - 6.0
+    assert delta >= -0.0000000000000002220446049250313 && delta <= 0.0000000000000002220446049250313
+}

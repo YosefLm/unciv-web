@@ -1,0 +1,384 @@
+// Original: tests/src/com/unciv/uniques/ResourceTests.kt
+namespace uniques
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#Imported Marble does not give wonder production
+test "Imported Marble does not give wonder production" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let buyer = game.addCiv()
+    let buyerCity = game.addCity(buyer, game.getTile(2, 2), true)
+    civInfo.diplomacyFunctions.makeCivilizationsMeet(buyer)
+    civInfo.tech.addTechnology("Masonry")
+    let marble = game.getTile(1, 0)
+    marble.setTileResource("Marble")
+    marble.setImprovement("Quarry")
+    let trade = TradeLogic.new(civInfo, buyer)
+    trade.currentTrade.ourOffers.add(TradeOffer.new("Marble", TradeOfferType.Luxury_Resource, Duration.turns(30)))
+    trade.acceptTrade()
+    assert buyer.getCivResourcesByName()["Marble"] == 1
+    buyerCity.cityConstructions.setCurrentConstruction(game.createWonder().name)
+    buyerCity.cityStats.update()
+    assert buyerCity.cityStats.statPercentBonusTree.totalStats.production == 0.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#testConsumesResourceUnique
+test "testConsumesResourceUnique" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let consumesCoal = game.createBuilding("Consumes [1] [Coal]")
+    city.cityConstructions.addBuilding(consumesCoal)
+    assert civInfo.getCivResourcesByName()["Coal"] == -1
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#testResourceProductionModifierDoesNotAffectConsumption
+test "testResourceProductionModifierDoesNotAffectConsumption" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let consumesCoal = game.createBuilding("Consumes [1] [Coal]")
+    let doubleCoal = game.createBuilding("Double quantity of [Coal] produced")
+    let doubleStrategic = game.createBuilding("Quantity of strategic resources produced by the empire +[100]%")
+    let doubleStrategicProduction = game.createBuilding("[+100]% [Strategic] resource production")
+    city.cityConstructions.addBuilding(consumesCoal)
+    assert civInfo.getCivResourcesByName()["Coal"] == -1
+    city.cityConstructions.addBuilding(doubleCoal)
+    assert civInfo.getCivResourcesByName()["Coal"] == -1
+    city.cityConstructions.addBuilding(doubleStrategic)
+    assert civInfo.getCivResourcesByName()["Coal"] == -1
+    city.cityConstructions.addBuilding(doubleStrategicProduction)
+    assert civInfo.getCivResourcesByName()["Coal"] == -1
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#testResourceProductionAndConsumptionModifierDoesNotAffectConsumption
+test "testResourceProductionAndConsumptionModifierDoesNotAffectConsumption" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let consumesCoal = game.createBuilding("Consumes [1] [Coal]")
+    let providesCoal = game.createBuilding("Provides [1] [Coal]")
+    let doubleStrategicProduction = game.createBuilding("[+100]% [Strategic] resource production")
+    city.cityConstructions.addBuilding(providesCoal)
+    assert civInfo.getCivResourcesByName()["Coal"] == 1
+    city.cityConstructions.addBuilding(doubleStrategicProduction)
+    assert civInfo.getCivResourcesByName()["Coal"] == 2
+    city.cityConstructions.addBuilding(consumesCoal)
+    assert civInfo.getCivResourcesByName()["Coal"] == 1
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#testBuildingGrantedByUniqueGrantsResource
+test "testBuildingGrantedByUniqueGrantsResource" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let resourceProvider = game.createBuilding("Provides [1] [Coal]")
+    let resourceProviderProvider = game.createBuilding("Gain a free [${resourceProvider.name}] [in this city]")
+    city.cityConstructions.addBuilding(resourceProviderProvider)
+    assert civInfo.getCivResourcesByName()["Coal"] == 1
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#testTileProvidesResourceOnlyWithRequiredTech
+test "testTileProvidesResourceOnlyWithRequiredTech" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let tile = game.getTile(1,1)
+    tile.setTileResource("Coal")
+    tile.resourceAmount = 1
+    tile.setImprovement("Mine")
+    civInfo.tech.addTechnology(game.ruleset.tileImprovements["Mine"].unwrap().techRequired.unwrap())
+    assert 0 == civInfo.getCivResourcesByName()["Coal"]
+    civInfo.tech.addTechnology(game.ruleset.tileResources["Coal"].unwrap().revealedBy.unwrap())
+    assert 1 == civInfo.getCivResourcesByName()["Coal"]
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#testTileDoesNotProvideResourceWithPillagedImprovement
+test "testTileDoesNotProvideResourceWithPillagedImprovement" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let tile = game.getTile(1,1)
+    tile.setTileResource("Coal")
+    tile.resourceAmount = 1
+    tile.setImprovement("Mine")
+    civInfo.tech.addTechnology(game.ruleset.tileImprovements["Mine"].unwrap().techRequired.unwrap())
+    civInfo.tech.addTechnology(game.ruleset.tileResources["Coal"].unwrap().revealedBy.unwrap())
+    assert 1 == civInfo.getCivResourcesByName()["Coal"]
+    tile.setPillaged()
+    assert 0 == civInfo.getCivResourcesByName()["Coal"]
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#testImprovementProvidesResourceEvenWithoutTech
+test "testImprovementProvidesResourceEvenWithoutTech" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let tile = game.getTile(1,1)
+    let improvement = game.createTileImprovement("Provides [1] [Coal]", "Consumes [1] [Silver]")
+    tile.setImprovement(improvement, civInfo)
+    assert civInfo.getCivResourcesByName()["Coal"] == 1
+    assert civInfo.getCivResourcesByName()["Silver"] == -1
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#testImprovementProvidesResourceWithUniqueBonuses
+test "testImprovementProvidesResourceWithUniqueBonuses" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let tile = game.getTile(1,1)
+    let improvement = game.createTileImprovement("Provides [1] [Coal]")
+    tile.setImprovement(improvement, civInfo)
+    assert civInfo.getCivResourcesByName()["Coal"] == 1
+    let doubleCoal = game.createBuilding("[+100]% [Coal] resource production")
+    city.cityConstructions.addBuilding(doubleCoal)
+    assert civInfo.getCivResourcesByName()["Coal"] == 2
+    let doubleStrategic = game.createBuilding("[+100]% [Strategic] resource production")
+    city.cityConstructions.addBuilding(doubleStrategic)
+    assert civInfo.getCivResourcesByName()["Coal"] == 3
+    let doubleStrategicProduction = game.createBuilding("[+100]% [Strategic] resource production")
+    city.cityConstructions.addBuilding(doubleStrategicProduction)
+    assert civInfo.getCivResourcesByName()["Coal"] == 4
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#stringtoint
+test "stringtoint" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let number = std.num.parse_f32("1") catch { std.Malformed {} => { assert false; return } }
+    assert number == 1.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#should get resources from tiles
+test "should get resources from tiles" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    civInfo.tech.addTechnology("Iron Working")
+    civInfo.tech.addTechnology("Mining")
+    let tile = game.getTile(1,1)
+    tile.setTileResource("Iron")
+    tile.resourceAmount = 4
+    tile.setImprovementBasic("Mine")
+    let cityResources = city.getResourcesGeneratedByCity()
+    assert cityResources.len() == 1
+    assert cityResources[0].to_str() == "4 Iron from Tiles"
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#should get resources from unique buildings
+test "should get resources from unique buildings" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let building = game.createBuilding("Provides [4] [Iron]")
+    city.cityConstructions.addBuilding(building)
+    let resources = civInfo.detailedCivResources
+    assert resources.len() == 1
+    assert resources[0].to_str() == "4 Iron from Buildings"
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#should handle StatPercentFromObjectToResource with a buildingFilter
+test "should handle StatPercentFromObjectToResource with a buildingFilter" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    city.cityConstructions.addBuilding("Monument")
+    let building = game.createBuilding("[300]% of [Culture] from every [Monument] in the city added to [Iron]")
+    city.cityConstructions.addBuilding(building)
+    assert city.getAvailableResourceAmount("Iron") == 6
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#should handle StatPercentFromObjectToResource with a improvementFilter
+test "should handle StatPercentFromObjectToResource with a improvementFilter" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let tile = game.getTile(1,1)
+    tile.setTileResource("Wheat")
+    tile.resourceAmount = 1
+    tile.setImprovement("Farm")
+    city.population.addPopulation(5)
+    let building = game.createBuilding("[300]% of [Food] from every [Farm] in the city added to [Iron]")
+    city.cityConstructions.addBuilding(building)
+    assert city.getAvailableResourceAmount("Iron") == 3
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#should reduce resources due to buildings
+test "should reduce resources due to buildings" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    city.cityConstructions.addBuilding("Factory")
+    let resources = civInfo.detailedCivResources
+    assert resources.len() == 1
+    assert resources[0].to_str() == "-1 Coal from Buildings"
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#Civ-wide resources from building uniques propagate between cities
+test "Civ-wide resources from building uniques propagate between cities" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let building = game.createBuilding("Provides [4] [Coal]")
+    city.cityConstructions.addBuilding(building)
+    let otherCity = civInfo.addCity(HexCoord.new(2,2))
+    let resourceAmountInOtherCity = otherCity.getAvailableResourceAmount("Coal")
+    assert resourceAmountInOtherCity == 4
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#City-wide resources from building uniques propagate between cities
+test "City-wide resources from building uniques propagate between cities" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let resource = game.createResource(UniqueType.CityResource.text)
+    let building = game.createBuilding("Provides [4] [${resource.name}]")
+    city.cityConstructions.addBuilding(building)
+    let otherCity = civInfo.addCity(HexCoord.new(2,2))
+    let resourceAmountInOtherCity = otherCity.getAvailableResourceAmount(resource.name)
+    assert resourceAmountInOtherCity == 4
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#City-wide resources not double-counted in same city
+test "City-wide resources not double-counted in same city" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let resource = game.createResource(UniqueType.CityResource.text)
+    let building = game.createBuilding("Provides [4] [${resource.name}]")
+    city.cityConstructions.addBuilding(building)
+    let resourceAmountInCapital = city.getAvailableResourceAmount(resource.name)
+    assert resourceAmountInCapital == 4
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#Civ-wide resources can come from follower beliefs, and affect all cities
+test "Civ-wide resources can come from follower beliefs, and affect all cities" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let religion = game.addReligion(civInfo)
+    let belief = game.createBelief(BeliefType.Follower, "Provides [1] [Iron]")
+    religion.addBeliefs([belief])
+    city.population.setPopulation(1)
+    city.religion.addPressure(religion.name, 1000)
+    let otherCity = civInfo.addCity(HexCoord.new(2,2))
+    let resourceAmountInCapital = city.getAvailableResourceAmount("Iron")
+    let resourceAmountInOtherCity = otherCity.getAvailableResourceAmount("Iron")
+    assert resourceAmountInCapital == 1
+    assert resourceAmountInOtherCity == 1
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#cityResourcesWorkWithConditional
+test "cityResourcesWorkWithConditional" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let resource = game.createResource(UniqueType.CityResource.text)
+    let resourceAndConditionalBuilding = game.createBuilding("Provides [2] [${resource.name}]",
+        "[+1 Faith] <when above [1] [${resource.name}]>")
+    city.cityConstructions.addBuilding(resourceAndConditionalBuilding)
+    let faith = city.cityStats.currentCityStats.faith
+    assert faith == 1.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#cityResourcesFromImprovementWithConditional
+test "cityResourcesFromImprovementWithConditional" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let resource = game.createResource(UniqueType.CityResource.text)
+    let resourceImprovement = game.createTileImprovement("Provides [2] [${resource.name}] <in [non-[Fresh water]] tiles>")
+    game.getTile(1,1).addTerrainFeature("Oasis")
+    game.getTile(1,1).setImprovement(resourceImprovement)
+    let resourceAmountInCapital = city.getAvailableResourceAmount(resource)
+    assert(resourceAmountInCapital == 0)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#stockpiledResourcesConsumedWhenConstructionStarts
+test "stockpiledResourcesConsumedWhenConstructionStarts" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let resource = game.createResource(UniqueType.Stockpiled.text)
+    let building = game.createBuilding("Instantly provides [2] [${resource.name}]")
+    city.cityConstructions.addBuilding(building)
+    assert(civInfo.getCivResourcesByName()[resource.name] == 2)
+    let consumingBuilding = game.createBuilding("Costs [1] [${resource.name}]")
+    assert(civInfo.getCivResourcesByName()[resource.name] == 2)
+    city.cityConstructions.setCurrentConstruction(consumingBuilding.name)
+    civInfo.playerType = PlayerType.Human
+    game.gameInfo.currentPlayer = civInfo.civID
+    game.gameInfo.currentPlayerCiv = civInfo
+    game.gameInfo.nextTurn()
+    assert(civInfo.getCivResourcesByName()[resource.name] == 1)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#constructionsRequiringStockpiledResourcesUnconstructableWithoutThem
+test "constructionsRequiringStockpiledResourcesUnconstructableWithoutThem" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let resource = game.createResource(UniqueType.Stockpiled.text)
+    let consumingBuilding = game.createBuilding("Costs [1] [${resource.name}]")
+    assert(!consumingBuilding.isBuildable(city.cityConstructions))
+    let building = game.createBuilding("Instantly provides [2] [${resource.name}]")
+    city.cityConstructions.addBuilding(building)
+    assert(consumingBuilding.isBuildable(city.cityConstructions))
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#Set stockpile to countable
+test "Set stockpile to countable" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    let resource = game.createResource(UniqueType.Stockpiled.text)
+    let building = game.createBuilding("Instantly provides [2] [${resource.name}]")
+    city.cityConstructions.addBuilding(building)
+    assert civInfo.getCivResourcesByName()[resource.name] == 2
+    UniqueTriggerActivation.triggerUnique(
+        Unique.new("Set [${resource.name}] to [1+1]"),
+        civInfo)
+    assert civInfo.getCivResourcesByName()[resource.name] == 2
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/ResourceTests.kt#Multiple improved Marble tiles in the same city apply local wonder bonus only once
+test "Multiple improved Marble tiles in the same city apply local wonder bonus only once" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(0, 0))
+    civInfo.tech.addTechnology("Masonry")
+    for coord in [HexCoord.new(1, 0), HexCoord.new(0, 1)] {
+        let marble = game.getTile(coord)
+        marble.setTileResource("Marble")
+        marble.setImprovement("Quarry")
+    }
+    city.cityConstructions.setCurrentConstruction(game.createWonder().name)
+    city.cityStats.update()
+    assert city.cityStats.statPercentBonusTree.totalStats.production == 15.0
+}

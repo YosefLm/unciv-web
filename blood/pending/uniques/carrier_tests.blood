@@ -1,0 +1,93 @@
+// Original: tests/src/com/unciv/uniques/CarrierTests.kt
+namespace uniques
+
+priv fn carrierFixture() -> (TestGame, Civilization, MapUnit, MapUnit, MapUnit) {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let waterTile = game.getTile(1,0)
+    waterTile.baseTerrain = Constants.coast
+    waterTile.setTerrainTransients()
+    let civ = game.addCiv()
+    let city = civ.addCity(HexCoord.Zero)
+    let fighterBase = game.createBaseUnit("Fighter", "MyFighters", "MyAircraft")
+    let bomberBase = game.createBaseUnit("Bomber", "MyBombers", "MyAircraft")
+    let carrierBase = game.createBaseUnit("Aircraft Carrier",
+        "Can carry [1] [Aircraft] units",
+        "Can carry [1] [MyFighters] units",
+        "Can carry [1] [MyBombers] units")
+    carrierBase.strength = 10
+    let fighterInCity = game.addUnit(fighterBase.name, civ, city.getCenterTile())
+    let bomberInCity = game.addUnit(bomberBase.name, civ, city.getCenterTile())
+    let carrier = game.addUnit(carrierBase.name, civ, waterTile)
+    (game, civ, carrier, fighterInCity, bomberInCity)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CarrierTests.kt#testUniformCarriedUnits
+test "testUniformCarriedUnits" {
+    let (game, civ, carrier, fighterInCity, bomberInCity) = carrierFixture()
+    let carriedFighter = game.addUnit(fighterInCity.baseUnit.name, civ, carrier.currentTile)
+    let carriedFighter2 = game.addUnit(fighterInCity.baseUnit.name, civ, carrier.currentTile)
+    let remainingFighterCapacity = carrier.checkCarryCapacity(fighterInCity)
+    let remainingBomberCapacity = carrier.checkCarryCapacity(bomberInCity)
+    assert remainingFighterCapacity == 0
+    assert remainingBomberCapacity == 1
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CarrierTests.kt#testMixedCarriedUnits
+test "testMixedCarriedUnits" {
+    let (game, civ, carrier, fighterInCity, bomberInCity) = carrierFixture()
+    let carriedFighter = game.addUnit(fighterInCity.baseUnit.name, civ, carrier.currentTile)
+    let carriedBomber = game.addUnit(bomberInCity.baseUnit.name, civ, carrier.currentTile)
+    let remainingFighterCapacity = carrier.checkCarryCapacity(fighterInCity)
+    let remainingBomberCapacity = carrier.checkCarryCapacity(bomberInCity)
+    assert remainingFighterCapacity == 1
+    assert remainingBomberCapacity == 1
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CarrierTests.kt#testMixedCarriedUnitsWithDifferentSelectivity
+test "testMixedCarriedUnitsWithDifferentSelectivity" {
+    let (game, civ, carrier, fighterInCity, bomberInCity) = carrierFixture()
+    civ.units.removeUnit(carrier)
+    let altCarrierBase = game.createBaseUnit("Aircraft Carrier",
+        "Can carry [1] [MyAircraft] units",
+        "Can carry [1] [Fighter] units",
+        "Can carry [1] [Bomber] units")
+    carrier = game.addUnit(altCarrierBase.name, civ, game.getTile(1, 0))
+    let carriedFighter = game.addUnit(fighterInCity.baseUnit.name, civ, carrier.currentTile)
+    let carriedBomber = game.addUnit(bomberInCity.baseUnit.name, civ, carrier.currentTile)
+    let remainingFighterCapacity = carrier.checkCarryCapacity(fighterInCity)
+    let remainingBomberCapacity = carrier.checkCarryCapacity(bomberInCity)
+    assert remainingFighterCapacity == 1
+    assert remainingBomberCapacity == 1
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CarrierTests.kt#testOverAllocation
+test "testOverAllocation" {
+    let (game, civ, carrier, fighterInCity, bomberInCity) = carrierFixture()
+    let carriedFighter = game.addUnit(fighterInCity.baseUnit.name, civ, carrier.currentTile)
+    let carriedFighter2 = game.addUnit(fighterInCity.baseUnit.name, civ, carrier.currentTile)
+    let carriedBomber = game.addUnit(bomberInCity.baseUnit.name, civ, carrier.currentTile)
+    let extraFighter = game.addUnit(fighterInCity.baseUnit.name, civ, game.getTile(0, 0))
+    for unit in [extraFighter, fighterInCity, bomberInCity] {
+        unit.removeFromTile()
+        carrier.getTile().airUnits.add(unit)
+        unit.isTransported = true
+    }
+    assert carrier.getTile().airUnits.len() == 6
+    let remainingFighterCapacity = carrier.checkCarryCapacity(fighterInCity)
+    let remainingBomberCapacity = carrier.checkCarryCapacity(bomberInCity)
+    assert remainingFighterCapacity == -2
+    assert remainingBomberCapacity == -1
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CarrierTests.kt#carrierLeavesBehindUnitItCannotCarry
+test "carrierLeavesBehindUnitItCannotCarry" {
+    let (game, civ, carrier, fighterInCity, bomberInCity) = carrierFixture()
+    let stealthBase = game.createBaseUnit("Bomber", "MyBombers", "Cannot be carried by [Aircraft Carrier] units")
+    let cityTile = bomberInCity.currentTile
+    let stealth = game.addUnit(stealthBase.name, civ, cityTile)
+    stealth.isTransported = true
+    assert !(carrier.isTransportTypeOf(stealth))
+    carrier.movement.teleportTransportedUnitsTo(cityTile, carrier.currentTile)
+    assert stealth.currentTile == cityTile
+}

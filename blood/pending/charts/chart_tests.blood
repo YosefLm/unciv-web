@@ -1,0 +1,193 @@
+// Original: tests/src/com/unciv/ui/components/LineChartTests.kt
+namespace charts
+
+// KotlinTest: tests/src/com/unciv/ui/components/LineChartTests.kt#labels for an empty list are just 0 label
+test "labels for an empty list are just 0 label" {
+    let civ = Civilization.new("My civ")
+    let chart = LineChart.new(Civilization.new(civ.id))
+    let data = DataPoints.new()
+    let result = chart.generate_labels(data, true)
+    assert result.len() == 1
+    assert result[0] == 0
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/LineChartTests.kt#chart goes along 0 line
+test "chart goes along 0 line" {
+    let civ = Civilization.new("My civ")
+    let chart = LineChart.new(Civilization.new(civ.id))
+    let data = DataPoints.new()
+    data.add(DataPoint.new(0, 0, civ))
+    data.add(DataPoint.new(1, 0, civ))
+    data.add(DataPoint.new(2, 0, civ))
+    let result = chart.generate_labels(data, true)
+    assert result.len() == 2
+    assert result[0] == 0
+    assert result[1] == 1
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/LineChartTests.kt#chart is from 0 to the positive value
+test "chart is from 0 to the positive value" {
+    let civ = Civilization.new("My civ")
+    let chart = LineChart.new(Civilization.new(civ.id))
+    let data = DataPoints.new()
+    data.add(DataPoint.new(0, -100, civ))
+    data.add(DataPoint.new(1, 200, civ))
+    data.add(DataPoint.new(2, 1600, civ))
+    let result = chart.generate_labels(data, false)
+    assert result.len() == 11
+    assert result[0] == 0
+    assert result[1] == 1
+    assert result[result.len() - 1] == 10
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/LineChartTests.kt#chart is from 0 to the negative value
+test "chart is from 0 to the negative value" {
+    let civ = Civilization.new("My civ")
+    let chart = LineChart.new(Civilization.new(civ.id))
+    let data = DataPoints.new()
+    data.add(DataPoint.new(0, 0, civ))
+    data.add(DataPoint.new(1, -2, civ))
+    data.add(DataPoint.new(2, -6, civ))
+    let result = chart.generate_labels(data, true)
+    assert result.len() == 11
+    assert result[0] == -10
+    assert result[1] == -9
+    assert result[result.len() - 1] == 0
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/LineChartTests.kt#chart goes from the negative to the positive value near 0
+test "chart goes from the negative to the positive value near 0" {
+    let civ = Civilization.new("My civ")
+    let chart = LineChart.new(Civilization.new(civ.id))
+    let data = DataPoints.new()
+    data.add(DataPoint.new(0, -5, civ))
+    data.add(DataPoint.new(1, 2, civ))
+    data.add(DataPoint.new(2, 6, civ))
+    let result = chart.generate_labels(data, true)
+    assert result.len() == 21
+    assert result[0] == -10
+    assert result[1] == -9
+    assert result[result.len() - 1] == 10
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/LineChartTests.kt#chart goes from the negative to the positive far from 0
+test "chart goes from the negative to the positive far from 0" {
+    let civ = Civilization.new("My civ")
+    let chart = LineChart.new(Civilization.new(civ.id))
+    let data = DataPoints.new()
+    data.add(DataPoint.new(0, -59, civ))
+    data.add(DataPoint.new(1, 191, civ))
+    data.add(DataPoint.new(2, 160, civ))
+    let result = chart.generate_labels(data, true)
+    assert result.len() == 14
+    assert result[0] == -60
+    assert result[1] == -40
+    assert result[3] == 0
+    assert result[result.len() - 1] == 200
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/LineChartTests.kt#chart goes from the positive to the negative far from 0
+test "chart goes from the positive to the negative far from 0" {
+    let civ = Civilization.new("My civ")
+    let chart = LineChart.new(Civilization.new(civ.id))
+    let data = DataPoints.new()
+    data.add(DataPoint.new(0, -485, civ))
+    data.add(DataPoint.new(1, 191, civ))
+    data.add(DataPoint.new(2, 160, civ))
+    let result = chart.generate_labels(data, true)
+    assert result.len() == 15
+    assert result[0] == -500
+    assert result[1] == -450
+    assert result[10] == 0
+    assert result[result.len() - 1] == 200
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/LineChartTests.kt#chart is within the positive values far from 0
+test "chart is within the positive values far from 0" {
+    let civ = Civilization.new("My civ")
+    let chart = LineChart.new(Civilization.new(civ.id))
+    let data = DataPoints.new()
+    data.add(DataPoint.new(0, 290, civ))
+    data.add(DataPoint.new(1, 1159, civ))
+    data.add(DataPoint.new(2, 280, civ))
+    let result = chart.generate_labels(data, true)
+    assert result.len() == 11
+    assert result[0] == 200
+    assert result[1] == 300
+    assert result[result.len() - 1] == 1200
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/LineChartTests.kt#chart is within the negative values far from 0
+test "chart is within the negative values far from 0" {
+    let civ = Civilization.new("My civ")
+    let chart = LineChart.new(Civilization.new(civ.id))
+    let data = DataPoints.new()
+    data.add(DataPoint.new(0, -290, civ))
+    data.add(DataPoint.new(1, -1160, civ))
+    data.add(DataPoint.new(2, -280, civ))
+    let result = chart.generate_labels(data, true)
+    assert result.len() == 10
+    assert result[0] == -1200
+    assert result[1] == -1080
+    assert result[result.len() - 1] == -120
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/LineChartTests.kt#chart is within the positive values near 0
+test "chart is within the positive values near 0" {
+    let civ = Civilization.new("My civ")
+    let chart = LineChart.new(Civilization.new(civ.id))
+    let data = DataPoints.new()
+    data.add(DataPoint.new(0, 180, civ))
+    data.add(DataPoint.new(1, 1101, civ))
+    data.add(DataPoint.new(2, 980, civ))
+    let result = chart.generate_labels(data, true)
+    assert result.len() == 11
+    assert result[0] == 0
+    assert result[1] == 120
+    assert result[result.len() - 1] == 1200
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/LineChartTests.kt#chart is within the negative values near 0
+test "chart is within the negative values near 0" {
+    let civ = Civilization.new("My civ")
+    let chart = LineChart.new(Civilization.new(civ.id))
+    let data = DataPoints.new()
+    data.add(DataPoint.new(0, -180, civ))
+    data.add(DataPoint.new(1, -1101, civ))
+    data.add(DataPoint.new(2, -980, civ))
+    let result = chart.generate_labels(data, true)
+    assert result.len() == 11
+    assert result[0] == -1200
+    assert result[1] == -1080
+    assert result[result.len() - 1] == 0
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/LineChartTests.kt#chart is mostly in the positive values but not only
+test "chart is mostly in the positive values but not only" {
+    let civ = Civilization.new("My civ")
+    let chart = LineChart.new(Civilization.new(civ.id))
+    let data = DataPoints.new()
+    data.add(DataPoint.new(0, 210, civ))
+    data.add(DataPoint.new(1, 1101, civ))
+    data.add(DataPoint.new(2, -89, civ))
+    let result = chart.generate_labels(data, true)
+    assert result.len() == 12
+    assert result[0] == -90
+    assert result[1] == 0
+    assert result[result.len() - 1] == 1200
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/LineChartTests.kt#chart is mostly in the negative values but not only
+test "chart is mostly in the negative values but not only" {
+    let civ = Civilization.new("My civ")
+    let chart = LineChart.new(Civilization.new(civ.id))
+    let data = DataPoints.new()
+    data.add(DataPoint.new(0, 111, civ))
+    data.add(DataPoint.new(1, -2101, civ))
+    data.add(DataPoint.new(2, -345, civ))
+    let result = chart.generate_labels(data, true)
+    assert result.len() == 12
+    assert result[0] == -2200
+    assert result[10] == 0
+    assert result[result.len() - 1] == 200
+}

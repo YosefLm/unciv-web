@@ -1,0 +1,76 @@
+// Original: tests/src/com/unciv/uniques/DeprecatedUniquesTest.kt
+namespace uniques
+
+priv fn currentReplacement(text: str) -> Unique {
+    let fresh = Unique.new(text)
+    assert fresh.getDeprecationAnnotation().is_none()
+    assert DeprecatedUniqueType.uniqueTypeMap.lookup(fresh.placeholderText).is_none()
+    fresh
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/DeprecatedUniquesTest.kt#noPlaceholderTextConflictBetweenDeprecatedAndUniqueType
+test "noPlaceholderTextConflictBetweenDeprecatedAndUniqueType" {
+    let active: Map<str, bool> = Map.new()
+    for kind in UniqueType.entries { active.insert(kind.placeholderText, true) }
+    for old in DeprecatedUniqueType.entries { assert active.lookup(old.placeholderText).is_none() }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/DeprecatedUniquesTest.kt#allDeprecatedUniqueTypeReplacementChainsTerminate
+test "allDeprecatedUniqueTypeReplacementChainsTerminate" {
+    for entry in DeprecatedUniqueType.entries {
+        let key = entry.replacementText.getPlaceholderText()
+        let hops: i32 = 0
+        while true {
+            if DeprecatedUniqueType.uniqueTypeMap.lookup(key) is .Some(old) {
+                key = old.replacementText.getPlaceholderText()
+            } else if UniqueType.uniqueTypeMap.lookup(key) is .Some(kind) {
+                let .Some(annotation) = kind.getDeprecationAnnotation() else { break }
+                key = annotation.replaceWith.expression.getPlaceholderText()
+            } else { break }
+            hops += 1
+            assert hops <= 20
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/DeprecatedUniquesTest.kt#fullyDeprecatedUniqueReportsErrorInValidator
+test "fullyDeprecatedUniqueReportsErrorInValidator" {
+    let errors = validateUnique(DeprecatedUniqueType.TripleGoldFromEncampmentsAndCities.text)
+    assert errors.any({ it => it.errorSeverityToReport == RulesetErrorSeverity.ErrorOptionsOnly })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/DeprecatedUniquesTest.kt#autoUpdaterReplacesFullyDeprecatedUnique
+test "autoUpdaterReplacesFullyDeprecatedUnique" {
+    let old = DeprecatedUniqueType.TripleGoldFromEncampmentsAndCities.text
+    let game = TestGame.new()
+    game.createBuilding(old)
+    let changes = UniqueAutoUpdater.getDeprecatedReplaceableUniques(game.ruleset, game.ruleset)
+    assert changes.lookup(old).is_some()
+    let _ = currentReplacement(changes.lookup(old).unwrap())
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/DeprecatedUniquesTest.kt#autoUpdaterFollowsChainThroughDeprecatedUniqueType
+test "autoUpdaterFollowsChainThroughDeprecatedUniqueType" {
+    let start = DeprecatedUniqueType.DecreasedBuildingMaintenanceDeprecated
+    let old = "-[50]% maintenance cost for buildings [in all cities]"
+    assert start.replacementText.getPlaceholderText() == DeprecatedUniqueType.BuildingMaintenanceOld.placeholderText
+    let game = TestGame.new()
+    game.createBuilding(old)
+    let changes = UniqueAutoUpdater.getDeprecatedReplaceableUniques(game.ruleset, game.ruleset)
+    assert changes.lookup(old).is_some()
+    let fresh = currentReplacement(changes.lookup(old).unwrap())
+    assert fresh.kind == UniqueType.BuildingMaintenance
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/DeprecatedUniquesTest.kt#autoUpdaterHandlesMixOfHalfAndFullyDeprecatedUniques
+test "autoUpdaterHandlesMixOfHalfAndFullyDeprecatedUniques" {
+    let game = TestGame.new()
+    let full = DeprecatedUniqueType.TripleGoldFromEncampmentsAndCities.text
+    let half = "[+50]% Food consumption by specialists [in all cities]"
+    game.createBuilding(full)
+    game.createBuilding(half)
+    let changes = UniqueAutoUpdater.getDeprecatedReplaceableUniques(game.ruleset, game.ruleset)
+    assert changes.lookup(full).is_some()
+    assert changes.lookup(half).is_some()
+    for text in changes.values_view() { let _ = currentReplacement(text) }
+}

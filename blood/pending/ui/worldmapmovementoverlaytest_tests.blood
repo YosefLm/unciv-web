@@ -1,0 +1,102 @@
+// Original: tests/src/com/unciv/ui/screens/worldscreen/worldmap/WorldMapMovementOverlayTest.kt
+namespace ui
+priv fn remembered(game: TestGame, civ: Civilization, start: i32, end: i32) -> MapUnit {
+    let unit = game.add_unit("Warrior", civ, game.get_tile(end, 0))
+    unit.movement_memories = [MovementMemory.new(coord(start, 0), .UnitMoved)]
+    unit
+}
+
+priv fn draw(restricted: GameView, view: GameView, selected: Option<MapUnitView>) -> ArrowSet {
+    let screen = MockWorldScreen.with_selection(restricted, selected)
+    let holder = ArrowRecordingMapHolder.new(screen)
+    holder.update_movement_overlay(view, restricted.civ_view.units())
+    holder.nonzero_arrows().to_set()
+}
+
+// KotlinTest: tests/src/com/unciv/ui/screens/worldscreen/worldmap/WorldMapMovementOverlayTest.kt#foreignHistoryIsHiddenOnExploredTilesOutsideCurrentVision
+test "foreignHistoryIsHiddenOnExploredTilesOutsideCurrentVision" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let own = game.add_player()
+    let enemy = game.add_civ()
+    let spectator = game.add_player_nation("Spectator")
+    spectator.viewable_tiles = game.tile_map.values().to_set()
+    let restricted = GameView.new(game.game_info, own, true)
+    let full = GameView.new(game.game_info, spectator, true)
+    let unit = remembered(game, enemy, -1, 0)
+    unit.attacks_since_turn_start.add(coord(1, 0))
+    for tile in game.tile_map.values() { tile.set_explored(own, true) }
+    own.viewable_tiles = TileSet.new()
+    assert draw(restricted, restricted, .None).is_empty()
+    own.viewable_tiles = game.tile_map.values().to_set()
+    assert draw(restricted, restricted, .None) == ArrowSet.from_array([
+        Arrow.new(coord(-1, 0), coord(0, 0), .UnitMoved),
+        Arrow.new(coord(0, 0), coord(1, 0), .UnitHasAttacked)
+    ])
+}
+
+// KotlinTest: tests/src/com/unciv/ui/screens/worldscreen/worldmap/WorldMapMovementOverlayTest.kt#spectatorArrowsIncludeEndpointsUnexploredBySelectedCivilization
+test "spectatorArrowsIncludeEndpointsUnexploredBySelectedCivilization" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let own = game.add_player()
+    let enemy = game.add_civ()
+    let spectator = game.add_player_nation("Spectator")
+    spectator.viewable_tiles = game.tile_map.values().to_set()
+    let restricted = GameView.new(game.game_info, own, true)
+    let full = GameView.new(game.game_info, spectator, true)
+    let unit = remembered(game, enemy, -1, 0)
+    unit.attacks_since_turn_start.add(coord(1, 0))
+    enemy.attacks_since_turn_start.add(HistoricalAttackMemory.new(.None, coord(2, 0), coord(2, 1)))
+    assert !game.get_tile(0, 0).is_explored(own)
+    assert draw(restricted, restricted, .None).is_empty()
+    assert draw(restricted, full, .None) == ArrowSet.from_array([
+        Arrow.new(coord(-1, 0), coord(0, 0), .UnitMoved),
+        Arrow.new(coord(0, 0), coord(1, 0), .UnitHasAttacked),
+        Arrow.new(coord(2, 0), coord(2, 1), .UnitHasAttacked)
+    ])
+}
+
+// KotlinTest: tests/src/com/unciv/ui/screens/worldscreen/worldmap/WorldMapMovementOverlayTest.kt#selectedUnitStillFiltersHistoryWhenMapPerspectiveChanges
+test "selectedUnitStillFiltersHistoryWhenMapPerspectiveChanges" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let own = game.add_player()
+    let enemy = game.add_civ()
+    let spectator = game.add_player_nation("Spectator")
+    spectator.viewable_tiles = game.tile_map.values().to_set()
+    let restricted = GameView.new(game.game_info, own, true)
+    let full = GameView.new(game.game_info, spectator, true)
+    let selected = remembered(game, own, -1, 0)
+    selected.attacks_since_turn_start.add(coord(0, 1))
+    let other = remembered(game, enemy, 2, 3)
+    other.attacks_since_turn_start.add(coord(3, 1))
+    other.attacks_since_turn_start.add(coord(0, 0))
+    assert draw(restricted, full, .Some(restricted.get_map_unit_view(selected))) == ArrowSet.from_array([
+        Arrow.new(coord(-1, 0), coord(0, 0), .UnitMoved),
+        Arrow.new(coord(0, 0), coord(0, 1), .UnitHasAttacked),
+        Arrow.new(coord(3, 0), coord(0, 0), .UnitHasAttacked)
+    ])
+}
+
+// KotlinTest: tests/src/com/unciv/ui/screens/worldscreen/worldmap/WorldMapMovementOverlayTest.kt#spectatorPerspectiveKeepsPlannedRoutesForSelectedCivilization
+test "spectatorPerspectiveKeepsPlannedRoutesForSelectedCivilization" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(4)
+    let own = game.add_player()
+    let enemy = game.add_civ()
+    let spectator = game.add_player_nation("Spectator")
+    spectator.viewable_tiles = game.tile_map.values().to_set()
+    let restricted = GameView.new(game.game_info, own, true)
+    let full = GameView.new(game.game_info, spectator, true)
+    let selected = game.add_unit("Warrior", own, game.get_tile(0, 0))
+    selected.action = "moveTo 1,0"
+    let other = game.add_unit("Warrior", own, game.get_tile(-3, 0))
+    other.action = "moveTo -2,0"
+    let foreign = game.add_unit("Warrior", enemy, game.get_tile(3, 0))
+    foreign.action = "moveTo 3,1"
+    assert draw(restricted, full, .Some(restricted.get_map_unit_view(selected))) == ArrowSet.from_array([
+        Arrow.new(coord(0, 0), coord(1, 0), .UnitMoving),
+        Arrow.new(coord(-3, 0), coord(-2, 0), .UnitMoving)
+    ])
+}

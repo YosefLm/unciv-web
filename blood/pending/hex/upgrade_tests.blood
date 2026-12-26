@@ -1,0 +1,92 @@
+// Original: tests/src/com/unciv/logic/map/UpgradeTests.kt
+namespace hex
+
+priv fn upgrade_game() -> TestGame {
+    let game = TestGame.new()
+    game.make_hexagonal_map(5)
+    game
+}
+
+priv fn ruin_upgrade(game: TestGame, target: BaseUnit) -> BaseUnit {
+    game.create_base_unit_with_uniques(game.create_unit_type().name, ["May upgrade to [${target.name}] through ruins-like effects"])
+}
+
+priv fn trigger_upgrade(game: TestGame, unit: MapUnit, special: bool) -> MapUnit {
+    let text = if special { "[This Unit] upgrades for free including special upgrades" } else { "[This Unit] upgrades for free" }
+    UniqueTriggerActivation.trigger_unique_for_unit(Unique.new(text), unit)
+    game.tile_map.at(0, 0).get_first_unit().unwrap()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UpgradeTests.kt#ruinsUpgradeToSpecialUnit
+test "ruinsUpgradeToSpecialUnit" {
+    let game = upgrade_game()
+    let target = game.create_base_unit()
+    let base = ruin_upgrade(game, target)
+    base.upgrades_to = .Some("Warrior")
+    let civ = game.add_civ()
+    let unit = game.add_unit(base.name, civ, game.tile_map.at(0, 0))
+    assert trigger_upgrade(game, unit, true).base_unit == target
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UpgradeTests.kt#ruinsUpgradeToNormalUnitWithoutUnique
+test "ruinsUpgradeToNormalUnitWithoutUnique" {
+    let game = upgrade_game()
+    let _ = game.create_base_unit()
+    let base = game.create_base_unit()
+    base.upgrades_to = .Some("Warrior")
+    let civ = game.add_civ()
+    let unit = game.add_unit(base.name, civ, game.tile_map.at(0, 0))
+    assert trigger_upgrade(game, unit, true).base_unit.name == "Warrior"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UpgradeTests.kt#regularUpgradeCannotUpgradeToSpecialUnit
+test "regularUpgradeCannotUpgradeToSpecialUnit" {
+    let game = upgrade_game()
+    let target = game.create_base_unit()
+    let base = ruin_upgrade(game, target)
+    base.upgrades_to = .Some("Warrior")
+    let civ = game.add_civ()
+    let unit = game.add_unit(base.name, civ, game.tile_map.at(0, 0))
+    let count = 0
+    for option in unit.upgrade.get_upgrades_of_kind(false) {
+        if !unit.upgrade.can_perform_upgrade(option, true) { continue }
+        count += 1
+        assert option.upgraded_unit != target
+    }
+    assert count == 1
+    assert trigger_upgrade(game, unit, false).base_unit.name == "Warrior"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UpgradeTests.kt#canUpgradeToMultipleWithUnique
+test "canUpgradeToMultipleWithUnique" {
+    let game = upgrade_game()
+    let target = game.create_base_unit()
+    let base = game.create_base_unit_with_uniques(game.create_unit_type().name, ["Can upgrade to [${target.name}]", "Can upgrade to [Warrior]"])
+    let civ = game.add_civ()
+    let unit = game.add_unit(base.name, civ, game.tile_map.at(0, 0))
+    let count = 0
+    for option in unit.upgrade.get_upgrades_of_kind(false) {
+        if unit.upgrade.can_perform_upgrade(option, true) { count += 1 }
+    }
+    assert count == 2
+    assert trigger_upgrade(game, unit, false).base_unit != base
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UpgradeTests.kt#cannotUpgradeWithoutGold
+test "cannotUpgradeWithoutGold" {
+    let game = upgrade_game()
+    let target = game.create_base_unit()
+    let base = game.create_base_unit()
+    base.upgrades_to = .Some(target.name)
+    let civ = game.add_civ()
+    let origin = game.tile_map.at(0, 0)
+    game.add_city(civ, origin)
+    let unit = game.add_unit(base.name, civ, origin)
+    for option in unit.upgrade.get_upgrades_of_kind(false) {
+        assert !unit.upgrade.can_perform_upgrade(option, false)
+    }
+    civ.add_gold(unit.upgrade.get_cost_of_upgrade(target))
+    let options = unit.upgrade.get_upgrades_of_kind(false)
+    assert options.len() == 1
+    for option in options { assert unit.upgrade.can_perform_upgrade(option, false) }
+}

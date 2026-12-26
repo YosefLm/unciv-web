@@ -1,0 +1,913 @@
+// Original: tests/src/com/unciv/logic/map/PathfindingTests.kt
+// Original: tests/src/com/unciv/testing/TestRunnerFactory.kt
+namespace hex
+
+priv struct PathWorld {
+    priv game: TestGame
+    priv origin: Tile
+    priv civ: Civilization
+    priv enemy: Civilization
+    priv neutral: Civilization
+}
+
+priv fn path_world(astar: bool) -> PathWorld {
+    let game = TestGame.new()
+    UncivGame.current.settings.use_a_star_pathfinding = astar
+    game.make_hexagonal_map(8)
+    let civ = game.add_civ()
+    for tile in game.tile_map.tile_list { tile.set_explored(civ, true) }
+    let barbarians = Nation { name: "Barbarians" }
+    let huns = Nation { name: "Huns" }
+    let enemy = Civilization.new(barbarians)
+    let neutral = Civilization.new(huns)
+    game.add_civ_from_nation(barbarians)
+    game.add_civ_from_nation(huns)
+    enemy.game_info = game.game_info
+    neutral.game_info = game.game_info
+    enemy.cache.update_state()
+    neutral.cache.update_state()
+    enemy.set_transients()
+    neutral.set_transients()
+    PathWorld { game, origin: game.tile_map.at(0, 0), civ, enemy, neutral }
+}
+
+priv fn custom_mover(game: TestGame, civ: Civilization, start: Tile, movement: i32) -> MapUnit {
+    let base = game.create_base_unit()
+    base.movement = movement
+    game.add_unit(base.name, civ, start)
+}
+
+priv fn path_positions(path: Vec<Tile>) -> Vec<HexCoord> {
+    let points: Vec<HexCoord> = []
+    for tile in path { points.push(tile.position) }
+    points
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#shortestPathByTurnsNotSumOfMovements
+test "shortestPathByTurnsNotSumOfMovements" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        w.game.set_tile_terrain(coord(0, 1), "Hill")
+        w.game.set_tile_terrain(coord(0, 2), "Hill")
+        let unit = custom_mover(w.game, w.civ, w.origin, 1)
+        assert unit.movement.get_shortest_path(w.game.tile_map.at(0, 3)).len() == 3
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#maximizeRemainingMovementWhenReachingDestination
+test "maximizeRemainingMovementWhenReachingDestination" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        w.game.set_tile_terrain(coord(0, 1), "Hill")
+        w.game.set_tile_terrain(coord(0, 2), "Hill")
+        let unit = custom_mover(w.game, w.civ, w.origin, 5)
+        unit.movement.move_to_tile(w.game.tile_map.at(0, 3))
+        assert unit.current_movement == 1.0
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPathReturnsOnlyEndOfTurns
+test "getShortestPathReturnsOnlyEndOfTurns" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        w.game.set_tile_terrain(coord(0, 1), "Hill")
+        w.game.set_tile_terrain(coord(0, 2), "Hill")
+        let unit = custom_mover(w.game, w.civ, w.origin, 3)
+        let target = w.game.tile_map.at(0, 3)
+        let path = unit.movement.get_shortest_path(target)
+        assert path.len() == 2 && path[1] == target
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#shortestPathEvenWhenItsWayMoreTiles
+test "shortestPathEvenWhenItsWayMoreTiles" {
+    for astar in [true] {
+        let w = path_world(astar)
+        w.game.tile_map.at(0, 0).set_road_status(.Railroad, w.civ)
+        w.game.tile_map.at(1, 0).set_road_status(.Railroad, w.civ)
+        w.game.tile_map.at(2, 0).set_road_status(.Railroad, w.civ)
+        w.game.tile_map.at(3, 0).set_road_status(.Railroad, w.civ)
+        w.game.tile_map.at(4, 0).set_road_status(.Railroad, w.civ)
+        w.game.tile_map.at(5, 0).set_road_status(.Railroad, w.civ)
+        w.game.tile_map.at(5, 1).set_road_status(.Railroad, w.civ)
+        w.game.tile_map.at(5, 2).set_road_status(.Railroad, w.civ)
+        w.game.tile_map.at(5, 3).set_road_status(.Railroad, w.civ)
+        w.game.tile_map.at(5, 4).set_road_status(.Railroad, w.civ)
+        w.game.tile_map.at(4, 4).set_road_status(.Railroad, w.civ)
+        w.game.tile_map.at(3, 4).set_road_status(.Railroad, w.civ)
+        w.game.tile_map.at(2, 4).set_road_status(.Railroad, w.civ)
+        w.game.tile_map.at(1, 4).set_road_status(.Railroad, w.civ)
+        w.game.tile_map.at(0, 4).set_road_status(.Railroad, w.civ)
+        let unit = custom_mover(w.game, w.civ, w.origin, 1)
+        let path = unit.movement.get_shortest_path(w.game.tile_map.at(0, 4))
+        assert path_positions(path) == [coord(3, 4), coord(0, 4)]
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#whenThereIsNoRouteThenReturnNull
+test "whenThereIsNoRouteThenReturnNull" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        w.game.set_tile_terrain(coord(1, 0), "Mountain")
+        w.game.set_tile_terrain(coord(1, 1), "Mountain")
+        w.game.set_tile_terrain(coord(2, 1), "Mountain")
+        w.game.set_tile_terrain(coord(3, 1), "Mountain")
+        w.game.set_tile_terrain(coord(3, 0), "Mountain")
+        w.game.set_tile_terrain(coord(3, -1), "Mountain")
+        w.game.set_tile_terrain(coord(2, -1), "Mountain")
+        w.game.set_tile_terrain(coord(1, -1), "Mountain")
+        let unit = custom_mover(w.game, w.civ, w.origin, 1)
+        assert unit.movement.get_shortest_path(w.game.tile_map.at(2, 0)).is_empty()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#canPauseBeforeMountainsToCrossWithoutDamage
+test "canPauseBeforeMountainsToCrossWithoutDamage" {
+    for astar in [true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list { w.game.set_tile_terrain(tile.position, "Mountain") }
+        w.game.set_tile_terrain(coord(0, 0), "Plains")
+        w.game.set_tile_terrain(coord(0, 1), "Plains")
+        w.game.set_tile_terrain(coord(0, 4), "Plains")
+        w.game.set_tile_terrain(coord(0, 5), "Plains")
+        w.game.set_tile_terrain(coord(0, 8), "Plains")
+        w.civ.pass_through_impassable_unlocked = true
+        w.civ.passable_impassables.insert("Mountain")
+        let unit = custom_mover(w.game, w.civ, w.origin, 3)
+        let path = unit.movement.shortest_path_avoiding_damage(w.game.tile_map.at(0, 8))
+        assert path_positions(path) == [coord(0, 1), coord(0, 4), coord(0, 5), coord(0, 8)]
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_mountains_movesTo
+test "getMovementToTilesAtPosition_mountains_movesTo" {
+    for astar in [false] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 1 { continue }
+            tile.base_terrain = "Mountain"
+            tile.set_transients()
+        }
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(1, 0))
+        assert !paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_ocean_movesTo
+test "getMovementToTilesAtPosition_ocean_movesTo" {
+    for astar in [false] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 1 { continue }
+            tile.base_terrain = "Ocean"
+            tile.set_transients()
+        }
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(1, 0))
+        assert !paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_military_alliedCivilians_pathsThrough
+test "getMovementToTilesAtPosition_military_alliedCivilians_pathsThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 1 { continue }
+            w.game.add_unit("Worker", w.civ, tile)
+        }
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_military_alliedCivilianAtEndOfTurn_doesEndTurnOnCivilian
+test "getShortestPath_military_alliedCivilianAtEndOfTurn_doesEndTurnOnCivilian" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_unit("Worker", w.civ, tile)
+        }
+        w.game.add_unit("Warrior", w.civ, w.game.tile_map.at(1, 1))
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths == [w.game.tile_map.at(2, 2), w.game.tile_map.at(4, 4)]
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_military_neutralCivilians_doesNotPathThrough
+test "getMovementToTilesAtPosition_military_neutralCivilians_doesNotPathThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 1 { continue }
+            w.game.add_unit("Worker", w.neutral, tile)
+        }
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(1, 0))
+        assert paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_military_neutralCivilianAtEndOfTurn_doesNotEndTurnOnCivilian
+test "getShortestPath_military_neutralCivilianAtEndOfTurn_doesNotEndTurnOnCivilian" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_unit("Worker", w.neutral, tile)
+        }
+        w.game.add_unit("Warrior", w.civ, w.game.tile_map.at(1, 1))
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths.len() == 3
+        assert paths[0].position.x == 1 && paths[1].position.x == 3 && paths[2].position.x == 4
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_military_enemyCivilians_canMoveTo
+test "getMovementToTilesAtPosition_military_enemyCivilians_canMoveTo" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 1 { continue }
+            w.game.add_unit("Worker", w.enemy, tile)
+        }
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(1, 0))
+        assert paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_military_enemyCivilianAtEndOfTurn_doesEndTurnOnCivilian
+test "getShortestPath_military_enemyCivilianAtEndOfTurn_doesEndTurnOnCivilian" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_unit("Worker", w.enemy, tile)
+        }
+        w.game.add_unit("Warrior", w.civ, w.game.tile_map.at(1, 1))
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths == [w.game.tile_map.at(2, 2), w.game.tile_map.at(4, 4)]
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_military_alliedMilitary_pathsThrough
+test "getMovementToTilesAtPosition_military_alliedMilitary_pathsThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 1 { continue }
+            w.game.add_unit("Warrior", w.civ, tile)
+        }
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_military_alliedMilitaryAtEndOfTurn_doesNotEndTurnOnMilitary
+test "getShortestPath_military_alliedMilitaryAtEndOfTurn_doesNotEndTurnOnMilitary" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_unit("Warrior", w.civ, tile)
+        }
+        w.game.add_unit("Warrior", w.civ, w.game.tile_map.at(1, 1))
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths.len() == 3
+        assert paths[0].position.x == 1 && paths[1].position.x == 3 && paths[2].position.x == 4
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_military_neutralMilitary_doesNotPathThrough
+test "getMovementToTilesAtPosition_military_neutralMilitary_doesNotPathThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 1 { continue }
+            w.game.add_unit("Warrior", w.neutral, tile)
+        }
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(1, 0))
+        assert paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_military_neutralMilitaryAtEndOfTurn_doesNotEndTurnOnMilitary
+test "getShortestPath_military_neutralMilitaryAtEndOfTurn_doesNotEndTurnOnMilitary" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_unit("Warrior", w.neutral, tile)
+        }
+        w.game.add_unit("Warrior", w.civ, w.game.tile_map.at(1, 1))
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths.len() == 3
+        assert paths[0].position.x == 1 && paths[1].position.x == 3 && paths[2].position.x == 4
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_military_enemyMilitary_canMoveTo
+test "getMovementToTilesAtPosition_military_enemyMilitary_canMoveTo" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 1 { continue }
+            w.game.add_unit("Warrior", w.enemy, tile)
+        }
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(1, 0))
+        assert !paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_military_enemyMilitaryAtEndOfTurn_cannotPathThrough
+test "getShortestPath_military_enemyMilitaryAtEndOfTurn_cannotPathThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_unit("Warrior", w.enemy, tile)
+        }
+        w.game.add_unit("Warrior", w.civ, w.game.tile_map.at(1, 1))
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths.is_empty()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_military_alliedCity_pathsThrough
+test "getMovementToTilesAtPosition_military_alliedCity_pathsThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_city(w.civ, tile)
+        }
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(1, 0))
+        assert paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_military_alliedCityAtEndOfTurn_doesEndTurnOnCity
+test "getShortestPath_military_alliedCityAtEndOfTurn_doesEndTurnOnCity" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_city(w.civ, tile)
+        }
+        w.game.add_unit("Warrior", w.civ, w.game.tile_map.at(1, 1))
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths == [w.game.tile_map.at(2, 2), w.game.tile_map.at(4, 4)]
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_military_neutralCity_doesNotPathThrough
+test "getMovementToTilesAtPosition_military_neutralCity_doesNotPathThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_city(w.neutral, tile)
+        }
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(1, 0))
+        assert !paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_military_neutralCityAtEndOfTurn_cannotPathThrough
+test "getShortestPath_military_neutralCityAtEndOfTurn_cannotPathThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_city(w.neutral, tile)
+        }
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths.is_empty()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_military_enemyCity_canMoveTo
+test "getMovementToTilesAtPosition_military_enemyCity_canMoveTo" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_city(w.enemy, tile)
+        }
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(1, 0))
+        assert paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_military_enemyCityAtEndOfTurn_cannotPathThrough
+test "getShortestPath_military_enemyCityAtEndOfTurn_cannotPathThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_city(w.enemy, tile)
+        }
+        w.game.add_unit("Warrior", w.civ, w.game.tile_map.at(1, 1))
+        let unit = w.game.add_unit("Warrior", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths.is_empty()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_civilian_alliedCivilians_pathsThrough
+test "getMovementToTilesAtPosition_civilian_alliedCivilians_pathsThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 1 { continue }
+            w.game.add_unit("Worker", w.civ, tile)
+        }
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_civilian_alliedCivilivanAtEndOfTurn_doesNotEndTurnOnCivilian
+test "getShortestPath_civilian_alliedCivilivanAtEndOfTurn_doesNotEndTurnOnCivilian" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_unit("Worker", w.civ, tile)
+        }
+        w.game.add_unit("Worker", w.civ, w.game.tile_map.at(1, 1))
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths.len() == 3
+        assert paths[0].position.x == 1 && paths[1].position.x == 3 && paths[2].position.x == 4
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_civilian_neutralCivilians_doesNotPathThrough
+test "getMovementToTilesAtPosition_civilian_neutralCivilians_doesNotPathThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 1 { continue }
+            w.game.add_unit("Worker", w.neutral, tile)
+        }
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(1, 0))
+        assert paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_civilian_neutralCivilivanAtEndOfTurn_doesNotEndTurnOnCivilian
+test "getShortestPath_civilian_neutralCivilivanAtEndOfTurn_doesNotEndTurnOnCivilian" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_unit("Worker", w.neutral, tile)
+        }
+        w.game.add_unit("Worker", w.civ, w.game.tile_map.at(1, 1))
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths.len() == 3
+        assert paths[0].position.x == 1 && paths[1].position.x == 3 && paths[2].position.x == 4
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_civilian_enemyCivilians_canMoveTo
+test "getMovementToTilesAtPosition_civilian_enemyCivilians_canMoveTo" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 1 { continue }
+            w.game.add_unit("Worker", w.enemy, tile)
+        }
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(1, 0))
+        assert paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_civilian_enemyCivilivanAtEndOfTurn_doesNotEndTurnOnCivilian
+test "getShortestPath_civilian_enemyCivilivanAtEndOfTurn_doesNotEndTurnOnCivilian" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_unit("Worker", w.enemy, tile)
+        }
+        w.game.add_unit("Worker", w.civ, w.game.tile_map.at(1, 1))
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths.len() == 3
+        assert paths[0].position.x == 1 && paths[1].position.x == 3 && paths[2].position.x == 4
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_civilian_alliedMilitary_pathsThrough
+test "getMovementToTilesAtPosition_civilian_alliedMilitary_pathsThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 1 { continue }
+            w.game.add_unit("Worker", w.civ, tile)
+        }
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_civilian_alliedMilitaryAtEndOfTurn_doesEndTurnOnCivilian
+test "getShortestPath_civilian_alliedMilitaryAtEndOfTurn_doesEndTurnOnCivilian" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_unit("Warrior", w.civ, tile)
+        }
+        w.game.add_unit("Worker", w.civ, w.game.tile_map.at(1, 1))
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths == [w.game.tile_map.at(2, 2), w.game.tile_map.at(4, 4)]
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_civilian_neutralMilitary_doesNotPathThrough
+test "getMovementToTilesAtPosition_civilian_neutralMilitary_doesNotPathThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 1 { continue }
+            w.game.add_unit("Warrior", w.neutral, tile)
+        }
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(1, 0))
+        assert paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_civilian_neutralMilitaryAtEndOfTurn_doesNotEndTurnOnCivilian
+test "getShortestPath_civilian_neutralMilitaryAtEndOfTurn_doesNotEndTurnOnCivilian" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_unit("Warrior", w.neutral, tile)
+        }
+        w.game.add_unit("Worker", w.civ, w.game.tile_map.at(1, 1))
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths.len() == 3
+        assert paths[0].position.x == 1 && paths[1].position.x == 3 && paths[2].position.x == 4
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_civlian_enemyMilitary_canMoveTo
+test "getMovementToTilesAtPosition_civlian_enemyMilitary_canMoveTo" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 1 { continue }
+            w.game.add_unit("Warrior", w.neutral, tile)
+        }
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(1, 0))
+        assert paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_civilian_enemyMilitaryAtEndOfTurn_cannotPathThrough
+test "getShortestPath_civilian_enemyMilitaryAtEndOfTurn_cannotPathThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_unit("Warrior", w.enemy, tile)
+        }
+        w.game.add_unit("Worker", w.civ, w.game.tile_map.at(1, 1))
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths.is_empty()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_civilian_alliedCity_pathsThrough
+test "getMovementToTilesAtPosition_civilian_alliedCity_pathsThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_city(w.civ, tile)
+        }
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(1, 0))
+        assert paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_civilian_alliedCityAtEndOfTurn_doesEndTurnOnCity
+test "getShortestPath_civilian_alliedCityAtEndOfTurn_doesEndTurnOnCity" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_city(w.civ, tile)
+        }
+        w.game.add_unit("Worker", w.civ, w.game.tile_map.at(1, 1))
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths == [w.game.tile_map.at(2, 2), w.game.tile_map.at(4, 4)]
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_civilian_neutralCity_doesNotPathThrough
+test "getMovementToTilesAtPosition_civilian_neutralCity_doesNotPathThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_city(w.neutral, tile)
+        }
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(1, 0))
+        assert !paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_civilian_neutralCityAtEndOfTurn_cannotPathThrough
+test "getShortestPath_civilian_neutralCityAtEndOfTurn_cannotPathThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_city(w.neutral, tile)
+        }
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths.is_empty()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_civilian_enemyCity_canMoveTo
+test "getMovementToTilesAtPosition_civilian_enemyCity_canMoveTo" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_city(w.enemy, tile)
+        }
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 2.0)
+        assert paths.contains(w.game.tile_map.at(1, 0))
+        assert paths.contains(w.game.tile_map.at(2, 0))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_civilian_enemyCityAtEndOfTurn_cannotPathThrough
+test "getShortestPath_civilian_enemyCityAtEndOfTurn_cannotPathThrough" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 2 { continue }
+            w.game.add_city(w.enemy, tile)
+        }
+        w.game.add_unit("Worker", w.civ, w.game.tile_map.at(1, 1))
+        let unit = w.game.add_unit("Worker", w.civ, w.origin)
+        let paths = unit.movement.get_shortest_path(w.game.tile_map.at(4, 4))
+        assert paths.is_empty()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_withFractionalMovementGreaterThanOne_ReturnsRightTiles
+test "getMovementToTilesAtPosition_withFractionalMovementGreaterThanOne_ReturnsRightTiles" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        w.game.set_tile_terrain(coord(0, 1), "Hill")
+        let unit = custom_mover(w.game, w.civ, w.origin, 2)
+        unit.current_movement = 1.5
+        let path = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 1.5)
+        assert path.len() == 18
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_withFractionalMovementLessThanOne_ReturnsNeighbors
+test "getMovementToTilesAtPosition_withFractionalMovementLessThanOne_ReturnsNeighbors" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        w.game.set_tile_terrain(coord(0, 1), "Hill")
+        let unit = custom_mover(w.game, w.civ, w.origin, 2)
+        unit.current_movement = 0.5
+        let path = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 0.5)
+        assert path.len() == 7
+        for neighbor in w.origin.neighbors { assert path.contains(neighbor) }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_withVirtuallyNoMovement_ReturnsNeighbors
+test "getMovementToTilesAtPosition_withVirtuallyNoMovement_ReturnsNeighbors" {
+    for astar in [false] {
+        let w = path_world(astar)
+        w.game.set_tile_terrain(coord(0, 1), "Hill")
+        let unit = custom_mover(w.game, w.civ, w.origin, 2)
+        unit.current_movement = 0.017
+        let path = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 0.017)
+        assert path.len() == 7
+        assert path.contains(w.origin)
+        for neighbor in w.origin.neighbors { assert path.contains(neighbor) }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_withZeroMovement_ReturnsOrigin
+test "getMovementToTilesAtPosition_withZeroMovement_ReturnsOrigin" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        w.game.set_tile_terrain(coord(0, 1), "Hill")
+        let unit = custom_mover(w.game, w.civ, w.origin, 2)
+        unit.current_movement = 0.0
+        let path = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 0.0)
+        assert path.len() == 1
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_withNegativeMovement_ReturnsOrigin
+test "getMovementToTilesAtPosition_withNegativeMovement_ReturnsOrigin" {
+    for astar in [true] {
+        let w = path_world(astar)
+        w.game.set_tile_terrain(coord(0, 1), "Hill")
+        let unit = custom_mover(w.game, w.civ, w.origin, 2)
+        unit.current_movement = -1.0
+        let path = unit.movement.get_movement_to_tiles_at_position(w.origin.position, -1.0)
+        assert path.len() == 1
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getMovementToTilesAtPosition_whenLessThanFullMovement_reportsTotalMovementCorrectly
+test "getMovementToTilesAtPosition_whenLessThanFullMovement_reportsTotalMovementCorrectly" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x == 0 { tile.set_road_status(.Road, w.civ) }
+        }
+        let unit = w.game.add_unit("Archer", w.civ, w.origin)
+        unit.current_movement = 1.6666667
+        let paths = unit.movement.get_movement_to_tiles_at_position(w.origin.position, 1.6666667)
+        assert paths[w.origin].total_movement.abs() <= 0.01
+        assert (paths[w.game.tile_map.at(0, 3)].total_movement - 1.5).abs() <= 0.01
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#whenPathingToStartDoNotCrash
+test "whenPathingToStartDoNotCrash" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        let unit = custom_mover(w.game, w.civ, w.origin, 1)
+        let path = unit.movement.get_shortest_path(w.origin)
+        assert path.len() == 1 && path[0].position == coord(0, 0)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#whenMovementIsZeroThenCanMoveToAdjacent
+test "whenMovementIsZeroThenCanMoveToAdjacent" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        let unit = custom_mover(w.game, w.civ, w.origin, 1)
+        unit.current_movement = 0.0
+        assert unit.movement.can_move_to(w.game.tile_map.at(0, 1))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#whenMovementIsZeroThenCannotReachAdjacent
+test "whenMovementIsZeroThenCannotReachAdjacent" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        let unit = custom_mover(w.game, w.civ, w.origin, 1)
+        unit.current_movement = 0.0
+        assert !unit.movement.can_reach(w.game.tile_map.at(0, 1))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#whenPathingCostIs100ThenUseAllMovement
+test "whenPathingCostIs100ThenUseAllMovement" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        let unit = custom_mover(w.game, w.civ, w.origin, 3)
+        for tile in w.game.tile_map.tile_list {
+            if tile.position.x != 1 || tile.position.y >= 7 { continue }
+            for hour in [10, 12] {
+                if w.game.tile_map.get_clock_position_neighbor_tile(tile, hour) is .Some(neighbor) {
+                    tile.set_connected_by_river(neighbor, true, true)
+                }
+            }
+        }
+        let path = unit.movement.get_shortest_path(w.game.tile_map.at(5, 0))
+        assert path_positions(path) == [coord(2, 0), coord(5, 0)]
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_avoidsUnfriendly
+test "getShortestPath_avoidsUnfriendly" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        let other = w.game.add_civ()
+        w.civ.diplomacy_functions.make_civilizations_meet(other)
+        w.civ.get_diplomacy_manager(other).add_modifier(.CapturedOurCities, -100.0)
+        other.get_diplomacy_manager(w.civ).add_modifier(.CapturedOurCities, -100.0)
+        let city = w.game.add_city(other, w.game.tile_map.at(-5, -5))
+        let origin = w.game.tile_map.at(5, 0)
+        let unit = custom_mover(w.game, w.civ, origin, 1)
+        unit.current_tile = origin
+        let target = w.game.tile_map.at(5, 2)
+        let path1 = unit.movement.get_shortest_path(target)
+        assert path1.len() == 2
+        path1[0].set_owning_city(city)
+        unit.movement.clear_pathfinding_cache()
+        let path2 = unit.movement.get_shortest_path(target)
+        // The source explicitly checks path1 again.
+        assert path1.len() == 2
+        assert path1[0] != path2[0]
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#getShortestPath_DoesNotAvoidAllies
+test "getShortestPath_DoesNotAvoidAllies" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        let other = w.game.add_civ()
+        w.civ.diplomacy_functions.make_civilizations_meet(other)
+        w.civ.get_diplomacy_manager(other).add_modifier(.BelieveSameReligion, 100.0)
+        w.civ.get_diplomacy_manager(other).has_open_borders = true
+        let city = w.game.add_city(other, w.game.tile_map.at(-5, -5))
+        let origin = w.game.tile_map.at(5, 0)
+        let unit = custom_mover(w.game, w.civ, origin, 1)
+        unit.current_tile = origin
+        let target = w.game.tile_map.at(5, 2)
+        let path1 = unit.movement.get_shortest_path(target)
+        assert path1.len() == 2
+        path1[0].set_owning_city(city)
+        unit.movement.clear_pathfinding_cache()
+        let path2 = unit.movement.get_shortest_path(target)
+        // The source explicitly checks path1 again.
+        assert path1.len() == 2
+        assert path1[0] == path2[0]
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#connectRoadPathingMustIncludeBothEndpoints
+test "connectRoadPathingMustIncludeBothEndpoints" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        w.civ.tech.add_technology_silently("The Wheel")
+        let worker = w.game.add_unit("Worker", w.civ, w.origin)
+        let destination = w.game.tile_map.at(5, 3)
+        let path = worker.movement.get_road_path(destination) ?? []
+        assert path.contains(w.origin) && path.contains(destination)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/PathfindingTests.kt#connectRoadAction
+test "connectRoadAction" {
+    for astar in [false, true] {
+        let w = path_world(astar)
+        w.civ.tech.add_technology_silently("The Wheel")
+        let worker = w.game.add_unit("Worker", w.civ, w.origin)
+        let destination = w.game.tile_map.at(5, 3)
+        worker.automated_road_connection_destination = .Some(destination.position)
+        let view = GameView.new(w.civ.game_info, w.civ)
+        RoadToAutomation.new(w.civ).automate_connect_road(view.get_map_unit_view(worker), Set.new())
+        assert w.origin.improvement_in_progress == .Some("Road")
+    }
+}

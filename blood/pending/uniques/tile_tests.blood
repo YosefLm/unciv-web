@@ -1,0 +1,35 @@
+// Original: tests/src/com/unciv/uniques/TileUniquesTests.kt
+namespace uniques
+
+// KotlinTest: tests/src/com/unciv/uniques/TileUniquesTests.kt#pillageYieldTest
+test "pillageYieldTest" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let tile = game.setTileTerrain(HexCoord.Zero, Constants.grassland)
+    let cityTile = game.setTileTerrain(HexCoord.new(2,0), Constants.grassland)
+    let city = game.addCity(civInfo, cityTile, true)
+    city.population.foodStored = 0
+    civInfo.addGold(-civInfo.gold)
+    let testImprovement = game.createTileImprovement("Pillaging this improvement yields [+20 Gold, +11 Food]")
+    tile.setImprovement(testImprovement)
+    let unit = game.addUnit("Warrior", civInfo, tile)
+    unit.currentMovement = 2.0
+    UnitActions.invokeUnitAction(unit, UnitActionType.Pillage)
+    assert civInfo.gold == 20
+    assert city.population.foodStored == 11
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/TileUniquesTests.kt#revealTilesWithGenericResourceFilter
+test "revealTilesWithGenericResourceFilter" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(3)
+    let civInfo = game.addCiv()
+    let resourceTile = game.setTileTerrain(HexCoord.new(2, 0), Constants.plains)
+    resourceTile.setTileResource("Wheat")
+    let emptyTile = game.setTileTerrain(HexCoord.new(-2, 0), Constants.plains)
+    let unique = Unique.new("Reveal up to [all] [resource] within a [3] tile radius")
+    UniqueTriggerActivation.triggerUnique(unique, civInfo, game.getTile(HexCoord.Zero))
+    assert resourceTile.isExplored(civInfo)
+    assert !(emptyTile.isExplored(civInfo))
+}

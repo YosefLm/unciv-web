@@ -1,0 +1,18 @@
+// Original: tests/src/com/unciv/utils/DispatcherTest.kt
+namespace views
+
+
+// KotlinTest: tests/src/com/unciv/utils/DispatcherTest.kt#jvmPoolsKeepTheirThreadModesAndRestartAfterShutdown
+test "jvmPoolsKeepTheirThreadModesAndRestartAfterShutdown" {
+    let daemon = Dispatcher.run_blocking_current_thread(.Daemon)
+    let worker = Dispatcher.run_blocking_current_thread(.NonDaemon)
+    assert daemon.is_daemon
+    assert !worker.is_daemon
+    assert daemon.name.starts_with("threadpool-daemon-")
+    assert worker.name.starts_with("threadpool-nondaemon-")
+    Dispatcher.stop_thread_pools()
+    let restarted = Dispatcher.run_blocking_current_thread(.NonDaemon)
+    Dispatcher.stop_thread_pools()
+    assert !worker.same_thread(restarted)
+    assert !restarted.is_daemon
+}

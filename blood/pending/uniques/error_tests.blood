@@ -1,0 +1,167 @@
+// Original: tests/src/com/unciv/uniques/UniqueErrorTests.kt
+namespace uniques
+
+priv fn validateUnique(text: str) -> RulesetErrorList {
+    RulesetCache.loadWithoutMods()
+    let rules = RulesetCache.getVanillaRuleset()
+    UniqueValidator.new(rules).checkUnique(Unique.new(text), .None)
+}
+
+priv fn unacceptableModifierErrors(text: str) -> Vec<str> {
+    let names: Vec<str> = []
+    for error in validateUnique(text) {
+        if error.errorSeverityToReport != RulesetErrorSeverity.Warning { continue }
+        if !error.text.contains("not an acceptable modifier") { continue }
+        let marker = "contains the modifier \""
+        assert error.text.contains(marker)
+        names.push(error.text.split(marker)[1].split("\"")[0])
+    }
+    names
+}
+
+priv fn assertOnlyUnacceptableModifier(text: str, modifier: str) {
+    assert unacceptableModifierErrors(text) == [modifier]
+}
+
+priv fn assertOnlyCivWideStatsError(text: str, stat: str) {
+    let error = validateUnique(text).single({ it => it.text.contains(UniqueValidator.whichDoesNotFitParameterType) })
+    assert error.errorSeverityToReport == RulesetErrorSeverity.Error
+    assert error.text.contains(stat)
+    assert error.text.contains(UniqueParameterType.CivWideStatName.parameterName)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testMultipleUniqueTypesSameText
+test "testMultipleUniqueTypesSameText" {
+    let seen: Map<str, bool> = Map.new()
+    for kind in UniqueType.entries {
+        assert seen.lookup(kind.placeholderText).is_none()
+        seen.insert(kind.placeholderText, true)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testCodependantTechs
+test "testCodependantTechs" {
+    RulesetCache.loadWithoutMods()
+    let ruleset = RulesetCache.getVanillaRuleset()
+    let techWithPrerequisites = ruleset.technologies.values.first({ it => it.prerequisites.isNotEmpty() })
+    let prereq = ruleset.technologies[techWithPrerequisites.prerequisites.first()].unwrap()
+    prereq.prerequisites.add(techWithPrerequisites.name)
+    ruleset.modOptions.isBaseRuleset = true
+    let errors = ruleset.getErrorList(false)
+    assert(errors.isNotOK())
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testPromotionCircularReferenceWithAcyclicAlternativeIsAllowed
+test "testPromotionCircularReferenceWithAcyclicAlternativeIsAllowed" {
+    let game = TestGame.new()
+    let root = game.createUnitPromotion()
+    let firstBranch = game.createUnitPromotion()
+    let secondBranch = game.createUnitPromotion()
+    for it in [root, firstBranch, secondBranch] { it.unitTypes = ["Scout"] }
+    firstBranch.prerequisites = [secondBranch.name, root.name]
+    secondBranch.prerequisites = [firstBranch.name]
+    game.ruleset.modOptions.isBaseRuleset = true
+    let errors = game.ruleset.getErrorList(false)
+    assert errors.none({ it => it.text.startsWith("Circular Reference in Promotions") })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testPromotionCircularReferenceWithoutAcyclicAlternativeIsWarned
+test "testPromotionCircularReferenceWithoutAcyclicAlternativeIsWarned" {
+    let game = TestGame.new()
+    let firstBranch = game.createUnitPromotion()
+    let secondBranch = game.createUnitPromotion()
+    for it in [firstBranch, secondBranch] { it.unitTypes = ["Scout"] }
+    firstBranch.prerequisites = [secondBranch.name]
+    secondBranch.prerequisites = [firstBranch.name]
+    game.ruleset.modOptions.isBaseRuleset = true
+    let errors = game.ruleset.getErrorList(false)
+    assert errors.len() == 1
+    assert errors.single().text == "Circular Reference in Promotions: ${firstBranch.name}→${secondBranch.name}→${firstBranch.name}"
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testTimedGlobalUniqueAcceptsTriggerConditionsWhenOnUnit
+test "testTimedGlobalUniqueAcceptsTriggerConditionsWhenOnUnit" {
+    RulesetCache.loadWithoutMods()
+    let ruleset = RulesetCache.getVanillaRuleset()
+    let uniqueText = "[-5]% Strength <for [3] turns> <upon damaging a [Warrior] unit>"
+    let uniqueNoSourceObject = Unique.new(uniqueText)
+    let errorListNoSourceObject = UniqueValidator.new(ruleset).checkUnique(uniqueNoSourceObject, .None)
+    assert(errorListNoSourceObject.getFinalSeverity() == RulesetErrorSeverity.Warning)
+    let uniqueWithSourceObject = Unique.new(uniqueText, UniqueTarget.Promotion)
+    let errorListCorrectUniqueContainer = UniqueValidator.new(ruleset).checkUnique(uniqueWithSourceObject, .None)
+    assert(errorListCorrectUniqueContainer.getFinalSeverity() == RulesetErrorSeverity.OK)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testOneTimeGainStatAcceptsCivWideStats
+test "testOneTimeGainStatAcceptsCivWideStats" {
+    let errors = validateUnique("Gain [10] [Gold]")
+    assert errors.getFinalSeverity() == RulesetErrorSeverity.OK
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testOneTimeGainStatRejectsNonCivWideStats
+test "testOneTimeGainStatRejectsNonCivWideStats" {
+    assertOnlyCivWideStatsError("Gain [10] [Food]", "Food")
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testOneTimeGainStatRangeRejectsNonCivWideStats
+test "testOneTimeGainStatRangeRejectsNonCivWideStats" {
+    assertOnlyCivWideStatsError("Gain [5]-[10] [Production]", "Production")
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testBuildImprovementsRejectsEachActionModifier
+test "testBuildImprovementsRejectsEachActionModifier" {
+    let base = "Can build [Land] improvements on tiles"
+    let consume = "by consuming this unit"
+    let times = "[3] times"
+    assert validateUnique(base).getFinalSeverity() == RulesetErrorSeverity.OK
+    assertOnlyUnacceptableModifier("$base <$consume>", consume)
+    assertOnlyUnacceptableModifier("$base <$times>", times)
+    let both = unacceptableModifierErrors("$base <$consume> <$times>")
+    assert both == [consume, times]
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testInstantImprovementAcceptsActionModifiers
+test "testInstantImprovementAcceptsActionModifiers" {
+    let errors = validateUnique(
+        "Can instantly construct a [Farm] improvement <by consuming this unit> <[3] times>")
+    assert errors.getFinalSeverity() == RulesetErrorSeverity.OK
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testMetaModifierOnUnitUniqueIsAccepted
+test "testMetaModifierOnUnitUniqueIsAccepted" {
+    let errors = validateUnique("Can build [Land] improvements on tiles <with [3] priority>")
+    assert !(errors.any({ it => it.text.contains("not an acceptable modifier") }))
+    assert errors.getFinalSeverity() == RulesetErrorSeverity.OK
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueErrorTests.kt#testEducatedEliteGreatPersonGifting
+test "testEducatedEliteGreatPersonGifting" {
+    let flag = CivFlags.CityStateGreatPersonGift.name
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    for key in game.gameInfo.ruleset.events.keys {
+        if key.startsWith("Tutorial Task: [") {
+            UncivGame.Current.settings.tutorialTasksCompleted.addAll(key.getPlaceholderParameters())
+        }
+    }
+    let civ = game.addCiv()
+    game.addCity(civ, game.getTile(-2, 0))
+    game.gameInfo.currentPlayerCiv = civ
+    let state = game.addCityState("Mercantile")
+    game.addCity(state, game.getTile(2, 0))
+    civ.diplomacyFunctions.makeCivilizationsMeet(state)
+    civ.addGold(10000)
+    state.cityStateFunctions.receiveGoldGift(civ, 10000)
+    assert state.allyCiv == civ
+    let policy = game.ruleset.policies["Educated Elite"].unwrap()
+    civ.policies.freePolicies += 1
+    civ.policies.adopt(policy)
+    assert civ.hasFlag(flag)
+    game.ruleset.units.entries.removeIf({ it => it.value.isGreatPerson })
+    game.createBaseUnit("Civilian", "Great Person - [Gold]", "Unbuildable", "Uncapturable")
+    civ.addFlag(flag, 1)
+    game.gameInfo.simulateUntilWin = true
+    game.gameInfo.simulateMaxTurns = 1
+    game.gameInfo.nextTurn()
+    assert civ.units.getCivUnits().any({ it => it.isGreatPerson() })
+}

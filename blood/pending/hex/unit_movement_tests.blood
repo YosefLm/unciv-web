@@ -1,0 +1,1030 @@
+// Original: tests/src/com/unciv/logic/map/UnitMovementTests.kt
+namespace hex
+priv fn fake_mover(game: TestGame, civ: Civilization, kind: UnitType, uniques: Vec<str>) -> MapUnit {
+    let base = BaseUnit.new()
+    base.unit_type = kind.name
+    for unique in uniques { base.uniques.push(unique) }
+    base.set_ruleset(game.ruleset)
+    let unit = MapUnit.new()
+    unit.name = base.name
+    unit.civ = civ
+    unit.owner = civ.civ_id
+    unit.base_unit = base
+    unit.update_uniques()
+    unit
+}
+
+priv fn nearest_city_tile(city: City, origin: Tile) -> Tile {
+    let tiles = city.get_tiles()
+    let nearest = tiles[0]
+    for candidate in tiles {
+        if candidate.aerial_distance_to(origin) < nearest.aerial_distance_to(origin) { nearest = candidate }
+    }
+    nearest
+}
+
+priv fn first_other_tile(tiles: Vec<Tile>, excluded: Tile) -> Tile {
+    for candidate in tiles { if candidate != excluded { return candidate } }
+    panic("Expected another tile")
+}
+
+priv fn sorted_ids(civ: Civilization) -> Vec<i32> {
+    let ids: Vec<i32> = []
+    for unit in civ.units.get_civ_units() { ids.push(unit.id) }
+    ids.sort()
+    ids
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#canPassThroughPassableTerrains
+test "canPassThroughPassableTerrains" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        let unit = test_game.add_unplaced_unit("Warrior", civ_info)
+        for terrain in test_game.ruleset.terrains.values_view() {
+            tile.base_terrain = terrain.name
+            tile.set_terrain_features([])
+            tile.set_transients()
+            assert terrain.impassable != unit.movement.can_pass_through(tile)
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#allUnitTypesCanEnterCity
+test "allUnitTypesCanEnterCity" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        test_game.add_city(civ_info, tile)
+        for kind in test_game.ruleset.unit_types.values_view() {
+            let unit = fake_mover(test_game, civ_info, kind, [])
+            assert unit.movement.can_pass_through(tile)
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#waterUnitCanNOTEnterLand
+test "waterUnitCanNOTEnterLand" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        for terrain in test_game.ruleset.terrains.values_view() {
+            if terrain.impassable { continue }
+            tile.base_terrain = terrain.name
+            tile.set_transients()
+            for kind in test_game.ruleset.unit_types.values_view() {
+                let unit = fake_mover(test_game, civ_info, kind, [])
+                assert (unit.base_unit.is_water_unit && tile.is_land) != unit.movement.can_pass_through(tile)
+            }
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#canNOTEnterIce
+test "canNOTEnterIce" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        tile.base_terrain = "Ocean"
+        tile.set_terrain_features(["Ice"])
+        tile.set_transients()
+        for kind in test_game.ruleset.unit_types.values_view() {
+            let unit = fake_mover(test_game, civ_info, kind, [])
+            unit.update_uniques()
+            assert unit.movement.can_pass_through(tile) == ( kind.uniques.contains("Can enter ice tiles") || kind.uniques.contains("Can pass through impassable tiles") )
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#canNOTEnterNaturalWonder
+test "canNOTEnterNaturalWonder" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        tile.base_terrain = "Plains"
+        tile.natural_wonder = "Mount Fuji"
+        tile.set_transients()
+        for kind in test_game.ruleset.unit_types.values_view() {
+            let unit = fake_mover(test_game, civ_info, kind, [])
+            assert unit.movement.can_pass_through(tile) == kind.has_unique(UniqueType.CanPassImpassable)
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#germanEncampmentRecruitmentUsesFullHealth
+test "germanEncampmentRecruitmentUsesFullHealth" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        let germany = test_game.add_civ_with_unique("When conquering an encampment, earn [25] Gold and recruit a Barbarian unit <with [100]% chance>" )
+        test_game.add_barbarian_civ()
+        test_game.game_info.barbarians.set_transients(test_game.game_info)
+        let camp_tile = test_game.tile_map.at(0, 0)
+        test_game.game_info.barbarians.create_new_camp(camp_tile)
+        let unit = test_game.add_unit("Warrior", germany, camp_tile.neighbors[0])
+        unit.movement.move_to_tile(camp_tile)
+        let recruited = germany.units.get_civ_units()
+        assert 2 == (recruited.len())
+        let recruited_unit = if recruited[0] == unit { recruited[1] } else { recruited[0] }
+        assert 100 == (recruited_unit.health)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#canNOTEnterCoastUntilProperTechIsResearched
+test "canNOTEnterCoastUntilProperTechIsResearched" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        civ_info.tech.units_can_embark = false
+        tile.base_terrain = "Coast"
+        tile.set_transients()
+        for kind in test_game.ruleset.unit_types.values_view() {
+            let unit = fake_mover(test_game, civ_info, kind, [])
+            assert unit.base_unit.is_land_unit != unit.movement.can_pass_through(tile)
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#canNOTEnterOceanUntilProperTechIsResearched
+test "canNOTEnterOceanUntilProperTechIsResearched" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        civ_info.tech.embarked_units_can_enter_ocean = false
+        tile.base_terrain = "Ocean"
+        tile.set_transients()
+        for kind in test_game.ruleset.unit_types.values_view() {
+            let unit = fake_mover(test_game, civ_info, kind, [])
+            assert unit.base_unit.is_land_unit != unit.movement.can_pass_through(tile)
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#canNOTEnterOceanWithLimitations
+test "canNOTEnterOceanWithLimitations" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        tile.base_terrain = "Ocean"
+        tile.set_transients()
+        let unit_type = test_game.ruleset.unit_types.values_view()[0]
+        let unit = fake_mover(test_game, civ_info, unit_type, ["Cannot enter ocean tiles"])
+        assert !(unit.movement.can_pass_through(tile))
+        let unit_can_enter_after_astronomy = fake_mover(test_game, civ_info, unit_type, ["Cannot enter ocean tiles <before discovering [Astronomy]>"])
+        assert unit_can_enter_after_astronomy.movement.can_pass_through(tile)
+        civ_info.tech.techs_researched.remove("Astronomy")
+        unit_can_enter_after_astronomy.update_uniques()
+        assert !(unit_can_enter_after_astronomy.movement.can_pass_through(tile))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#canNOTPassThroughTileWithEnemyUnits
+test "canNOTPassThroughTileWithEnemyUnits" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        let barb_nation = Nation { name: "Barbarians" }
+        let barb_civ = Civilization.new(barb_nation)
+        barb_civ.game_info = test_game.game_info
+        barb_civ.cache.update_state()
+        test_game.game_info.civilizations.push(barb_civ)
+        test_game.add_unit("Warrior", barb_civ, tile)
+        for kind in test_game.ruleset.unit_types.values_view() {
+            let out_unit = fake_mover(test_game, civ_info, kind, [])
+            assert !(out_unit.movement.can_pass_through(tile))
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#canNOTPassForeignTiles
+test "canNOTPassForeignTiles" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        let other_civ = test_game.add_civ()
+        let city = test_game.add_city(other_civ, test_game.tile_map.at(1,1))
+        tile.set_owning_city(city)
+        let unit = test_game.add_unplaced_unit("Warrior", civ_info)
+        assert !(unit.movement.can_pass_through(tile))
+        city.has_just_been_conquered = true
+        civ_info.diplomacy[other_civ.civ_name] = DiplomacyManager.new(civ_info, other_civ)
+        civ_info.get_diplomacy_manager(other_civ).diplomatic_status = DiplomaticStatus.War
+        assert unit.movement.can_pass_through(tile)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#canTeleportLandUnit
+test "canTeleportLandUnit" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        let unit = test_game.add_unit("Warrior", civ_info, tile)
+        let other_civ = test_game.add_civ()
+        let city = test_game.add_city(other_civ, tile)
+        assert unit.current_tile != tile
+        assert unit.current_tile.get_owner().is_none()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#canTeleportWaterUnit
+test "canTeleportWaterUnit" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        test_game.make_hexagonal_map(5)
+        for i in [1, 2, 3] {
+            let water_tile = test_game.tile_map.at(1,i)
+            water_tile.base_terrain = "Ocean"
+            water_tile.set_transients()
+        }
+        let unit = test_game.add_unit("Frigate", civ_info, test_game.tile_map.at(1,1))
+        let other_civ = test_game.add_civ()
+        let city = test_game.add_city(other_civ, tile)
+        assert unit.current_tile.position.eq(1, 2)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#can NOT teleport water unit over the land
+test "can NOT teleport water unit over the land" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        test_game.make_hexagonal_map(5)
+        for i in [1, 3] {
+            let water_tile = test_game.tile_map.at(1,i)
+            water_tile.base_terrain = "Ocean"
+            water_tile.set_transients()
+        }
+        let unit = test_game.add_unit("Frigate", civ_info, test_game.tile_map.at(1,1))
+        let other_civ = test_game.add_civ()
+        let city = test_game.add_city(other_civ, tile)
+        assert unit.is_destroyed
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#forced displacement leaves an enemy civilian uncaptured
+test "forced displacement leaves an enemy civilian uncaptured" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        test_game.make_hexagonal_map(5)
+        let unit = test_game.add_unit("Warrior", civ_info, test_game.tile_map.at(1,1))
+        for neighbor in unit.current_tile.neighbors {
+            if neighbor.position.eq(1,2) { continue }
+            neighbor.base_terrain = "Mountain"
+            neighbor.set_transients()
+        }
+        let at_war_civ = test_game.add_civ()
+        at_war_civ.diplomacy_functions.make_civilizations_meet(civ_info)
+        at_war_civ.get_diplomacy_manager(civ_info).declare_war()
+        let enemy_worker_unit = test_game.add_unit("Worker", at_war_civ, test_game.tile_map.at(1,2))
+        let worker_tile = enemy_worker_unit.current_tile
+        let other_civ = test_game.add_civ()
+        let city = test_game.add_city(other_civ, tile)
+        assert same_instance(at_war_civ, enemy_worker_unit.civ)
+        assert same_instance(worker_tile, enemy_worker_unit.current_tile)
+        assert !(unit.is_destroyed)
+        assert !(unit.current_tile.position.eq(1, 2))
+        assert test_game.tile_map.at(1, 1) != (unit.current_tile)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#barbarian displacement does not capture an enemy civilian
+test "barbarian displacement does not capture an enemy civilian" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        test_game.make_hexagonal_map(5)
+        let barbarians = test_game.add_barbarian_civ()
+        let unit = test_game.add_unit("Warrior", barbarians, test_game.tile_map.at(1,1))
+        for neighbor in unit.current_tile.neighbors {
+            if neighbor.position.eq(1,2) { continue }
+            neighbor.base_terrain = "Mountain"
+            neighbor.set_transients()
+        }
+        let worker = test_game.add_unit("Worker", civ_info, test_game.tile_map.at(1,2))
+        let worker_tile = worker.current_tile
+        let other_civ = test_game.add_civ()
+        test_game.add_city(other_civ, tile)
+        assert same_instance(civ_info, worker.civ)
+        assert same_instance(worker_tile, worker.current_tile)
+        assert !(unit.is_destroyed)
+        assert !(unit.current_tile.position.eq(1, 2))
+        assert same_instance(barbarians, unit.civ)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#forced displacement stacks with an own civilian
+test "forced displacement stacks with an own civilian" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        test_game.make_hexagonal_map(5)
+        let unit = test_game.add_unit("Warrior", civ_info, test_game.tile_map.at(1,1))
+        for neighbor in unit.current_tile.neighbors {
+            if neighbor.position.eq(1,2) { continue }
+            neighbor.base_terrain = "Mountain"
+            neighbor.set_transients()
+        }
+        let worker = test_game.add_unit("Worker", civ_info, test_game.tile_map.at(1,2))
+        let other_civ = test_game.add_civ()
+        test_game.add_city(other_civ, tile)
+        assert same_instance(civ_info, worker.civ)
+        assert same_instance(test_game.tile_map.at(1, 2), worker.current_tile)
+        assert same_instance(worker.current_tile, unit.current_tile)
+        assert same_instance(unit, unit.current_tile.military_unit)
+        assert same_instance(worker, unit.current_tile.civilian_unit)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#forced displacement does not stop on another civ's civilian
+test "forced displacement does not stop on another civ's civilian" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        test_game.make_hexagonal_map(5)
+        let unit = test_game.add_unit("Warrior", civ_info, test_game.tile_map.at(1,1))
+        for neighbor in unit.current_tile.neighbors {
+            if neighbor.position.eq(1,2) { continue }
+            neighbor.base_terrain = "Mountain"
+            neighbor.set_transients()
+        }
+        let friend = test_game.add_civ()
+        friend.diplomacy_functions.make_civilizations_meet(civ_info)
+        civ_info.get_diplomacy_manager(friend).has_open_borders = true
+        friend.get_diplomacy_manager(civ_info).has_open_borders = true
+        let worker = test_game.add_unit("Worker", friend, test_game.tile_map.at(1,2))
+        let worker_tile = worker.current_tile
+        let other_civ = test_game.add_civ()
+        test_game.add_city(other_civ, tile)
+        assert same_instance(friend, worker.civ)
+        assert same_instance(worker_tile, worker.current_tile)
+        assert !(unit.is_destroyed)
+        assert worker.current_tile != (unit.current_tile)
+        assert !(unit.current_tile.position.eq(1, 2))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#military movement still captures an enemy civilian
+test "military movement still captures an enemy civilian" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        let warrior = test_game.add_unit("Warrior", civ_info, test_game.tile_map.at(0, 0))
+        let enemy = test_game.add_civ()
+        enemy.diplomacy_functions.make_civilizations_meet(civ_info)
+        enemy.get_diplomacy_manager(civ_info).declare_war()
+        let worker = test_game.add_unit("Worker", enemy, test_game.tile_map.at(1, 0))
+        warrior.movement.move_to_tile(worker.current_tile)
+        assert same_instance(civ_info, worker.civ)
+        assert same_instance(warrior.current_tile, worker.current_tile)
+        assert same_instance(worker, warrior.current_tile.civilian_unit)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#own city fallback skips an enemy civilian
+test "own city fallback skips an enemy civilian" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        test_game.make_hexagonal_map(7)
+        let our_city = test_game.add_city(civ_info, test_game.tile_map.at(0, 0))
+        let origin = test_game.tile_map.at(6, 6)
+        for near_tile in origin.tiles_in_distance(4) {
+            if near_tile == origin { continue }
+            near_tile.base_terrain = "Mountain"
+            near_tile.set_transients()
+        }
+        let enemy = test_game.add_civ()
+        enemy.diplomacy_functions.make_civilizations_meet(civ_info)
+        enemy.get_diplomacy_manager(civ_info).declare_war()
+        let infiltrator = test_game.create_base_unit("Civilian", "May enter foreign tiles without open borders")
+        let closest_city_tile = nearest_city_tile(our_city, origin)
+        let enemy_civilian = test_game.add_unit(infiltrator.name, enemy, closest_city_tile)
+        assert same_instance(closest_city_tile, enemy_civilian.current_tile)
+        let unit = test_game.add_unit("Warrior", civ_info, origin)
+        let other_civ = test_game.add_civ()
+        test_game.add_city(other_civ, origin)
+        assert same_instance(enemy, enemy_civilian.civ)
+        assert same_instance(closest_city_tile, enemy_civilian.current_tile)
+        assert !(unit.is_destroyed)
+        assert closest_city_tile != (unit.current_tile)
+        assert same_instance(civ_info, unit.current_tile.get_owner())
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#forced displacement destroys the unit when the only candidate holds an enemy civilian
+test "forced displacement destroys the unit when the only candidate holds an enemy civilian" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        test_game.make_hexagonal_map(4)
+        let origin = test_game.tile_map.at(0, 0)
+        let only_candidate = origin.neighbors[0]
+        for near_tile in origin.tiles_in_distance(4) {
+            if near_tile == origin || near_tile == only_candidate { continue }
+            near_tile.base_terrain = "Mountain"
+            near_tile.set_transients()
+        }
+        let enemy = test_game.add_civ()
+        enemy.diplomacy_functions.make_civilizations_meet(civ_info)
+        enemy.get_diplomacy_manager(civ_info).declare_war()
+        let worker = test_game.add_unit("Worker", enemy, only_candidate)
+        let unit = test_game.add_unit("Warrior", civ_info, origin)
+        origin.base_terrain = "Mountain"
+        origin.set_transients()
+        unit.movement.teleport_to_closest_moveable_tile()
+        assert unit.is_destroyed
+        assert same_instance(enemy, worker.civ)
+        assert same_instance(only_candidate, worker.current_tile)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#canTeleportTransportWithPayload
+test "canTeleportTransportWithPayload" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        test_game.make_hexagonal_map(5)
+        for i in [1, 2, 3] {
+            let water_tile = test_game.tile_map.at(1,i)
+            water_tile.base_terrain = "Ocean"
+            water_tile.set_transients()
+        }
+        let unit = test_game.add_unit("Carrier", civ_info, test_game.tile_map.at(1,1))
+        let payload = test_game.add_unit("Fighter", civ_info, test_game.tile_map.at(1,1))
+        let other_civ = test_game.add_civ()
+        let city = test_game.add_city(other_civ, tile)
+        assert unit.current_tile.position.eq(1, 2)
+        assert unit.current_tile == payload.current_tile
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#paradroppingTransportKeepsPayload
+test "paradroppingTransportKeepsPayload" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        let origin = test_game.tile_map.at(0,0)
+        let destination = test_game.tile_map.at(1,0)
+        origin.base_terrain = "Coast"
+        origin.set_transients()
+        destination.base_terrain = "Coast"
+        destination.set_transients()
+        let transport_base_unit = test_game.create_base_unit_with_uniques("Aircraft Carrier", ["Can carry [2] [Aircraft] units", "May Paradrop to [Water] tiles up to [2] tiles away"])
+        transport_base_unit.movement = 2
+        transport_base_unit.strength = 1
+        let transport = test_game.add_unit(transport_base_unit.name, civ_info, origin)
+        let untransported_air_unit = test_game.add_unit("Fighter", civ_info, origin)
+        untransported_air_unit.is_transported = false
+        let payload = test_game.add_unit("Fighter", civ_info, origin)
+        let second_payload = test_game.add_unit("Fighter", civ_info, origin)
+        transport.action = UnitActionType.Paradrop.value()
+        transport.movement.move_to_tile(destination)
+        assert destination == (transport.current_tile)
+        assert destination == (payload.current_tile)
+        assert destination == (second_payload.current_tile)
+        assert payload.is_transported
+        assert second_payload.is_transported
+        assert UnitMovementMemoryType.UnitTeleported == (transport.most_recent_move_type)
+        assert UnitMovementMemoryType.UnitTeleported == (payload.most_recent_move_type)
+        assert UnitMovementMemoryType.UnitTeleported == (second_payload.most_recent_move_type)
+        assert origin == (untransported_air_unit.current_tile)
+        assert !(untransported_air_unit.is_transported)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#twoEscortsCanSwap
+test "twoEscortsCanSwap" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        let settler1 = test_game.add_unit("Settler", civ_info, test_game.tile_map.at(1,1))
+        let settler2 = test_game.add_unit("Settler", civ_info, test_game.tile_map.at(2,2))
+        let warrior1 = test_game.add_unit("Warrior", civ_info, test_game.tile_map.at(1,1))
+        let warrior2 = test_game.add_unit("Warrior", civ_info, test_game.tile_map.at(2,2))
+        warrior1.start_escorting()
+        warrior2.start_escorting()
+        assert warrior1 == (settler1.get_other_escort_unit())
+        assert warrior2 == (settler2.get_other_escort_unit())
+        assert warrior1.movement.can_unit_swap_to(test_game.tile_map.at(2,2))
+        assert warrior2.movement.can_unit_swap_to(test_game.tile_map.at(1,1))
+        warrior1.movement.swap_move_to_tile(test_game.tile_map.at(2,2))
+        assert test_game.tile_map.at(2,2) == (warrior1.current_tile)
+        assert test_game.tile_map.at(1,1) == (settler1.current_tile)
+        assert test_game.tile_map.at(1,1) == (warrior2.current_tile)
+        assert test_game.tile_map.at(2,2) == (settler2.current_tile)
+        assert warrior1 == (settler2.get_other_escort_unit())
+        assert warrior2 == (settler1.get_other_escort_unit())
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#twoEscortsCanSwapEvenIfSettlerHasNoMovement
+test "twoEscortsCanSwapEvenIfSettlerHasNoMovement" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        let settler1 = test_game.add_unit("Settler", civ_info, test_game.tile_map.at(1,1))
+        let settler2 = test_game.add_unit("Settler", civ_info, test_game.tile_map.at(2,2))
+        let warrior1 = test_game.add_unit("Warrior", civ_info, test_game.tile_map.at(1,1))
+        let warrior2 = test_game.add_unit("Warrior", civ_info, test_game.tile_map.at(2,2))
+        warrior1.start_escorting()
+        warrior2.start_escorting()
+        assert warrior1 == (settler1.get_other_escort_unit())
+        assert warrior2 == (settler2.get_other_escort_unit())
+        settler1.current_movement = 0.0
+        assert !(warrior1.movement.can_reach_in_current_turn(test_game.tile_map.at(2,2)))
+        assert warrior2.movement.can_reach_in_current_turn(test_game.tile_map.at(1,1))
+        assert !(settler1.movement.can_reach_in_current_turn(test_game.tile_map.at(2,2)))
+        assert settler2.movement.can_reach_in_current_turn(test_game.tile_map.at(1,1))
+        assert warrior1.movement.can_move_to(test_game.tile_map.at(2,2), true)
+        assert warrior2.movement.can_move_to(test_game.tile_map.at(1,1), true)
+        assert settler1.movement.can_move_to(test_game.tile_map.at(2,2), true)
+        assert settler2.movement.can_move_to(test_game.tile_map.at(1,1), true)
+        assert !(warrior1.movement.can_unit_swap_to(test_game.tile_map.at(2,2)))
+        assert !(warrior2.movement.can_unit_swap_to(test_game.tile_map.at(1,1)))
+        assert !(settler1.movement.can_unit_swap_to(test_game.tile_map.at(2,2)))
+        assert !(settler2.movement.can_unit_swap_to(test_game.tile_map.at(1,1)))
+        warrior1.movement.swap_move_to_tile(test_game.tile_map.at(2,2))
+        assert test_game.tile_map.at(2,2) == (warrior1.current_tile)
+        assert test_game.tile_map.at(1,1) == (settler1.current_tile)
+        assert test_game.tile_map.at(1,1) == (warrior2.current_tile)
+        assert test_game.tile_map.at(2,2) == (settler2.current_tile)
+        assert warrior1 == (settler2.get_other_escort_unit())
+        assert warrior2 == (settler1.get_other_escort_unit())
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#loadedCarrierDoesNotEnterCityThatCannotHoldItsPayload
+test "loadedCarrierDoesNotEnterCityThatCannotHoldItsPayload" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        let city_tile = test_game.tile_map.at(0, 0)
+        for neighbor in city_tile.neighbors {
+            neighbor.base_terrain = "Coast"
+            neighbor.set_transients()
+        }
+        let city = test_game.add_city(civ_info, city_tile)
+        let water = city_tile.neighbors[0]
+        let stale = test_game.add_unit("Fighter", civ_info, city_tile)
+        stale.is_transported = true
+        let city_aircraft: Vec<MapUnit> = []
+        for _ in 0..city.get_max_air_units().to_u64() {
+            city_aircraft.push(test_game.add_unit("Fighter", civ_info, city_tile))
+        }
+        let carrier = test_game.add_unit("Carrier", civ_info, water)
+        carrier.health = 30
+        let payload = [test_game.add_unit("Fighter", civ_info, water), test_game.add_unit("Fighter", civ_info, water)]
+        let ids_before = sorted_ids(civ_info)
+        assert CannotMoveToReason.NoAirUnitTransport == (carrier.movement.get_cannot_move_to_reason(city_tile))
+        assert !(carrier.movement.can_move_to(city_tile))
+        carrier.movement.move_to_tile(city_tile)
+        assert water == (carrier.current_tile)
+        for passenger in payload {
+            assert water == (passenger.current_tile)
+            assert passenger.is_transported
+            assert water.air_units.contains(passenger)
+            assert !(city_tile.air_units.contains(passenger))
+        }
+        UnitAutomation.automate_unit_moves(GameView.new(test_game.game_info, civ_info).get_map_unit_view(carrier))
+        assert ids_before == (sorted_ids(civ_info))
+        for unit in civ_info.units.get_civ_units() {
+            let seen = 0
+            for map_tile in test_game.tile_map.tile_list {
+                for present in map_tile.get_units() { if present == unit { seen += 1 } }
+            }
+            assert 1 == (seen)
+        }
+        assert water == (carrier.current_tile)
+        for passenger in payload {
+            assert water == (passenger.current_tile)
+            assert passenger.is_transported
+        }
+        assert city_tile == (stale.current_tile)
+        assert stale.is_transported
+        for aircraft in city_aircraft {
+            assert city_tile == (aircraft.current_tile)
+            assert !(aircraft.is_transported)
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#loadedCarrierEntersFullCityWhenAircraftAreCityBased
+test "loadedCarrierEntersFullCityWhenAircraftAreCityBased" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        let city_tile = test_game.tile_map.at(0, 0)
+        let water = city_tile.neighbors[0]
+        water.base_terrain = "Coast"
+        water.set_transients()
+        let city = test_game.add_city(civ_info, city_tile)
+        let city_aircraft: Vec<MapUnit> = []
+        for _ in 0..city.get_max_air_units().to_u64() {
+            city_aircraft.push(test_game.add_unit("Fighter", civ_info, city_tile))
+        }
+        let carrier = test_game.add_unit("Carrier", civ_info, water)
+        let payload = [test_game.add_unit("Fighter", civ_info, water), test_game.add_unit("Fighter", civ_info, water)]
+        for passenger in payload {
+                passenger.most_recent_move_type = UnitMovementMemoryType.UnitTeleported
+            }
+        assert carrier.movement.can_move_to(city_tile)
+        carrier.movement.move_to_tile(city_tile)
+        assert city_tile == (carrier.current_tile)
+        for passenger in payload {
+            assert city_tile == (passenger.current_tile)
+            assert passenger.is_transported
+            assert UnitMovementMemoryType.UnitMoved == (passenger.most_recent_move_type)
+        }
+        for aircraft in city_aircraft {
+            assert city_tile == (aircraft.current_tile)
+            assert !(aircraft.is_transported)
+        }
+        let transported = 0
+        let based = 0
+        for aircraft in city_tile.air_units {
+            if aircraft.is_transported { transported += 1 } else { based += 1 }
+        }
+        assert city.get_max_air_units() == based
+        assert payload.len() == transported
+        assert 0 == (carrier.check_carry_capacity(city_aircraft[0]))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#loadedCarrierEntersWhenDestinationCarrierSlotsFitPayload
+test "loadedCarrierEntersWhenDestinationCarrierSlotsFitPayload" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        let city_tile = test_game.tile_map.at(0, 0)
+        let water = city_tile.neighbors[0]
+        water.base_terrain = "Coast"
+        water.set_transients()
+        test_game.add_city(civ_info, city_tile)
+        let carrier_base = test_game.create_base_unit_with_uniques("Aircraft Carrier", ["Can carry [1] [Aircraft] units", "Can carry [1] extra [Fighter] units"])
+        carrier_base.movement = 4
+        carrier_base.strength = 40
+        let carrier = test_game.add_unit(carrier_base.name, civ_info, water)
+        let resident = test_game.add_unit("Bomber", civ_info, city_tile)
+        resident.is_transported = true
+        let payload = test_game.add_unit("Fighter", civ_info, water)
+        assert carrier.check_carry_capacity(payload, [resident]) > 0
+        assert carrier.movement.can_move_to(city_tile)
+        carrier.movement.move_to_tile(city_tile)
+        assert city_tile == (carrier.current_tile)
+        assert city_tile == (payload.current_tile)
+        assert city_tile == (resident.current_tile)
+        assert payload.is_transported
+        assert resident.is_transported
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#loadedCarrierRejectsDestinationOneSlotOverCapacity
+test "loadedCarrierRejectsDestinationOneSlotOverCapacity" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        let city_tile = test_game.tile_map.at(0, 0)
+        let water = city_tile.neighbors[0]
+        water.base_terrain = "Coast"
+        water.set_transients()
+        test_game.add_city(civ_info, city_tile)
+        let carrier_base = test_game.create_base_unit_with_uniques("Aircraft Carrier", ["Can carry [1] [Aircraft] units", "Can carry [1] extra [Fighter] units"])
+        carrier_base.movement = 4
+        carrier_base.strength = 40
+        let carrier = test_game.add_unit(carrier_base.name, civ_info, water)
+        let resident = test_game.add_unit("Bomber", civ_info, city_tile)
+        resident.is_transported = true
+        let payload = [test_game.add_unit("Fighter", civ_info, water), test_game.add_unit("Fighter", civ_info, water)]
+        assert carrier.check_carry_capacity(payload[0], [resident]) > 0
+        assert carrier.check_carry_capacity(payload[1], [resident, payload[0]]) <= 0
+        assert CannotMoveToReason.NoAirUnitTransport == (carrier.movement.get_cannot_move_to_reason(city_tile))
+        carrier.movement.move_to_tile(city_tile)
+        assert water == (carrier.current_tile)
+        assert city_tile == (resident.current_tile)
+        assert resident.is_transported
+        for passenger in payload {
+            assert water == (passenger.current_tile)
+            assert passenger.is_transported
+            assert !(city_tile.air_units.contains(passenger))
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#fullCarrierKeepsPassengersOnWaterAndCityDeparture
+test "fullCarrierKeepsPassengersOnWaterAndCityDeparture" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        let city_tile = test_game.tile_map.at(0, 0)
+        let water = city_tile.neighbors[0]
+        water.base_terrain = "Coast"
+        water.set_transients()
+        let next_water = first_other_tile(water.neighbors, city_tile)
+        next_water.base_terrain = "Coast"
+        next_water.set_transients()
+        let foreign_coast = first_other_tile(city_tile.get_tiles_at_distance(2), next_water)
+        foreign_coast.base_terrain = "Coast"
+        foreign_coast.set_transients()
+        let city = test_game.add_city(civ_info, city_tile)
+        let carrier = test_game.add_unit("Carrier", civ_info, city_tile)
+        let city_aircraft: Vec<MapUnit> = []
+        for _ in 0..city.get_max_air_units().to_u64() {
+            city_aircraft.push(test_game.add_unit("Fighter", civ_info, city_tile))
+        }
+        let passengers = [test_game.add_unit("Fighter", civ_info, city_tile), test_game.add_unit("Fighter", civ_info, city_tile)]
+        let foreign_civ = test_game.add_civ()
+        test_game.add_unit("Carrier", foreign_civ, foreign_coast)
+        let foreign_fighter = test_game.add_unit("Fighter", foreign_civ, foreign_coast)
+        foreign_fighter.remove_from_tile()
+        city_tile.air_units.push(foreign_fighter)
+        foreign_fighter.current_tile = city_tile
+        foreign_fighter.is_transported = true
+        for passenger in passengers {
+            assert passenger.is_transported
+            passenger.most_recent_move_type = UnitMovementMemoryType.UnitTeleported
+        }
+        let memory_sizes = [passengers[0].movement_memories.len(), passengers[1].movement_memories.len()]
+        carrier.movement.move_to_tile(water)
+        carrier.movement.move_to_tile(next_water)
+        assert next_water == (carrier.current_tile)
+        for i in 0..passengers.len() {
+            let passenger = passengers[i]
+            let memory_size = memory_sizes[i]
+            assert next_water == (passenger.current_tile)
+            assert passenger.is_transported
+            assert next_water.air_units.contains(passenger)
+            assert UnitMovementMemoryType.UnitMoved == (passenger.most_recent_move_type)
+            assert memory_size == (passenger.movement_memories.len())
+        }
+        for aircraft in city_aircraft {
+            assert city_tile == (aircraft.current_tile)
+            assert !(aircraft.is_transported)
+            assert !(next_water.air_units.contains(aircraft))
+        }
+        assert same_instance(foreign_civ, foreign_fighter.civ)
+        assert city_tile == (foreign_fighter.current_tile)
+        assert foreign_fighter.is_transported
+        assert city_tile.air_units.contains(foreign_fighter)
+        assert !(next_water.air_units.contains(foreign_fighter))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#overCapacityCarrierCanReturnToItsOwnTile
+test "overCapacityCarrierCanReturnToItsOwnTile" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        let origin = test_game.tile_map.at(0, 0)
+        let other = test_game.tile_map.at(1, 0)
+        origin.base_terrain = "Coast"
+        origin.set_transients()
+        other.base_terrain = "Coast"
+        other.set_transients()
+        let carrier_base = test_game.create_base_unit_with_uniques("Aircraft Carrier", ["Can carry [1] [Aircraft] units"])
+        carrier_base.movement = 4
+        carrier_base.strength = 40
+        let carrier = test_game.add_unit(carrier_base.name, civ_info, origin)
+        let fighter = test_game.add_unit("Fighter", civ_info, origin)
+        let extra = test_game.add_unit("Fighter", civ_info, .None)
+        origin.air_units.push(extra)
+        extra.current_tile = origin
+        extra.is_transported = true
+        assert CannotMoveToReason.TileIsNotEmpty == (carrier.movement.get_cannot_move_to_reason(origin))
+        assert CannotMoveToReason.NoAirUnitTransport == (carrier.movement.get_cannot_move_to_reason(other))
+        carrier.remove_from_tile()
+        carrier.put_in_tile(origin)
+        assert origin == (carrier.current_tile)
+        assert origin.air_units.contains(fighter)
+        assert origin.air_units.contains(extra)
+        assert fighter.is_transported
+        assert extra.is_transported
+        assert CannotMoveToReason.NoAirUnitTransport == (carrier.movement.get_cannot_move_to_reason(other))
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/UnitMovementTests.kt#ordinaryAircraftBoardingRespectsCarrierSlots
+test "ordinaryAircraftBoardingRespectsCarrierSlots" {
+    for astar in [false, true] {
+        let test_game = TestGame.new()
+        UncivGame.current.settings.use_a_star_pathfinding = astar
+        test_game.make_hexagonal_map(2)
+        let tile = test_game.tile_map.at(0, 0)
+        let civ_info = test_game.add_civ()
+        for tech in test_game.ruleset.technologies.keys_view() { civ_info.tech.techs_researched.insert(tech) }
+        civ_info.tech.embarked_units_can_enter_ocean = true
+        civ_info.tech.units_can_embark = true
+        let city_tile = test_game.tile_map.at(0, 0)
+        let water = city_tile.neighbors[0]
+        water.base_terrain = "Coast"
+        water.set_transients()
+        test_game.add_city(civ_info, city_tile)
+        let carrier_base = test_game.create_base_unit_with_uniques("Aircraft Carrier", ["Can carry [1] [Fighter] units"])
+        carrier_base.movement = 4
+        carrier_base.strength = 40
+        let carrier = test_game.add_unit(carrier_base.name, civ_info, water)
+        let fighter = test_game.add_unit("Fighter", civ_info, city_tile)
+        let second_fighter = test_game.add_unit("Fighter", civ_info, city_tile)
+        let bomber = test_game.add_unit("Bomber", civ_info, city_tile)
+        assert carrier.can_transport(fighter)
+        assert fighter.movement.can_move_to(water)
+        fighter.movement.move_to_tile(water)
+        assert water == (fighter.current_tile)
+        assert fighter.is_transported
+        assert !(carrier.can_transport(second_fighter))
+        assert !(second_fighter.movement.can_move_to(water))
+        assert city_tile == (second_fighter.current_tile)
+        assert !(second_fighter.is_transported)
+        assert !(carrier.can_transport(bomber))
+        assert !(bomber.movement.can_move_to(water))
+        assert city_tile == (bomber.current_tile)
+        assert !(bomber.is_transported)
+    }
+}

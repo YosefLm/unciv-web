@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/LoadGameTest.kt
+Package { name: "saves", caps: [] }

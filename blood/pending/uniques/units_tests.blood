@@ -1,0 +1,177 @@
+// Original: tests/src/com/unciv/uniques/UnitUniquesTests.kt
+namespace uniques
+
+// KotlinTest: tests/src/com/unciv/uniques/UnitUniquesTests.kt#Sweden can gift Great Persons to City States
+test "Sweden can gift Great Persons to City States" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(1)
+    let cityState = game.addCityState("Cultured")
+    let cityStateCapitalTile = game.getTile(HexCoord.Zero)
+    let cityStateCapital = game.addCity(cityState, cityStateCapitalTile)
+    let mainCiv = game.addPlayerWithUniques(["Gain [90] Influence with a [Great Person] gift to a City-State"])
+    let unitTile = game.getTile(1,0)
+    cityStateCapital.expansion.takeOwnership(unitTile)
+    let greatPerson = game.addUnit("Great Scientist", mainCiv, unitTile)
+    let giftAction = UnitActions.getUnitActions(greatPerson, UnitActionType.GiftUnit).firstOrNull({ it => it.action != .None })
+    assert giftAction != .None
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UnitUniquesTests.kt#canConstructResourceRequiringImprovement
+test "canConstructResourceRequiringImprovement" {
+    let game = TestGame.new()
+    let requireUnique = UniqueType.ConsumesResources.text.fillPlaceholders("3", "Iron")
+    let oldImprovement = game.ruleset.tileImprovements["Manufactory"].unwrap()
+    let improvement = TileImprovement.decode(oldImprovement.encode())
+    improvement.uniques.add(requireUnique)
+    assert !(improvement.uniqueObjects.none({ it => it.kind == UniqueType.ConsumesResources }))
+    game.ruleset.tileImprovements["Manufactory"] = improvement
+    game.makeHexagonalMap(1)
+    let civ = game.addPlayerWithUniques([])
+    let centerTile = game.getTile(HexCoord.Zero)
+    let capital = game.addCity(civ, centerTile)
+    let unitTile = game.getTile(HexCoord.new(1,0))
+    let unit = game.addUnit("Great Engineer", civ, unitTile)
+    unit.currentMovement = unit.baseUnit.movement.to_f32()
+    let actionsWithoutIron = UnitActionsFromUniques.getImprovementConstructionActionsFromGeneralUnique(unit, unitTile).filter({ it => it.action != .None })
+    assert actionsWithoutIron.none()
+    let ironTile = game.getTile(HexCoord.new(0,1))
+    ironTile.setTileResource("Iron")
+    ironTile.resourceAmount = 3
+    ironTile.setImprovementBasic("Mine")
+    civ.tech.addTechnology("Mining")
+    civ.tech.addTechnology("Iron Working")
+    capital.expansion.takeOwnership(ironTile)
+    let ironAvailable = civ.getResourceAmount("Iron")
+    assert ironAvailable >= 3
+    let actionsWithIron = UnitActionsFromUniques.getImprovementConstructionActionsFromGeneralUnique(unit, unitTile).filter({ it => it.action != .None })
+    assert !(actionsWithIron.none())
+    game.ruleset.tileImprovements["Manufactory"] = oldImprovement
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UnitUniquesTests.kt#Check Hakkapeliitta TransferMovement ability
+test "Check Hakkapeliitta TransferMovement ability" {
+    let game = TestGame.new()
+    let civ = game.addPlayerWithUniques([])
+    let centerTile = game.getTile(HexCoord.Zero)
+    let general = game.addUnit("Great General", civ, centerTile)
+    let boostingUnit = game.addUnit("Hakkapeliitta", civ, centerTile)
+    for it in boostingUnit.baseUnit.promotions { boostingUnit.promotions.addPromotion(it, true) }
+    boostingUnit.updateUniques()
+    let baseMovement = general.baseUnit.movement
+    UnitTurnManager.new(general).startTurn()
+    let actualMovement = general.currentMovement.roundToInt()
+    let boosterMovement = boostingUnit.baseUnit.movement
+    assert actualMovement == boosterMovement
+    assert actualMovement != baseMovement
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UnitUniquesTests.kt#testCanGetPromotionsWithXP
+test "testCanGetPromotionsWithXP" {
+    let game = TestGame.new()
+    let civ = game.addPlayerWithUniques([])
+    let centerTile = game.getTile(HexCoord.Zero)
+    let unit = game.addUnit("Scout", civ, centerTile)
+    let tree = PromotionTree.new(unit)
+    assert !(tree.allNodes().any({ it => !it.unreachable && tree.canBuyUpTo(it.promotion) }))
+    unit.promotions.XP += 10
+    assert tree.allNodes().any({ it => !it.unreachable && tree.canBuyUpTo(it.promotion) })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UnitUniquesTests.kt#testOneTimeUnitGetsName
+test "testOneTimeUnitGetsName" {
+    let game = TestGame.new()
+    let unit = game.addDefaultMeleeUnitWithUniques(
+        game.addCiv(),
+        game.getTile(HexCoord.Zero),
+        "[This Unit] gets a name from the [Scientist] group <upon turn start>")
+    UnitTurnManager.new(unit).startTurn()
+    assert unit.instanceName != .None
+    assert game.ruleset.unitNameGroups["Scientist"]?.unitNames?.contains(unit.instanceName) ?? false
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UnitUniquesTests.kt#testPromotionTreeSetUp
+test "testPromotionTreeSetUp" {
+    let game = TestGame.new()
+    let civ = game.addPlayerWithUniques([])
+    let promotionBranch1 = game.createUnitPromotion()
+    promotionBranch1.unitTypes = ["Scout"]
+    let promotionBranch2 = game.createUnitPromotion()
+    promotionBranch2.unitTypes = ["Scout"]
+    let promotionTestBranchA = game.createUnitPromotion()
+    promotionTestBranchA.unitTypes = ["Scout"]
+    promotionTestBranchA.prerequisites = [promotionBranch1.name, promotionBranch2.name, promotionBranch1.name]
+    let promotionTestBranchB = game.createUnitPromotion()
+    promotionTestBranchB.unitTypes = ["Scout"]
+    promotionTestBranchB.prerequisites = [promotionBranch1.name, promotionTestBranchA.name, promotionBranch2.name, promotionBranch1.name]
+    let centerTile = game.getTile(0,0)
+    let unit = game.addUnit("Scout", civ, centerTile)
+    let tree = PromotionTree.new(unit)
+    assert !(tree.canBuyUpTo(promotionTestBranchB))
+    unit.promotions.XP += 30
+    unit.promotions.addPromotion(promotionBranch1.name)
+    tree.update()
+    assert tree.canBuyUpTo(promotionTestBranchB)
+    let promotionNode1 = tree.getNode(promotionTestBranchA).unwrap()
+    assert 2 == promotionNode1.parents.len()
+    assert promotionNode1.parents.any({ it => it.promotion == promotionBranch1 }) &&
+        promotionNode1.parents.any({ it => it.promotion == promotionBranch2 })
+    let promotionNode2 = tree.getNode(promotionTestBranchB).unwrap()
+    assert 3 == promotionNode2.parents.len()
+    assert promotionNode2.parents.any({ it => it.promotion == promotionBranch1 }) &&
+        promotionNode2.parents.any({ it => it.promotion == promotionTestBranchA }) &&
+        promotionNode2.parents.any({ it => it.promotion == promotionBranch2 })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UnitUniquesTests.kt#transforming carrier keeps payload
+test "transforming carrier keeps payload" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(1)
+    let tile = game.getTile(HexCoord.Zero)
+    tile.baseTerrain = Constants.coast
+    tile.setTransients()
+    let civ = game.addCiv()
+    let transformedBaseUnit = game.createBaseUnit(
+        "Melee",
+        "Can carry [2] [Aircraft] units")
+    transformedBaseUnit.movement = 2
+    transformedBaseUnit.strength = 1
+    let originalBaseUnit = game.createBaseUnit(
+        "Aircraft Carrier",
+        "Can carry [2] [Aircraft] units",
+        "Can transform to [${transformedBaseUnit.name}]")
+    originalBaseUnit.movement = 2
+    originalBaseUnit.strength = 1
+    let original = game.addUnit(originalBaseUnit.name, civ, tile)
+    let payload = game.addUnit("Fighter", civ, tile)
+    let secondPayload = game.addUnit("Fighter", civ, tile)
+    assert UnitActions.invokeUnitAction(original, UnitActionType.Transform)
+    let transformed = civ.units.getCivUnits().single({ it => it.baseUnit == transformedBaseUnit })
+    assert original.isDestroyed
+    assert !(payload.isDestroyed)
+    assert payload.isTransported
+    assert transformed.currentTile != tile
+    assert payload.currentTile == transformed.currentTile
+    assert payload.mostRecentMoveType == UnitMovementMemoryType.UnitTeleported
+    assert !(secondPayload.isDestroyed)
+    assert secondPayload.isTransported
+    assert secondPayload.currentTile == transformed.currentTile
+    assert secondPayload.mostRecentMoveType == UnitMovementMemoryType.UnitTeleported
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UnitUniquesTests.kt#takeOverCityStateVeniceTest
+test "takeOverCityStateVeniceTest" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(1)
+    let cityState = game.addCityState("Cultured")
+    let cityStateCapitalTile = game.getTile(HexCoord.Zero)
+    let cityStateCapital = game.addCity(cityState, cityStateCapitalTile)
+    let mainCiv = game.addPlayerWithUniques([])
+    let unitTile = game.getTile(1,0)
+    cityStateCapital.expansion.takeOwnership(unitTile)
+    let merchantOfVenice = game.addDefaultMeleeUnitWithUniques(
+        mainCiv,
+        unitTile,
+        "[This Unit] takes over the City-State owning the tile it's standing on <by consuming this unit>")
+    UniqueTriggerActivation.triggerUnique(merchantOfVenice.getUniques().first(), merchantOfVenice)
+    assert cityStateCapital.civ == mainCiv
+}

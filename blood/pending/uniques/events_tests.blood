@@ -1,0 +1,70 @@
+// Original: tests/src/com/unciv/uniques/EventCircularTriggersTest.kt
+namespace uniques
+
+priv fn addEvent(mut ruleset: Ruleset, name: str, uniques: Vec<str>) {
+    let event = Event.new()
+    event.name = name
+    let choice = EventChoice.new()
+    choice.name = name + "-choice-0"
+    choice.uniques.addAll(uniques)
+    event.choices.add(choice)
+    ruleset.events[name] = event
+}
+
+priv fn hasCircularWarning(ruleset: Ruleset) -> bool {
+    RulesetValidator.create(ruleset).getErrorList().any({ it => it.text.contains("Circular trigger in Events") })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/EventCircularTriggersTest.kt#circular event self-trigger is detected
+test "circular event self-trigger is detected" {
+    if RulesetCache.isEmpty() { RulesetCache.loadWithoutMods() }
+    let ruleset = RulesetCache.getVanillaRuleset()
+    ruleset.modOptions.isBaseRuleset = true
+    addEvent(ruleset, "Loop", ["Triggers a [Loop] event"])
+    assert(hasCircularWarning(ruleset))
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/EventCircularTriggersTest.kt#two events triggering each other is detected
+test "two events triggering each other is detected" {
+    if RulesetCache.isEmpty() { RulesetCache.loadWithoutMods() }
+    let ruleset = RulesetCache.getVanillaRuleset()
+    ruleset.modOptions.isBaseRuleset = true
+    addEvent(ruleset, "PingEvent", ["Triggers a [PongEvent] event"])
+    addEvent(ruleset, "PongEvent", ["Triggers a [PingEvent] event"])
+    assert(hasCircularWarning(ruleset))
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/EventCircularTriggersTest.kt#human-only choice suppresses circular trigger warning
+test "human-only choice suppresses circular trigger warning" {
+    if RulesetCache.isEmpty() { RulesetCache.loadWithoutMods() }
+    let ruleset = RulesetCache.getVanillaRuleset()
+    ruleset.modOptions.isBaseRuleset = true
+    addEvent(ruleset, "HumanLoop", [
+        "Only available <for [${Constants.humanPlayer}] Civilizations>",
+        "Triggers a [HumanLoop] event"
+    ])
+    assert(!hasCircularWarning(ruleset))
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/EventCircularTriggersTest.kt#AI-unavailable choice suppresses circular trigger warning
+test "AI-unavailable choice suppresses circular trigger warning" {
+    if RulesetCache.isEmpty() { RulesetCache.loadWithoutMods() }
+    let ruleset = RulesetCache.getVanillaRuleset()
+    ruleset.modOptions.isBaseRuleset = true
+    addEvent(ruleset, "AiLoop", [
+        "Unavailable <for [${Constants.aiPlayer}] Civilizations>",
+        "Triggers a [AiLoop] event"
+    ])
+    assert(!hasCircularWarning(ruleset))
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/EventCircularTriggersTest.kt#human-only trigger event suppresses circular trigger warning
+test "human-only trigger event suppresses circular trigger warning" {
+    if RulesetCache.isEmpty() { RulesetCache.loadWithoutMods() }
+    let ruleset = RulesetCache.getVanillaRuleset()
+    ruleset.modOptions.isBaseRuleset = true
+    addEvent(ruleset, "HumanTrigger", [
+        "Triggers a [HumanTrigger] event <for [${Constants.humanPlayer}] Civilizations>"
+    ])
+    assert(!hasCircularWarning(ruleset))
+}

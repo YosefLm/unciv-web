@@ -1,0 +1,191 @@
+// Original: tests/src/com/unciv/testing/BasicTests.kt
+namespace ruleset
+
+priv fn load_rulesets() -> Ruleset {
+    if RulesetCache.is_empty() { RulesetCache.load_without_mods() }
+    RulesetCache.get(BaseRuleset.Civ_V_Vanilla.full_name())
+}
+
+priv fn expect_known_unique(text: str) {
+    let placeholder = get_placeholder_text(text)
+    let known = false
+    for kind in UNIQUE_TYPE_ENTRIES {
+        if kind.placeholder_text == placeholder { known = true }
+    }
+    assert known
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#testsShouldRunWithDefaultLogBackend
+test "testsShouldRunWithDefaultLogBackend" {
+    let ruleset = load_rulesets()
+    assert Log.backend.is_default_log_backend()
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#gamePngExists
+test "gamePngExists" {
+    let ruleset = load_rulesets()
+    let exists = false
+    for file in Gdx.files.local("").list() {
+        if file.name().ends_with(".png") { exists = true }
+    }
+    assert exists
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#rulesetLoadingWorks
+test "rulesetLoadingWorks" {
+    let ruleset = load_rulesets()
+    assert !ruleset.buildings.is_empty()
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#gameIsNotRunWithDebugModes
+test "gameIsNotRunWithDebugModes" {
+    let ruleset = load_rulesets()
+    let game = UncivGame.new()
+    assert !DebugUtils.SUPERCHARGED
+    assert !DebugUtils.VISIBLE_MAP
+    assert DebugUtils.SIMULATE_UNTIL_TURN <= 0
+    assert !game.is_console_mode
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allObsoletingUnitsHaveUpgrades
+test "allObsoletingUnitsHaveUpgrades" {
+    let ruleset = load_rulesets()
+    for unit in ruleset.units.values {
+        if !unit.techs_at_which_auto_upgrade_in_production().is_empty() && unit.name != "Scout" {
+            assert unit.upgrades_to != .None
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#baseRulesetHasNoBugs
+test "baseRulesetHasNoBugs" {
+    let ruleset = load_rulesets()
+    for base in BASE_RULESET_ENTRIES {
+        let errors = RulesetCache.get(base.full_name()).get_error_list()
+        assert !errors.is_not_ok()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#uniqueTypesHaveNoUnknownParameters
+test "uniqueTypesHaveNoUnknownParameters" {
+    let ruleset = load_rulesets()
+    for kind in UNIQUE_TYPE_ENTRIES {
+        if kind.get_deprecation_annotation() != .None { continue }
+        let params = get_placeholder_parameters(kind.text)
+        for index in 0..params.len {
+            assert !kind.parameter_type_map[index].is_empty()
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allUniqueTypesHaveAtLeastOneTarget
+test "allUniqueTypesHaveAtLeastOneTarget" {
+    let ruleset = load_rulesets()
+    for kind in UNIQUE_TYPE_ENTRIES { assert !kind.target_types.is_empty() }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allUnitsUniquesHaveTheirUniqueTypes
+test "allUnitsUniquesHaveTheirUniqueTypes" {
+    let ruleset = load_rulesets()
+    for entry in ruleset.units.values {
+        for unique in entry.uniques { expect_known_unique(unique) }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allBuildingsUniquesHaveTheirUniqueTypes
+test "allBuildingsUniquesHaveTheirUniqueTypes" {
+    let ruleset = load_rulesets()
+    for entry in ruleset.buildings.values {
+        for unique in entry.uniques { expect_known_unique(unique) }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allPromotionsUniquesHaveTheirUniqueTypes
+test "allPromotionsUniquesHaveTheirUniqueTypes" {
+    let ruleset = load_rulesets()
+    for entry in ruleset.unit_promotions.values {
+        for unique in entry.uniques { expect_known_unique(unique) }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allPolicyRelatedUniquesHaveTheirUniqueTypes
+test "allPolicyRelatedUniquesHaveTheirUniqueTypes" {
+    let ruleset = load_rulesets()
+    for entry in ruleset.policies.values {
+        for unique in entry.uniques { expect_known_unique(unique) }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allBeliefRelatedUniquesHaveTheirUniqueTypes
+test "allBeliefRelatedUniquesHaveTheirUniqueTypes" {
+    let ruleset = load_rulesets()
+    let gk = RulesetCache.get(BaseRuleset.Civ_V_GnK.full_name()).clone()
+    for entry in gk.beliefs.values {
+        for unique in entry.uniques { expect_known_unique(unique) }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allEraRelatedUniquesHaveTheirUniqueTypes
+test "allEraRelatedUniquesHaveTheirUniqueTypes" {
+    let ruleset = load_rulesets()
+    for entry in ruleset.eras.values {
+        for unique in entry.uniques { expect_known_unique(unique) }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allRuinRelatedUniquesHaveTheirUniqueTypes
+test "allRuinRelatedUniquesHaveTheirUniqueTypes" {
+    let ruleset = load_rulesets()
+    for entry in ruleset.ruin_rewards.values {
+        for unique in entry.uniques { expect_known_unique(unique) }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allDeprecatedUniqueTypesHaveReplacewithThatMatchesOtherType
+test "allDeprecatedUniqueTypesHaveReplacewithThatMatchesOtherType" {
+    let ruleset = load_rulesets()
+    for kind in UNIQUE_TYPE_ENTRIES {
+        if kind.get_deprecation_annotation() is .Some(annotation) {
+            let replacements = annotation.replace_with.expression.split_on_any(["\", \"", Constants.unique_or_delimiter])
+            for replacement in replacements {
+                let unique = Unique.new(replacement)
+                assert unique.kind != .None
+                assert unique.kind != .Some(kind)
+                for conditional in unique.modifiers { assert conditional.kind != .None }
+                let iteration = 1i32
+                let current = Unique.new(kind.placeholder_text)
+                while current.get_deprecation_annotation() != .None {
+                    assert iteration < 10
+                    iteration += 1
+                    current = Unique.new(current.get_replacement_text(ruleset))
+                }
+            }
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#turnToYearTest
+test "turnToYearTest" {
+    let ruleset = load_rulesets()
+    let game = GameInfo.new()
+    game.ruleset = ruleset
+    assert ruleset.eras[game.game_parameters.starting_era].start_percent == 0
+    game.speed = ruleset.speeds["Quick"]
+    assert game.get_year(0) == -4000
+    assert game.get_year(100) == 800
+    assert game.get_year(200) == 1860
+    assert game.get_year(300) == 2020
+    assert game.get_year(5000) == 6720
+    game.speed = ruleset.speeds["Standard"]
+    assert game.get_year(99) == -400
+    assert game.get_year(479) == 2039
+    assert game.get_year(999) == 2299
+    game.speed = ruleset.speeds["Epic"]
+    assert game.get_year(66) == -2350
+    assert game.get_year(666) == 2008
+    assert game.get_year(4242) == 3796
+    game.speed = ruleset.speeds["Marathon"]
+    assert game.get_year(222) == -1280
+    assert game.get_year(1111) == 1978
+    assert game.get_year(1400) == 2041
+}

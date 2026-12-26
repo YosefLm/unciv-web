@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/uniques/GlobalUniquesTests.kt
+Package { name: "uniques", caps: [] }

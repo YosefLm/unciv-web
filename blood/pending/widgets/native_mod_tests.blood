@@ -1,0 +1,23 @@
+// Original: tests/src/com/unciv/ui/ModFontsTest.kt
+namespace widgets
+
+// KotlinTest: tests/src/com/unciv/ui/ModFontsTest.kt#native scan retains filename invariant and relative file path
+test "native scan retains filename invariant and relative file path" {
+    let root = TestFiles.temp_directory("unciv-native-mod-fonts-")
+    defer { root.delete_directory() }
+    for name in ["Example", "Other"] {
+        let fonts = root.child("mods/" + name + "/fonts")
+        fonts.mkdirs()
+        fonts.child("Display.ttf").write_bytes([1])
+    }
+    let native = FontImplementation.test_native_with_no_system_fonts()
+    let found: Vec<(str, str, str)> = []
+    for family in native.get_mod_fonts(root.child("mods")).collect_blocking() {
+        found.push((family.local_name, family.invariant_name, family.file_path.unwrap()))
+    }
+    found.sort_by_first()
+    assert found == [
+        ("Display (Example)", "Display", "mods/Example/fonts/Display.ttf"),
+        ("Display (Other)", "Display", "mods/Other/fonts/Display.ttf")
+    ]
+}

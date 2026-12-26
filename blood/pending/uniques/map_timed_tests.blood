@@ -1,0 +1,32 @@
+// Original: tests/src/com/unciv/uniques/UniqueMapTimedUniquesTests.kt
+namespace uniques
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueMapTimedUniquesTests.kt#timedUniqueIsNotReportedByAnyLookup
+test "timedUniqueIsNotReportedByAnyLookup" {
+    let timed = Unique.new("Provides [1] [Coal] <for [3] turns>")
+    let plain = Unique.new("Provides [1] [Iron]")
+    let tag = timed.placeholderText
+    let map = UniqueMap.new()
+    map.addUnique(timed)
+    let state = GameContext.EmptyState
+    assert timed.isTimedTriggerable
+    assert plain.placeholderText == tag
+    assert !(map.hasUnique(UniqueType.ProvidesResources))
+    assert !(map.hasUnique(tag))
+    assert map.getMatchingUniques(UniqueType.ProvidesResources, state).none()
+    assert !(map.hasMatchingUnique(UniqueType.ProvidesResources, state))
+    assert !(map.hasMatchingTagUnique(tag, state))
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/UniqueMapTimedUniquesTests.kt#plainUniqueNextToATimedOneIsStillFound
+test "plainUniqueNextToATimedOneIsStillFound" {
+    let timed = Unique.new("Provides [1] [Coal] <for [3] turns>")
+    let plain = Unique.new("Provides [1] [Iron]")
+    let tag = timed.placeholderText
+    let map = UniqueMap.new()
+    map.addUnique(timed)
+    map.addUnique(plain)
+    let state = GameContext.EmptyState
+    assert map.hasMatchingUnique(UniqueType.ProvidesResources, state)
+    assert map.hasMatchingTagUnique(tag, state)
+}

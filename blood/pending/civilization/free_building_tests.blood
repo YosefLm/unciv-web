@@ -1,0 +1,86 @@
+// Original: tests/src/com/unciv/logic/civilization/FreeBuildingTests.kt
+namespace civilization
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/FreeBuildingTests.kt#should only give cheapest stat building in set amount of cities
+test "should only give cheapest stat building in set amount of cities" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(5)
+    let civ = test_game.add_civ_with_unique("Provides the cheapest [Culture] building in your first [4] cities for free")
+    for tech in test_game.ruleset.technologies.keys { civ.tech.add_technology(tech) }
+    let capital_city = test_game.add_city(civ, test_game.get_tile(coord(1, 1)))
+    let city2 = test_game.add_city(civ, test_game.get_tile(coord(1, 2)))
+    let city3 = test_game.add_city(civ, test_game.get_tile(coord(2, 2)))
+    let city4 = test_game.add_city(civ, test_game.get_tile(coord(2, 1)))
+    let city5 = test_game.add_city(civ, test_game.get_tile(coord(0, 1)))
+    let number_of_monuments = 0i32
+    for target in civ.cities {
+        if target.constructions.is_built("Monument") { number_of_monuments += 1 }
+    }
+    assert number_of_monuments == 4
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/FreeBuildingTests.kt#should only give 1 stat building
+test "should only give 1 stat building" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(5)
+    let civ = test_game.add_civ_with_unique("Provides the cheapest [Culture] building in your first [4] cities for free")
+    for tech in test_game.ruleset.technologies.keys { civ.tech.add_technology(tech) }
+    let capital_city = test_game.add_city(civ, test_game.get_tile(coord(1, 1)))
+    assert capital_city.constructions.is_built("Monument")
+    for built in capital_city.constructions.get_built_buildings() {
+        assert built.name == "Monument" || built.name == "Palace"
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/FreeBuildingTests.kt#should only give the specific building in set amount of cities
+test "should only give the specific building in set amount of cities" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(5)
+    let civ = test_game.add_civ_with_unique("Provides a [Monument] in your first [4] cities for free")
+    for tech in test_game.ruleset.technologies.keys { civ.tech.add_technology(tech) }
+    let capital_city = test_game.add_city(civ, test_game.get_tile(coord(1, 1)))
+    let city2 = test_game.add_city(civ, test_game.get_tile(coord(1, 2)))
+    let city3 = test_game.add_city(civ, test_game.get_tile(coord(2, 2)))
+    let city4 = test_game.add_city(civ, test_game.get_tile(coord(2, 1)))
+    let city5 = test_game.add_city(civ, test_game.get_tile(coord(0, 1)))
+    let number_of_monuments = 0i32
+    for target in civ.cities {
+        if target.constructions.is_built("Monument") { number_of_monuments += 1 }
+    }
+    assert number_of_monuments == 4
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/FreeBuildingTests.kt#free specific buildings should ONLY give the specific building
+test "free specific buildings should ONLY give the specific building" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(5)
+    let civ = test_game.add_civ_with_unique("Provides a [Monument] in your first [4] cities for free")
+    for tech in test_game.ruleset.technologies.keys { civ.tech.add_technology(tech) }
+    let capital_city = test_game.add_city(civ, test_game.get_tile(coord(1, 1)))
+    let number_of_monuments = 0i32
+    for target in civ.cities {
+        if target.constructions.is_built("Monument") { number_of_monuments += 1 }
+    }
+    assert capital_city.constructions.is_built("Monument")
+    for built in capital_city.constructions.get_built_buildings() {
+        assert built.name == "Monument" || built.name == "Palace"
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/FreeBuildingTests.kt#can give specific buildings in all cities
+test "can give specific buildings in all cities" {
+    let test_game = TestGame.new()
+    test_game.make_hexagonal_map(5)
+    let civ = test_game.add_civ_with_unique("Gain a free [Monument] [in all cities]")
+    for tech in test_game.ruleset.technologies.keys { civ.tech.add_technology(tech) }
+    let capital_city = test_game.add_city(civ, test_game.get_tile(coord(1, 1)))
+    let city2 = test_game.add_city(civ, test_game.get_tile(coord(1, 2)))
+    let city3 = test_game.add_city(civ, test_game.get_tile(coord(2, 2)))
+    let city4 = test_game.add_city(civ, test_game.get_tile(coord(2, 1)))
+    let city5 = test_game.add_city(civ, test_game.get_tile(coord(0, 1)))
+    let number_of_monuments = 0i32
+    for target in civ.cities {
+        if target.constructions.is_built("Monument") { number_of_monuments += 1 }
+    }
+    assert number_of_monuments == 5
+}

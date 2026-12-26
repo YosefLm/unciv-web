@@ -1,0 +1,147 @@
+// Original: tests/src/com/unciv/audit/FalloutReproductionTest.kt
+// Original: tests/src/com/unciv/audit/FalloutSupplementaryTest.kt
+namespace hex
+
+priv fn human_worker(civ: Civilization, view: MapUnitView, allow_replace: bool, turn: i32) {
+    let current = UncivGame.current
+    let old_world = current.world_screen
+    let old_replace = current.settings.automated_workers_replace_improvements
+    current.world_screen = MockWorldScreen.with_mock_auto_play()
+    current.settings.automated_workers_replace_improvements = allow_replace
+    WorkerAutomation.new(civ, turn).automate_worker_action(view, Set.new(), AutomationCache.new())
+    current.settings.automated_workers_replace_improvements = old_replace
+    current.world_screen = old_world
+}
+
+priv fn finish_fallout(tile: Tile, worker: MapUnit, improvement: Option<str>) {
+    assert tile.improvement_in_progress == .Some("Remove Fallout")
+    assert tile.improvement == improvement
+    let turns = tile.turns_to_improvement
+    for _ in 0..turns.to_u64() {
+        worker.current_movement = 2.0
+        UnitTurnManager.new(worker).end_turn()
+    }
+    assert !tile.terrain_features.contains("Fallout")
+    assert tile.improvement == improvement
+}
+
+priv fn farm_fallout(existing: bool, replace: bool) {
+    let game = TestGame.new()
+    game.make_hexagonal_map_on(5, "Grassland")
+    let civ = game.add_civ_as_player(true)
+    game.add_city(civ, game.tile_map.at(0, 0))
+    let tile = game.tile_map.at(1, 0)
+    tile.add_terrain_feature("Fallout")
+    if existing { tile.set_improvement_basic("Farm") }
+    let worker = game.add_unit("Worker", civ, tile)
+    let view = GameView.new(civ.game_info, civ).get_map_unit_view(worker)
+    human_worker(civ, view, replace, 3)
+    finish_fallout(tile, worker, if existing { .Some("Farm") } else { .None })
+}
+
+// KotlinTest: tests/src/com/unciv/audit/FalloutReproductionTest.kt#shouldClearFalloutWithPreserveImprovements
+test "shouldClearFalloutWithPreserveImprovements" { farm_fallout(true, false) }
+// KotlinTest: tests/src/com/unciv/audit/FalloutReproductionTest.kt#shouldClearUnimprovedFalloutWithSameSetting
+test "shouldClearUnimprovedFalloutWithSameSetting" { farm_fallout(false, false) }
+// KotlinTest: tests/src/com/unciv/audit/FalloutReproductionTest.kt#shouldClearFalloutWhenReplacementIsAllowed
+test "shouldClearFalloutWhenReplacementIsAllowed" { farm_fallout(true, true) }
+
+priv fn mine_fallout(replace: bool, resource: str, mining: bool, limited: bool) {
+    let game = TestGame.new()
+    game.make_hexagonal_map_on(5, "Grassland")
+    let civ = game.add_civ_as_player(true)
+    game.add_city(civ, game.tile_map.at(0, 0))
+    let tile = game.tile_map.at(1, 0)
+    tile.base_terrain = "Grassland"
+    tile.add_terrain_feature("Hill")
+    tile.add_terrain_feature("Fallout")
+    tile.set_tile_resource(resource)
+    tile.set_improvement_basic("Mine")
+    let mine = game.ruleset.tile_improvements["Mine"]
+    let tech = mine.tech_required.unwrap()
+    if mining { civ.tech.techs_researched.insert(tech) }
+    else { civ.tech.techs_researched.remove(tech) }
+    if game.ruleset.tile_resources[resource].revealed_by is .Some(reveal) {
+        civ.tech.techs_researched.insert(reveal)
+    }
+    let name = if limited {
+        let base = game.create_base_unit_with_uniques("Civilian", ["Can build [Remove Fallout] improvements on tiles"])
+        base.movement = 2
+        base.name
+    } else { "Worker" }
+    let worker = game.add_unit(name, civ, tile)
+    let view = GameView.new(civ.game_info, civ).get_map_unit_view(worker)
+    if limited {
+        assert !view.can_build_improvement(mine)
+        assert view.can_build_improvement(game.ruleset.tile_improvements["Remove Fallout"])
+    }
+    human_worker(civ, view, replace, 3)
+    finish_fallout(tile, worker, .Some("Mine"))
+}
+
+// KotlinTest: tests/src/com/unciv/audit/FalloutReproductionTest.kt#shouldClearFalloutOnLuxuryResourceWithPreserveImprovements
+test "shouldClearFalloutOnLuxuryResourceWithPreserveImprovements" { mine_fallout(false, "Gems", true, false) }
+// KotlinTest: tests/src/com/unciv/audit/FalloutReproductionTest.kt#shouldClearFalloutOnLuxuryResourceWhenReplacementAllowed
+test "shouldClearFalloutOnLuxuryResourceWhenReplacementAllowed" { mine_fallout(true, "Gems", true, false) }
+// KotlinTest: tests/src/com/unciv/audit/FalloutReproductionTest.kt#shouldClearFalloutOnStrategicResource
+test "shouldClearFalloutOnStrategicResource" { mine_fallout(false, "Iron", true, false) }
+// KotlinTest: tests/src/com/unciv/audit/FalloutReproductionTest.kt#shouldClearFalloutWhenResourceImprovementRequiresMissingTech
+test "shouldClearFalloutWhenResourceImprovementRequiresMissingTech" { mine_fallout(false, "Gems", false, false) }
+// KotlinTest: tests/src/com/unciv/audit/FalloutReproductionTest.kt#shouldClearFalloutWithAWorkerThatCannotBuildMines
+test "shouldClearFalloutWithAWorkerThatCannotBuildMines" { mine_fallout(false, "Gems", true, true) }
+
+// KotlinTest: tests/src/com/unciv/audit/FalloutSupplementaryTest.kt#noFalloutKeepsExistingImprovementsWithMovementAvailable
+test "noFalloutKeepsExistingImprovementsWithMovementAvailable" {
+    let game = TestGame.new()
+    game.make_hexagonal_map_on(2, "Grassland")
+    let civ = game.add_civ_as_player(true)
+    game.add_city(civ, game.tile_map.at(0, 0))
+    for t in game.tile_map.tile_list {
+        if !t.is_city_center() { t.set_improvement_basic("Farm") }
+    }
+    let tile = game.tile_map.at(1, 0)
+    let worker = game.add_unit("Worker", civ, tile)
+    let view = GameView.new(civ.game_info, civ).get_map_unit_view(worker)
+    assert worker.current_movement > 0.0
+    human_worker(civ, view, false, 3)
+    assert worker.get_tile() == tile
+    assert tile.improvement == .Some("Farm")
+    for t in game.tile_map.tile_list { assert t.improvement_in_progress.is_none() }
+}
+
+// KotlinTest: tests/src/com/unciv/audit/FalloutSupplementaryTest.kt#workerReachesThePollutedTileAndStartsClearingIt
+test "workerReachesThePollutedTileAndStartsClearingIt" {
+    let game = TestGame.new()
+    game.make_hexagonal_map_on(3, "Grassland")
+    let civ = game.add_civ_as_player(true)
+    game.add_city(civ, game.tile_map.at(0, 0))
+    let target = game.tile_map.at(1, 0)
+    target.set_improvement_basic("Farm")
+    target.add_terrain_feature("Fallout")
+    let worker = game.add_unit("Worker", civ, game.tile_map.at(2, 0))
+    target.set_explored(civ, true)
+    let view = GameView.new(civ.game_info, civ).get_map_unit_view(worker)
+    human_worker(civ, view, false, 3)
+    assert worker.get_tile() == target
+    worker.current_movement = 2.0
+    human_worker(civ, view, false, 4)
+    assert worker.get_tile() == target
+    assert target.improvement_in_progress == .Some("Remove Fallout")
+    assert target.improvement == .Some("Farm")
+}
+
+// KotlinTest: tests/src/com/unciv/audit/FalloutSupplementaryTest.kt#aiWorkerStartsClearingFalloutOnItsCurrentTile
+test "aiWorkerStartsClearingFalloutOnItsCurrentTile" {
+    let game = TestGame.new()
+    game.make_hexagonal_map_on(2, "Grassland")
+    let civ = game.add_civ_as_player(false)
+    game.add_city(civ, game.tile_map.at(0, 0))
+    let target = game.tile_map.at(1, 0)
+    target.set_improvement_basic("Farm")
+    target.add_terrain_feature("Fallout")
+    let worker = game.add_unit("Worker", civ, target)
+    let view = GameView.new(civ.game_info, civ).get_map_unit_view(worker)
+    WorkerAutomation.new(civ, 3).automate_worker_action(view, Set.new(), AutomationCache.new())
+    assert target.improvement_in_progress == .Some("Remove Fallout")
+    assert target.improvement == .Some("Farm")
+}

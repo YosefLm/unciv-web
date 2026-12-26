@@ -1,0 +1,27 @@
+// Original: tests/src/com/unciv/logic/NextTurnLatencyTest.kt
+namespace saves
+
+// KotlinTest: tests/src/com/unciv/logic/NextTurnLatencyTest.kt#nextTurnLatency
+test "nextTurnLatency" {
+    let path = TestEnvironment.required_property_or_skip("unciv.nextTurnSaveFile")
+    UncivGame.current = UncivGame.new()
+    UncivGame.current.settings = GameSettings.new()
+    UncivGame.current.files = UncivFiles.new(Gdx.files)
+    RulesetCache.load_rulesets(false)
+    let file = FileHandle.new(path)
+    assert file.exists()
+    for _ in 0..3 { UncivFiles.game_info_from_string(file.read_utf8()).next_turn() }
+    let times: Vec<i64> = []
+    for _ in 0..5 {
+        let game = UncivFiles.game_info_from_string(file.read_utf8())
+        let start = Clock.nano_time()
+        game.next_turn()
+        times.push((Clock.nano_time() - start) / 1000000)
+    }
+    for i in 0..times.len() { TestOutput.print_line("Run ${i + 1}: ${times[i]} ms") }
+    times.sort()
+    TestOutput.print_line("Min ${times[0]} ms, median ${times[2]} ms, max ${times[4]} ms")
+    Timers.singleton.start_timing()
+    UncivFiles.game_info_from_string(file.read_utf8()).next_turn()
+    Timers.singleton.end_timing()
+}

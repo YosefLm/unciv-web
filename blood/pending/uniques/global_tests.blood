@@ -1,0 +1,942 @@
+// Original: tests/src/com/unciv/uniques/GlobalUniquesTests.kt
+namespace uniques
+
+priv const discoveryGoldUnique: str = "[+100 Gold] for discovering a Natural Wonder (bonus enhanced to [+500 Gold] if first to discover it)"
+priv const knownWonderGoldUnique: str = "[+1 Gold] for every known Natural Wonder"
+priv const uponDiscoveringWonderGoldUnique: str = "Gain [250] [Gold] <upon discovering a Natural Wonder>"
+priv const epsilon: f32 = 0.01
+
+priv fn revealEntireMap(civ: Civilization) -> bool {
+    UniqueTriggerActivation.triggerUnique(Unique.new("Reveals the entire map"), civ)
+}
+
+priv fn placeNaturalWonder(mut game: TestGame, position: HexCoord, name: str) -> Tile {
+    let tile = game.getTile(position)
+    tile.naturalWonder = name
+    tile.setTerrainTransients()
+    tile
+}
+
+priv fn setupRevealMapCiv(mut game: TestGame, uniques: Vec<str>) -> Civilization {
+    game.makeHexagonalMap(5)
+    let civ = game.addPlayerWithUniques(uniques)
+    game.addCity(civ, game.getTile(HexCoord.Zero), true)
+    civ
+}
+
+priv fn discoveryNotifications(civ: Civilization) -> Vec<Notification> {
+    civ.notifications.filter({ it => it.text.startsWith("We have discovered [") })
+}
+
+priv fn rewardNotifications(civ: Civilization) -> Vec<Notification> {
+    civ.notifications.filter({ it => it.text.startsWith("We have received [") })
+}
+
+priv fn assertEntireMapExplored(game: TestGame, civ: Civilization) {
+    for tile in game.tileMap.values { assert tile.isExplored(civ) }
+}
+
+priv fn setUpCivWithCityStateBonus(mut game: TestGame, unique: str, influence: f32) -> Civilization {
+    game.makeHexagonalMap(3)
+    let kind = CityStateType.new()
+    kind.name = "Triggering"
+    kind.friendBonusUniques = [unique]
+    kind.allyBonusUniques = [unique]
+    game.ruleset.cityStateTypes[kind.name] = kind
+    let cityState = game.addCityState(kind.name)
+    game.addCity(cityState, game.getTile(HexCoord.new(0, 2)))
+    let civ = game.addCiv()
+    game.addCity(civ, game.getTile(HexCoord.Zero))
+    civ.diplomacyFunctions.makeCivilizationsMeet(cityState)
+    cityState.getDiplomacyManager(civ).unwrap().addInfluence(influence)
+    civ
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsOnBuilding
+test "statsOnBuilding" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true)
+    let building = game.createBuilding("[+1 Food]")
+    city.cityConstructions.addBuilding(building)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList["Buildings"].unwrap() == Stats { food: 1.0 }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsNotOnBuilding
+test "statsNotOnBuilding" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv("[+2 Gold]")
+    civInfo.updateStatsForNextTurn()
+    assert civInfo.stats.statsForNextTurn == Stats { gold: 2.0 }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsHappinessNotOnBuilding
+test "statsHappinessNotOnBuilding" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv("[+7 Happiness]")
+    civInfo.updateStatsForNextTurn()
+    assert civInfo.stats.happiness == civInfo.getDifficulty().baseHappiness + 7
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsPerCity
+test "statsPerCity" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo,  game.getTile(HexCoord.Zero), true)
+    let building = game.createBuilding("[+1 Production] [in this city]")
+    city.cityConstructions.addBuilding(building)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList["Buildings"].unwrap() == Stats { production: 1.0 }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsPerSpecialist
+test "statsPerSpecialist" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true, InitialPopulation.new(2))
+    let building = game.createBuilding("[+3 Gold] from every specialist [in this city]")
+    let specialistName = game.createSpecialist()
+    building.specialistSlots.add(specialistName, 2)
+    city.population.specialistAllocations[specialistName] = 2
+    city.cityConstructions.addBuilding(building)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList["Specialists"].unwrap() == Stats { gold: 6.0 }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsPerPopulation
+test "statsPerPopulation" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true, InitialPopulation.new(4))
+    let building = game.createBuilding("[+3 Gold] per [2] population [in this city]")
+    city.cityConstructions.addBuilding(building)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList["Buildings"].unwrap().gold == 6.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsPerXPopulation
+test "statsPerXPopulation" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true, InitialPopulation.new(2))
+    let building = game.createBuilding("[+3 Gold] <in cities with at least [3] [Population]>")
+    city.cityConstructions.addBuilding(building)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList["Buildings"].unwrap().gold == 0.0
+    city.population.setPopulation(5)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList["Buildings"].unwrap().gold == 3.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsFromCitiesOnSpecificTiles
+test "statsFromCitiesOnSpecificTiles" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv()
+    let tile = game.setTileTerrain(HexCoord.Zero, Constants.desert)
+    let city = game.addCity(civInfo, tile, true)
+    let building = game.createBuilding("[+3 Gold] in cities on [${Constants.desert}] tiles")
+    city.cityConstructions.addBuilding(building)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList["Buildings"].unwrap().gold == 3.0
+    tile.baseTerrain = Constants.grassland
+    tile.setTransients()
+    city.cityStats.update()
+    assert city.cityStats.finalStatList["Buildings"].unwrap().gold == 0.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsFromTiles
+test "statsFromTiles" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true)
+    let building = game.createBuilding("[+4 Gold] from [${Constants.grassland}] tiles [in all cities]")
+    city.cityConstructions.addBuilding(building)
+    let tile2 = game.setTileTerrain(HexCoord.new(0,1), Constants.grassland)
+    assert tile2.stats.getTileStats(city, civInfo).gold == 4.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsFromTilesMultifilter
+test "statsFromTilesMultifilter" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(2)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true)
+    let building = game.createBuilding("[+4 Gold] from [{${Constants.grassland}} {Farm}] tiles [in all cities]")
+    city.cityConstructions.addBuilding(building)
+    let tile2 = game.setTileTerrain(HexCoord.new(0,1), Constants.grassland)
+    tile2.setImprovement("Farm")
+    assert tile2.stats.getTileStats(city, civInfo).gold == 4.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsFromTilesWithout
+test "statsFromTilesWithout" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(3)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true)
+    let building = game.createBuilding("[+4 Gold] from [${Constants.grassland}] tiles without [${Constants.forest}] [in this city]")
+    city.cityConstructions.addBuilding(building)
+    let tile2 = game.setTileTerrain(HexCoord.new(0,1), Constants.grassland)
+    game.addTileToCity(city, tile2)
+    assert abs((tile2.stats.getTileStats(city, civInfo).gold) - (4.0)) <= 0.005
+    let tile3 = game.setTileTerrainAndFeatures(HexCoord.new(0,2), Constants.grassland, Constants.forest)
+    game.addTileToCity(city, tile3)
+    assert !(tile3.stats.getTileStats(city, civInfo).gold == 4.0)
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsFromObject
+test "statsFromObject" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(1)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true, InitialPopulation.new(2))
+    let specialist = game.createSpecialist()
+    let building = game.createBuilding("[+3 Faith] from every [${specialist}]")
+    city.cityConstructions.addBuilding(building)
+    city.population.specialistAllocations[specialist] = 2
+    city.cityStats.update()
+    assert city.cityStats.finalStatList["Specialists"].unwrap().faith == 6.0
+    city.cityConstructions.removeBuilding(building)
+    let building2 = game.createBuilding("[+3 Faith] from every [${Constants.grassland}]")
+    city.cityConstructions.addBuilding(building2)
+    let tile2 = game.setTileTerrain(HexCoord.new(0,1), Constants.grassland)
+    assert tile2.stats.getTileStats(city, civInfo).faith == 3.0
+    city.cityConstructions.removeBuilding(building2)
+    let emptyBuilding = game.createBuilding()
+    let building3 = game.createBuilding("[+3 Faith] from every [${emptyBuilding.name}]")
+    city.cityConstructions.addBuilding(emptyBuilding)
+    city.cityConstructions.addBuilding(building3)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList["Buildings"].unwrap().faith == 3.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsFromTradeRoute
+test "statsFromTradeRoute" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(3)
+    let civInfo = game.addCiv("[+30 Science] from each Trade Route")
+    civInfo.tech.addTechnology("The Wheel")
+    let tile1 = game.getTile(HexCoord.Zero)
+    let tile2 = game.getTile(HexCoord.new(0,2))
+    tile1.roadStatus = RoadStatus.Road
+    tile2.roadStatus = RoadStatus.Road
+    let city1 = game.addCity(civInfo, tile1)
+    let city2 = game.addCity(civInfo, tile2)
+    let inBetweenTile = game.getTile(HexCoord.new(0,1))
+    inBetweenTile.roadStatus = RoadStatus.Road
+    civInfo.cache.updateCitiesConnectedToCapital()
+    city2.cityStats.update()
+    assert city2.cityStats.finalStatList["Trade routes"].unwrap().science == 30.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsFromPolicies
+test "statsFromPolicies" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(3)
+    let civInfo = game.addCiv("[+30 Science] per [2] social policies adopted")
+    let policiesToAdopt = ["Tradition", "Aristocracy", "Legalism"]
+    civInfo.policies.freePolicies = 3
+    for policyName in policiesToAdopt {
+        let policy = game.ruleset.policies[policyName].unwrap()
+        civInfo.policies.adopt(policy)
+    }
+    assert civInfo.stats.getStatMapForNextTurn()["Policies"].unwrap().science == 30.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#uniqueTypeOneTimeAdoptPolicyOrBelief
+test "uniqueTypeOneTimeAdoptPolicyOrBelief" {
+    let game = TestGame.new()
+    let civ = game.addCiv()
+    let tile = game.getTile(HexCoord.Zero)
+    let city = game.addCity(civ, tile, true)
+    assert !(civ.policies.isAdopted("Legalism"))
+    city.cityConstructions.addBuilding(game.createBuilding("Adopt [Legalism]"))
+    assert civ.policies.isAdopted("Legalism")
+    assert !(civ.religionManager.religion?.hasBelief("Dance of the Aurora") ?? false)
+    city.cityConstructions.addBuilding(game.createBuilding("Adopt [Dance of the Aurora]"))
+    assert !(civ.religionManager.religion?.hasBelief("Dance of the Aurora") ?? false)
+    game.addReligion(civ)
+    assert !(civ.religionManager.religion?.hasBelief("Dance of the Aurora") ?? false)
+    city.cityConstructions.addBuilding(game.createBuilding("Adopt [Dance of the Aurora]"))
+    assert civ.religionManager.religion?.hasBelief("Dance of the Aurora") ?? false
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsFromGlobalCitiesFollowingReligion
+test "statsFromGlobalCitiesFollowingReligion" {
+    let game = TestGame.new()
+    let civ1 = game.addCiv()
+    let religion = game.addReligion(civ1)
+    let belief = game.createBelief(BeliefType.Founder, "[+30 Science] for each global city following this religion")
+    religion.addBeliefs([belief])
+    let civ2 = game.addCiv()
+    let tile = game.getTile(HexCoord.Zero)
+    let cityOfCiv2 = game.addCity(civ2, tile, InitialPopulation.new(1))
+    cityOfCiv2.religion.addPressure(religion.name, 1000)
+    assert cityOfCiv2.religion.getMajorityReligionName() == religion.name
+    civ1.updateStatsForNextTurn()
+    assert civ1.stats.statsForNextTurn.science == 30.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#happinessFromGlobalCitiesFollowingReligion
+test "happinessFromGlobalCitiesFollowingReligion" {
+    let game = TestGame.new()
+    let civ1 = game.addCiv()
+    let religion = game.addReligion(civ1)
+    let belief = game.createBelief(BeliefType.Founder, "[+42 Happiness] for each global city following this religion")
+    religion.addBeliefs([belief])
+    let civ2 = game.addCiv()
+    let tile = game.getTile(HexCoord.Zero)
+    let cityOfCiv2 = game.addCity(civ2, tile, InitialPopulation.new(1))
+    cityOfCiv2.religion.addPressure(religion.name, 1000)
+    civ1.updateStatsForNextTurn()
+    let baseHappiness = civ1.getDifficulty().baseHappiness
+    assert civ1.stats.happiness == baseHappiness + 42
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsFromGlobalFollowers
+test "statsFromGlobalFollowers" {
+    let game = TestGame.new()
+    let civ1 = game.addCiv()
+    let religion = game.addReligion(civ1)
+    let belief = game.createBelief(BeliefType.Founder, "[+30 Science] from every [3] global followers [in all cities]")
+    religion.addBeliefs([belief])
+    let civ2 = game.addCiv()
+    let tile = game.getTile(HexCoord.Zero)
+    let cityOfCiv2 = game.addCity(civ2, tile, InitialPopulation.new(9))
+    cityOfCiv2.religion.addPressure(religion.name, 1000000000)
+    civ1.updateStatsForNextTurn()
+    assert civ1.stats.statsForNextTurn.science == 90.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statPercentBonus
+test "statPercentBonus" {
+    let game = TestGame.new()
+    let civ = game.addCiv()
+    let tile = game.getTile(HexCoord.Zero)
+    let city = game.addCity(civ, tile, true)
+    let building = game.createBuilding("[+10 Science]", "[+200]% [Science]")
+    city.cityConstructions.addBuilding(building)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList["Buildings"].unwrap().science == 30.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statPercentBonusCities
+test "statPercentBonusCities" {
+    let game = TestGame.new()
+    let civ = game.addCiv("[+200]% [Science] [in all cities]")
+    let tile = game.getTile(HexCoord.Zero)
+    let city = game.addCity(civ, tile, true)
+    let building = game.createBuilding("[+10 Science]")
+    city.cityConstructions.addBuilding(building)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList["Buildings"].unwrap().science == 30.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statPercentFromObject
+test "statPercentFromObject" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(1)
+    let emptyBuilding = game.createBuilding()
+    let civInfo = game.addCiv(
+            "[+3 Faith] from every [Farm]",
+            "[+200]% [Faith] from every [${emptyBuilding.name}]",
+            "[+200]% [Faith] from every [Farm]",)
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true)
+    let faithBuilding = game.createBuilding()
+    faithBuilding.faith = 3.0
+    city.cityConstructions.addBuilding(faithBuilding)
+    let tile2 = game.setTileTerrain(HexCoord.new(0,1), Constants.grassland)
+    tile2.setImprovement("Farm")
+    assert tile2.stats.getTileStats(city, civInfo).faith == 9.0
+    city.cityConstructions.addBuilding(emptyBuilding)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList["Buildings"].unwrap().faith == 9.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#allStatsPercentFromObject
+test "allStatsPercentFromObject" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(1)
+    let emptyBuilding = game.createBuilding()
+    let civInfo = game.addCiv(
+            "[+3 Faith] from every [Farm]",
+            "[+200]% Yield from every [${emptyBuilding.name}]",
+            "[+200]% Yield from every [Farm]",)
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true)
+    let faithBuilding = game.createBuilding()
+    faithBuilding.faith = 3.0
+    city.cityConstructions.addBuilding(faithBuilding)
+    let tile2 = game.setTileTerrain(HexCoord.new(0,1), Constants.grassland)
+    tile2.setImprovement("Farm")
+    assert tile2.stats.getTileStats(city, civInfo).faith == 9.0
+    city.cityConstructions.addBuilding(emptyBuilding)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList["Buildings"].unwrap().faith == 9.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statPercentFromReligionFollowers
+test "statPercentFromReligionFollowers" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(1)
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true, 1)
+    let religion = game.addReligion(civInfo)
+    let belief = game.createBelief(BeliefType.Follower, "[+10]% [Faith] from every follower, up to [42]%")
+    religion.addBeliefs([belief])
+    city.religion.addPressure(religion.name, 1000000000)
+    assert city.religion.getMajorityReligionName() == religion.name
+    city.cityStats.update()
+    assert city.cityStats.statPercentBonusTree.totalStats.faith == 10.0
+    city.population.setPopulation(10)
+    city.cityStats.update()
+    assert city.cityStats.statPercentBonusTree.totalStats.faith == 42.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#bonusStatsFromCityStates
+test "bonusStatsFromCityStates" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(1)
+    let civInfo = game.addCiv()
+    let cityState = game.addCityState("Maritime")
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true)
+    let cityStateTile = game.getTile(HexCoord.new(0,1))
+    let cityStateCity = game.addCity(cityState, cityStateTile, true)
+    civInfo.diplomacyFunctions.makeCivilizationsMeet(cityState)
+    cityState.getDiplomacyManager(civInfo).unwrap().addInfluence(100.0)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList[Constants.cityStates].unwrap().food == 3.0
+    let building = game.createBuilding("[+100]% [Food] from City-States")
+    city.cityConstructions.addBuilding(building)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList[Constants.cityStates].unwrap().food == 6.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statPercentFromTradeRoutes
+test "statPercentFromTradeRoutes" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(3)
+    let civInfo = game.addCiv("[+30 Science] from each Trade Route", "[+100]% [Science] from Trade Routes")
+    civInfo.tech.addTechnology("The Wheel")
+    let tile1 = game.getTile(HexCoord.Zero)
+    let tile2 =  game.getTile(HexCoord.new(0,2))
+    tile1.roadStatus = RoadStatus.Road
+    tile2.roadStatus = RoadStatus.Road
+    let city1 = game.addCity(civInfo, tile1)
+    let city2 = game.addCity(civInfo, tile2)
+    let inBetweenTile =  game.getTile(HexCoord.new(0,1))
+    inBetweenTile.roadStatus = RoadStatus.Road
+    civInfo.cache.updateCitiesConnectedToCapital()
+    assert city2.cityStats.isConnectedToCapital(RoadStatus.Road)
+    city2.cityStats.update()
+    assert city2.cityStats.finalStatList["Trade routes"].unwrap().science == 60.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#nullifiesStat
+test "nullifiesStat" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(1)
+    let civInfo = game.addCiv()
+    let tile = game.getTile(HexCoord.Zero)
+    let city = game.addCity(civInfo, tile, true, 1)
+    let building = game.createBuilding("Nullifies [Faith] [in this city]", "[+10 Gold, +10 Faith] [in this city]")
+    city.cityConstructions.addBuilding(building)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList.map({ it => it.value.gold }).sum() >= 10.0
+    assert city.cityStats.finalStatList.map({ it => it.value.faith }).sum() == 0.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#nullifiesGrowth
+test "nullifiesGrowth" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(1)
+    let civInfo = game.addCiv()
+    let tile = game.getTile(HexCoord.Zero)
+    let city = game.addCity(civInfo, tile, true, 1)
+    let building = game.createBuilding("Nullifies Growth [in this city]", "[+10 Food, +10 Gold] [in this city]")
+    city.cityConstructions.addBuilding(building)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList.map({ it => it.value.gold }).sum() >= 10.0
+    assert city.cityStats.finalStatList.map({ it => it.value.food }).sum() == 0.0
+    city.population.addPopulation(1)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList.map({ it => it.value.food }).sum() == 0.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#percentProductionBuildings
+test "percentProductionBuildings" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv()
+    let tile = game.getTile(HexCoord.Zero)
+    let city = game.addCity(civInfo, tile, true, 0)
+    let buildingToConstruct = game.createBuilding()
+    let building = game.createBuilding("[+300]% Production when constructing [${buildingToConstruct.name}] buildings [in all cities]", "[+1 Production]")
+    city.cityConstructions.addBuilding(building)
+    city.cityConstructions.addToQueue(buildingToConstruct.name)
+    city.cityStats.update()
+    assert city.cityStats.statPercentBonusTree.totalStats.production == 300.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#percentProductionUnits
+test "percentProductionUnits" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv()
+    let tile = game.getTile(HexCoord.Zero)
+    let city = game.addCity(civInfo, tile, true, 0)
+    let unitToConstruct = game.createBaseUnit()
+    let building = game.createBuilding("[+300]% Production when constructing [${unitToConstruct.name}] units [in all cities]", "[+1 Production]")
+    city.cityConstructions.addBuilding(building)
+    city.cityConstructions.addToQueue(unitToConstruct.name)
+    city.cityStats.update()
+    assert city.cityStats.statPercentBonusTree.totalStats.production == 300.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#percentProductionWonders
+test "percentProductionWonders" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv()
+    let tile = game.getTile(HexCoord.Zero)
+    let city = game.addCity(civInfo, tile, true, 0)
+    let nonWonder = game.createBuilding()
+    let bonusForNonWonder = game.createBuilding("[+300]% Production when constructing [${nonWonder.name}] wonders [in all cities]", "[+1 Production]")
+    city.cityConstructions.addBuilding(bonusForNonWonder)
+    city.cityConstructions.addToQueue(nonWonder.name)
+    city.cityStats.update()
+    assert city.cityStats.statPercentBonusTree.totalStats.production == 0.0
+    let wonder = game.createBuilding()
+    wonder.buildingType = BuildingType.Wonder.text
+    let bonusForWonder = game.createBuilding("[+300]% Production when constructing [${wonder.name}] wonders [in all cities]", "[+1 Production]")
+    city.cityConstructions.addBuilding(bonusForWonder)
+    city.cityConstructions.addToQueue(wonder, true)
+    city.cityStats.update()
+    assert city.cityStats.statPercentBonusTree.totalStats.production == 300.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#percentProductionBuildingsInCapital
+test "percentProductionBuildingsInCapital" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(3)
+    let civInfo = game.addCiv("[+300]% Production towards any buildings that already exist in the Capital")
+    let tile = game.getTile(HexCoord.new(0,2))
+    let city = game.addCity(civInfo, tile, true, 0)
+    let city2 = game.addCity(civInfo, game.getTile(HexCoord.new(0,-2)), InitialPopulation.new(0))
+    let buildingToConstruct = game.createBuilding()
+    city2.cityConstructions.addToQueue(buildingToConstruct.name)
+    city2.cityStats.update()
+    assert city2.cityStats.statPercentBonusTree.totalStats.production == 0.0
+    city.cityConstructions.addBuilding(buildingToConstruct)
+    city2.cityStats.update()
+    assert city2.cityStats.statPercentBonusTree.totalStats.production == 300.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#growthPercentBonusTest
+test "growthPercentBonusTest" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true)
+    let building = game.createBuilding("[+100]% growth [in all cities]", "[+2 Food]")
+    city.cityConstructions.addBuilding(building)
+    city.cityStats.update()
+    assert city.cityStats.finalStatList["[Buildings] ([Growth])"].unwrap() == Stats { food: 2.0 }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#carryOverFoodTest
+test "carryOverFoodTest" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv("[50]% Food is carried over after population increases [in all cities]")
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true)
+    let foodNecessary = city.population.getFoodToNextPopulation()
+    city.population.nextTurn(foodNecessary)
+    assert city.population.foodStored == (foodNecessary * 0.5).to_i32()
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#foodConsumptionBySpecialistsTest
+test "foodConsumptionBySpecialistsTest" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv("[-50]% Food consumption by [Specialists] [in all cities]")
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true, InitialPopulation.new(1))
+    let building = game.createBuilding()
+    let specialistName = game.createSpecialist()
+    building.specialistSlots.add(specialistName, 1)
+    city.population.specialistAllocations[specialistName] = 1
+    city.cityStats.update()
+    print(city.cityStats.finalStatList)
+    assert city.cityStats.finalStatList["Population"].unwrap().food == -1.0
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#unhappinessFromCitiesPercentageTest
+test "unhappinessFromCitiesPercentageTest" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv("[+100]% unhappiness from the number of cities")
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true)
+    city.cityStats.update()
+    println(city.cityStats.happinessList)
+    assert abs(city.cityStats.happinessList["Cities"].unwrap() - -6.0) < epsilon
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#unhappinessFromPopulationTypePercentageChangeTest
+test "unhappinessFromPopulationTypePercentageChangeTest" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv("[-50]% Unhappiness from [Population] [in all cities]")
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true, InitialPopulation.new(4))
+    city.cityStats.update()
+    println(city.cityStats.happinessList)
+    assert abs(city.cityStats.happinessList["Population"].unwrap() - -2.0) < epsilon
+    let building = game.createBuilding("[-50]% Unhappiness from [Specialists] [in all cities]")
+    let specialist = game.createSpecialist()
+    building.specialistSlots[specialist] = 2
+    city.population.specialistAllocations[specialist] = 2
+    city.cityConstructions.addBuilding(building)
+    city.cityStats.update()
+    println(city.cityStats.happinessList)
+    assert abs(city.cityStats.happinessList["Population"].unwrap() - -1.0) < epsilon
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statPercentBonusAppliesToCityHappiness
+test "statPercentBonusAppliesToCityHappiness" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true)
+    city.cityConstructions.addBuilding(game.createBuilding("[+2 Happiness]"))
+    city.cityStats.update()
+    let citiesUnhappiness = city.cityStats.happinessList["Cities"].unwrap()
+    assert abs((city.cityStats.happinessList["Buildings"].unwrap()) - (2.0)) <= epsilon
+    city.cityConstructions.addBuilding(game.createBuilding("[+100]% [Happiness]"))
+    city.cityStats.update()
+    assert abs((city.cityStats.happinessList["Buildings"].unwrap()) - (4.0)) <= epsilon
+    assert abs((city.cityStats.happinessList["Cities"].unwrap()) - (citiesUnhappiness)) <= epsilon
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#conditionalDifficulty
+test "conditionalDifficulty" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv()
+    let tile = game.getTile(HexCoord.Zero)
+    let city = game.addCity(civInfo, tile, true)
+    let tests = [
+        ("<on [Settler] difficulty>", 0),
+        ("<on [Chieftain] difficulty>", 0),
+        ("<on [Prince] difficulty>", 1),
+        ("<on [King] difficulty>", 0),
+        ("<on [Emperor] difficulty>", 0),
+        ("<on [Settler] difficulty or higher>", 1),
+        ("<on [Chieftain] difficulty or higher>", 1),
+        ("<on [Prince] difficulty or higher>", 1),
+        ("<on [King] difficulty or higher>", 0),
+        ("<on [Emperor] difficulty or higher>", 0),
+        ("<on [Immortal] difficulty or higher>", 0),
+        ("<on [Deity] difficulty or higher>", 0),
+        ("<on [Settler] difficulty or lower>", 0),
+        ("<on [Chieftain] difficulty or lower>", 0),
+        ("<on [Prince] difficulty or lower>", 1),
+        ("<on [King] difficulty or lower>", 1),
+        ("<on [Emperor] difficulty or lower>", 1),
+        ("<on [Immortal] difficulty or lower>", 1),
+        ("<on [Deity] difficulty or lower>", 1),
+        ("<on [Not Found] difficulty>", 0),
+        ("<on [Not Found] difficulty or higher>", 0),
+        ("<on [Not Found] difficulty or lower>", 0)
+    ]
+    assert 0 == civInfo.gold
+    for pair in tests {
+        let (condition, expected) = pair
+        let building = game.createBuilding("Gain [1] [Gold] $condition")
+        city.cityConstructions.addBuilding(building)
+        assert expected == civInfo.gold
+        civInfo.addGold(-civInfo.gold)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#conditionalFirstCivToAdopt
+test "conditionalFirstCivToAdopt" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv()
+    let city = game.addCity(civInfo, game.getTile(HexCoord.Zero), true)
+    civInfo.policies.freePolicies += 1
+    civInfo.policies.adopt(civInfo.policies.getPolicyByName("Tradition"))
+    game.addReligion(civInfo)
+    if civInfo.religionManager.religion is .Some(religion) {
+        religion.addBelief("Ancestor Worship")
+        religion.addBelief("Not A Belief")
+    }
+    let tests = [
+        ("<if no Civilization has adopted [Oligarchy]>", 1),
+        ("<if no Civilization has adopted [Tradition]>", 0),
+        ("<if no Civilization has adopted [God of Craftsmen]>", 1),
+        ("<if no Civilization has adopted [Not A Policy]>", 1),
+        ("<if no Civilization has adopted [Ancestor Worship]>", 0),
+        ("<if no Civilization has adopted [Not A Belief]>", 1),
+    ]
+    assert 0 == civInfo.gold
+    for pair in tests {
+        let (condition, expected) = pair
+        let building = game.createBuilding("Gain [1] [Gold] $condition")
+        city.cityConstructions.addBuilding(building)
+        assert expected == civInfo.gold
+        civInfo.addGold(-civInfo.gold)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#statsSpendingGreatPeople
+test "statsSpendingGreatPeople" {
+    let game = TestGame.new()
+    let civInfo = game.addCiv()
+    let tile = game.getTile(HexCoord.Zero)
+    let city = game.addCity(civInfo, tile, true)
+    let unit = game.addUnit("Great Engineer", civInfo, tile)
+    let building = game.createBuilding("Gain [250] [Gold] <upon expending a [Great Person] unit>")
+    city.cityConstructions.addBuilding(building)
+    civInfo.addGold(-civInfo.gold)
+    unit.consume()
+    assert civInfo.gold == 250
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#takeOverTilesInCity
+test "takeOverTilesInCity" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(5)
+    let civInfo = game.addCiv()
+    let tile = game.getTile(HexCoord.Zero)
+    let city = game.addCity(civInfo, tile, true)
+    assert city.getTiles().count() == 7
+    let building = game.createBuilding("Gain control over [8] tiles [in this city]")
+    city.cityConstructions.addBuilding(building)
+    assert city.getTiles().count() == 15
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#testCarryExtraAirUnits
+test "testCarryExtraAirUnits" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(5)
+    let civInfo = game.addCiv()
+    let tile = game.getTile(HexCoord.Zero)
+    let city = game.addCity(civInfo, tile, true)
+    assert city.getMaxAirUnits() == 6
+    city.cityConstructions.addBuilding(game.createBuilding("Can carry [6] extra [Air] units <in this city>"))
+    assert city.getMaxAirUnits() == 12
+    city.cityConstructions.addBuilding(game.createBuilding("Can carry [-3] extra [Air] units <in this city>"))
+    assert city.getMaxAirUnits() == 9
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#revealEntireMapDiscoversRemoteNaturalWonder
+test "revealEntireMapDiscoversRemoteNaturalWonder" {
+    let game = TestGame.new()
+    let civ = setupRevealMapCiv(game, [])
+    let wonderTile = placeNaturalWonder(game, HexCoord.new(0, 4), "Mount Fuji")
+    assert !(wonderTile.isExplored(civ))
+    assert !(civ.naturalWonders.contains("Mount Fuji"))
+    assert !(civ.viewableTiles.contains(wonderTile))
+    assert revealEntireMap(civ)
+    assertEntireMapExplored(game, civ)
+    assert civ.naturalWonders.contains("Mount Fuji")
+    assert civ.naturalWonders == ["Mount Fuji"]
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#revealEntireMapDoesNotGrantVisionOrMeetCivilizations
+test "revealEntireMapDoesNotGrantVisionOrMeetCivilizations" {
+    let game = TestGame.new()
+    let civ = setupRevealMapCiv(game, [])
+    placeNaturalWonder(game, HexCoord.new(0, 4), "Mount Fuji")
+    let otherCiv = game.addPlayerWithUniques([])
+    game.addCity(otherCiv, game.getTile(HexCoord.new(0, -5)), true)
+    placeNaturalWonder(game, HexCoord.new(4, 0), "Old Faithful")
+    let viewableBefore = civ.viewableTiles.toSet()
+    let diplomacyBefore = civ.diplomacy.keys.toSet()
+    let otherViewableBefore = otherCiv.viewableTiles.toSet()
+    assert revealEntireMap(civ)
+    assert civ.viewableTiles == viewableBefore
+    assert civ.diplomacy.keys.toSet() == diplomacyBefore
+    assert !(civ.knows(otherCiv))
+    assert !(otherCiv.knows(civ))
+    assert otherCiv.viewableTiles == otherViewableBefore
+    assert !(otherCiv.naturalWonders.contains("Mount Fuji"))
+    assert !(otherCiv.naturalWonders.contains("Old Faithful"))
+    assert civ.naturalWonders.contains("Mount Fuji")
+    assert civ.naturalWonders.contains("Old Faithful")
+    assert !(game.tileMap.values.all({ it => it.isExplored(otherCiv) }))
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#revealEntireMapGrantsFirstDiscoveryRewardsAndKnownWonderStats
+test "revealEntireMapGrantsFirstDiscoveryRewardsAndKnownWonderStats" {
+    let game = TestGame.new()
+    let civ = setupRevealMapCiv(game, [discoveryGoldUnique, knownWonderGoldUnique])
+    placeNaturalWonder(game, HexCoord.new(0, 4), "Mount Fuji")
+    assert civ.gold == 0
+    assert revealEntireMap(civ)
+    assert civ.gold == 500
+    assert civ.stats.getStatMapForNextTurn()["Natural Wonders"].unwrap() == Stats { gold: 1.0, happiness: 1.0 }
+    assert discoveryNotifications(civ).len() == 1
+    assert rewardNotifications(civ).len() == 1
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#revealEntireMapGrantsOrdinaryRewardWhenWonderAlreadyKnown
+test "revealEntireMapGrantsOrdinaryRewardWhenWonderAlreadyKnown" {
+    let game = TestGame.new()
+    let civ = setupRevealMapCiv(game, [discoveryGoldUnique, knownWonderGoldUnique])
+    placeNaturalWonder(game, HexCoord.new(0, 4), "Mount Fuji")
+    let otherCiv = game.addCiv()
+    otherCiv.naturalWonders.add("Mount Fuji")
+    assert revealEntireMap(civ)
+    assert civ.gold == 100
+    assert civ.stats.getStatMapForNextTurn()["Natural Wonders"].unwrap() == Stats { gold: 1.0, happiness: 1.0 }
+    assert otherCiv.naturalWonders == ["Mount Fuji"]
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#revealEntireMapDiscoversEachWonderNameOnce
+test "revealEntireMapDiscoversEachWonderNameOnce" {
+    let game = TestGame.new()
+    let civ = setupRevealMapCiv(game, [discoveryGoldUnique])
+    placeNaturalWonder(game, HexCoord.new(0, 4), "Great Barrier Reef")
+    placeNaturalWonder(game, HexCoord.new(0, 5), "Great Barrier Reef")
+    placeNaturalWonder(game, HexCoord.new(4, 0), "Mount Fuji")
+    assert revealEntireMap(civ)
+    assert civ.naturalWonders.toSet() == ["Great Barrier Reef", "Mount Fuji"].toSet()
+    assert civ.naturalWonders.len() == 2
+    assert civ.gold == 1000
+    assert discoveryNotifications(civ).len() == 2
+    assert rewardNotifications(civ).len() == 2
+    assert revealEntireMap(civ)
+    civ.cache.updateViewableTiles()
+    assert civ.naturalWonders.toSet() == ["Great Barrier Reef", "Mount Fuji"].toSet()
+    assert civ.naturalWonders.len() == 2
+    assert civ.gold == 1000
+    assert discoveryNotifications(civ).len() == 2
+    assert rewardNotifications(civ).len() == 2
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#revealEntireMapFiresUponDiscoveringNaturalWonderOncePerNewWonder
+test "revealEntireMapFiresUponDiscoveringNaturalWonderOncePerNewWonder" {
+    let game = TestGame.new()
+    let civ = setupRevealMapCiv(game, [uponDiscoveringWonderGoldUnique])
+    placeNaturalWonder(game, HexCoord.new(0, 4), "Mount Fuji")
+    placeNaturalWonder(game, HexCoord.new(4, 0), "Old Faithful")
+    civ.naturalWonders.add("Mount Fuji")
+    assert revealEntireMap(civ)
+    assert civ.naturalWonders.toSet() == ["Mount Fuji", "Old Faithful"].toSet()
+    assert civ.gold == 250
+    assert discoveryNotifications(civ).len() == 1
+    assert civ.notifications.count({ it => it.text.contains("due to discovering a Natural Wonder") }) == 1
+    assert revealEntireMap(civ)
+    assert civ.gold == 250
+    assert discoveryNotifications(civ).len() == 1
+    assert civ.notifications.count({ it => it.text.contains("due to discovering a Natural Wonder") }) == 1
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#revealEntireMapSucceedsWithoutNewDiscoveries
+test "revealEntireMapSucceedsWithoutNewDiscoveries" {
+    let game = TestGame.new()
+    let civ = setupRevealMapCiv(game, [discoveryGoldUnique, uponDiscoveringWonderGoldUnique])
+    assert revealEntireMap(civ)
+    assertEntireMapExplored(game, civ)
+    assert civ.naturalWonders.isEmpty()
+    assert civ.gold == 0
+    assert discoveryNotifications(civ).isEmpty()
+    assert rewardNotifications(civ).isEmpty()
+    placeNaturalWonder(game, HexCoord.new(0, 4), "Mount Fuji")
+    civ.naturalWonders.add("Mount Fuji")
+    let knownBefore = civ.naturalWonders.toList()
+    assert revealEntireMap(civ)
+    assertEntireMapExplored(game, civ)
+    assert civ.naturalWonders == knownBefore
+    assert civ.gold == 0
+    assert discoveryNotifications(civ).isEmpty()
+    assert rewardNotifications(civ).isEmpty()
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#normalSightDoesNotDiscoverWondersOutsideViewableTiles
+test "normalSightDoesNotDiscoverWondersOutsideViewableTiles" {
+    let game = TestGame.new()
+    let civ = setupRevealMapCiv(game, [discoveryGoldUnique, uponDiscoveringWonderGoldUnique])
+    let wonderTile = placeNaturalWonder(game, HexCoord.new(0, 4), "Mount Fuji")
+    civ.cache.updateViewableTiles()
+    assert !(civ.viewableTiles.contains(wonderTile))
+    assert !(civ.naturalWonders.contains("Mount Fuji"))
+    assert civ.gold == 0
+    assert !(wonderTile.isExplored(civ))
+    assert civ.viewableTiles.all({ it => it.isExplored(civ) })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#spectatorRegistersNaturalWondersWithoutRewards
+test "spectatorRegistersNaturalWondersWithoutRewards" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(5)
+    let spectator = game.addCiv(game.ruleset.nations[Constants.spectator].unwrap(), true)
+    placeNaturalWonder(game, HexCoord.new(0, 4), "Mount Fuji")
+    assert revealEntireMap(spectator)
+    assertEntireMapExplored(game, spectator)
+    assert spectator.naturalWonders.contains("Mount Fuji")
+    assert spectator.gold == 0
+    assert spectator.notifications.none({ it => it.text.contains("discover", true) })
+    spectator.naturalWonders.clear()
+    spectator.cache.updateViewableTiles()
+    assert spectator.naturalWonders.contains("Mount Fuji")
+    assert spectator.gold == 0
+    assert spectator.notifications.none({ it => it.text.contains("discover", true) })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#cityStateFriendBonusTriggersUponTurnStart
+test "cityStateFriendBonusTriggersUponTurnStart" {
+    let game = TestGame.new()
+    let civInfo = setUpCivWithCityStateBonus(game, "Free [Warrior] appears <upon turn start>", 40.0)
+    assert civInfo.units.getCivUnits().none({ it => it.name == "Warrior" })
+    TurnManager.new(civInfo).startTurn()
+    assert civInfo.units.getCivUnits().any({ it => it.name == "Warrior" })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#cityStateAllyBonusTriggersUponTurnStart
+test "cityStateAllyBonusTriggersUponTurnStart" {
+    let game = TestGame.new()
+    let civInfo = setUpCivWithCityStateBonus(game, "Free [Warrior] appears <upon turn start>", 100.0)
+    assert civInfo.units.getCivUnits().none({ it => it.name == "Warrior" })
+    TurnManager.new(civInfo).startTurn()
+    assert civInfo.units.getCivUnits().any({ it => it.name == "Warrior" })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#cityStateAllyBonusTriggersUponDeclaringWar
+test "cityStateAllyBonusTriggersUponDeclaringWar" {
+    let game = TestGame.new()
+    let civInfo = setUpCivWithCityStateBonus(game, "Free [Warrior] appears <upon declaring war on [Major] Civilizations>", 100.0)
+    let enemy = game.addCiv()
+    game.addCity(enemy, game.getTile(HexCoord.new(0, -2)))
+    civInfo.diplomacyFunctions.makeCivilizationsMeet(enemy)
+    assert civInfo.units.getCivUnits().none({ it => it.name == "Warrior" })
+    civInfo.getDiplomacyManager(enemy).unwrap().declareWar()
+    assert civInfo.units.getCivUnits().any({ it => it.name == "Warrior" })
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#cityStateBNWGunboatDiplomacyInfluenceGainTest
+test "cityStateBNWGunboatDiplomacyInfluenceGainTest" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(5)
+    let cityState = game.addCityState("Cultured")
+    let cityStateCapitalTile = game.getTile(HexCoord.Zero)
+    game.addCity(cityState, cityStateCapitalTile)
+    let normalCiv = game.addCiv()
+    let bullyCiv = game.addCiv(
+        "Gain [5] Influence per turn with City-States you could demand tribute from")
+    game.addUnit("Giant Death Robot", normalCiv, game.getTile(-2, 0))
+    game.addUnit("Giant Death Robot", bullyCiv, game.getTile(2, 0))
+    let normalDM = cityState.getDiplomacyManager(normalCiv)
+    let bullyDM = cityState.getDiplomacyManager(bullyCiv)
+    normalDM.unwrap().nextTurn()
+    bullyDM.unwrap().nextTurn()
+    assert bullyDM.getInfluence() > normalDM.getInfluence()
+    assert bullyDM.getInfluence() >= 5
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/GlobalUniquesTests.kt#cityStateBNWGunboatDiplomacyDreadfulTributeTest
+test "cityStateBNWGunboatDiplomacyDreadfulTributeTest" {
+    let game = TestGame.new()
+    game.makeHexagonalMap(5)
+    let cityState = game.addCityState("Cultured")
+    let cityStateCapitalTile = game.getTile(HexCoord.Zero)
+    game.addCity(cityState, cityStateCapitalTile)
+    let bullyCiv = game.addCiv(
+        "Units are [+25]% more effective at intimidating City-States")
+    game.addUnit("Pikeman", bullyCiv, game.getTile(2, 0))
+    let bullyTributeRank = CityStateFunctions.new(cityState).getTributeModifiers(bullyCiv, false)["Military Rank"]
+    let bullyTributeForce = CityStateFunctions.new(cityState).getTributeModifiers(bullyCiv, false)["Military near City-State"]
+    let bullyTributeExtra = CityStateFunctions.new(cityState).getTributeModifiers(bullyCiv, false)["Intimidation bonus"]
+    assert bullyTributeRank != .None && bullyTributeForce != .None && bullyTributeExtra != .None && (bullyTributeExtra.unwrap().to_f32() / (bullyTributeRank.unwrap() + bullyTributeForce.unwrap()).to_f32()) == 0.25
+}

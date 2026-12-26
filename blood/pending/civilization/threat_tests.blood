@@ -1,0 +1,323 @@
+// Original: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt
+namespace civilization
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt#Distance to closest enemy with no enemies
+test "Distance to closest enemy with no enemies" {
+    let test_game = TestGame.new()
+    let civ = test_game.add_civ()
+    let neutral_civ = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    test_game.set_visible_map(true)
+    test_game.make_hexagonal_map(10)
+    civ.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ.diplomacy_functions.make_civilizations_meet(neutral_civ)
+    civ.get_diplomacy_manager(enemy_civ).declare_war()
+    let game_view = GameView.new(test_game.game_info, civ)
+    let civ_view = game_view.civ_view
+    let cache = AutomationCache.new()
+    let center_tile = test_game.get_tile(coord(0, 0))
+    assert ThreatManager.get_distance_to_closest_enemy_unit(civ_view, cache, game_view.tile_map_view.get_tile(center_tile),5, false) == 5
+    test_game.set_visible_map(false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt#Find tiles with enemies with no enemies
+test "Find tiles with enemies with no enemies" {
+    let test_game = TestGame.new()
+    let civ = test_game.add_civ()
+    let neutral_civ = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    test_game.set_visible_map(true)
+    test_game.make_hexagonal_map(10)
+    civ.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ.diplomacy_functions.make_civilizations_meet(neutral_civ)
+    civ.get_diplomacy_manager(enemy_civ).declare_war()
+    let game_view = GameView.new(test_game.game_info, civ)
+    let civ_view = game_view.civ_view
+    let cache = AutomationCache.new()
+    let center_tile = test_game.get_tile(coord(0, 0))
+    assert ThreatManager.get_tiles_with_enemy_units_in_distance(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5).count() == 0
+    test_game.set_visible_map(false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt#Find enemies on tiles with no enemies
+test "Find enemies on tiles with no enemies" {
+    let test_game = TestGame.new()
+    let civ = test_game.add_civ()
+    let neutral_civ = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    test_game.set_visible_map(true)
+    test_game.make_hexagonal_map(10)
+    civ.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ.diplomacy_functions.make_civilizations_meet(neutral_civ)
+    civ.get_diplomacy_manager(enemy_civ).declare_war()
+    let game_view = GameView.new(test_game.game_info, civ)
+    let civ_view = game_view.civ_view
+    let cache = AutomationCache.new()
+    let center_tile = test_game.get_tile(coord(0, 0))
+    assert ThreatManager.get_enemy_units_on_tiles(civ_view, ThreatManager.get_tiles_with_enemy_units_in_distance(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5)).count() == 0
+    test_game.set_visible_map(false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt#Find distance to enemy
+test "Find distance to enemy" {
+    let test_game = TestGame.new()
+    let civ = test_game.add_civ()
+    let neutral_civ = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    test_game.set_visible_map(true)
+    test_game.make_hexagonal_map(10)
+    civ.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ.diplomacy_functions.make_civilizations_meet(neutral_civ)
+    civ.get_diplomacy_manager(enemy_civ).declare_war()
+    let game_view = GameView.new(test_game.game_info, civ)
+    let civ_view = game_view.civ_view
+    let cache = AutomationCache.new()
+    let center_tile = test_game.get_tile(coord(0, 0))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(3, 0)))
+    test_game.add_unit("Warrior", neutral_civ, test_game.get_tile(coord(1, 1)))
+    assert ThreatManager.get_distance_to_closest_enemy_unit(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5) == 3
+    test_game.set_visible_map(false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt#Find distance to closer enemy
+test "Find distance to closer enemy" {
+    let test_game = TestGame.new()
+    let civ = test_game.add_civ()
+    let neutral_civ = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    test_game.set_visible_map(true)
+    test_game.make_hexagonal_map(10)
+    civ.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ.diplomacy_functions.make_civilizations_meet(neutral_civ)
+    civ.get_diplomacy_manager(enemy_civ).declare_war()
+    let game_view = GameView.new(test_game.game_info, civ)
+    let civ_view = game_view.civ_view
+    let cache = AutomationCache.new()
+    let center_tile = test_game.get_tile(coord(0, 0))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(3, 0)))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(4, 0)))
+    assert ThreatManager.get_distance_to_closest_enemy_unit(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5) == 3
+    test_game.set_visible_map(false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt#Find distance to farther enemy
+test "Find distance to farther enemy" {
+    let test_game = TestGame.new()
+    let civ = test_game.add_civ()
+    let neutral_civ = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    test_game.set_visible_map(true)
+    test_game.make_hexagonal_map(10)
+    civ.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ.diplomacy_functions.make_civilizations_meet(neutral_civ)
+    civ.get_diplomacy_manager(enemy_civ).declare_war()
+    let game_view = GameView.new(test_game.game_info, civ)
+    let civ_view = game_view.civ_view
+    let cache = AutomationCache.new()
+    let center_tile = test_game.get_tile(coord(0, 0))
+    assert ThreatManager.get_distance_to_closest_enemy_unit(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 2, false) == 2
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(2, 0)))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(4, 0)))
+    assert ThreatManager.get_distance_to_closest_enemy_unit(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 4, false) == 4
+    assert ThreatManager.get_distance_to_closest_enemy_unit(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5, false) == 4
+    test_game.set_visible_map(false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt#Find distance to enemy wrong cache
+test "Find distance to enemy wrong cache" {
+    let test_game = TestGame.new()
+    let civ = test_game.add_civ()
+    let neutral_civ = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    test_game.set_visible_map(true)
+    test_game.make_hexagonal_map(10)
+    civ.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ.diplomacy_functions.make_civilizations_meet(neutral_civ)
+    civ.get_diplomacy_manager(enemy_civ).declare_war()
+    let game_view = GameView.new(test_game.game_info, civ)
+    let civ_view = game_view.civ_view
+    let cache = AutomationCache.new()
+    let center_tile = test_game.get_tile(coord(0, 0))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(3, 0)))
+    assert ThreatManager.get_distance_to_closest_enemy_unit(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5) == 3
+    test_game.get_tile(coord(3, 0)).military_unit.remove_from_tile()
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(4, 0)))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(4, 1)))
+    assert ThreatManager.get_distance_to_closest_enemy_unit(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5) == 4
+    test_game.get_tile(coord(4, 0)).military_unit.remove_from_tile()
+    assert ThreatManager.get_distance_to_closest_enemy_unit(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5, false) == 4
+    test_game.get_tile(coord(4, 1)).military_unit.remove_from_tile()
+    assert ThreatManager.get_distance_to_closest_enemy_unit(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5, false) == 5
+    test_game.set_visible_map(false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt#Find distance to enemy cache
+test "Find distance to enemy cache" {
+    let test_game = TestGame.new()
+    let civ = test_game.add_civ()
+    let neutral_civ = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    test_game.set_visible_map(true)
+    test_game.make_hexagonal_map(10)
+    civ.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ.diplomacy_functions.make_civilizations_meet(neutral_civ)
+    civ.get_diplomacy_manager(enemy_civ).declare_war()
+    let game_view = GameView.new(test_game.game_info, civ)
+    let civ_view = game_view.civ_view
+    let cache = AutomationCache.new()
+    let center_tile = test_game.get_tile(coord(0, 0))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(3, 0)))
+    assert ThreatManager.get_distance_to_closest_enemy_unit(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5) == 3
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(2, 0)))
+    assert ThreatManager.get_distance_to_closest_enemy_unit(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5) == 3
+    test_game.set_visible_map(false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt#Find tiles with enemy units
+test "Find tiles with enemy units" {
+    let test_game = TestGame.new()
+    let civ = test_game.add_civ()
+    let neutral_civ = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    test_game.set_visible_map(true)
+    test_game.make_hexagonal_map(10)
+    civ.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ.diplomacy_functions.make_civilizations_meet(neutral_civ)
+    civ.get_diplomacy_manager(enemy_civ).declare_war()
+    let game_view = GameView.new(test_game.game_info, civ)
+    let civ_view = game_view.civ_view
+    let cache = AutomationCache.new()
+    let center_tile = test_game.get_tile(coord(0, 0))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(3, 0)))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(2, 0)))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(4, 0)))
+    assert ThreatManager.get_tiles_with_enemy_units_in_distance(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5).count() == 3
+    assert ThreatManager.get_tiles_with_enemy_units_in_distance(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 3).count() == 2
+    test_game.set_visible_map(false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt#Find tiles with enemy units cache
+test "Find tiles with enemy units cache" {
+    let test_game = TestGame.new()
+    let civ = test_game.add_civ()
+    let neutral_civ = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    test_game.set_visible_map(true)
+    test_game.make_hexagonal_map(10)
+    civ.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ.diplomacy_functions.make_civilizations_meet(neutral_civ)
+    civ.get_diplomacy_manager(enemy_civ).declare_war()
+    let game_view = GameView.new(test_game.game_info, civ)
+    let civ_view = game_view.civ_view
+    let cache = AutomationCache.new()
+    let center_tile = test_game.get_tile(coord(0, 0))
+    assert ThreatManager.get_distance_to_closest_enemy_unit(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5, false) == 5
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(3, 0)))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(2, 0)))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(4, 0)))
+    assert ThreatManager.get_tiles_with_enemy_units_in_distance(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5).count() == 0
+    assert ThreatManager.get_tiles_with_enemy_units_in_distance(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 3).count() == 0
+    cache = AutomationCache.new()
+    assert ThreatManager.get_tiles_with_enemy_units_in_distance(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5).count() == 3
+    assert ThreatManager.get_tiles_with_enemy_units_in_distance(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 3).count() == 2
+    test_game.set_visible_map(false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt#Find tiles with enemy units after extending search
+test "Find tiles with enemy units after extending search" {
+    let test_game = TestGame.new()
+    let civ = test_game.add_civ()
+    let neutral_civ = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    test_game.set_visible_map(true)
+    test_game.make_hexagonal_map(10)
+    civ.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ.diplomacy_functions.make_civilizations_meet(neutral_civ)
+    civ.get_diplomacy_manager(enemy_civ).declare_war()
+    let game_view = GameView.new(test_game.game_info, civ)
+    let civ_view = game_view.civ_view
+    let cache = AutomationCache.new()
+    let center_tile = test_game.get_tile(coord(0, 0))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(2, 0)))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(4, 0)))
+    assert ThreatManager.get_tiles_with_enemy_units_in_distance(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 3).count() == 1
+    assert ThreatManager.get_tiles_with_enemy_units_in_distance(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5).count() == 2
+    test_game.set_visible_map(false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt#Find distance to enemy after find tiles with enemy units
+test "Find distance to enemy after find tiles with enemy units" {
+    let test_game = TestGame.new()
+    let civ = test_game.add_civ()
+    let neutral_civ = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    test_game.set_visible_map(true)
+    test_game.make_hexagonal_map(10)
+    civ.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ.diplomacy_functions.make_civilizations_meet(neutral_civ)
+    civ.get_diplomacy_manager(enemy_civ).declare_war()
+    let game_view = GameView.new(test_game.game_info, civ)
+    let civ_view = game_view.civ_view
+    let cache = AutomationCache.new()
+    let center_tile = test_game.get_tile(coord(0, 0))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(3, 0)))
+    assert ThreatManager.get_tiles_with_enemy_units_in_distance(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5).count() == 1
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(2, 0)))
+    assert ThreatManager.get_tiles_with_enemy_units_in_distance(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5).count() == 1
+    test_game.set_visible_map(false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt#Find enemy units on tiles
+test "Find enemy units on tiles" {
+    let test_game = TestGame.new()
+    let civ = test_game.add_civ()
+    let neutral_civ = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    test_game.set_visible_map(true)
+    test_game.make_hexagonal_map(10)
+    civ.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ.diplomacy_functions.make_civilizations_meet(neutral_civ)
+    civ.get_diplomacy_manager(enemy_civ).declare_war()
+    let game_view = GameView.new(test_game.game_info, civ)
+    let civ_view = game_view.civ_view
+    let cache = AutomationCache.new()
+    let center_tile = test_game.get_tile(coord(0, 0))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(3, 0)))
+    test_game.add_city(enemy_civ,test_game.get_tile(coord(3, 0)))
+    test_game.add_unit("Bomber", enemy_civ, test_game.get_tile(coord(3, 0)))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(2, 0)))
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(4, 0)))
+    test_game.add_unit("Warrior", neutral_civ, test_game.get_tile(coord(-3, -3)))
+    assert ThreatManager.get_enemy_units_on_tiles(civ_view, ThreatManager.get_tiles_with_enemy_units_in_distance(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 5)).count() == 4
+    assert ThreatManager.get_enemy_units_on_tiles(civ_view, ThreatManager.get_tiles_with_enemy_units_in_distance(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 3)).count() == 3
+    assert ThreatManager.get_enemy_units_on_tiles(civ_view, ThreatManager.get_tiles_with_enemy_units_in_distance(civ_view, cache, game_view.tile_map_view.get_tile(center_tile), 1)).count() == 0
+    test_game.set_visible_map(false)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt#Dangerous tiles
+test "Dangerous tiles" {
+    let test_game = TestGame.new()
+    let civ = test_game.add_civ()
+    let neutral_civ = test_game.add_civ()
+    let enemy_civ = test_game.add_civ()
+    test_game.set_visible_map(true)
+    test_game.make_hexagonal_map(10)
+    civ.diplomacy_functions.make_civilizations_meet(enemy_civ)
+    civ.diplomacy_functions.make_civilizations_meet(neutral_civ)
+    civ.get_diplomacy_manager(enemy_civ).declare_war()
+    let game_view = GameView.new(test_game.game_info, civ)
+    let civ_view = game_view.civ_view
+    let cache = AutomationCache.new()
+    let center_tile = test_game.get_tile(coord(0, 0))
+    test_game.add_unit("Warrior", civ, center_tile)
+    test_game.add_unit("Warrior", enemy_civ, test_game.get_tile(coord(3, 0)))
+    test_game.add_unit("Archer", enemy_civ, test_game.get_tile(coord(-3, 0)))
+    let dangerous_tiles = ThreatManager.get_dangerous_tiles(cache, game_view.get_map_unit_view(center_tile.military_unit), 3)
+    for tile in test_game.get_tile(coord(3, 0)).get_tiles_in_distance(1) {
+        assert dangerous_tiles.contains(game_view.tile_map_view.get_tile(tile))
+    }
+    for tile in test_game.get_tile(coord(-3, 0)).get_tiles_in_distance(2) {
+        assert dangerous_tiles.contains(game_view.tile_map_view.get_tile(tile))
+    }
+    test_game.set_visible_map(false)
+}

@@ -1,0 +1,55 @@
+// Original: tests/src/com/unciv/view/ViewPurityTest.kt
+namespace views
+priv fn view_classes() -> ViewTypes {
+    TypeIndex.direct_top_level_subclasses_including_base("com.unciv.view", "View")
+}
+
+priv fn excluded(name: str) -> bool {
+    name == "equals" || name == "hashCode" || name == "toString"
+}
+
+// KotlinTest: tests/src/com/unciv/view/ViewPurityTest.kt#all functions in non-owned Views are Readonly
+test "all functions in non-owned Views are Readonly" {
+    let failures = 0
+    for view in view_classes() {
+        if !view.is_owned_view() {
+            for method in view.declared_functions() {
+                if !excluded(method.name) && !method.annotated("yairm210.purity.annotations.Readonly") {
+                    failures += 1
+                }
+            }
+        }
+    }
+    assert failures == 0
+}
+
+// KotlinTest: tests/src/com/unciv/view/ViewPurityTest.kt#non-Readonly functions in owned Views always return Boolean
+test "non-Readonly functions in owned Views always return Boolean" {
+    // @Ignore in Kotlin until the CityView and MapUnitView return types change.
+    let failures = 0
+    for view in view_classes() {
+        if view.is_owned_view() {
+            for method in view.declared_functions() {
+                if !excluded(method.name) && !method.annotated("yairm210.purity.annotations.Readonly") && method.return_classifier != "Boolean" {
+                    failures += 1
+                }
+            }
+        }
+    }
+    assert failures == 0
+}
+
+// KotlinTest: tests/src/com/unciv/view/ViewPurityTest.kt#all functions in Foreign-prefixed Views are Readonly
+test "all functions in Foreign-prefixed Views are Readonly" {
+    let failures = 0
+    for view in view_classes() {
+        if view.name.starts_with("Foreign") {
+            for method in view.declared_functions() {
+                if !excluded(method.name) && !method.annotated("yairm210.purity.annotations.Readonly") {
+                    failures += 1
+                }
+            }
+        }
+    }
+    assert failures == 0
+}

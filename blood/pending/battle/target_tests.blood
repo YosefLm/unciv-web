@@ -1,0 +1,324 @@
+// Original: tests/src/com/unciv/logic/battle/TargetHelperTest.kt
+namespace battle
+
+// KotlinTest: tests/src/com/unciv/logic/battle/TargetHelperTest.kt#should retrieve city bombardable tiles
+test "should retrieve city bombardable tiles" {
+    let test_game = TestGame.new()
+    test_game.set_use_a_star_pathfinding(true)
+    test_game.make_hexagonal_map(6)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    attacker_civ.diplomacy_functions.make_civilizations_meet(defender_civ)
+    attacker_civ.get_diplomacy_manager(defender_civ).declare_war()
+    let default_warrior_move_points = 2.0f32
+    let movement_left_after_moving_to_attack_tile = 2.0f32
+    let attacker_city = test_game.add_city(attacker_civ, test_game.get_tile(coord(0, 0)))
+    test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(0, 0)))
+    test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(1, 0)))
+    test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(3, 3)))
+    test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(1, 1)))
+    test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(-3, -3)))
+    let tile = test_game.set_tile_terrain(coord(-2, -1), "Coast")
+    test_game.add_tile_to_city(attacker_city, tile)
+    test_game.add_unit("Submarine", defender_civ, tile)
+    let bombardable_tiles = TargetHelper.get_bombardable_tiles(attacker_city)
+    assert bombardable_tiles.to_list().len == 1
+    assert bombardable_tiles.contains(test_game.get_tile(coord(1, 1)))
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/TargetHelperTest.kt#should get attackable tile when melee next to enemy unit
+test "should get attackable tile when melee next to enemy unit" {
+    let test_game = TestGame.new()
+    test_game.set_use_a_star_pathfinding(true)
+    test_game.make_hexagonal_map(6)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    attacker_civ.diplomacy_functions.make_civilizations_meet(defender_civ)
+    attacker_civ.get_diplomacy_manager(defender_civ).declare_war()
+    let default_warrior_move_points = 2.0f32
+    let movement_left_after_moving_to_attack_tile = 2.0f32
+    let attack_from_tile = test_game.get_tile(coord(0, 0))
+    let attacked_tile = test_game.get_tile(coord(1, 0))
+    let attacker_unit = test_game.add_unit("Warrior", attacker_civ, attack_from_tile)
+    attacker_unit.current_movement = default_warrior_move_points
+    test_game.add_unit("Warrior", defender_civ, attacked_tile)
+    let attackable_enemies = TargetHelper.get_attackable_enemies(attacker_unit, attacker_unit.movement.get_distance_to_tiles())
+    assert attackable_enemies.to_list().len == 1
+    let attackable_enemy = attackable_enemies[0]
+    assert attackable_enemy.tile_to_attack_from == attack_from_tile
+    assert attackable_enemy.tile_to_attack == attacked_tile
+    assert attackable_enemy.movement_left_after_moving_to_attack_tile == default_warrior_move_points
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/TargetHelperTest.kt#should get no attackable tiles when unit next to allied unit
+test "should get no attackable tiles when unit next to allied unit" {
+    let test_game = TestGame.new()
+    test_game.set_use_a_star_pathfinding(true)
+    test_game.make_hexagonal_map(6)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    attacker_civ.diplomacy_functions.make_civilizations_meet(defender_civ)
+    attacker_civ.get_diplomacy_manager(defender_civ).declare_war()
+    let default_warrior_move_points = 2.0f32
+    let movement_left_after_moving_to_attack_tile = 2.0f32
+    let attack_from_tile = test_game.get_tile(coord(0, 0))
+    let attacked_tile = test_game.get_tile(coord(1, 0))
+    let attacker_unit = test_game.add_unit("Warrior", attacker_civ, attack_from_tile)
+    attacker_unit.current_movement = default_warrior_move_points
+    test_game.add_unit("Warrior", attacker_civ, attacked_tile)
+    let attackable_enemies = TargetHelper.get_attackable_enemies(attacker_unit, attacker_unit.movement.get_distance_to_tiles())
+    assert attackable_enemies.is_empty()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/TargetHelperTest.kt#should get attackable tile when melee enemy reachable
+test "should get attackable tile when melee enemy reachable" {
+    let test_game = TestGame.new()
+    test_game.set_use_a_star_pathfinding(true)
+    test_game.make_hexagonal_map(6)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    attacker_civ.diplomacy_functions.make_civilizations_meet(defender_civ)
+    attacker_civ.get_diplomacy_manager(defender_civ).declare_war()
+    let default_warrior_move_points = 2.0f32
+    let movement_left_after_moving_to_attack_tile = 2.0f32
+    let attack_from_tile = test_game.get_tile(coord(0, 0))
+    let attacked_tile = test_game.get_tile(coord(2, 0))
+    let attacker_unit = test_game.add_unit("Warrior", attacker_civ, attack_from_tile)
+    attacker_unit.current_movement = default_warrior_move_points
+    test_game.add_unit("Warrior", defender_civ, attacked_tile)
+    let attackable_enemies = TargetHelper.get_attackable_enemies(attacker_unit, attacker_unit.movement.get_distance_to_tiles())
+    assert attackable_enemies.to_list().len == 1
+    let attackable_enemy = attackable_enemies[0]
+    assert attackable_enemy.tile_to_attack_from == test_game.get_tile(coord(1, 0))
+    assert attackable_enemy.tile_to_attack == attacked_tile
+    assert attackable_enemy.movement_left_after_moving_to_attack_tile == default_warrior_move_points - 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/TargetHelperTest.kt#should get no attackable tiles when melee enemy out of reach
+test "should get no attackable tiles when melee enemy out of reach" {
+    let test_game = TestGame.new()
+    test_game.set_use_a_star_pathfinding(true)
+    test_game.make_hexagonal_map(6)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    attacker_civ.diplomacy_functions.make_civilizations_meet(defender_civ)
+    attacker_civ.get_diplomacy_manager(defender_civ).declare_war()
+    let default_warrior_move_points = 2.0f32
+    let movement_left_after_moving_to_attack_tile = 2.0f32
+    let attack_from_tile = test_game.get_tile(coord(0, 0))
+    let attacked_tile = test_game.get_tile(coord(3, 0))
+    let attacker_unit = test_game.add_unit("Warrior", attacker_civ, attack_from_tile)
+    attacker_unit.current_movement = default_warrior_move_points
+    test_game.add_unit("Warrior", defender_civ, attacked_tile)
+    let attackable_enemies = TargetHelper.get_attackable_enemies(attacker_unit, attacker_unit.movement.get_distance_to_tiles())
+    assert attackable_enemies.is_empty()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/TargetHelperTest.kt#should get attackable tiles when ranged next to melee enemy unit with ZOC
+test "should get attackable tiles when ranged next to melee enemy unit with ZOC" {
+    let test_game = TestGame.new()
+    test_game.set_use_a_star_pathfinding(true)
+    test_game.make_hexagonal_map(6)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    attacker_civ.diplomacy_functions.make_civilizations_meet(defender_civ)
+    attacker_civ.get_diplomacy_manager(defender_civ).declare_war()
+    let default_warrior_move_points = 2.0f32
+    let movement_left_after_moving_to_attack_tile = 2.0f32
+    let attacker_tile = test_game.get_tile(coord(0, 0))
+    let attacked_tile = test_game.get_tile(coord(1, 0))
+    let attacker_unit = test_game.add_unit("Archer", attacker_civ, attacker_tile)
+    attacker_unit.current_movement = movement_left_after_moving_to_attack_tile
+    test_game.add_unit("Warrior", defender_civ, attacked_tile)
+    let attackable_enemies = TargetHelper.get_attackable_enemies(attacker_unit, attacker_unit.movement.get_distance_to_tiles())
+    assert attackable_enemies.to_list().len == 4
+    let attackable_enemy_without_moving = attackable_enemies[0]
+    assert attackable_enemy_without_moving.tile_to_attack_from == attacker_tile
+    assert attackable_enemy_without_moving.tile_to_attack == attacked_tile
+    assert attackable_enemy_without_moving.movement_left_after_moving_to_attack_tile == movement_left_after_moving_to_attack_tile
+    let attackable_enemy_moving_down = attackable_enemies[1]
+    assert attackable_enemy_moving_down.tile_to_attack_from == test_game.get_tile(coord(-1, -1))
+    assert attackable_enemy_moving_down.tile_to_attack == attacked_tile
+    assert attackable_enemy_moving_down.movement_left_after_moving_to_attack_tile == movement_left_after_moving_to_attack_tile - 1
+    let attackable_enemy_moving_up_right = attackable_enemies[2]
+    assert attackable_enemy_moving_up_right.tile_to_attack_from == test_game.get_tile(coord(0, 1))
+    assert attackable_enemy_moving_up_right.tile_to_attack == attacked_tile
+    assert attackable_enemy_moving_up_right.movement_left_after_moving_to_attack_tile == movement_left_after_moving_to_attack_tile - 1
+    let attackable_enemy_moving_down_left = attackable_enemies[3]
+    assert attackable_enemy_moving_down_left.tile_to_attack_from == test_game.get_tile(coord(-1, 0))
+    assert attackable_enemy_moving_down_left.tile_to_attack == attacked_tile
+    assert attackable_enemy_moving_down_left.movement_left_after_moving_to_attack_tile == movement_left_after_moving_to_attack_tile - 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/TargetHelperTest.kt#should get attackable tiles when ranged already in range to enemy unit
+test "should get attackable tiles when ranged already in range to enemy unit" {
+    let test_game = TestGame.new()
+    test_game.set_use_a_star_pathfinding(true)
+    test_game.make_hexagonal_map(6)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    attacker_civ.diplomacy_functions.make_civilizations_meet(defender_civ)
+    attacker_civ.get_diplomacy_manager(defender_civ).declare_war()
+    let default_warrior_move_points = 2.0f32
+    let movement_left_after_moving_to_attack_tile = 2.0f32
+    let tile_to_attack_from = test_game.get_tile(coord(-1, 0))
+    let tile_to_attack = test_game.get_tile(coord(1, 0))
+    let attacker_unit = test_game.add_unit("Archer", attacker_civ, tile_to_attack_from)
+    attacker_unit.current_movement = movement_left_after_moving_to_attack_tile
+    let combatant = MapUnitCombatant.new(test_game.add_unit("Warrior", defender_civ, tile_to_attack))
+    let attackable_enemies = TargetHelper.get_attackable_enemies(attacker_unit, attacker_unit.movement.get_distance_to_tiles())
+    assert attackable_enemies.to_list().len == 4
+    assert attackable_enemies[0] == AttackableTile.new(tile_to_attack_from, tile_to_attack, movement_left_after_moving_to_attack_tile, combatant)
+    assert attackable_enemies.contains(AttackableTile.new(test_game.get_tile(coord(0, 1)), tile_to_attack, movement_left_after_moving_to_attack_tile-1, combatant))
+    assert attackable_enemies.contains(AttackableTile.new(test_game.get_tile(coord(-1, -1)), tile_to_attack, movement_left_after_moving_to_attack_tile-1, combatant))
+    assert attackable_enemies.contains(AttackableTile.new(test_game.get_tile(coord(0, 0)), tile_to_attack, movement_left_after_moving_to_attack_tile-1, combatant))
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/TargetHelperTest.kt#should get attackable tiles when ranged movable in range to enemy unit
+test "should get attackable tiles when ranged movable in range to enemy unit" {
+    let test_game = TestGame.new()
+    test_game.set_use_a_star_pathfinding(true)
+    test_game.make_hexagonal_map(6)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    attacker_civ.diplomacy_functions.make_civilizations_meet(defender_civ)
+    attacker_civ.get_diplomacy_manager(defender_civ).declare_war()
+    let default_warrior_move_points = 2.0f32
+    let movement_left_after_moving_to_attack_tile = 2.0f32
+    let attacker_tile = test_game.get_tile(coord(-2, 0))
+    let attacked_tile = test_game.get_tile(coord(1, 0))
+    let attacker_unit = test_game.add_unit("Archer", attacker_civ, attacker_tile)
+    test_game.add_unit("Warrior", attacker_civ, test_game.get_tile(coord(0, 1)))
+    attacker_unit.current_movement = movement_left_after_moving_to_attack_tile
+    test_game.add_unit("Warrior", defender_civ, attacked_tile)
+    let attackable_enemies = TargetHelper.get_attackable_enemies(attacker_unit, attacker_unit.movement.get_distance_to_tiles())
+    assert attackable_enemies.to_list().len == 1
+    let attackable_enemy_moving_then_firing = attackable_enemies[0]
+    assert attackable_enemy_moving_then_firing.tile_to_attack_from == test_game.get_tile(coord(-1, 0))
+    assert attackable_enemy_moving_then_firing.tile_to_attack == attacked_tile
+    assert attackable_enemy_moving_then_firing.movement_left_after_moving_to_attack_tile == movement_left_after_moving_to_attack_tile - 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/TargetHelperTest.kt#should get no attackable tiles when enemy unit is out of sight
+test "should get no attackable tiles when enemy unit is out of sight" {
+    let test_game = TestGame.new()
+    test_game.set_use_a_star_pathfinding(true)
+    test_game.make_hexagonal_map(6)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    attacker_civ.diplomacy_functions.make_civilizations_meet(defender_civ)
+    attacker_civ.get_diplomacy_manager(defender_civ).declare_war()
+    let default_warrior_move_points = 2.0f32
+    let movement_left_after_moving_to_attack_tile = 2.0f32
+    let attacker_tile = test_game.get_tile(coord(-2, 0))
+    let attacked_tile = test_game.get_tile(coord(1, 0))
+    let attacker_unit = test_game.add_unit("Archer", attacker_civ, attacker_tile)
+    attacker_unit.current_movement = movement_left_after_moving_to_attack_tile
+    test_game.add_unit("Warrior", defender_civ, attacked_tile)
+    let attackable_enemies = TargetHelper.get_attackable_enemies(attacker_unit, attacker_unit.movement.get_distance_to_tiles())
+    assert attackable_enemies.is_empty()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/TargetHelperTest.kt#should get no attackable tiles when terrain obstacle
+test "should get no attackable tiles when terrain obstacle" {
+    let test_game = TestGame.new()
+    test_game.set_use_a_star_pathfinding(true)
+    test_game.make_hexagonal_map(6)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    attacker_civ.diplomacy_functions.make_civilizations_meet(defender_civ)
+    attacker_civ.get_diplomacy_manager(defender_civ).declare_war()
+    let default_warrior_move_points = 2.0f32
+    let movement_left_after_moving_to_attack_tile = 2.0f32
+    test_game.set_tile_features(coord(0, 0), ["Hill"])
+    test_game.set_tile_features(coord(1, 1), ["Hill"])
+    test_game.set_tile_features(coord(0, -1), ["Hill"])
+    let attacker_tile = test_game.get_tile(coord(-1, 0))
+    let attacked_tile = test_game.get_tile(coord(1, 0))
+    let attacker_unit = test_game.add_unit("Archer", attacker_civ, attacker_tile)
+    attacker_unit.current_movement = movement_left_after_moving_to_attack_tile
+    test_game.add_unit("Warrior", defender_civ, attacked_tile)
+    let attackable_enemies = TargetHelper.get_attackable_enemies(attacker_unit, attacker_unit.movement.get_distance_to_tiles())
+    assert attackable_enemies.is_empty()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/TargetHelperTest.kt#should get no attackable tiles when has cannot attack unique
+test "should get no attackable tiles when has cannot attack unique" {
+    let test_game = TestGame.new()
+    test_game.set_use_a_star_pathfinding(true)
+    test_game.make_hexagonal_map(6)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    attacker_civ.diplomacy_functions.make_civilizations_meet(defender_civ)
+    attacker_civ.get_diplomacy_manager(defender_civ).declare_war()
+    let default_warrior_move_points = 2.0f32
+    let movement_left_after_moving_to_attack_tile = 2.0f32
+    let attacker_unit = test_game.add_default_melee_unit_with_uniques(attacker_civ, test_game.get_tile(coord(0, 0)), "Cannot attack")
+    attacker_unit.current_movement = 2.0f32
+    test_game.add_unit("Warrior", defender_civ, test_game.get_tile(coord(1, 0)))
+    let attackable_enemies = TargetHelper.get_attackable_enemies(attacker_unit, attacker_unit.movement.get_distance_to_tiles())
+    assert attackable_enemies.is_empty()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/TargetHelperTest.kt#should get attackable tile in own territory when can only attack your tiles
+test "should get attackable tile in own territory when can only attack your tiles" {
+    let test_game = TestGame.new()
+    test_game.set_use_a_star_pathfinding(true)
+    test_game.make_hexagonal_map(6)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    attacker_civ.diplomacy_functions.make_civilizations_meet(defender_civ)
+    attacker_civ.get_diplomacy_manager(defender_civ).declare_war()
+    let default_warrior_move_points = 2.0f32
+    let movement_left_after_moving_to_attack_tile = 2.0f32
+    let attack_from_tile = test_game.get_tile(coord(0, 0))
+    let attacked_tile = test_game.get_tile(coord(1, 0))
+    test_game.add_city(attacker_civ, attack_from_tile)
+    let attacker_unit = test_game.add_default_melee_unit_with_uniques(attacker_civ, attack_from_tile, "Can only attack [your] tiles")
+    test_game.add_unit("Warrior", defender_civ, attacked_tile)
+    let attackable_enemies = TargetHelper.get_attackable_enemies(attacker_unit, attacker_unit.movement.get_distance_to_tiles())
+    assert attackable_enemies.len == 1
+    assert attackable_enemies[0].tile_to_attack_from == attack_from_tile
+    assert attackable_enemies[0].tile_to_attack == attacked_tile
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/TargetHelperTest.kt#should get attackable tile in own territory when can only attack friendly tiles
+test "should get attackable tile in own territory when can only attack friendly tiles" {
+    let test_game = TestGame.new()
+    test_game.set_use_a_star_pathfinding(true)
+    test_game.make_hexagonal_map(6)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    attacker_civ.diplomacy_functions.make_civilizations_meet(defender_civ)
+    attacker_civ.get_diplomacy_manager(defender_civ).declare_war()
+    let default_warrior_move_points = 2.0f32
+    let movement_left_after_moving_to_attack_tile = 2.0f32
+    let attack_from_tile = test_game.get_tile(coord(0, 0))
+    let attacked_tile = test_game.get_tile(coord(1, 0))
+    test_game.add_city(attacker_civ, attack_from_tile)
+    let attacker_unit = test_game.add_default_melee_unit_with_uniques(attacker_civ, attack_from_tile, "Can only attack [Friendly] tiles")
+    test_game.add_unit("Warrior", defender_civ, attacked_tile)
+    let attackable_enemies = TargetHelper.get_attackable_enemies(attacker_unit, attacker_unit.movement.get_distance_to_tiles())
+    assert attackable_enemies.len == 1
+    assert attackable_enemies[0].tile_to_attack_from == attack_from_tile
+    assert attackable_enemies[0].tile_to_attack == attacked_tile
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/TargetHelperTest.kt#should get no attackable tiles in enemy territory when can only attack your tiles
+test "should get no attackable tiles in enemy territory when can only attack your tiles" {
+    let test_game = TestGame.new()
+    test_game.set_use_a_star_pathfinding(true)
+    test_game.make_hexagonal_map(6)
+    let attacker_civ = test_game.add_civ()
+    let defender_civ = test_game.add_civ()
+    attacker_civ.diplomacy_functions.make_civilizations_meet(defender_civ)
+    attacker_civ.get_diplomacy_manager(defender_civ).declare_war()
+    let default_warrior_move_points = 2.0f32
+    let movement_left_after_moving_to_attack_tile = 2.0f32
+    let attacked_tile = test_game.get_tile(coord(1, 0))
+    test_game.add_city(defender_civ, test_game.get_tile(coord(2, 0)))
+    let attacker_unit = test_game.add_default_melee_unit_with_uniques(attacker_civ, test_game.get_tile(coord(0, 0)), "Can only attack [your] tiles")
+    test_game.add_unit("Warrior", defender_civ, attacked_tile)
+    let attackable_enemies = TargetHelper.get_attackable_enemies(attacker_unit, attacker_unit.movement.get_distance_to_tiles())
+    assert attackable_enemies.is_empty()
+}

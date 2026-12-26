@@ -1,0 +1,103 @@
+// Original: tests/src/com/unciv/logic/automation/unit/ExploreAutomationTest.kt
+namespace hex
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/ExploreAutomationTest.kt#unexplored tile view does not leak neighbor existence
+test "unexplored tile view does not leak neighbor existence" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(3)
+    let civ = game.add_civ_as_player(true)
+    let map = GameView.new(civ.game_info, civ).tile_map_view
+    for x in [0, 3] {
+        let tile = map.get_tile(game.tile_map.at(x, 0))
+        assert !tile.has_unexplored_neighbor()
+        assert tile.count_unexplored_neighbors() == 0
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/ExploreAutomationTest.kt#explored edge tile with all existing neighbors explored has zero unexplored neighbors
+test "explored edge tile with all existing neighbors explored has zero unexplored neighbors" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(2)
+    let civ = game.add_civ_as_player(true)
+    for tile in game.tile_map.tile_list { tile.set_explored(civ, true) }
+    let map = GameView.new(civ.game_info, civ).tile_map_view
+    let edge = map.get_tile(game.tile_map.at(2, 0))
+    assert !edge.has_unexplored_neighbor()
+    assert edge.count_unexplored_neighbors() == 0
+    game.tile_map.at(1, 0).set_explored(civ, false)
+    assert edge.has_unexplored_neighbor()
+    assert edge.count_unexplored_neighbors() == 1
+}
+
+priv fn ship_map(radius: i32, hills: bool, island: bool) -> TestGame {
+    let game = TestGame.new()
+    game.make_hexagonal_map(radius)
+    for t in game.tile_map.tile_list {
+        t.base_terrain = "Coast"
+        if hills && t.position.x > 0 {
+            t.base_terrain = "Grassland"
+            if t.position.x == 1 { t.add_terrain_feature("Hill") }
+        }
+        if island && (t.position == coord(0, 0) || t.position == coord(0, 1)) { t.base_terrain = "Grassland" }
+        t.set_terrain_transients()
+    }
+    game
+}
+
+priv fn explore(game: TestGame, civ: Civilization, start: Tile, boosted: bool) -> MapUnit {
+    let ship = game.add_unit("Trireme", civ, start)
+    ship.action = .Some(UnitActionType.Explore.value())
+    ship.current_movement = if boosted { 6.0 } else { ship.get_max_movement().to_f32() }
+    let view = GameView.new(civ.game_info, civ).get_map_unit_view(ship)
+    UnitAutomation.automated_explore(view, AutomationCache.new())
+    ship
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/ExploreAutomationTest.kt#ship on fully explored map finishes immediately without stepping onto map edge
+test "ship on fully explored map finishes immediately without stepping onto map edge" {
+    let game = ship_map(3, false, false)
+    let civ = game.add_civ_as_player(true)
+    for tile in game.tile_map.tile_list { tile.set_explored(civ, true) }
+    let start = game.tile_map.at(2, 0)
+    let ship = explore(game, civ, start, false)
+    assert ship.action.is_none()
+    assert ship.get_tile().position == start.position
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/ExploreAutomationTest.kt#ship near explored map edge moves toward real fog instead of walking onto map edge
+test "ship near explored map edge moves toward real fog instead of walking onto map edge" {
+    let game = ship_map(4, false, false)
+    let civ = game.add_civ_as_player(true)
+    for tile in game.tile_map.tile_list { tile.set_explored(civ, tile.position.x > -3) }
+    let start = game.tile_map.at(3, 0)
+    let ship = explore(game, civ, start, false)
+    assert ship.get_tile().position.x < start.position.x
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/ExploreAutomationTest.kt#fast ship uses full movement into deep fog instead of stopping on explored frontier
+test "fast ship uses full movement into deep fog instead of stopping on explored frontier" {
+    let game = ship_map(6, false, false)
+    let civ = game.add_civ_as_player(true)
+    for tile in game.tile_map.tile_list { tile.set_explored(civ, tile.position.x <= -2) }
+    let start = game.tile_map.at(-4, 0)
+    let ship = explore(game, civ, start, false)
+    assert start.aerial_distance_to(ship.get_tile()) >= 4
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/ExploreAutomationTest.kt#ship does not get stuck against coastal hills or forests hiding unexplored inland tiles
+test "ship does not get stuck against coastal hills or forests hiding unexplored inland tiles" {
+    let game = ship_map(4, true, false)
+    let civ = game.add_civ_as_player(true)
+    for tile in game.tile_map.tile_list { tile.set_explored(civ, tile.position.x <= 1) }
+    let ship = explore(game, civ, game.tile_map.at(0, 0), false)
+    assert ship.action.is_none()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/automation/unit/ExploreAutomationTest.kt#fast ship continues exploring with remaining movement after hitting an unexpected island
+test "fast ship continues exploring with remaining movement after hitting an unexpected island" {
+    let game = ship_map(6, false, true)
+    let civ = game.add_civ_as_player(true)
+    for tile in game.tile_map.tile_list { tile.set_explored(civ, tile.position.x <= -2) }
+    let ship = explore(game, civ, game.tile_map.at(-3, 0), true)
+    assert ship.current_movement < 1.0
+}

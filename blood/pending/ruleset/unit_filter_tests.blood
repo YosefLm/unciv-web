@@ -1,0 +1,38 @@
+// Original: tests/src/com/unciv/logic/filter/UnitFilterTests.kt
+namespace ruleset
+
+priv fn expect_units(units: [MapUnit], filter: str, expected: [MapUnit]) {
+    let count = 0i32
+    for unit in units {
+        if unit.matches_filter(filter) { count += 1 }
+    }
+    assert count == expected.len.to_i32()
+    for unit in expected { assert unit.matches_filter(filter) }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/filter/UnitFilterTests.kt#testFilteredUnits
+test "testFilteredUnits" {
+    let game = TestGame.new()
+    game.make_hexagonal_map(3)
+    let civ = game.add_civ()
+    let city = game.add_city(civ, game.get_tile(coord(2, 0)))
+    let wet_tile = game.get_tile(coord(3,1))
+    let de_sela = game.add_civ_from_nation(game.ruleset.nations["Lhasa"])
+    let city2 = game.add_city(de_sela, game.get_tile(coord(-2,1)))
+    wet_tile.set_base_terrain(game.ruleset.terrains["Coast"])
+    let carrier = game.add_unit("Carrier", civ, wet_tile)
+    let carried = game.add_unit("Fighter", civ, wet_tile)
+    let warrior = game.add_unit("Warrior", civ, city.get_center_tile())
+    let scout1 = game.add_unit("Scout", civ, game.tile_map.values.first())
+    let scout2 = game.add_unit("Scout", civ, game.tile_map.values.last())
+    let scout3 = game.add_unit("Scout", de_sela, city2.get_center_tile())
+    let worker1 = game.add_unit("Worker", civ, game.get_tile(coord(2,1)))
+    let worker2 = game.add_unit("Worker", civ, game.get_tile(coord(2,-1)))
+
+    let units = [carrier, carried, warrior, scout1, scout2, scout3, worker1, worker2]
+    expect_units(units, "Military", [carrier, carried, warrior, scout1, scout2, scout3])
+    expect_units(units, "Civilian", [worker1, worker2])
+    expect_units(units, de_sela.civ_name, [scout3])
+    expect_units(units, "All", units)
+    expect_units(units, "Melee", [carrier, warrior, scout1, scout2, scout3])
+}
