@@ -27,17 +27,17 @@ The preceding batch activated 32 original methods across six areas.
 | 6 | [Icon flags, numbers and diacritics](blood/translations/locale_tests.blood) | Shared global font state and full locale coverage |
 | 3 | [Template key, parameter and whitespace checks](blood/translations/template_tests.blood) | Translated properties across all languages |
 
-Every original method has a Blood test draft with a source reference. Of 945 methods, 361 run in active packages and 584 remain pending. The team is now porting the dependencies needed to execute the drafts. The [test index](web/build/blood/test-index.csv) records the exact source method, fork line, Blood test and package status. Run python blood/check_sources.py --index for current counts.
+Every original method has a Blood test draft with a source reference. Of 945 methods, 424 run in active packages and 521 remain pending. The team is now porting the dependencies needed to execute the drafts. The [test index](web/build/blood/test-index.csv) records the exact source method, fork line, Blood test and package status. Run python blood/check_sources.py --index for current counts.
 
-Of the 108 original test files, 37 have every named method active, 12 have some active, and 59 have none active. The 38.2% active share measures test methods only. It does not estimate how much of the game or porting effort is complete.
+Of the 108 original test files, 42 have every named method active, 13 have some active, and 53 have none active. The 44.9% active share measures test methods only. It does not estimate how much of the game or porting effort is complete.
 
 | Pending area | Original methods |
 | --- | ---: |
-| Map, movement and automation | 202 |
-| Unique rules | 130 |
+| Map, movement and automation | 187 |
+| Unique rules | 125 |
 | Civilizations | 70 |
-| Battle | 63 |
-| Cities | 54 |
+| Battle | 45 |
+| Cities | 29 |
 | Translations | 2 |
 | Saves | 14 |
 | Rulesets | 6 |
@@ -46,7 +46,7 @@ Of the 108 original test files, 37 have every named method active, 12 have some 
 | Views | 11 |
 | UI | 6 |
 | Media, filters and expressions | 1 |
-| **Total** | **584** |
+| **Total** | **521** |
 
 Files under [pending](blood/pending) are isolated because they depend on missing APIs such as TestGame, game-context expressions and graphics mocks. They need compilation, behavioral review and execution before they can be counted as passing. The source audit verifies references only. It also records 14 JUnit methods marked @Ignore in the original. The active Blood set includes extra runs of the originally ignored statMathStressTest and listTranslatedNames. Run bash blood/check_pending.sh with the configured compiler to detect parser failures separately from missing dependencies.
 
@@ -108,7 +108,7 @@ Other converted logic, including map sizing, coordinate serialization, stat form
 
 From the worktree root, run `./blood/run.ps1 -Serve` and open [the local game](http://127.0.0.1:18083/). Use `./blood/run.ps1 -Verify` for the browser comparisons. Add `-RebuildWeb` after changing Kotlin or web assets. The first run needs Java 21, Python, Node, Chrome, WSL Ubuntu 24.04, Clang 18, lld 18 and Blood 0.0.23. Set `-Compiler` to a different Linux path if needed.
 
-The [source index](web/build/blood/source-index.csv) lists all 850 Kotlin paths, pinned GitHub links and corresponding Blood files. It is regenerated locally. The index distinguishes standalone translations, partial work, dependency references and tests. The current review lists 16 standalone translations, 156 partial or under review, 5 dependency-only references, 105 test-only references and 568 unreferenced Kotlin files. No complete Kotlin runtime cutover has been verified.
+The [source index](web/build/blood/source-index.csv) lists all 850 Kotlin paths, pinned GitHub links and corresponding Blood files. It is regenerated locally. The index distinguishes standalone translations, partial work, dependency references and tests. The current review lists 16 standalone translations, 166 partial or under review, 5 dependency-only references, 105 test-only references and 558 unreferenced Kotlin files. No complete Kotlin runtime cutover has been verified.
 
 ## Reproduce from this worktree
 
@@ -139,7 +139,7 @@ The prior 304-byte difference came from font atlas packing. In two original capt
 
 ## Original test coverage
 
-The fork contains 124 Kotlin files in tests. Six commented annotations are excluded from the [named JUnit method index](web/build/blood/test-index.csv). There are 945 named methods in 108 files with uncommented annotations. This is a static inventory, not a runtime test count. 361 cases have explicit mappings in active packages, including hex geometry, holiday dates and save roundtrips. Several other Blood tests use original fixtures but have not been reviewed one by one.
+The fork contains 124 Kotlin files in tests. Six commented annotations are excluded from the [named JUnit method index](web/build/blood/test-index.csv). There are 945 named methods in 108 files with uncommented annotations. This is a static inventory, not a runtime test count. 424 cases have explicit mappings in active packages, including hex geometry, holiday dates and save roundtrips. Several other Blood tests use original fixtures but have not been reviewed one by one.
 
 For new ports, translate a corresponding test first where available. Immediately above its Blood test, add a `// KotlinTest: path/to/Original.kt#method` line and an Original header for the same path. The index checks those method names against the pinned revision.
 
