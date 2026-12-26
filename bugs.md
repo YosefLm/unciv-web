@@ -53,3 +53,19 @@ Source links refer to the original [fork revision](https://github.com/YosefLm/un
 ## B012 · Generated object names in validation tests
 
 [The validator fixtures](blood/basics/validator_tests.blood) assign replacement and resource names directly. [The Kotlin tests](tests/src/com/unciv/uniques/RulesetValidatorTests.kt) create objects through TestGame. Revisit identity and default values when the TestGame factories are available.
+
+## B013 · Identical offers on opposite sides of a trade
+
+[DiplomacyTurnManager.nextTurnTrades](core/src/com/unciv/logic/civilization/diplomacy/DiplomacyTurnManager.kt#L247) uses a set union. If both sides have equal timed offers, only the first offer decrements. The [Blood regression test](blood/deals/trade_turn_tests.blood) preserves the differing durations.
+
+## B014 · OdMap fixture and codec coverage
+
+[OdMap tests](blood/saves/odmap_tests.blood) load terrain definitions directly and generate PNG fixtures without LibGDX. [The importer](blood/saves/od_import.blood) supports classic ZIP and non-interlaced 8-bit RGB or RGBA maps. Compare with [Kotlin import](core/src/com/unciv/logic/map/OdMapImport.kt) after full map initialization and ruleset loading are available.
+
+## B015 · Shared policy branches after removal
+
+[Ruleset merging](core/src/com/unciv/models/ruleset/Ruleset.kt#L309) mutates shared branch members when removing policies, potentially leaving stale entries in the base ruleset. [The source tests](tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt#L40) disable several reference checks. [Blood policy merging](blood/basics/merge_policy.blood) preserves the sharing.
+
+## B016 · Template spacing check skips some malformed lines
+
+[The source reader](core/src/com/unciv/models/translations/TranslationFileReader.kt) treats lines missing the full separator as comments. [The template test](tests/src/com/unciv/logic/TranslationTests.kt#L351) skips those lines before checking for missing spaces. [Blood](blood/translations/template_tests.blood) preserves the original filtering.
