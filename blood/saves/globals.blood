@@ -1,0 +1,81 @@
+// Original: core/src/com/unciv/logic/GameInfo.kt
+// Original: core/src/com/unciv/models/metadata/GameParameters.kt
+// Original: core/src/com/unciv/models/ruleset/Speed.kt
+// Original: core/src/com/unciv/models/ruleset/nation/Difficulty.kt
+namespace saves
+
+@derive(std.Json)
+pub struct GameParameters {
+    pub speed: str = "Quick"
+    @std.Json(rename: "isOnlineMultiplayer") pub online: bool = false
+}
+
+@derive(std.Json)
+pub struct Speed {
+    pub name: str
+    pub modifier: f32 = 1.0
+}
+
+@derive(std.Json)
+pub struct Difficulty {
+    pub name: str
+    @std.Json(rename: "buildingCostModifier") pub building: f32 = 1.0
+    @std.Json(rename: "policyCostModifier") pub policy: f32 = 1.0
+    @std.Json(rename: "researchCostModifier") pub research: f32 = 1.0
+    @std.Json(rename: "unhappinessModifier") pub unhappiness: f32 = 1.0
+    @std.Json(rename: "aiBuildingCostModifier") pub ai_building: f32 = 1.0
+    @std.Json(rename: "aiUnitCostModifier") pub ai_unit: f32 = 1.0
+    @std.Json(rename: "aiUnhappinessModifier") pub ai_unhappiness: f32 = 1.0
+}
+
+priv fn Difficulty.estimate(d: Difficulty) -> f32 {
+    d.building + d.policy + d.research + d.unhappiness - d.ai_building - d.ai_unit - d.ai_unhappiness
+}
+
+priv fn Speed.distance(s: Speed) -> f32 {
+    if s.modifier < 1.0 { 1.0 - s.modifier } else { s.modifier - 1.0 }
+}
+
+// Bound the untrusted label in UTF-16 units, keeping whole Unicode scalars.
+priv fn reported_speed(name: str) -> str {
+    let units = 0i32
+    let bytes = std.bytes.Bytes.new()
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        if b < 128 || b >= 192 { units += 1 }
+        if b >= 240 { units += 1 }
+        if units > 64 { break }
+        bytes.push_byte(b)
+    }
+    bytes.to_str() ?? ""
+}
+
+pub enum GlobalSelection {
+    Selected(Difficulty, Speed),
+    ShowableError(str)
+}
+
+// First stage of setGlobalTransients, before combining global uniques.
+pub fn SavedGame.select_globals(game: SavedGame, difficulties: Vec<Difficulty>, speeds: Vec<Speed>) -> GlobalSelection {
+    if difficulties.is_empty() {
+        return .ShowableError("Invalid game: Specifies a ruleset with no entries for [Difficulty]")
+    }
+    let difficulty = difficulties[0].clone()
+    for d in difficulties {
+        if d.name == game.difficulty { difficulty = d.clone(); break }
+        if d.estimate() > difficulty.estimate() { difficulty = d.clone() }
+    }
+    if speeds.is_empty() {
+        return .ShowableError("Invalid game: Specifies a ruleset with no entries for [Speed]")
+    }
+    let speed = speeds[0].clone()
+    for s in speeds {
+        if s.name == game.parameters.speed { return .Selected(difficulty, s.clone()) }
+        if s.distance() < speed.distance() { speed = s.clone() }
+    }
+    if game.parameters.online {
+        let label = reported_speed(game.parameters.speed)
+        return .ShowableError("Game speed [${label}] is missing from your local ruleset. Please check your ruleset or mod version before retrying.")
+    }
+    .Selected(difficulty, speed)
+}

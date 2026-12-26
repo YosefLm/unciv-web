@@ -128,24 +128,3 @@ test "serializedLaziesTest" {
     let pattern = Regex.new("\\{(\\w+)\\${dollar}delegate:\\{class:kotlin.SynchronizedLazyImpl,")
     assert pattern.count_matches(data) == 0
 }
-
-// KotlinTest: tests/src/com/unciv/logic/GameSerializationTests.kt#onlineGameRejectsMissingSpeed
-test "onlineGameRejectsMissingSpeed" {
-    let f = prepare_game()
-    let missing = "MissingCustomSpeed"
-    f.game.game_parameters.is_online_multiplayer = true
-    f.game.game_parameters.speed = missing
-    let result = try f.game.set_global_transients()
-    assert result.is_err()
-    let err = result.err().unwrap()
-    assert err.is_showable()
-    assert err.message.contains(missing)
-    f.game.game_parameters.speed = "Standard"
-    f.game.set_global_transients()
-    assert f.game.speed.name == "Standard"
-    f.game.game_parameters.is_online_multiplayer = false
-    f.game.game_parameters.speed = missing
-    f.game.set_global_transients()
-    assert f.game.speed.name == "Standard"
-    restore_settings(f)
-}

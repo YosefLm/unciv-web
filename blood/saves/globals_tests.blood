@@ -1,0 +1,44 @@
+// Original: tests/src/com/unciv/logic/GameSerializationTests.kt
+namespace saves
+
+// KotlinTest: tests/src/com/unciv/logic/GameSerializationTests.kt#onlineGameRejectsMissingSpeed
+test "onlineGameRejectsMissingSpeed" {
+    provide { std.sys.SystemFs } {
+        let root = "../../android/assets/jsons/Civ V - Gods & Kings/"
+        let difficulties = std.json.decode<Vec<Difficulty>>(basics.normalize_json(std.sys.Fs.read_text("${root}Difficulties.json")?))?
+        let speeds = std.json.decode<Vec<Speed>>(basics.normalize_json(std.sys.Fs.read_text("${root}Speeds.json")?))?
+        let fixture = std.sys.Fs.read_text("../../extraImages/Screenshots/ScreenshotGenerationGame")?
+        let .Some(doc) = SaveDocument.parse(fixture) else { assert false; return }
+        let game = doc.data
+        let missing = "MissingCustomSpeed"
+        game.parameters.online = true
+        game.parameters.speed = missing.clone()
+        let .ShowableError(message) = game.select_globals(difficulties, speeds) else { assert false; return }
+        assert message.contains(missing)
+        game.parameters.speed = "Standard"
+        let .Selected(_, standard) = game.select_globals(difficulties, speeds) else { assert false; return }
+        assert standard.name == "Standard"
+        game.parameters.online = false
+        game.parameters.speed = missing.clone()
+        let .Selected(_, fallback) = game.select_globals(difficulties, speeds) else { assert false; return }
+        assert fallback.name == "Standard"
+    }
+}
+
+test "Global selection validates empty rulesets, tie order and label length" {
+    let game = SavedGame { civilizations: [], map: SavedMap { tiles: [] }, difficulty: "Missing" }
+    let ds: Vec<Difficulty> = [Difficulty { name: "Easy" }, Difficulty { name: "Hard", research: 1.5 }]
+    let ss: Vec<Speed> = [Speed { name: "First", modifier: 1.25 }, Speed { name: "Second", modifier: 0.75 }]
+    let .ShowableError(d) = game.select_globals([], ss) else { assert false; return }
+    assert d.contains("[Difficulty]")
+    let .ShowableError(s) = game.select_globals(ds, []) else { assert false; return }
+    assert s.contains("[Speed]")
+    let .Selected(hard, first) = game.select_globals(ds, ss) else { assert false; return }
+    assert hard.name == "Hard"
+    assert first.name == "First"
+    game.parameters.online = true
+    game.parameters.speed = "012345678901234567890123456789012345678901234567890123456789abcdSTOP"
+    let .ShowableError(msg) = game.select_globals(ds, ss) else { assert false; return }
+    assert msg.contains("abcd]")
+    assert !msg.contains("STOP")
+}

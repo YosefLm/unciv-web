@@ -66,6 +66,7 @@ pub struct SavedMap { @std.Json(rename: "tileList") pub tiles: Vec<SavedTile> }
 
 @derive(std.Json)
 pub struct SavedGame {
+    @std.Json(rename: "gameParameters") pub parameters: GameParameters = GameParameters {}
     pub version: CompatibilityVersion = CompatibilityVersion.first_without()
     pub civilizations: Vec<SavedCivilization>
     @std.Json(rename: "tileMap") pub map: SavedMap
