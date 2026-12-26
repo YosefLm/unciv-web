@@ -1,0 +1,70 @@
+// Original: core/src/com/unciv/models/translations/TranslationExtensions.kt
+// Original: core/src/com/unciv/models/translations/Translations.kt
+// Original: core/src/com/unciv/models/translations/TranslationCache.kt
+namespace translations
+
+pub const CONDITIONAL_ORDERING_KEY: str = "ConditionalsOrder"
+pub const CONDITIONAL_PLACEMENT_KEY: str = "ConditionalsPlacement"
+pub const DEFAULT_CONDITIONAL_ORDERING_STRING: str = "<with a garrison> <for [mapUnitFilter] units> <when above [amount] HP> <when below [amount] HP> <vs cities> <vs [mapUnitFilter] units> <when fighting in [tileFilter] tiles> <when attacking> <when defending> <when at war> <when not at war> <while the empire is happy> <during a Golden Age> <during the [era]> <starting from the [era]> <before the [era]> <with [techOrPolicy]> <without [techOrPolicy]>"
+
+priv fn setting(t: Translations, key: str, fallback: str) -> str {
+    let .Some(entry) = t.entries.lookup(key) else { return fallback.clone() }
+    entry.result.clone()
+}
+
+priv fn change_first(text: str, capitalize: bool, upper: bool) -> str {
+    if !capitalize || text.is_empty() { return text.clone() }
+    let split = std.text.next_grapheme(text, 0)
+    let first = text[0..split]
+    let out = if upper { std.text.upper(first) } else { std.text.lower(first) }
+    out.push(text[split..text.len()])
+    out
+}
+
+// Read current language settings directly so edits do not leave stale priorities.
+priv fn translate_conditionals(t: Translations, parts: Parts) -> str {
+    let order = setting(t, CONDITIONAL_ORDERING_KEY, DEFAULT_CONDITIONAL_ORDERING_STRING)
+    let priorities: Map<str, u64> = Map.new()
+    let list = pairs(order, '<', false)
+    for i in 0..list.inside.len() {
+        let _ = priorities.insert(placeholder_text(list.inside[i]), i)
+    }
+    let ranks: Vec<u64> = []
+    let indices: Vec<u64> = []
+    for i in 0..parts.inside.len() {
+        let rank = priorities.lookup(placeholder_text(parts.inside[i])) ?? list.inside.len()
+        ranks.push(rank)
+        indices.push(i)
+        let j = i
+        while j > 0 && rank < ranks[indices[j - 1]] {
+            let previous = indices[j - 1]
+            indices[j] = previous
+            j -= 1
+        }
+        indices[j] = i
+    }
+    let after = setting(t, CONDITIONAL_PLACEMENT_KEY, "") != "before"
+    let capitalize = std.text.lower(setting(t, SHOULD_CAPITALIZE_KEY, "true")) == "true"
+    let space = setting(t, "\" \"", "\" \"")
+    let separator = if space.len() >= 2 && space.starts_with("\"") && space.ends_with("\"") {
+        space[1..space.len() - 1].clone()
+    } else { space.clone() }
+    let phrase = t.tr(base(parts))
+    let out = if after { change_first(phrase, capitalize, true) } else { "" }
+    let first = !after
+    for i in indices {
+        let modifier = t.tr(parts.inside[i])
+        if first {
+            out.push(change_first(modifier, capitalize, true))
+            first = false
+        } else {
+            out.push(separator)
+            out.push(modifier)
+        }
+    }
+    if !after {
+        out.push(separator)
+        out.push(change_first(phrase, capitalize, false))
+    }
+    out
+}

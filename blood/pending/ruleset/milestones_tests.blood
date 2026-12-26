@@ -36,19 +36,6 @@ test "milestones of a countable victory can be completed in any order" {
     assert civ.victory_manager.get_victory_type_achieved() == .Some("Test")
 }
 
-// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryMilestoneTests.kt#countable milestone shows its progress
-test "countable milestone shows its progress" {
-    let test_game = TestGame.new()
-    test_game.make_hexagonal_map(2)
-    let victory = victory_with_milestones(["Have at least [3] [Cities]"])
-    let civ = test_game.add_civ()
-    let milestone = victory.milestone_objects[0]
-    assert milestone.get_victory_screen_button_header_text(false, civ) == "{Have at least [3] [Cities]} (0/3)"
-    test_game.add_city(civ, test_game.get_tile(coord(0, 0)))
-    assert milestone.get_victory_screen_button_header_text(false, civ) == "{Have at least [3] [Cities]} (1/3)"
-    assert !(milestone.has_been_completed_by(civ))
-}
-
 // KotlinTest: tests/src/com/unciv/models/ruleset/VictoryMilestoneTests.kt#an invalid amount or countable is a ruleset error
 test "an invalid amount or countable is a ruleset error" {
     let test_game = TestGame.new()

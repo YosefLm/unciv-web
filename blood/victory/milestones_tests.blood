@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/models/ruleset/VictoryMilestoneTests.kt
+namespace victory
+
+// KotlinTest: tests/src/com/unciv/models/ruleset/VictoryMilestoneTests.kt#countable milestone shows its progress
+test "countable milestone shows its progress" {
+    let data = std.json.encode(Victory { name: "Test", milestones: ["Have at least [3] [Cities]"] })
+    let victory = std.json.decode<Victory>(data)?
+    let civ = Civilization {}
+    let .Some(milestone) = countable_goal(victory.milestones[0]) else { assert false; return }
+    assert milestone.header(false, civ) == "{Have at least [3] [Cities]} (0/3)"
+    civ.cities.push(City {})
+    assert milestone.header(false, civ) == "{Have at least [3] [Cities]} (1/3)"
+    assert !completed(civ, victory.milestones[0])
+}

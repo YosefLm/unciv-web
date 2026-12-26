@@ -1,0 +1,45 @@
+// Original: core/src/com/unciv/models/translations/TranslationExtensions.kt
+// Original: core/src/com/unciv/models/ruleset/validation/UniqueValidator.kt
+namespace translations
+
+pub const MAX_CONDITIONAL_NESTING: u64 = 666
+
+struct PendingModifier { text: str, depth: u64 }
+
+// Traverse depth-first without depending on 666 native stack frames.
+pub fn validate_conditionals(input: str) -> Option<str> {
+    let pending: Vec<PendingModifier> = [PendingModifier { text: input.clone(), depth: 0 }]
+    while !pending.is_empty() {
+        let item = pending.pop() catch { std.NotFound {} => { break } }
+        let text = item.text
+        if !text.contains("<") { continue }
+        let parts = pairs(text, '<', false)
+        let phrase = base(parts)
+        if phrase.contains("<") || phrase.contains(">") { return .Some("mismatched conditional braces") }
+        if !text.trim_start().starts_with(phrase.trim_start()) { return .Some("text between or after conditionals") }
+        if item.depth >= MAX_CONDITIONAL_NESTING { return .Some("excessive nesting of conditionals") }
+        let i = parts.inside.len()
+        while i > 0 {
+            i -= 1
+            pending.push(PendingModifier { text: parts.inside[i].clone(), depth: item.depth + 1 })
+        }
+    }
+    .None
+}
+
+// The untyped-unique path reports conditional syntax before checking modifiers.
+fn UniqueCatalog.conditional_errors(c: UniqueCatalog, input: str) -> Vec<str> {
+    let errors: Vec<str> = []
+    let syntax = validate_conditionals(input)
+    if syntax is .Some(issue) {
+        errors.push("$input contains $issue")
+        if c.parse(input).kind == .None { return errors }
+    }
+    let parts = pairs(input, '<', false)
+    for modifier in parts.inside {
+        if c.parse(modifier).kind == .None {
+            errors.push("$input contains the conditional \"$modifier\", which is of an unknown type!")
+        }
+    }
+    errors
+}

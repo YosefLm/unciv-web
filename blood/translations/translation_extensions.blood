@@ -163,24 +163,12 @@ priv fn translate_groups(t: Translations, text: str, open: u8) -> str {
     out
 }
 
-// English placement of conditionals. A table represents a single language.
+// A table represents a single language.
 pub fn Translations.tr(t: Translations, text: str) -> str {
     if text.contains("<") {
         let parts = pairs(text, '<', false)
         if !parts.inside.is_empty() {
-            let out = t.tr(base(parts))
-            let capitalization = t.entries.lookup(SHOULD_CAPITALIZE_KEY) ?? Entry { original: SHOULD_CAPITALIZE_KEY, result: "true" }
-            if capitalization.result == "true" && !out.is_empty() {
-                let split = std.text.next_grapheme(out, 0)
-                let capital = std.text.upper(out[0..split])
-                capital.push(out[split..out.len()])
-                out = capital
-            }
-            for condition in parts.inside {
-                out.push(" ")
-                out.push(t.tr(condition))
-            }
-            return out
+            return translate_conditionals(t, parts)
         }
     }
     for pos in 0..text.len() {

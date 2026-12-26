@@ -1,0 +1,95 @@
+// Original: tests/src/com/unciv/logic/TranslationTests.kt
+namespace translations
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#testTranslateConditionals
+test "testTranslateConditionals" {
+    let game = Translations.new()
+    let multi = "Only available <when number of [Owned [All Road] Tiles] is more than [6]> <when number of [[in all cities connected to capital] Cities] is more than [1]>"
+    assert game.tr(multi) == "Only available when number of Owned All Road Tiles is more than 6 when number of in all cities connected to capital Cities is more than 1"
+    let strength = "[+1] Strength <when attacking> <vs cities> <with a garrison>"
+    assert game.tr(strength) == "+1 Strength with a garrison vs cities when attacking"
+    game.add(CONDITIONAL_ORDERING_KEY, "<when attacking> <for [mapUnitFilter] units> <with a garrison>")
+    assert game.tr(strength) == "+1 Strength when attacking with a garrison vs cities"
+    game.add(CONDITIONAL_PLACEMENT_KEY, "before")
+    game.add(SHOULD_CAPITALIZE_KEY, "true")
+    assert game.tr("Only available <when attacking> <vs cities> <with a garrison>") == "When attacking with a garrison vs cities only available"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#allConditionalOrderingEntriesAreValid
+test "allConditionalOrderingEntriesAreValid" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_catalog()?
+        let root = "../../android/assets/jsons/translations"
+        let languages = supported_languages()
+        let values: Vec<str> = [DEFAULT_CONDITIONAL_ORDERING_STRING]
+        for file in std.sys.Fs.list(root)? {
+            let name = file.name
+            if !name.ends_with(".properties") { continue }
+            let language = name[0..name.len() - 11]
+            if language == "English" || !languages.contains(language) { continue }
+            let source = std.sys.Fs.read_text("$root/$name")?
+            for line in source.split("\n") {
+                let prefix = "$CONDITIONAL_ORDERING_KEY$KEY_VALUE_SEPARATOR"
+                if !line.starts_with(prefix) { continue }
+                let end = if line.ends_with("\r") { line.len() - 1 } else { line.len() }
+                if end > prefix.len() { values.push(line[prefix.len()..end].clone()) }
+            }
+        }
+        for text in values {
+            // Equivalent to ^<[^<>]+(> <[^<>]+)*>$.
+            let groups = pairs(text, '<', false)
+            assert !groups.inside.is_empty()
+            assert groups.outside[0].is_empty()
+            let seen: Vec<str> = []
+            for i in 0..groups.inside.len() {
+                let modifier = groups.inside[i]
+                assert !modifier.is_empty() && !modifier.contains("<") && !modifier.contains(">")
+                assert groups.outside[i + 1] == (if i + 1 == groups.inside.len() { "" } else { " " })
+                assert catalog.parse(modifier).kind.is_some()
+                let key = placeholder_text(modifier)
+                assert !seen.contains(key)
+                seen.push(key)
+            }
+        }
+    }
+}
+
+priv fn check_errors(validator: UniqueCatalog, input: str, filters: Vec<str>) needs { std.test.Asserts } fails { std.NotFound } {
+    let remaining = filters.clone()
+    for error in validator.conditional_errors(input) {
+        let matched = false
+        for i in 0..remaining.len() {
+            if error.contains(remaining[i]) {
+                let _ = remaining.remove(i)?
+                matched = true
+                break
+            }
+        }
+        assert matched
+    }
+    assert remaining.is_empty()
+}
+
+priv fn nested(levels: u64) -> str {
+    let output: str = "[+1] Sight "
+    for _ in 0..levels { output.push("<a") }
+    for _ in 0..levels { output.push(">") }
+    output
+}
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#rulesetValidationCatchesMalformedConditionals
+test "rulesetValidationCatchesMalformedConditionals" {
+    let v = provide { std.sys.SystemFs } { unique_catalog()? }
+    check_errors(v, "[+1] Sight <when at war>", [])?
+    check_errors(v, "[+1] Sight <a>", ["unknown type"])?
+    check_errors(v, "[+1] Sight > 9 <when at war>", ["mismatched conditional braces"])?
+    check_errors(v, "[+1] Sight <for [Civilian] units<hidden from users>>", [])?
+    check_errors(v, "[+1] Sight <when at war>>", ["mismatched conditional braces"])?
+    check_errors(v, "[+1] Sight <when at war><", ["mismatched conditional braces"])?
+    check_errors(v, "[+1] Sight <a<a<a>>>", ["contains the conditional \"a<a<a>>\", which is of an unknown type"])?
+    check_errors(v, "[+1] Sight <a> <b> <c>", ["unknown type", "unknown type", "unknown type"])?
+    check_errors(v, "[+1] Sight <a> <b> <c>!", ["text between or after conditionals"])?
+    check_errors(v, "[+1] Sight <a>, <b>, <c>", ["text between or after conditionals"])?
+    check_errors(v, nested(MAX_CONDITIONAL_NESTING), ["which is of an unknown type"])?
+    check_errors(v, nested(MAX_CONDITIONAL_NESTING + 1), ["excessive nesting of conditionals", "which is of an unknown type"])?
+}
