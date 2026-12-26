@@ -50,9 +50,16 @@ test "unary square root and signed binary operators" {
 // KotlinTest: tests/src/com/unciv/uniques/ExpressionTests.kt#testExpressionsWithCountables
 test "testExpressionsWithCountables" {
     let center = hex.coord(0, 0)
-    let map = hex.disk(center, 2, false)
-    let context = GameContext {}
-    context.found_city(map, center)
+    let context = provide { std.sys.SystemFs } {
+        let root = "../../android/assets/jsons/Civ V - Gods & Kings"
+        let raw = std.sys.Fs.read_text("$root/Terrains.json")?
+        let terrain = std.json.decode<Vec<filters.Terrain>>(basics.normalize_json(raw))?
+        let grid = filters.TerrainGrid.hexagon(2, terrain)
+        let game = GameContext { owner: 0, grid }
+        let improvements = basics.rules(std.sys.Fs.read_text("$root/TileImprovements.json")?)?
+        game.found_city(center, improvements)
+        game
+    }
     assert matches_value(Parser.eval_in("√[[Your] Cities]", context).value(), 1.0)
     assert matches_value(Parser.eval_in("[Owned [worked] Tiles] / [Owned [unimproved] Tiles] * 100", context).value(), 100.0 / 6.0)
 }
