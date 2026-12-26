@@ -1,0 +1,97 @@
+// Original: core/src/com/unciv/logic/map/OdMapExport.kt
+namespace saves
+
+priv fn iso(country: u64) -> str {
+    let n = country-1
+    let bytes: Vec<u8> = [(65+n/676%26).to_u8(),(65+n/26%26).to_u8(),(65+n%26).to_u8()]
+    std.text.from_utf8(bytes) ?? ""
+}
+
+priv fn color(id: u64) -> str {
+    let rgb: Vec<u8> = [(id/65536%256).to_u8(),(id/256%256).to_u8(),(id%256).to_u8()]
+    let hex = std.text.ascii_upper_str(std.enc.hex_str(rgb))
+    "#${hex}"
+}
+
+priv fn country_color(country: u64) -> str {
+    let hue = country.to_f64()*137.508
+    let h = (hue - (hue/360.0).floor()*360.0)/60.0
+    let i = h.to_u64()
+    let f = h-i.to_f64()
+    let v = 0.75f64
+    let p = v*(1.0-0.55)
+    let q = v*(1.0-0.55*f)
+    let t = v*(1.0-0.55*(1.0-f))
+    let red = [v,q,p,p,t,v]
+    let green = [t,v,v,q,p,p]
+    let blue = [p,p,t,v,v,q]
+    color((255.0*red[i]).to_u64()*65536+(255.0*green[i]).to_u64()*256+(255.0*blue[i]).to_u64())
+}
+
+pub enum OdExport { Archive(Vec<u8>), ShowableError(str) }
+
+pub fn OdMap.export(m: OdMap, name: str, cell: u64) -> OdExport {
+    if m.tiles.is_empty() || m.tiles.len() != m.water.len() || m.index.len() != m.tiles.len() {
+        return .ShowableError("Missing tiles or terrain data")
+    }
+    if cell == 0 || cell > 4096 || m.columns > 1000000 || m.rows > 1000000 || m.columns*m.rows > 16777216/(cell*cell) {
+        return .ShowableError("Invalid raster size")
+    }
+    let ids = OdRaster { width: m.columns, height: m.rows, colors: [] }
+    let mask = OdRaster { width: m.columns, height: m.rows, colors: [] }
+    let continents = m.continents()
+    let countries: Map<u64,u64> = Map.new()
+    let country_json: Vec<str> = []
+    let provinces: Vec<str> = []
+    let found = 0u64
+    for y in 0..m.rows {
+        for x in 0..m.columns {
+            let pos = location(x.to_i32()-m.columns.to_i32()/2,y.to_i32()-m.rows.to_i32()/2)
+            let id = 0u64
+            if m.index.contains(pos) {
+                found += 1
+                let i = m.index.get(pos) ?? continue
+                if !m.water[i] {
+                    id = provinces.len()+1
+                    let c = continents[i]
+                    if !countries.contains(c) {
+                        let k = countries.len()+1
+                        countries.insert(c,k)
+                        let rgb = country_color(k)
+                        let code = iso(k)
+                        country_json.push("\"${k}\":{\"id\":${k},\"color\":\"${rgb}\",\"iso_a3\":\"${code}\",\"name\":\"Continent ${k}\",\"treasury\":100.0}")
+                    }
+                    let country = countries.get(c) ?? 1
+                    let token = OdTerrain.for_tile(m.tiles[i])
+                    let code = iso(country)
+                    let rgb = color(id)
+                    provinces.push("\"${id}\":{\"id\":${id},\"color\":\"${rgb}\",\"country_id\":${country},\"iso_a3\":\"${code}\",\"name\":\"Province ${id}\",\"terrain\":\"${token}\"}")
+                }
+            }
+            ids.colors.push(id)
+            mask.colors.push(if id == 0 { 0x282828 } else { 0xc8c8c8 })
+        }
+    }
+    if found != m.tiles.len() { return .ShowableError("Map size does not match the tiles on the grid") }
+    if provinces.is_empty() { return .ShowableError("That map is all water - there is nothing to export") }
+    let ps = join_objects(provinces)
+    let cs = join_objects(country_json)
+    let title = std.json.encode(name)
+    let info = "{\"name\":${title},\"description\":\"Exported from Unciv\",\"author\":\"Unciv\",\"map_date\":\"January 2000 AD\",\"license\":\"\",\"has_scripts\":false}"
+    let z = OdArchive.new()
+    z.entries.insert("provinces.png",ids.png(cell))
+    z.entries.insert("land_sea.png",mask.png(cell))
+    z.entries.insert("provinces.json",std.bytes.of_str("{${ps}}"))
+    z.entries.insert("countries.json",std.bytes.of_str("{${cs}}"))
+    z.entries.insert("metadata.json",std.bytes.of_str(info))
+    .Archive(z.encode())
+}
+
+priv fn join_objects(fields: Vec<str>) -> str {
+    let value = ""
+    for field in fields {
+        if value.len() != 0 { value.push(",") }
+        value.push(field)
+    }
+    value
+}

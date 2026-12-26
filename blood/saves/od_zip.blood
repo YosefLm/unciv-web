@@ -1,0 +1,104 @@
+// Original: core/src/com/unciv/logic/map/OdMapExport.kt
+// Original: core/src/com/unciv/logic/map/OdMapImport.kt
+namespace saves
+
+// Classic single-disk ZIP. Read sizes from the central directory because JVM
+// ZipOutputStream writes a trailing data descriptor for streamed entries.
+pub fn append_data(mut out: Vec<u8>, data: [u8]) {
+    for i in 0..data.len { out.push(data[i]) }
+}
+priv fn le(mut out: Vec<u8>, n: u64, width: u64) {
+    let v = n
+    for i in 0..width { out.push((v % 256).to_u8()); v /= 256 }
+}
+priv fn read_le(data: [u8], offset: u64, width: u64) -> u64 {
+    let v = 0u64
+    for i in 0..width { v = v * 256 + data[offset + width - i - 1].to_u64() }
+    v
+}
+
+pub struct OdArchive { pub entries: Map<str, Vec<u8>> }
+pub fn OdArchive.new() -> OdArchive { OdArchive { entries: Map.new() } }
+
+pub fn OdArchive.encode(z: OdArchive) -> Vec<u8> {
+    let out: Vec<u8> = []
+    let directory: Vec<u8> = []
+    for name in ["provinces.png", "land_sea.png", "provinces.json", "countries.json", "metadata.json"] {
+        let value = z.entries.get(name) ?? continue
+        let offset = out.len()
+        let packed = std.compress.deflate.deflate_level(value, 9)
+        let common: Vec<u8> = []
+        le(mut common, 20, 2)
+        le(mut common, 0, 2)
+        le(mut common, 8, 2)
+        le(mut common, 2162688, 4)
+        le(mut common, std.hash.crc32(value).to_u64(), 4)
+        le(mut common, packed.len(), 4)
+        le(mut common, value.len(), 4)
+        le(mut common, name.len(), 2)
+        le(mut common, 0, 2)
+        le(mut out, 0x04034b50, 4)
+        append_data(mut out, common)
+        append_data(mut out, name)
+        append_data(mut out, packed)
+        le(mut directory, 0x02014b50, 4)
+        le(mut directory, 20, 2)
+        append_data(mut directory, common)
+        le(mut directory, 0, 10)
+        le(mut directory, offset, 4)
+        append_data(mut directory, name)
+    }
+    let start = out.len()
+    append_data(mut out, directory)
+    le(mut out, 0x06054b50, 4)
+    le(mut out, 0, 4)
+    le(mut out, z.entries.len(), 2)
+    le(mut out, z.entries.len(), 2)
+    le(mut out, directory.len(), 4)
+    le(mut out, start, 4)
+    le(mut out, 0, 2)
+    out
+}
+
+pub fn OdArchive.decode(data: [u8]) -> Option<OdArchive> {
+    if data.len < 22 { return .None }
+    let end = data.len - 22
+    while read_le(data, end, 4) != 0x06054b50 {
+        if end == 0 || data.len - end > 65557 { return .None }
+        end -= 1
+    }
+    let pos = read_le(data, end + 16, 4)
+    let z = OdArchive.new()
+    let total = 0u64
+    for i in 0..read_le(data, end + 10, 2) {
+        if pos + 46 > end || read_le(data, pos, 4) != 0x02014b50 { return .None }
+        let mode = read_le(data, pos + 10, 2)
+        let crc = read_le(data, pos + 16, 4)
+        let size = read_le(data, pos + 20, 4)
+        let raw = read_le(data, pos + 24, 4)
+        let length = read_le(data, pos + 28, 2)
+        let offset = read_le(data, pos + 42, 4)
+        if pos + 46 + length > end || offset + 30 > end || read_le(data, offset, 4) != 0x04034b50 { return .None }
+        let name = std.text.from_utf8_slice(data[pos+46..pos+46+length]) ?? return .None
+        pos += 46 + length + read_le(data, pos + 30, 2) + read_le(data, pos + 32, 2)
+        let start = offset + 30 + read_le(data, offset + 26, 2) + read_le(data, offset + 28, 2)
+        total += raw
+        if start + size > end || total > 268435456 { return .None }
+        let bytes: Vec<u8> = []
+        if mode == 8 {
+            bytes = std.compress.deflate.inflate(data[start..start+size], std.compress.deflate.Options { max_out: raw }) ?? return .None
+        } else if mode == 0 && size == raw {
+            append_data(mut bytes, data[start..start+size])
+        } else { return .None }
+        if bytes.len() != raw || std.hash.crc32(bytes).to_u64() != crc { return .None }
+        z.entries.insert(name, bytes)
+    }
+    .Some(z)
+}
+
+test "OdMap archive integrity" {
+    let a = OdArchive.new()
+    a.entries.insert("provinces.json", std.bytes.of_str("{}"))
+    let .Some(b) = OdArchive.decode(a.encode()) else { assert false; return }
+    assert b.entries.len() == 1
+}

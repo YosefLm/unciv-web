@@ -1,0 +1,116 @@
+// Original: core/src/com/unciv/logic/map/OdTerrain.kt
+// Original: core/src/com/unciv/logic/map/TileMap.kt
+// Original: core/src/com/unciv/logic/map/tile/Tile.kt
+namespace saves
+
+@derive(Eq)
+pub struct OdTerrain { pub token: str, pub base_terrain: str, pub feature: Option<str> }
+pub fn OdTerrain.entries() -> Vec<OdTerrain> {
+    [
+        OdTerrain { token: "ocean", base_terrain: "Ocean", feature: .None },
+        OdTerrain { token: "coastal_sea", base_terrain: "Coast", feature: .None },
+        OdTerrain { token: "lakes", base_terrain: "Lakes", feature: .None },
+        OdTerrain { token: "inland_sea", base_terrain: "Lakes", feature: .None },
+        OdTerrain { token: "mountain", base_terrain: "Mountain", feature: .None },
+        OdTerrain { token: "hills", base_terrain: "Plains", feature: .Some("Hill") },
+        OdTerrain { token: "desert", base_terrain: "Desert", feature: .None },
+        OdTerrain { token: "plains", base_terrain: "Plains", feature: .None },
+        OdTerrain { token: "forest", base_terrain: "Grassland", feature: .Some("Forest") },
+        OdTerrain { token: "jungle", base_terrain: "Plains", feature: .Some("Jungle") },
+        OdTerrain { token: "swamp", base_terrain: "Grassland", feature: .Some("Marsh") },
+        OdTerrain { token: "tundra", base_terrain: "Tundra", feature: .None },
+        OdTerrain { token: "frozen", base_terrain: "Snow", feature: .None }
+    ]
+}
+
+pub fn OdTerrain.for_token(token: str) -> Option<OdTerrain> {
+    let key = std.text.ascii_lower_str(token)
+    for t in OdTerrain.entries() { if t.token == key { return .Some(t.clone()) } }
+    .None
+}
+
+pub fn OdTerrain.for_tile(tile: SavedTile) -> str {
+    let token = "plains"
+    for t in OdTerrain.entries() {
+        if t.base_terrain != tile.terrain { continue }
+        if t.feature is .Some(feature) {
+            for f in tile.features { if feature == f { return t.token.clone() } }
+        } else if token == "plains" { token = t.token.clone() }
+    }
+    token
+}
+
+@derive(std.Json)
+pub struct TerrainRule {
+    pub name: str
+    @std.Json(rename: "type") pub kind: str
+}
+
+pub struct OdMap {
+    pub columns: u64
+    pub rows: u64
+    pub tiles: Vec<SavedTile>
+    pub index: Map<SavedLocation,u64>
+    pub water: Vec<bool>
+}
+
+pub fn location(col: i32, row: i32) -> SavedLocation {
+    let p = hex.from_column_row(col, row)
+    SavedLocation { x: p.x, y: p.y }
+}
+
+pub fn OdMap.rectangular(columns: u64, rows: u64) -> OdMap {
+    let tiles: Vec<SavedTile> = []
+    for x in 0..columns-columns%2 {
+        for y in 0..rows {
+            let position = location(x.to_i32()-columns.to_i32()/2, y.to_i32()-rows.to_i32()/2)
+            tiles.push(SavedTile { position, terrain: "Grassland" })
+        }
+    }
+    OdMap { columns, rows, tiles, index: Map.new(), water: [] }
+}
+
+// Rebuild the index and terrain classification for the OdMap projection.
+pub fn OdMap.set_transients(mut m: OdMap, rules: Map<str,str>) -> bool {
+    let index: Map<SavedLocation,u64> = Map.new()
+    let water: Vec<bool> = []
+    for i in 0..m.tiles.len() {
+        index.insert(m.tiles[i].position, i)
+        let kind = rules.get(m.tiles[i].terrain) ?? return false
+        water.push(kind == "Water")
+        for f in m.tiles[i].features { let _ = rules.get(f) ?? return false }
+    }
+    if index.len() != m.tiles.len() { return false }
+    m.index = index
+    m.water = water
+    true
+}
+
+// Connected components on a horizontally wrapping hex grid.
+pub fn OdMap.continents(m: OdMap) -> Vec<u64> {
+    let ids: Vec<u64> = []
+    for i in 0..m.tiles.len() { ids.push(0) }
+    let id = 0u64
+    let half = m.columns.to_i32()/2
+    for i in 0..m.tiles.len() {
+        if m.water[i] || ids[i] != 0 { continue }
+        id += 1
+        ids[i] = id
+        let queue: Vec<u64> = [i]
+        let next = 0u64
+        while next < queue.len() {
+            let p = m.tiles[queue[next]].position
+            next += 1
+            for hour in [2i32,4i32,6i32,8i32,10i32,12i32] {
+                let q = hex.plus(hex.coord(p.x,p.y), hex.clock_coord(hour))
+                if hex.column(q) < -half { q = hex.plus(q, hex.coord(-half,half)) }
+                if hex.column(q) >= half { q = hex.plus(q, hex.coord(half,-half)) }
+                let j = m.index.get(SavedLocation { x: q.x, y: q.y }) ?? continue
+                if m.water[j] || ids[j] != 0 { continue }
+                ids[j] = id
+                queue.push(j)
+            }
+        }
+    }
+    ids
+}

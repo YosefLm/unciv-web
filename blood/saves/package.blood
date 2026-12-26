@@ -2,7 +2,7 @@
 Package {
     name: "saves"
     caps: []
-    test_caps: [.Fs]
+    test_caps: [.Fs, .Env]
     deps: [
         Dep { name: "basics", source: .Path { path: "../basics" } },
         Dep { name: "storage", source: .Path { path: "../storage" } },

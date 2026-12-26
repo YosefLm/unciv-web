@@ -1,0 +1,178 @@
+// Original: tests/src/com/unciv/logic/OdMapImportTests.kt
+// Original: tests/src/com/unciv/logic/OdMapExportTests.kt
+namespace saves
+
+priv fn od_rules() -> Map<str,str> needs { std.sys.Fs } fails { std.Malformed, std.sys.IoError, std.json.Bad } {
+    let text = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Terrains.json")?
+    let terrains = std.json.decode<Vec<TerrainRule>>(basics.normalize_json(text))?
+    let rules: Map<str,str> = Map.new()
+    for t in terrains { rules.insert(t.name.clone(),t.kind.clone()) }
+    rules
+}
+
+priv fn od_fixture(terrain: bool) -> Vec<u8> {
+    let r = OdRaster { width: 64, height: 32, colors: [] }
+    for y in 0..32 {
+        for x in 0..64 { r.colors.push(if x < 32 { 1 } else { 0 }) }
+    }
+    let table = if terrain {
+        "{\"1\":{\"id\":1,\"iso_a3\":\"ZZZ\",\"name\":\"Testland\",\"terrain\":\"desert\"}}"
+    } else {
+        "{\"1\":{\"id\":1,\"iso_a3\":\"ZZZ\",\"name\":\"Testland\"}}"
+    }
+    let z = OdArchive.new()
+    z.entries.insert("provinces.png",r.png(1))
+    z.entries.insert("provinces.json",std.bytes.of_str(table))
+    z.encode()
+}
+
+priv fn sample_map(rules: Map<str,str>) -> OdMap needs { std.test.Asserts } {
+    let map = OdMap.rectangular(20,10)
+    let terrain = ["Grassland", "Plains", "Desert", "Tundra", "Snow"]
+    for i in 0..map.tiles.len() {
+        map.tiles[i].terrain = if i % 3 == 0 { "Ocean" } else { terrain[i % terrain.len()].clone() }
+    }
+    assert map.set_transients(rules)
+    map
+}
+
+priv fn export_map(map: OdMap) -> Vec<u8> needs { std.test.Asserts } {
+    let .Archive(bytes) = map.export("Test map",16) else { assert false; return [] }
+    bytes
+}
+
+// KotlinTest: tests/src/com/unciv/logic/OdMapImportTests.kt#an odmap becomes a tile map Unciv can use
+test "an odmap becomes a tile map Unciv can use" {
+    provide { std.sys.SystemFs } {
+        let rules = od_rules()?
+        let .Some(map) = OdMap.read(od_fixture(false), rules, 20, 10) else { assert false; return }
+        assert map.tiles.len() == 200
+        for tile in map.tiles { assert rules.contains(tile.terrain) }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/OdMapImportTests.kt#every hex is painted, and the map survives a second setTransients
+test "every hex is painted, and the map survives a second setTransients" {
+    provide { std.sys.SystemFs } {
+        let rules = od_rules()?
+        let .Some(map) = OdMap.read(od_fixture(true), rules, 20, 10) else { assert false; return }
+        for tile in map.tiles { assert tile.terrain == "Desert" || tile.terrain == "Ocean" }
+        assert map.set_transients(rules)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/OdMapImportTests.kt#unpainted raster becomes ocean
+test "unpainted raster becomes ocean" {
+    provide { std.sys.SystemFs } {
+        let rules = od_rules()?
+        let .Some(map) = OdMap.read(od_fixture(false), rules, 20, 10) else { assert false; return }
+        let ocean = 0i32
+        for tile in map.tiles { if tile.terrain == "Ocean" { ocean += 1 } }
+        assert ocean >= 80 && ocean <= 120
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/OdMapImportTests.kt#a stated terrain beats the latitude guess
+test "a stated terrain beats the latitude guess" {
+    provide { std.sys.SystemFs } {
+        let rules = od_rules()?
+        let .Some(map) = OdMap.read(od_fixture(true), rules, 20, 10) else { assert false; return }
+        let land = 0i32
+        for tile in map.tiles {
+            if tile.terrain == "Ocean" { continue }
+            land += 1
+            assert tile.terrain == "Desert"
+        }
+        assert land > 0
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/OdMapExportTests.kt#the archive holds what an odmap must hold
+test "the archive holds what an odmap must hold" {
+    provide { std.sys.SystemFs } {
+        let rules = od_rules()?
+        let .Some(zip) = OdArchive.decode(export_map(sample_map(rules))) else { assert false; return }
+        for member in ["provinces.png", "land_sea.png", "provinces.json", "countries.json", "metadata.json"] {
+            assert zip.entries.contains(member)
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/OdMapExportTests.kt#a map survives the round trip hex for hex
+test "a map survives the round trip hex for hex" {
+    provide { std.sys.SystemFs } {
+        let rules = od_rules()?
+        let original = sample_map(rules)
+        let .Some(back) = OdMap.read(export_map(original), rules, 20, 10) else { assert false; return }
+        assert original.tiles.len() == back.tiles.len()
+        let grass = 0i32
+        let changed = 0i32
+        let converted = 0i32
+        for tile in original.tiles {
+            if tile.terrain == "Grassland" { grass += 1 }
+            let other = back.tiles[back.index.get(tile.position)?]
+            if tile.terrain == other.terrain { continue }
+            if tile.terrain == "Grassland" && other.terrain == "Plains" {
+                converted += 1
+            } else { changed += 1 }
+        }
+        assert changed == 0
+        assert converted == grass
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/OdMapExportTests.kt#every shared terrain exists in the ruleset
+test "every shared terrain exists in the ruleset" {
+    provide { std.sys.SystemFs } {
+        let rules = od_rules()?
+        for terrain in OdTerrain.entries() {
+            assert rules.contains(terrain.base_terrain)
+            if terrain.feature is .Some(feature) { assert rules.contains(feature) }
+            assert OdTerrain.for_token(terrain.token) == .Some(terrain.clone())
+        }
+        assert OdTerrain.for_token("not_a_terrain").is_none()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/OdMapExportTests.kt#water becomes unpainted raster
+test "water becomes unpainted raster" {
+    provide { std.sys.SystemFs } {
+        let rules = od_rules()?
+        let original = sample_map(rules)
+        let .Some(zip) = OdArchive.decode(export_map(original)) else { assert false; return }
+        let provinces = std.text.from_utf8(zip.entries.get("provinces.json")?)?
+        let expected = 0u64
+        for water in original.water { if !water { expected += 1 } }
+        assert provinces.split("\"id\":").len() == expected + 1
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/OdMapExportTests.kt#an all-water map is refused rather than written empty
+test "an all-water map is refused rather than written empty" {
+    provide { std.sys.SystemFs } {
+        let rules = od_rules()?
+        let map = sample_map(rules)
+        for i in 0..map.tiles.len() { map.tiles[i].terrain = "Ocean" }
+        assert map.set_transients(rules)
+        let .ShowableError(msg) = map.export("All sea",16) else { assert false; return }
+        assert msg.contains("all water")
+    }
+}
+
+// Python zipfile + Pillow RGBA, RGB 0x123456 in the left half and zero
+// in the right. The table deliberately uses the object key as province ID.
+test "Import independently encoded filtered PNG and round-trip on disk" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let rules = od_rules()?
+        let bytes = std.enc.base64_decode_vec("UEsDBBQAAAAIADChml0JWDS5agAAAJMAAAANAAAAcHJvdmluY2VzLnBuZ+sM8HPn5ZLiYmBg4PX0cAkC0g5ArMDBBiQXza1rAVJRni6OIRVznp5zZGwwEGkIUGmKPJPksVmnW3SbxP8D2gzX/+6Z7fj/l9pnjzlHPIlGlrYGbxn8N7LYO8sIfgLawuDp6ueyzimhCQBQSwMEFAAAAAgAMKGaXXi7SCMiAAAAIgAAAA4AAABwcm92aW5jZXMuanNvbqtWMjS0NDYwMVOyUqhWKkktKkrMzAOylVJSi1OLSpRqawFQSwECFAAUAAAACAAwoZpdCVg0uWoAAACTAAAADQAAAAAAAAAAAAAAgAEAAAAAcHJvdmluY2VzLnBuZ1BLAQIUABQAAAAIADChml14u0gjIgAAACIAAAAOAAAAAAAAAAAAAACAAZUAAABwcm92aW5jZXMuanNvblBLBQYAAAAAAgACAHcAAADjAAAAAAA=",.Standard)?
+        let .Some(m) = OdMap.read(bytes,rules,20,10) else { assert false; return }
+        assert m.tiles[0].terrain == "Desert"
+        assert m.tiles[199].terrain == "Ocean"
+        let dir = std.r#test.TempDir.with_prefix("OdMap")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = std.r#test.TempDir.join(dir,"test.odmap")?
+        std.sys.Fs.write(path,export_map(m))?
+        let .Some(back) = OdMap.read(std.sys.Fs.read(path)?,rules,20,10) else { assert false; return }
+        for i in 0..m.tiles.len() { assert back.tiles[i].terrain == m.tiles[i].terrain }
+    }
+}

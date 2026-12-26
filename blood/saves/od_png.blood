@@ -1,0 +1,102 @@
+// Original: core/src/com/unciv/logic/map/OdMapExport.kt
+// Original: core/src/com/unciv/logic/map/OdMapImport.kt
+namespace saves
+
+priv fn be(mut out: Vec<u8>, n: u64) {
+    for scale in [16777216u64, 65536u64, 256u64, 1u64] { out.push(((n / scale) % 256).to_u8()) }
+}
+
+priv fn read_be(data: [u8], pos: u64) -> u64 {
+    let n = 0u64
+    for i in 0..4 { n = n * 256 + data[pos+i].to_u64() }
+    n
+}
+
+priv fn chunk(mut out: Vec<u8>, name: str, value: [u8]) {
+    be(mut out, value.len)
+    let start = out.len()
+    append_data(mut out, name)
+    append_data(mut out, value)
+    let crc = std.hash.crc32(out[start..out.len()])
+    be(mut out, crc.to_u64())
+}
+
+pub struct OdRaster {
+    pub width: u64
+    pub height: u64
+    pub colors: Vec<u64>
+}
+
+pub fn OdRaster.png(r: OdRaster, cell: u64) -> Vec<u8> {
+    let out: Vec<u8> = [137,80,78,71,13,10,26,10]
+    let header: Vec<u8> = []
+    be(mut header, r.width * cell)
+    be(mut header, r.height * cell)
+    append_data(mut header, [8u8,6u8,0u8,0u8,0u8])
+    chunk(mut out, "IHDR", header)
+    let raw: Vec<u8> = []
+    for y in 0..r.height*cell {
+        raw.push(0)
+        for x in 0..r.width*cell {
+            be(mut raw, r.colors[(y / cell) * r.width + x / cell] * 256 + 255)
+        }
+    }
+    chunk(mut out, "IDAT", std.compress.deflate.deflate_zlib(raw))
+    chunk(mut out, "IEND", "")
+    out
+}
+
+priv fn paeth(a: i32, b: i32, c: i32) -> i32 {
+    let x = (b-c).abs()
+    let y = (a-c).abs()
+    let z = (a+b-2*c).abs()
+    if x <= y && x <= z { a } else if y <= z { b } else { c }
+}
+
+// Noninterlaced 8-bit RGB or RGBA, including all five scanline filters.
+pub fn OdRaster.read(data: [u8]) -> Option<OdRaster> {
+    if data.len < 33 || read_be(data,0) != 0x89504e47 || read_be(data,4) != 0x0d0a1a0a { return .None }
+    let w = read_be(data,16)
+    let h = read_be(data,20)
+    if w == 0 || h == 0 || w*h > 16777216 || data[24] != 8 || data[28] != 0 { return .None }
+    if data[25] != 2 && data[25] != 6 { return .None }
+    let channels = if data[25] == 6 { 4u64 } else { 3u64 }
+    let packed: Vec<u8> = []
+    let p = 8u64
+    while p + 12 <= data.len {
+        let n = read_be(data,p)
+        let tag = read_be(data,p+4)
+        let end = p+8+n
+        if end+4 > data.len || read_be(data,end) != std.hash.crc32(data[p+4..end]).to_u64() { return .None }
+        if tag == 0x49444154 { append_data(mut packed, data[p+8..end]) }
+        if tag == 0x49454e44 { break }
+        p = end+4
+    }
+    let stride = w * channels + 1
+    let raw = std.compress.deflate.inflate_zlib(packed, std.compress.deflate.Options { max_out: stride*h }) ?? return .None
+    if raw.len() != stride*h { return .None }
+    let colors: Vec<u64> = []
+    for y in 0..h {
+        let mode = raw[y*stride]
+        if mode > 4 { return .None }
+        for x in 0..stride-1 {
+            let i = y*stride+1+x
+            let a = if x >= channels { raw[i-channels].to_i32() } else { 0 }
+            let b = if y > 0 { raw[i-stride].to_i32() } else { 0 }
+            let c = if y > 0 && x >= channels { raw[i-stride-channels].to_i32() } else { 0 }
+            let pred = if mode == 1 { a } else if mode == 2 { b } else if mode == 3 { (a+b)/2 } else if mode == 4 { paeth(a,b,c) } else { 0 }
+            raw[i] = ((raw[i].to_i32()+pred)%256).to_u8()
+            if x % channels == 2 {
+                colors.push(raw[i-2].to_u64()*65536 + raw[i-1].to_u64()*256 + raw[i].to_u64())
+            }
+        }
+    }
+    .Some(OdRaster { width: w, height: h, colors })
+}
+
+test "Province colors keep all 24 bits" {
+    let r = OdRaster { width: 2, height: 1, colors: [0x123456,0xffffff] }
+    let .Some(back) = OdRaster.read(r.png(2)) else { assert false; return }
+    assert back.colors[4] == 0x123456
+    assert back.colors[7] == 0xffffff
+}
