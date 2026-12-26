@@ -1,0 +1,125 @@
+// Original: core/src/com/unciv/logic/GameInfo.kt
+// Original: core/src/com/unciv/logic/civilization/Civilization.kt
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyFunctions.kt
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyManager.kt
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyTurnManager.kt
+// Original: core/src/com/unciv/logic/trade/TradeLogic.kt
+namespace deals
+
+// The bilateral ledger owns both perspectives. Offer durations and the
+// transient right of passage belong to the manager of the acting side.
+pub struct DiplomacyManager {
+    pub other_civ: str
+    pub trades: Vec<Trade> = []
+    pub has_open_borders: bool = false
+}
+
+pub fn DiplomacyManager.update_has_open_borders(mut manager: DiplomacyManager, allied: bool) {
+    manager.has_open_borders = allied
+    for trade in manager.trades {
+        for item in trade.their_offers.offers {
+            if item.name == OPEN_BORDERS && item.duration > 0 {
+                manager.has_open_borders = true
+                return
+            }
+        }
+    }
+}
+
+// Kotlin union() deduplicates data-class values (including duration) before
+// decrementing the first occurrence. Equal entries on the far side stay put.
+priv fn tick(mut list: TradeOffersList, mut seen: Vec<TradeOffer>) -> bool {
+    let live = false
+    for i in 0..list.len() {
+        if list.offers[i].duration <= 0 { continue }
+        if !seen.contains(list.offers[i]) {
+            seen.push(list.offers[i].clone())
+            list.offers[i].duration -= 1
+        }
+        if list.offers[i].duration > 0 { live = true }
+    }
+    live
+}
+
+pub fn DiplomacyManager.next_turn_trades(mut manager: DiplomacyManager, allied: bool) {
+    let i = 0u64
+    while i < manager.trades.len() {
+        let seen: Vec<TradeOffer> = []
+        let ours = tick(mut manager.trades[i].our_offers, mut seen)
+        let theirs = tick(mut manager.trades[i].their_offers, mut seen)
+        if ours || theirs { i += 1 }
+        else { let _ = manager.trades.try_remove(i) }
+    }
+    manager.update_has_open_borders(allied)
+}
+
+pub struct TradingCivilization {
+    pub civ_id: str
+    pub human: bool = false
+    pub ally: Option<str> = .None
+    pub diplomacy: Vec<DiplomacyManager> = []
+}
+
+pub fn TradingCivilization.manager_index(civ: TradingCivilization, other: str) -> Option<u64> {
+    for i in 0..civ.diplomacy.len() {
+        if civ.diplomacy[i].other_civ == other { return .Some(i) }
+    }
+    .None
+}
+
+// The GameInfo fields used by recurring major-civilization trades. This layer
+// excludes instantaneous transfers, gift evaluation and UI notifications.
+pub struct TradeGame {
+    pub speed: Speed
+    pub tile_map: hex.RouteMap
+    pub civilizations: Vec<TradingCivilization> = []
+    pub civ_index: Map<str, u64> = Map.new()
+}
+
+pub fn TradeGame.set_transients(mut game: TradeGame) {
+    game.civ_index.clear()
+    for i in 0..game.civilizations.len() {
+        game.civ_index.insert(game.civilizations[i].civ_id.clone(), i)
+        for j in 0..game.civilizations[i].diplomacy.len() {
+            let other = game.civilizations[i].diplomacy[j].other_civ.clone()
+            let allied = game.civilizations[i].ally == .Some(other)
+            game.civilizations[i].diplomacy[j].update_has_open_borders(allied)
+        }
+    }
+}
+
+pub fn TradeGame.meet(mut game: TradeGame, a: str, b: str) -> bool {
+    let first = game.civ_index.lookup(a) ?? return false
+    let second = game.civ_index.lookup(b) ?? return false
+    if first == second || game.civilizations[first].manager_index(b).is_some() ||
+        game.civilizations[second].manager_index(a).is_some() { return false }
+    game.civilizations[first].diplomacy.push(DiplomacyManager { other_civ: b.clone() })
+    game.civilizations[second].diplomacy.push(DiplomacyManager { other_civ: a.clone() })
+    true
+}
+
+pub struct TradeLogic {
+    pub us: str
+    pub them: str
+    pub current_trade: Trade
+}
+
+pub fn TradeLogic.new(a: str, b: str) -> TradeLogic {
+    TradeLogic { us: a.clone(), them: b.clone(), current_trade: Trade.new() }
+}
+
+pub fn TradeLogic.accept_recurring_trade(logic: TradeLogic, mut game: TradeGame) -> bool {
+    let a = game.civ_index.lookup(logic.us) ?? return false
+    let b = game.civ_index.lookup(logic.them) ?? return false
+    let ab = game.civilizations[a].manager_index(logic.them) ?? return false
+    let ba = game.civilizations[b].manager_index(logic.us) ?? return false
+    for item in logic.current_trade.our_offers.offers { if item.kind.is_immediate() { return false } }
+    for item in logic.current_trade.their_offers.offers { if item.kind.is_immediate() { return false } }
+    let our_ally = game.civilizations[a].ally == .Some(logic.them.clone())
+    let their_ally = game.civilizations[b].ally == .Some(logic.us.clone())
+    game.civilizations[a].diplomacy[ab].trades.push(logic.current_trade.clone())
+    game.civilizations[a].diplomacy[ab].update_has_open_borders(our_ally)
+    game.civilizations[b].diplomacy[ba].trades.push(logic.current_trade.reverse())
+    game.civilizations[b].diplomacy[ba].update_has_open_borders(their_ally)
+    true
+}

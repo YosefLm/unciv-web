@@ -1,2 +1,7 @@
 // Original: core/src/com/unciv/logic/trade/Trade.kt
-Package { name: "deals", caps: [] }
+Package { name: "deals", caps: [], test_caps: [.Fs],
+    deps: [
+        Dep { name: "basics", source: .Path { path: "../basics" } },
+        Dep { name: "hex", source: .Path { path: "../hex" }, allow_ffi: true }
+    ]
+}

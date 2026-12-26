@@ -1,0 +1,106 @@
+// Original: tests/src/com/unciv/logic/GameInfoCloneTests.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+// Original: core/src/com/unciv/models/ruleset/Speed.kt
+// Original: core/src/com/unciv/models/ruleset/nation/Nation.kt
+namespace deals
+
+@derive(std.Json)
+priv struct Nation { priv name: str }
+
+@derive(std.Json)
+priv struct RuleSpeed {
+    priv name: str
+    priv peaceDealDuration: i32 = 10
+    priv dealDuration: i32 = 30
+}
+
+priv fn nation(nations: Vec<Nation>, name: str, human: bool) -> Option<TradingCivilization> {
+    for entry in nations {
+        if entry.name == name { return .Some(TradingCivilization { civ_id: entry.name.clone(), human }) }
+    }
+    .None
+}
+
+priv fn simulation_speed(speeds: Vec<RuleSpeed>) -> Option<Speed> {
+    for entry in speeds {
+        if entry.name == "Standard" {
+            return .Some(Speed { peace: entry.peaceDealDuration, deal: entry.dealDuration })
+        }
+    }
+    .None
+}
+
+priv fn durations(game: TradeGame, a: str, b: str) -> Vec<i32> {
+    let .Some(index) = game.civ_index.lookup(a) else { assert false; return [] }
+    let .Some(manager) = game.civilizations[index].manager_index(b) else { assert false; return [] }
+    let values: Vec<i32> = []
+    for trade in game.civilizations[index].diplomacy[manager].trades {
+        for item in trade.our_offers.offers { values.push(item.duration) }
+        for item in trade.their_offers.offers { values.push(item.duration) }
+    }
+    values
+}
+
+// KotlinTest: tests/src/com/unciv/logic/GameInfoCloneTests.kt#tradeTurnsPassedOnACloneLeaveTheOriginalAlone
+test "tradeTurnsPassedOnACloneLeaveTheOriginalAlone" {
+    provide { std.sys.SystemFs } {
+        let root = "../../android/assets/jsons/Civ V - Gods & Kings/"
+        let nations = std.json.decode<Vec<Nation>>(basics.normalize_json(std.sys.Fs.read_text("${root}Nations.json")?))?
+        let speeds = std.json.decode<Vec<RuleSpeed>>(basics.normalize_json(std.sys.Fs.read_text("${root}Speeds.json")?))?
+        let .Some(speed) = simulation_speed(speeds) else { assert false; return }
+        let game = TradeGame { speed, tile_map: hex.RouteMap.hexagonal(1) }
+        let .Some(rome) = nation(nations, "Rome", true) else { assert false; return }
+        let .Some(egypt) = nation(nations, "Egypt", false) else { assert false; return }
+        let a = rome.civ_id.clone()
+        let b = egypt.civ_id.clone()
+        game.civilizations.push(rome)
+        game.civilizations.push(egypt)
+        game.set_transients()
+        assert game.meet(a, b)
+        let logic = TradeLogic.new(a, b)
+        assert logic.current_trade.our_offers.add(offer(OPEN_BORDERS, .Treaty, 1, game.speed))
+        assert logic.current_trade.their_offers.add(offer("Gold per turn", .Gold_Per_Turn, 3, game.speed))
+        assert logic.accept_recurring_trade(mut game)
+        let before = durations(game, a, b)
+        assert before == [game.speed.deal, game.speed.deal]
+        let copy = game.clone()
+        copy.set_transients()
+        let .Some(i) = copy.civ_index.lookup(a) else { assert false; return }
+        let .Some(j) = copy.civilizations[i].manager_index(b) else { assert false; return }
+        copy.civilizations[i].diplomacy[j].next_turn_trades(false)
+        let shorter: Vec<i32> = []
+        for d in before { shorter.push(d - 1) }
+        assert durations(copy, a, b) == shorter
+        assert durations(game, a, b) == before
+        assert durations(copy, b, a) == before
+    }
+}
+
+test "Expiry respects remaining offers and closes one-way access" {
+    let manager = DiplomacyManager { other_civ: "Rome" }
+    let trade = Trade.new()
+    assert trade.their_offers.add(offer(OPEN_BORDERS, .Agreement, 1, Speed { deal: 1 }))
+    assert trade.our_offers.add(offer("Gold per turn", .Gold_Per_Turn, 1, Speed { deal: 2 }))
+    manager.trades.push(trade)
+    manager.update_has_open_borders(false)
+    assert manager.has_open_borders
+    manager.next_turn_trades(false)
+    assert !manager.has_open_borders
+    assert manager.trades.len() == 1
+    manager.next_turn_trades(false)
+    assert manager.trades.is_empty()
+    manager.update_has_open_borders(true)
+    assert manager.has_open_borders
+}
+
+test "Kotlin trade union decrements the first equal instance only" {
+    let manager = DiplomacyManager { other_civ: "Greece" }
+    let trade = Trade.new()
+    let both = offer(PEACE, .Treaty, 1, Speed { peace: 4 })
+    assert trade.our_offers.add(both.clone())
+    assert trade.their_offers.add(both)
+    manager.trades.push(trade)
+    manager.next_turn_trades(false)
+    assert manager.trades[0].our_offers.offers[0].duration == 3
+    assert manager.trades[0].their_offers.offers[0].duration == 4
+}

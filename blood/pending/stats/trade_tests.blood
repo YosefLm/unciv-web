@@ -1,36 +1,5 @@
-// Original: tests/src/com/unciv/logic/GameInfoCloneTests.kt
 // Original: tests/src/com/unciv/ui/screens/worldscreen/TradePopupTest.kt
 namespace stats
-
-priv fn durations(game: GameInfo, a: str, b: str) -> Vec<i32> {
-    let values: Vec<i32> = []
-    for trade in game.civilization(a).diplomacy_by_id(b).trades {
-        for item in trade.our_offers.offers { values.push(item.duration) }
-        for item in trade.their_offers.offers { values.push(item.duration) }
-    }
-    values
-}
-
-// KotlinTest: tests/src/com/unciv/logic/GameInfoCloneTests.kt#tradeTurnsPassedOnACloneLeaveTheOriginalAlone
-test "tradeTurnsPassedOnACloneLeaveTheOriginalAlone" {
-    let game = TestGame.new()
-    game.make_hexagonal_map(1)
-    let a = game.add_nation("Rome", true)
-    let b = game.add_nation("Egypt", false)
-    a.make_civilizations_meet(b)
-    let logic = TradeLogic.new(a, b)
-    assert logic.current_trade.our_offers.add(offer(OPEN_BORDERS, .Treaty, 1, game.game_info.speed))
-    assert logic.current_trade.their_offers.add(offer("Gold per turn", .Gold_Per_Turn, 3, game.game_info.speed))
-    logic.accept_trade()
-    let before = durations(game.game_info, a.civ_id, b.civ_id)
-    let copy = game.game_info.clone()
-    copy.set_transients()
-    copy.civilization(a.civ_id).diplomacy_by_id(b.civ_id).next_turn()
-    let shorter: Vec<i32> = []
-    for d in before { shorter.push(d - 1) }
-    assert durations(copy, a.civ_id, b.civ_id) == shorter
-    assert durations(game.game_info, a.civ_id, b.civ_id) == before
-}
 
 // KotlinTest: tests/src/com/unciv/ui/screens/worldscreen/TradePopupTest.kt#backDefersTheOfferUntilReviewedWithoutDecliningIt
 test "backDefersTheOfferUntilReviewedWithoutDecliningIt" {
