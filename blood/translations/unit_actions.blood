@@ -1,0 +1,80 @@
+// Original: core/src/com/unciv/models/UnitAction.kt
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/actions/UiUnitAction.kt
+// Original: core/src/com/unciv/Constants.kt
+// Original: core/src/com/unciv/ui/components/fonts/Fonts.kt
+namespace translations
+
+@derive(Copy, Eq)
+pub enum UnitActionType {
+    StopEscortFormation, EscortFormation, Automate, StopAutomation, StopMovement,
+    Sleep, SleepUntilHealed, Fortify, FortifyUntilHealed, Guard,
+    Explore, StopExploration, Upgrade, Transform, Pillage,
+    Paradrop, AirSweep, SetUp, FoundCity, Repair,
+    CreateImprovement, HurryResearch, HurryPolicy, HurryWonder, HurryBuilding,
+    ConductTradeMission, FoundReligion, TriggerUnique, SpreadReligion, RemoveHeresy,
+    EnhanceReligion, GiftUnit, Skip, AddInCapital,
+}
+
+pub const UNIT_ACTIONS: [UnitActionType; 34] = [
+    .StopEscortFormation, .EscortFormation, .Automate, .StopAutomation, .StopMovement,
+    .Sleep, .SleepUntilHealed, .Fortify, .FortifyUntilHealed, .Guard,
+    .Explore, .StopExploration, .Upgrade, .Transform, .Pillage,
+    .Paradrop, .AirSweep, .SetUp, .FoundCity, .Repair,
+    .CreateImprovement, .HurryResearch, .HurryPolicy, .HurryWonder, .HurryBuilding,
+    .ConductTradeMission, .FoundReligion, .TriggerUnique, .SpreadReligion, .RemoveHeresy,
+    .EnhanceReligion, .GiftUnit, .Skip, .AddInCapital,
+]
+
+pub fn UnitActionType.value(action: UnitActionType) -> str {
+    match action {
+        .StopEscortFormation => "Stop Escort formation",
+        .EscortFormation => "Escort formation",
+        .Automate => "Automate",
+        .StopAutomation => "Stop automation",
+        .StopMovement => "Stop movement",
+        .Sleep => "Sleep",
+        .SleepUntilHealed => "Sleep until healed",
+        .Fortify => "Fortify",
+        .FortifyUntilHealed => "Fortify until healed",
+        .Guard => "Guard",
+        .Explore => "Explore",
+        .StopExploration => "Stop exploration",
+        .Upgrade => "Upgrade to [unitType] ([goldCost] gold)",
+        .Transform => "Transform",
+        .Pillage => "Pillage",
+        .Paradrop => "Paradrop",
+        .AirSweep => "Air Sweep",
+        .SetUp => "Set up",
+        .FoundCity => "Found city",
+        .Repair => "Repair",
+        .CreateImprovement => "Create",
+        .HurryResearch => "{Hurry Research} (☠)",
+        .HurryPolicy => "{Hurry Policy} (☠)",
+        .HurryWonder => "{Hurry Wonder} (☠)",
+        .HurryBuilding => "{Hurry Construction} (☠)",
+        .ConductTradeMission => "{Conduct Trade Mission} (☠)",
+        .FoundReligion => "Found a Religion",
+        .TriggerUnique => "Trigger unique",
+        .SpreadReligion => "Spread [religionName]",
+        .RemoveHeresy => "Remove Heresy",
+        .EnhanceReligion => "Enhance a Religion",
+        .GiftUnit => "Gift unit",
+        .Skip => "Skip turn",
+        .AddInCapital => "Add in capital",
+    }
+}
+
+// Only actions without a corresponding game-model value supply their own label.
+pub fn ui_only_label(action: bindings.UiUnitActionType) -> Option<str> {
+    match action {
+        .SwapUnits => .Some("Swap units"),
+        .ConnectRoad => .Some("Connect road"),
+        .ShowUnitDestination => .Some("Show unit destination"),
+        .Promote => .Some("Promote"),
+        .ConstructImprovement => .Some("Construct improvement"),
+        .DisbandUnit => .Some("Disband unit"),
+        .ShowAdditionalActions => .Some("Show more"),
+        .HideAdditionalActions => .Some("Back"),
+        _ => .None
+    }
+}

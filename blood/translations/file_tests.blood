@@ -165,3 +165,28 @@ test "allTranslationsHaveCorrectPlaceholders" {
     }
     assert valid
 }
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#allUnitActionsHaveTemplate
+test "allUnitActionsHaveTemplate" {
+    let lines = provide { std.sys.SystemFs } { read_templates()? }
+    let keys: Map<str, bool> = Map.new()
+    for line in lines {
+        if is_comment_line(line) { continue }
+        let end = if line.ends_with(KEY_VALUE_SEPARATOR) { line.len() - KEY_VALUE_SEPARATOR.len() } else { line.len() }
+        let _ = keys.insert(placeholder_text(line[0..end]), true)
+    }
+    for binding in bindings.KEYBOARD_BINDINGS { let _ = keys.insert(binding.label(), true) }
+    let labels: Vec<str> = []
+    for action in UNIT_ACTIONS { labels.push(action.value()) }
+    for action in bindings.UI_UNIT_ACTIONS {
+        if ui_only_label(action) is .Some(label) { labels.push(label.clone()) }
+    }
+    let failures: u64 = 0
+    for label in labels {
+        if label.is_empty() { continue }
+        let groups = pairs(label, '{', true)
+        let inner = if groups.inside.is_empty() { label.clone() } else { groups.inside[0].clone() }
+        if keys.lookup(placeholder_text(inner)).is_none() { failures += 1 }
+    }
+    assert failures == 0
+}

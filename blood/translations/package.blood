@@ -3,5 +3,5 @@ Package {
     name: "translations"
     caps: []
     test_caps: [.Fs, .Env]
-    deps: [Dep { name: "basics", source: .Path { path: "../basics" } }, Dep { name: "stats", source: .Path { path: "../stats" } }]
+    deps: [Dep { name: "bindings", source: .Path { path: "../bindings" } }, Dep { name: "basics", source: .Path { path: "../basics" } }, Dep { name: "stats", source: .Path { path: "../stats" } }]
 }

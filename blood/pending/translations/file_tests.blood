@@ -14,28 +14,6 @@ fn translation_game() -> UncivGame {
     game
 }
 
-// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#allUnitActionsHaveTemplate
-test "allUnitActionsHaveTemplate" {
-    let .Some(lines) = TranslationFileReader.read_templates() else { return }
-    let keys: Vec<str> = []
-    for line in lines {
-        if !is_comment_line(line) {
-            keys.push(placeholder_text(line.remove_suffix(KEY_VALUE_SEPARATOR)))
-        }
-    }
-    for binding in KeyboardBinding.entries() { keys.push(binding.label) }
-    let values: Vec<str> = []
-    for action in UnitActionType.entries() { values.push(action.value) }
-    for action in UiUnitActionType.entries() {
-        if action.kind.is_none() { values.push(action.value) }
-    }
-    for value in values {
-        if value.is_empty() { continue }
-        let inner = parts_inside_curlies(value).first() ?? value
-        assert keys.contains(placeholder_text(inner))
-    }
-}
-
 // KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#translationsFromJSONsCanBeGenerated
 test "translationsFromJSONsCanBeGenerated" {
     RulesetCache.load_without_mods()
