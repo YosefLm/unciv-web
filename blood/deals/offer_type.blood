@@ -11,6 +11,50 @@ pub enum TradeOfferType {
 @derive(Copy, Eq)
 pub enum NumberType { None, Simple, Gold }
 
+pub const TRADE_TYPE_NUMBER_TYPE_ENTRIES: [NumberType; 3] = [.None, .Simple, .Gold]
+
+pub fn NumberType.name(v: NumberType) -> str {
+    match v {
+        .None => "None"
+        .Simple => "Simple"
+        .Gold => "Gold"
+    }
+}
+
+pub fn NumberType.from_name(name: str) -> Option<NumberType> {
+    for v in TRADE_TYPE_NUMBER_TYPE_ENTRIES {
+        if v.name() == name { return .Some(v) }
+    }
+    .None
+}
+
+pub const TRADE_OFFER_TYPE_ENTRIES: [TradeOfferType; 13] = [.Embassy, .Gold, .Gold_Per_Turn, .Treaty, .Agreement, .Luxury_Resource, .Strategic_Resource, .Stockpiled_Resource, .Technology, .Introduction, .WarDeclaration, .PeaceProposal, .City]
+
+pub fn TradeOfferType.name(v: TradeOfferType) -> str {
+    match v {
+        .Embassy => "Embassy"
+        .Gold => "Gold"
+        .Gold_Per_Turn => "Gold_Per_Turn"
+        .Treaty => "Treaty"
+        .Agreement => "Agreement"
+        .Luxury_Resource => "Luxury_Resource"
+        .Strategic_Resource => "Strategic_Resource"
+        .Stockpiled_Resource => "Stockpiled_Resource"
+        .Technology => "Technology"
+        .Introduction => "Introduction"
+        .WarDeclaration => "WarDeclaration"
+        .PeaceProposal => "PeaceProposal"
+        .City => "City"
+    }
+}
+
+pub fn TradeOfferType.from_name(name: str) -> Option<TradeOfferType> {
+    for v in TRADE_OFFER_TYPE_ENTRIES {
+        if v.name() == name { return .Some(v) }
+    }
+    .None
+}
+
 pub fn TradeOfferType.number_type(kind: TradeOfferType) -> NumberType {
     match kind {
         .Gold | .Gold_Per_Turn => .Gold
@@ -24,4 +68,22 @@ pub fn TradeOfferType.is_immediate(kind: TradeOfferType) -> bool {
         .Gold_Per_Turn | .Treaty | .Agreement | .Luxury_Resource | .Strategic_Resource => false
         _ => true
     }
+}
+
+test "Every trade type preserves its Kotlin name, number type, ordering and duration" {
+    let immediate = [true, true, false, false, false, false, false, true, true, true, true, true, true]
+    let numbers = ["None", "Gold", "Gold", "None", "None", "Simple", "Simple", "Simple",
+                   "None", "None", "None", "None", "None"]
+    let names = ["Embassy", "Gold", "Gold_Per_Turn", "Treaty", "Agreement", "Luxury_Resource",
+                 "Strategic_Resource", "Stockpiled_Resource", "Technology", "Introduction",
+                 "WarDeclaration", "PeaceProposal", "City"]
+    for i in 0..TRADE_OFFER_TYPE_ENTRIES.len {
+        let v = TRADE_OFFER_TYPE_ENTRIES[i]
+        assert v.name() == names[i]
+        assert TradeOfferType.from_name(names[i]) == .Some(v)
+        assert v.number_type().name() == numbers[i]
+        assert NumberType.from_name(numbers[i]) == .Some(v.number_type())
+        assert v.is_immediate() == immediate[i]
+    }
+    assert TradeOfferType.from_name("gold") == .None
 }

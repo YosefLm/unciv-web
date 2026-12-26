@@ -2,6 +2,10 @@
 // Original: core/src/com/unciv/logic/map/HexMath.kt
 namespace hex
 
+// KotlinTest: tests/src/com/unciv/logic/map/HexmathTests.kt#zeroIndexed
+test "zeroIndexed" { assert zero_based_index(ZERO) == 0 }
+
+// KotlinTest: tests/src/com/unciv/logic/map/HexmathTests.kt#testMappingIsOneToOne
 test "100 rings map bijectively into contiguous intervals" {
     assert zero_based_index(ZERO) == 0
     let seen: Set<i32> = Set.new()
@@ -90,9 +94,7 @@ test "map dimensions, negative wrapping and distances to edges" {
 }
 
 test "compact JSON, boxed legacy floats, omitted zero values and invalid inputs" {
-    assert encode_coord(coord(-42, 42)) == "{\"x\":-42,\"y\":42}"
     assert encode_coord(ZERO) == "{}"
-    assert decode_coord("{\"x\":{\"class\":\"java.lang.Float\",\"value\":23},\"y\":{\"class\":\"java.lang.Float\",\"value\":-23}}") == .Some(coord(23, -23))
     assert decode_coord("{\"y\":-3.75}") == .Some(coord(0, -3))
     assert decode_coord("{}{}").is_none()
     assert decode_coord("{\"x\":{}}").is_none()
@@ -117,4 +119,37 @@ test "signed inline coordinates preserve both boundaries" {
     }
     assert pack(coord(-32769, 0)).is_none()
     assert pack(coord(0, 32768)).is_none()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/HexmathTests.kt#testSerializedHexCoordIsCompact
+test "testSerializedHexCoordIsCompact" {
+    assert encode_coord(coord(-42, 42)) == "{\"x\":-42,\"y\":42}"
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/HexmathTests.kt#testCanDeserializeVerboseVector2Format
+test "testCanDeserializeVerboseVector2Format" {
+    assert decode_coord("{\"x\":{\"class\":\"java.lang.Float\",\"value\":23},\"y\":{\"class\":\"java.lang.Float\",\"value\":-23}}") == .Some(coord(23, -23))
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/HexmathTests.kt#testHexCoordConversions
+test "testHexCoordConversions" {
+    for i in 0..5 {
+        for j in 0..5 {
+            let x = i.to_i32() - 2
+            let y = j.to_i32() - 2
+            let p = coord(x, y)
+            assert p.x == x && p.y == y
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/HexmathTests.kt#testHexCoordFormatAndParseBack
+test "testHexCoordFormatAndParseBack" {
+    // Exhaust the original random sample's entire input domain.
+    for i in 0..41 {
+        for j in 0..41 {
+            let p = coord(i.to_i32() - 20, j.to_i32() - 20)
+            assert parse_coord(pretty(p)) == .Some(p)
+        }
+    }
 }

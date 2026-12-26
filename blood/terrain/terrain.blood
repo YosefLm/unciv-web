@@ -1,0 +1,182 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/MapResourceSetting.kt
+// Original: core/src/com/unciv/logic/map/tile/RoadStatus.kt
+namespace terrain
+
+@derive(Copy, Eq)
+pub enum MapResourceSetting { Sparse, Default, Abundant, StrategicBalance, LegendaryStart }
+
+pub const MAP_RESOURCE_SETTING_ENTRIES: [MapResourceSetting; 5] = [.Sparse, .Default, .Abundant, .StrategicBalance, .LegendaryStart]
+
+pub fn MapResourceSetting.name(v: MapResourceSetting) -> str {
+    match v {
+        .Sparse => "sparse"
+        .Default => "default"
+        .Abundant => "abundant"
+        .StrategicBalance => "strategicBalance"
+        .LegendaryStart => "legendaryStart"
+    }
+}
+
+pub fn MapResourceSetting.from_name(name: str) -> Option<MapResourceSetting> {
+    for v in MAP_RESOURCE_SETTING_ENTRIES {
+        if v.name() == name { return .Some(v) }
+    }
+    .None
+}
+
+pub fn MapResourceSetting.label(v: MapResourceSetting) -> str {
+    match v {
+        .Sparse => "Sparse"
+        .Default => "Default"
+        .Abundant => "Abundant"
+        .StrategicBalance => "Strategic Balance"
+        .LegendaryStart => "Legendary Start"
+    }
+}
+
+pub fn MapResourceSetting.random_luxuries_percent(v: MapResourceSetting) -> i32 {
+    match v {
+        .Sparse => 80
+        .Default => 100
+        .Abundant => 133
+        .StrategicBalance => 100
+        .LegendaryStart => 100
+    }
+}
+
+pub fn MapResourceSetting.regional_luxuries_delta(v: MapResourceSetting) -> i32 {
+    match v {
+        .Sparse => -1
+        .Default => 0
+        .Abundant => 1
+        .StrategicBalance => 0
+        .LegendaryStart => 0
+    }
+}
+
+pub fn MapResourceSetting.special_luxuries_target_factor(v: MapResourceSetting) -> f32 {
+    match v {
+        .Sparse => 0.5
+        .Default => 0.75
+        .Abundant => 0.9
+        .StrategicBalance => 0.75
+        .LegendaryStart => 0.75
+    }
+}
+
+pub fn MapResourceSetting.bonus_frequency_multiplier(v: MapResourceSetting) -> f32 {
+    match v {
+        .Sparse => 1.5
+        .Default => 1.0
+        .Abundant => 0.6667
+        .StrategicBalance => 1.0
+        .LegendaryStart => 1.0
+    }
+}
+
+// Mirrors the private Kotlin active(): StrategicBalance and LegendaryStart
+// are @Deprecated("Since 4.10.7, moved to mapParameters"), the rest are not.
+pub fn MapResourceSetting.active(v: MapResourceSetting) -> bool {
+    match v {
+        .Sparse => true
+        .Default => true
+        .Abundant => true
+        .StrategicBalance => false
+        .LegendaryStart => false
+    }
+}
+
+// Only the active entries, in declaration order. This is a fixed-size array
+// because the active set is fixed by the deprecation annotations above.
+pub fn MapResourceSetting.active_labels() -> [str; 3] {
+    ["Sparse", "Default", "Abundant"]
+}
+
+pub fn MapResourceSetting.safe_value_of(label: str) -> MapResourceSetting {
+    for v in MAP_RESOURCE_SETTING_ENTRIES {
+        if v.label() == label { return v }
+    }
+    .Default
+}
+
+@derive(Copy, Eq)
+pub enum RoadStatus { None, Road, Railroad }
+
+pub const ROAD_STATUS_ENTRIES: [RoadStatus; 3] = [.None, .Road, .Railroad]
+
+pub fn RoadStatus.name(v: RoadStatus) -> str {
+    match v {
+        .None => "None"
+        .Road => "Road"
+        .Railroad => "Railroad"
+    }
+}
+
+pub fn RoadStatus.from_name(name: str) -> Option<RoadStatus> {
+    for v in ROAD_STATUS_ENTRIES {
+        if v.name() == name { return .Some(v) }
+    }
+    .None
+}
+
+// Order is important: ordinal is compared, as a "roadLevel".
+pub fn RoadStatus.ordinal(v: RoadStatus) -> i32 {
+    match v {
+        .None => 0
+        .Road => 1
+        .Railroad => 2
+    }
+}
+
+pub fn RoadStatus.upkeep(v: RoadStatus) -> i32 {
+    match v {
+        .None => 0
+        .Road => 1
+        .Railroad => 2
+    }
+}
+
+pub fn RoadStatus.movement(v: RoadStatus) -> f32 {
+    match v {
+        .None => 1.0
+        .Road => 0.5
+        .Railroad => 0.1
+    }
+}
+
+pub fn RoadStatus.movement_improved(v: RoadStatus) -> f32 {
+    match v {
+        .None => 1.0
+        .Road => 1.0 / 3.0
+        .Railroad => 0.1
+    }
+}
+
+pub fn RoadStatus.remove_action(v: RoadStatus) -> Option<str> {
+    match v {
+        .None => .None
+        .Road => .Some("Remove Road")
+        .Railroad => .Some("Remove Railroad")
+    }
+}
+
+// Key used to look an improvement up in a ruleset's tileImprovements map,
+// by RoadStatus.name. Null (.None) for .None.
+pub fn RoadStatus.improvement_name(v: RoadStatus) -> Option<str> {
+    match v {
+        .None => .None
+        .Road => .Some("Road")
+        .Railroad => .Some("Railroad")
+    }
+}
+
+// Ruleset is unavailable here, so the caller supplies the result of
+// ruleset.tileImprovements[v.name()] (as an improvement identifier, or .None
+// when the ruleset has no such entry). .None always yields .None, as in Kotlin.
+pub fn RoadStatus.improvement(v: RoadStatus, tile_improvement: Option<str>) -> Option<str> {
+    match v {
+        .None => .None
+        .Road => tile_improvement
+        .Railroad => tile_improvement
+    }
+}

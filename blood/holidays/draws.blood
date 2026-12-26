@@ -1,0 +1,45 @@
+// Original: core/src/com/unciv/logic/HolidayDates.kt
+namespace holidays
+
+// kotlin.random.Random(Int) uses XorWow with a 64-sample warm-up.
+// Keep this local to the easter-egg chance draws and Friday-the-13th choice.
+pub struct Draws {
+    priv x: i32, priv y: i32, priv z: i32, priv w: i32, priv v: i32, priv addend: i32
+}
+
+@overflow(wrap)
+pub fn Draws.next(mut r: Draws) -> i32 {
+    let x = r.x ^ ((r.x >> 2) & 0x3fffffff)
+    r.x = r.y
+    r.y = r.z
+    r.z = r.w
+    r.w = r.v
+    r.v = x ^ (x << 1) ^ r.w ^ (r.w << 4)
+    r.addend += 362437
+    r.v + r.addend
+}
+
+@overflow(wrap)
+pub fn seeded(seed: i32) -> Draws {
+    let y = seed >> 31
+    let r = Draws {
+        x: seed, y, z: 0, w: 0, v: seed ^ -1
+        addend: (seed << 10) ^ ((y >> 4) & 0x0fffffff)
+    }
+    for _ in 0..64 { let _ = r.next() }
+    r
+}
+
+pub fn Draws.chance(mut r: Draws) -> f32 {
+    ((r.next() >> 8) & 0xffffff).to_f32() / 16777216.0
+}
+
+// A Gregorian year has one, two or three Friday-the-13ths.
+pub fn Draws.pick(mut r: Draws, count: i32) -> i32 {
+    if count == 1 { return 0 }
+    if count == 2 { return (r.next() >> 31) & 1 }
+    assert count == 3
+    let n = (r.next() >> 1) & 0x7fffffff
+    while n >= 2147483646 { n = (r.next() >> 1) & 0x7fffffff }
+    n % 3
+}

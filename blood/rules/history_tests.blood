@@ -1,0 +1,25 @@
+// Original: tests/src/com/unciv/logic/SerializationTests.kt
+namespace rules
+
+// KotlinTest: tests/src/com/unciv/logic/SerializationTests.kt#test CivRankingHistory serialization roundtrip
+test "test CivRankingHistory serialization roundtrip" {
+    let early: Map<RankingType, i32> = Map.new()
+    early.insert(.Force, 0)
+    early.insert(.Territory, 7)
+    let later: Map<RankingType, i32> = Map.new()
+    later.insert(.Culture, 42)
+    later.insert(.Territory, 666)
+    let history = CivRankingHistory.new()
+    history.turns.insert(0, early)
+    history.turns.insert(20, later)
+    let encoded = history.encode()
+    assert encoded == "{\"0\":\"F0T7\",\"20\":\"A42T666\"}"
+    let .Some(copy) = CivRankingHistory.decode(encoded) else { assert false; return }
+    assert copy.encode() == encoded
+}
+
+test "Older history rows, negative values and unknown fields" {
+    let .Some(h) = CivRankingHistory.decode("{\"1\":{\"S\":-23,\"Z\":0},\"2\":\"F12G-5A?E9\"}") else { assert false; return }
+    assert h.encode() == "{\"1\":\"S-23\",\"2\":\"F12G-5E9\"}"
+    assert CivRankingHistory.decode("{\"x\":\"S1\"}").is_none()
+}

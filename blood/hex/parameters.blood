@@ -1,0 +1,74 @@
+// Original: core/src/com/unciv/logic/map/MapParameters.kt
+namespace hex
+
+pub const MAP_SHAPES: [str; 3] = ["Rectangular", "Hexagonal", "Flat Earth Hexagonal"]
+pub const MAP_TYPES: [str; 13] = [
+    "Pangaea", "Small Continents", "Perlin", "Fractal", "Continent and Islands",
+    "Archipelago", "Two Continents", "Three Continents", "Inner Sea", "Lakes",
+    "Four Corners", "Spiral", "Boreal",
+]
+pub const MIRRORING: [str; 5] = ["None", "Left-right", "Top-bottom", "Four-way", "Around center tile"]
+pub const MAP_SOURCES: [str; 4] = ["Generated", "Random Generated", "Custom", "Scenario"]
+pub const EMPTY_MAP: str = "Empty"
+
+@derive(Copy)
+pub struct AdvancedSettings {
+    pub tiles_per_biome_area: i32 = 6
+    pub max_coast_extension: i32 = 3
+    pub elevation_exponent: f32 = 0.7
+    pub temperature_intensity: f32 = 0.6
+    pub temperature_shift: f32 = 0.0
+    pub vegetation_richness: f32 = 0.4
+    pub rare_features_richness: f32 = 0.05
+    pub resource_richness: f32 = 0.1
+    pub water_threshold: f32 = 0.0
+}
+
+pub struct MapParameters {
+    pub name: str = ""
+    pub kind: str = "Pangaea"
+    pub shape: str = "Hexagonal"
+    pub size: MapSize
+    pub resources: str = "Default"
+    pub mirroring: str = "None"
+    pub no_ruins: bool = false
+    pub no_natural_wonders: bool = false
+    pub world_wrap: bool = false
+    pub strategic_balance: bool = false
+    pub legendary_start: bool = false
+    pub mods: Vec<str>
+    pub base_ruleset: str = "Civ V - Gods & Kings"
+    pub created_with_version: str = ""
+    pub seed: i64
+    pub advanced: AdvancedSettings = AdvancedSettings {}
+}
+
+// Caller supplies the clock to make both initial seed and reseeding reproducible.
+pub fn MapParameters.new(now_ms: i64) -> MapParameters {
+    MapParameters { size: named_size("Medium"), seed: now_ms, mods: [] }
+}
+
+pub fn MapParameters.reseed(mut p: MapParameters, now_ms: i64) { p.seed = now_ms }
+
+pub fn MapParameters.reset_advanced(mut p: MapParameters, now_ms: i64) {
+    p.reseed(now_ms)
+    p.advanced = AdvancedSettings {}
+}
+
+pub fn MapParameters.has_strategic_balance(p: MapParameters) -> bool {
+    p.strategic_balance || p.resources == "Strategic Balance"
+}
+
+pub fn MapParameters.has_legendary_start(p: MapParameters) -> bool {
+    p.legendary_start || p.resources == "Legendary Start"
+}
+
+pub fn MapParameters.area(p: MapParameters) -> i32 { map_area(p.size, p.shape, p.world_wrap) }
+pub fn MapParameters.total_tiles(p: MapParameters) -> i32 { number_of_tiles(p.size, p.shape) }
+
+pub fn MapParameters.dimensions(p: MapParameters) -> str {
+    let suffix = if p.world_wrap { "w" } else { "" }
+    if p.shape == "Hexagonal" || p.shape == "Flat Earth Hexagonal" {
+        "R${p.size.radius}$suffix"
+    } else { "${p.size.width}x${p.size.height}$suffix" }
+}

@@ -1,0 +1,124 @@
+// Original: core/src/com/unciv/json/LastSeenImprovement.kt
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+namespace hex
+
+// Keep both signed 32-bit coordinates, including positions outside the
+// range of the optional packed-short representation in coord.blood.
+@derive(Copy, Eq, Hash)
+priv struct TileKey { priv x: i32, priv y: i32 }
+
+priv fn tile_key(p: HexCoord) -> TileKey { TileKey { x: p.x, y: p.y } }
+
+@derive(Eq)
+pub struct LastSeenImprovement { priv data: Map<TileKey, str> }
+
+pub fn LastSeenImprovement.new() -> LastSeenImprovement {
+    LastSeenImprovement { data: Map.new() }
+}
+
+pub fn LastSeenImprovement.len(m: LastSeenImprovement) -> u64 { m.data.len() }
+
+pub fn LastSeenImprovement.get(m: LastSeenImprovement, p: HexCoord) -> Option<str> {
+    m.data.lookup(tile_key(p))
+}
+
+pub fn LastSeenImprovement.put(mut m: LastSeenImprovement, p: HexCoord, name: str) {
+    m.data.insert(tile_key(p), name.clone())
+}
+
+pub fn LastSeenImprovement.remove(mut m: LastSeenImprovement, p: HexCoord) -> Option<str> {
+    m.data.shift_remove(tile_key(p))
+}
+
+pub fn LastSeenImprovement.put_all(mut m: LastSeenImprovement, source: LastSeenImprovement) {
+    for i in 0..source.len() {
+        m.data.insert(source.data.keys_view()[i], source.data.values_view()[i].clone())
+    }
+}
+
+pub fn LastSeenImprovement.entries(m: LastSeenImprovement) -> Vec<(HexCoord, str)> {
+    let entries: Vec<(HexCoord, str)> = []
+    for i in 0..m.len() {
+        let key = m.data.keys_view()[i]
+        entries.push((coord(key.x, key.y), m.data.values_view()[i].clone()))
+    }
+    entries
+}
+
+pub fn LastSeenImprovement.encode(m: LastSeenImprovement) -> str {
+    let result: str = "{"
+    for i in 0..m.len() {
+        if i != 0 { result.push(",") }
+        let key = m.data.keys_view()[i]
+        result.push(std.json.encode(pretty(coord(key.x, key.y))))
+        result.push(":")
+        result.push(std.json.encode(m.data.values_view()[i]))
+    }
+    result.push("}")
+    result
+}
+
+// The original accepts both Vector2 decimal strings and current HexCoord
+// keys, always applying Kotlin Float.toInt before looking up the tile.
+priv fn legacy_component(s: str) -> Option<i32> {
+    let f = std.num.parse_f32(s.trim()) ?? return .None
+    if f.is_nan() { return .Some(0) }
+    if f >= 2147483648.0 { return .Some(2147483647) }
+    if f <= -2147483648.0 { return .Some(-2147483648) }
+    .Some(f.to_i32())
+}
+
+priv fn read_tile(s: str) -> Option<HexCoord> {
+    let wrapped = s.starts_with("(") && s.ends_with(")")
+    let raw = if wrapped { s[1..s.len() - 1].clone() } else { s.clone() }
+    let comma = raw.find(",") ?? return .None
+    let x = legacy_component(raw[0..comma]) ?? return .None
+    let tail = raw[comma + 1..raw.len()]
+    let end = tail.find(",") ?? tail.len()
+    let y = legacy_component(tail[0..end]) ?? return .None
+    .Some(coord(x, y))
+}
+
+pub fn LastSeenImprovement.decode(text: str) -> Option<LastSeenImprovement> {
+    let stream = std.json.Cursor.new(text)
+    let .Some(doc) = stream.next_doc() ?? return .None else { return .None }
+    let result = LastSeenImprovement.new()
+    loop {
+        let .Some(entry) = doc.next_field() ?? return .None else { break }
+        let name = entry.key_str() ?? return .None
+        let position = read_tile(name) ?? return .None
+        let kind = entry.value.kind() ?? return .None
+        let raw = if kind is .Object { entry.value.field("value") ?? return .None } else { entry.value }
+        let scalar = raw.kind() ?? return .None
+        let value = match scalar {
+            .Str => raw.as_str() ?? return .None
+            .Number | .Bool => std.text.from_utf8_slice(raw.raw() ?? return .None) ?? return .None
+            _ => return .None
+        }
+        result.put(position, value)
+    }
+    if !stream.at_end() { return .None }
+    .Some(result)
+}
+
+// HashMap.hashCode sums the entry hashes; JVM string hashes are computed
+// over UTF-16 code units, even for supplementary-plane glyphs.
+@overflow(wrap)
+pub fn LastSeenImprovement.hash_code(m: LastSeenImprovement) -> i32 {
+    let result = 0i32
+    for i in 0..m.len() {
+        let key = m.data.keys_view()[i]
+        let name_hash = 0i32
+        for scalar: u32 in m.data.values_view()[i].chars() {
+            if scalar <= 0xffff {
+                name_hash = name_hash * 31 + scalar.to_i32()
+            } else {
+                let pair = scalar.to_i32() - 0x10000
+                name_hash = name_hash * 31 + 0xd800 + (pair >> 10)
+                name_hash = name_hash * 31 + 0xdc00 + (pair & 0x3ff)
+            }
+        }
+        result += (key.x * 31 + key.y) ^ name_hash
+    }
+    result
+}

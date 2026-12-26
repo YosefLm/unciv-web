@@ -2,7 +2,7 @@
 // Original: core/src/com/unciv/ui/images/ImageGetter.kt
 namespace rules
 
-@derive(Copy, Eq)
+@derive(Copy, Eq, Hash)
 pub enum RankingType { Score, Population, Growth, Production, Gold, Territory, Force, Happiness, Technologies, Culture, TilesExplored }
 
 pub const RANKINGS: [RankingType; 11] = [.Score, .Population, .Growth, .Production, .Gold, .Territory, .Force, .Happiness, .Technologies, .Culture, .TilesExplored]

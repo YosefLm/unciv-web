@@ -51,7 +51,7 @@ print(f"Verified original references in {len(added)} files at {BASE}")
 standalone = {
     "BattleConstants", "PlayerType", "CityStatePersonality", "DiplomaticStatus",
     "NeighborDirection", "BaseRuleset", "TerrainType", "GameResource", "INamed",
-    "TradeOfferType", "UncivSound", "Counter", "NamedStats", "SubStat", "YearTextUtil",
+    "MapResourceSetting", "TradeOfferType", "UncivSound", "Counter", "NamedStats", "SubStat", "YearTextUtil",
 }
 dependencies = {"NotificationIcons", "Fonts", "ModConstants", "ImageGetter", "WebLauncher"}
 

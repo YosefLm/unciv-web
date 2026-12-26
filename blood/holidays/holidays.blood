@@ -1,0 +1,162 @@
+// Original: core/src/com/unciv/logic/HolidayDates.kt
+namespace holidays
+
+@derive(Copy, Eq)
+pub enum Holiday {
+    Easter,
+    Samhain,
+    Xmas,
+    DiaDeLosMuertos,
+    YuleGoat,
+    Qingming,
+    Diwali,
+    LunarNewYear,
+    AprilFoolsDay,
+    PrideDay,
+    TowelDay,
+    UncivBirthday,
+    Friday13th,
+    StarWarsDay,
+    Passover
+}
+
+pub const ENTRIES: [Holiday; 15] = [
+    .Easter,
+    .Samhain,
+    .Xmas,
+    .DiaDeLosMuertos,
+    .YuleGoat,
+    .Qingming,
+    .Diwali,
+    .LunarNewYear,
+    .AprilFoolsDay,
+    .PrideDay,
+    .TowelDay,
+    .UncivBirthday,
+    .Friday13th,
+    .StarWarsDay,
+    .Passover
+]
+
+pub fn Holiday.name(h: Holiday) -> str {
+    match h {
+        .Easter => "Easter"
+        .Samhain => "Samhain"
+        .Xmas => "Xmas"
+        .DiaDeLosMuertos => "DiaDeLosMuertos"
+        .YuleGoat => "YuleGoat"
+        .Qingming => "Qingming"
+        .Diwali => "Diwali"
+        .LunarNewYear => "LunarNewYear"
+        .AprilFoolsDay => "AprilFoolsDay"
+        .PrideDay => "PrideDay"
+        .TowelDay => "TowelDay"
+        .UncivBirthday => "UncivBirthday"
+        .Friday13th => "Friday13th"
+        .StarWarsDay => "StarWarsDay"
+        .Passover => "Passover"
+    }
+}
+
+pub fn safe_value_of(name: str) -> Option<Holiday> {
+    for h in ENTRIES { if h.name() == name { return .Some(h) } }
+    .None
+}
+
+pub fn Holiday.chance(h: Holiday) -> f32 {
+    match h {
+        .DiaDeLosMuertos => 0.5
+        .Diwali | .Passover => 0.2
+        .PrideDay => 0.333
+        _ => 1.0
+    }
+}
+
+pub fn easter(year: i32) -> DateRange {
+    let a = year % 19
+    let b = year / 100
+    let c = year % 100
+    let d = b / 4
+    let e = b % 4
+    let g = (8 * b + 13) / 25
+    let h = (19 * a + b - d - g + 15) % 30
+    let i = c / 4
+    let k = c % 4
+    let l = (32 + 2 * e + 2 * i - h - k) % 7
+    let m = (a + 11 * h + 19 * l) / 433
+    let n = (h + l - 7 * m + 90) / 25
+    let p = (h + l - 7 * m + 33 * n + 19) % 32
+    date_range(local_date(year, n, p).plus_days(-2), 4)
+}
+
+pub fn friday_13th(year: i32) -> DateRange {
+    let matches: Vec<Date> = []
+    for i in 1..=12 {
+        let d = local_date(year, i.to_i32(), 13)
+        if d.weekday() == 4 { matches.push(d) }
+    }
+    if matches.is_empty() { return NEVER }
+    let rng = seeded(year)
+    let index = rng.pick(matches.len().to_i32())
+    date_range(matches[index.to_u64()], 1)
+}
+
+// The host supplies the local UTC offset at the instant of the equinox.
+// Do not use today's offset, since DST may start between the two dates.
+pub fn in_zone(h: Holiday, year: i32, equinox_offset_minutes: i32) -> DateRange {
+    match h {
+        .Easter => easter(year)
+        .Samhain => range_of(year, 10, 31, 1)
+        .Xmas => range_of(year, 12, 24, 4)
+        .DiaDeLosMuertos => range_of(year, 11, 1, 2)
+        .YuleGoat => date_range(local_date(year, 11, 30).closest_weekday(6), 1)
+        .Qingming => {
+            if year < 2024 || year > 2100 { return NEVER }
+            let minutes = EQUINOX[(year - 2024).to_u64()] + equinox_offset_minutes
+            let shift = floor_div(minutes.to_i64(), 1440).to_i32()
+            date_range(local_date(year, 3, 20).plus_days(15 + shift), 1)
+        }
+        .Diwali => {
+            if year < 2024 || year > 2040 { return NEVER }
+            let day = DIWALI[(year - 2024).to_u64()]
+            date_range(local_date(year, 10, 1).plus_days(day - 2), 5)
+        }
+        .LunarNewYear => {
+            if year < 2024 || year > 2100 { return NEVER }
+            let day = LUNAR[(year - 2024).to_u64()]
+            date_range(local_date(year, 1, 1).plus_days(day - 1), 1)
+        }
+        .AprilFoolsDay => range_of(year, 4, 1, 1)
+        .PrideDay => range_of(year, 6, 28, 3)
+        .TowelDay => range_of(year, 5, 25, 1)
+        .UncivBirthday => range_of(year, 11, 21, 1)
+        .Friday13th => friday_13th(year)
+        .StarWarsDay => range_of(year, 5, 4, 1)
+        .Passover => {
+            if year < 2023 || year > 2050 { return NEVER }
+            let day = PASSOVER[(year - 2023).to_u64()]
+            date_range(local_date(year, 4, 1).plus_days(day - 2), 5)
+        }
+    }
+}
+
+pub fn get_holiday_by_year(h: Holiday, year: i32) -> DateRange { in_zone(h, year, 0) }
+
+pub fn choose(date: Date, override_name: str, equinox_offset_minutes: i32) -> Option<Holiday> {
+    if safe_value_of(override_name) is .Some(forced) { return .Some(forced) }
+    let rng = seeded(date.java_hash())
+    for h in ENTRIES {
+        let range = in_zone(h, date.year, equinox_offset_minutes)
+        if range.contains(date) && rng.chance() <= h.chance() { return .Some(h) }
+    }
+    .None
+}
+
+pub fn get_holiday_by_date(date: Date) -> Option<Holiday> { choose(date, "", 0) }
+
+// A nonnumeric override falls back to the current date. Numeric out-of-range
+// values are rejected, just as Month.of rejects them in the host.
+pub fn get_month(date: Date, override_text: str) -> Option<i32> {
+    let month = std.num.parse_i32(override_text) ?? date.month
+    if month >= 1 && month <= 12 { .Some(month) } else { .None }
+}

@@ -1,0 +1,77 @@
+// Original: tests/src/com/unciv/logic/SerializationTests.kt
+// Original: core/src/com/unciv/json/LastSeenImprovement.kt
+namespace hex
+
+// KotlinTest: tests/src/com/unciv/logic/SerializationTests.kt#test LastSeenImprovement serialization roundtrip
+test "LastSeenImprovement round trip preserves the three original tile assignments" {
+    let data = LastSeenImprovement.new()
+    data.put(ZERO, "Borehole")
+    data.put(coord(1, 0), "Smokestack")
+    data.put(coord(0, 1), "Waffle stand")
+    let saved = data.encode()
+    assert !saved.is_empty()
+    let .Some(decoded) = LastSeenImprovement.decode(saved) else { assert false; return }
+    assert data == decoded
+    assert decoded.get(ZERO) == .Some("Borehole")
+    assert decoded.get(coord(1, 0)) == .Some("Smokestack")
+    assert decoded.get(coord(0, 1)) == .Some("Waffle stand")
+}
+
+test "Legacy floating coordinates accept boxed strings and truncate toward zero" {
+    let text = "{\"(-3.75,2.5)\":{\"class\":\"java.lang.String\",\"value\":\"Mine\"},\"1.0,-4.25\":\"Camp\"}"
+    let .Some(data) = LastSeenImprovement.decode(text) else { assert false; return }
+    assert data.get(coord(-3, 2)) == .Some("Mine")
+    assert data.get(coord(1, -4)) == .Some("Camp")
+    assert data.encode() == "{\"(-3,2)\":\"Mine\",\"(1,-4)\":\"Camp\"}"
+}
+
+test "Equals ignores order, replacements and removals track the coordinate" {
+    let a = LastSeenImprovement.new()
+    a.put(coord(-12, 49), "Farm")
+    a.put(ZERO, "Road")
+    let b = LastSeenImprovement.new()
+    b.put(ZERO, "Road")
+    b.put(coord(-12, 49), "Mine")
+    b.put(coord(-12, 49), "Farm")
+    assert a == b
+    assert b.len() == 2
+    let copy = b.clone()
+    assert copy.remove(ZERO) == .Some("Road")
+    assert copy.get(ZERO) == .None
+    assert copy != b
+    assert b.get(ZERO) == .Some("Road")
+    copy.put_all(a)
+    assert copy == b
+}
+
+test "Names round trip with embedded quotes and full-size signed coordinates" {
+    let data = LastSeenImprovement.new()
+    data.put(coord(65536, -65537), "Wine \"estate\"\nד")
+    let .Some(decoded) = LastSeenImprovement.decode(data.encode()) else { assert false; return }
+    assert data == decoded
+}
+
+test "Reject malformed coordinates, missing box contents and trailing documents" {
+    assert !LastSeenImprovement.decode("{\"(1)\":\"Farm\"}").is_some()
+    assert !LastSeenImprovement.decode("{\"(x,y)\":\"Farm\"}").is_some()
+    assert !LastSeenImprovement.decode("{\"(0,0)\":{}}").is_some()
+    assert !LastSeenImprovement.decode("{}{}").is_some()
+    assert !LastSeenImprovement.decode("[]").is_some()
+}
+
+test "Map hash preserves signed overflow and UTF-16 surrogate pairs" {
+    let data = LastSeenImprovement.new()
+    data.put(ZERO, "Borehole")
+    data.put(coord(1, 0), "Smokestack")
+    data.put(coord(0, 1), "Waffle stand")
+    assert data.hash_code() == 241612862
+    data.put(coord(-4, 10), "🌾")
+    assert data.hash_code() == 239839562
+    assert data.entries().len() == 4
+}
+
+test "Scalar values use GDX string conversion including legacy boxes" {
+    let .Some(data) = LastSeenImprovement.decode("{\"(1,2)\":true,\"(0,0)\":{\"value\":1.25}}") else { assert false; return }
+    assert data.get(coord(1, 2)) == .Some("true")
+    assert data.get(ZERO) == .Some("1.25")
+}

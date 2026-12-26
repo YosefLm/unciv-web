@@ -1,0 +1,132 @@
+// Original: core/src/com/unciv/logic/HolidayDates.kt
+// Original: core/src/com/unciv/utils/Randomness.kt
+namespace holidays
+
+test "DateRange uses inclusive containment but length counts days between endpoints" {
+    let r = range_of(2024, 2, 28, 3)
+    assert r.start == local_date(2024, 2, 28)
+    assert r.end_inclusive == local_date(2024, 3, 1)
+    assert r.length() == 2
+    assert r.contains(local_date(2024, 2, 29))
+    assert r.contains(r.end_inclusive)
+    assert !r.contains(local_date(2024, 3, 2))
+    assert r.display() == "2024-02-28..2024-03-01"
+    assert range_of(2024, 12, 31, 2).end_inclusive == local_date(2025, 1, 1)
+    assert local_date(2000, 3, 1).plus_days(-1).day == 29
+    assert local_date(1900, 3, 1).plus_days(-1).day == 28
+    assert NEVER.length() == 0 && !NEVER.contains(NEVER.start)
+}
+
+test "Friday selections match Kotlin Random year seeds" {
+    let months: [i32; 21] = [3,8,5,10,12,6,11,8,10,7,9,6,2,5,1,7,6,11,8,5,7]
+    for i in 0..21 {
+        let year = 2020 + i.to_i32()
+        let chosen = get_holiday_by_year(.Friday13th, year)
+        assert chosen == range_of(year, months[i], 13, 1)
+        assert chosen.start.weekday() == 4
+    }
+}
+
+test "LocalDate hashes and seeded chance draws match JVM values" {
+    let good_friday = local_date(2022, 4, 15)
+    assert good_friday.java_hash() == 4141327
+    let r = seeded(good_friday.java_hash())
+    assert r.next() == -1180740346 && r.next() == -585801552
+    let negative = seeded(-1)
+    assert negative.next() == -280203964 && negative.next() == -1115932487
+    assert get_holiday_by_date(local_date(2022, 11, 1)) == .Some(.DiaDeLosMuertos)
+    assert get_holiday_by_date(local_date(2020, 11, 1)) == .None
+    assert get_holiday_by_date(local_date(2025, 6, 28)) == .Some(.PrideDay)
+    assert get_holiday_by_date(local_date(2026, 6, 28)) == .None
+}
+
+test "Lookup order, names and host property overrides" {
+    for h in ENTRIES { assert safe_value_of(h.name()) == .Some(h) }
+    assert safe_value_of("easter") == .None
+    let day = local_date(2018, 4, 1)
+    assert get_holiday_by_date(day) == .Some(.Easter)
+    assert choose(day, "Xmas", 0) == .Some(.Xmas)
+    assert choose(day, "unknown", 0) == .Some(.Easter)
+    assert get_month(day, "7") == .Some(7)
+    assert get_month(day, "no") == .Some(4)
+    assert get_month(day, "13") == .None
+}
+
+test "All fixed-date activities and source weekday adjustment" {
+    assert get_holiday_by_year(.Samhain, 2025) == range_of(2025, 10, 31, 1)
+    assert get_holiday_by_year(.Xmas, 2025) == range_of(2025, 12, 24, 4)
+    assert get_holiday_by_year(.DiaDeLosMuertos, 2025) == range_of(2025, 11, 1, 2)
+    assert get_holiday_by_year(.PrideDay, 2025) == range_of(2025, 6, 28, 3)
+    assert get_holiday_by_year(.AprilFoolsDay, 2025) == range_of(2025, 4, 1, 1)
+    assert get_holiday_by_year(.StarWarsDay, 2025) == range_of(2025, 5, 4, 1)
+    assert get_holiday_by_year(.TowelDay, 2025) == range_of(2025, 5, 25, 1)
+    assert get_holiday_by_year(.UncivBirthday, 2025) == range_of(2025, 11, 21, 1)
+    assert get_holiday_by_year(.YuleGoat, 2025) == range_of(2025, 11, 30, 1)
+    assert get_holiday_by_year(.YuleGoat, 2024) == range_of(2024, 11, 29, 1)
+}
+
+test "Equinox offsets are applied before the fifteen-day shift" {
+    assert in_zone(.Qingming, 2024, 0) == range_of(2024, 4, 4, 1)
+    assert in_zone(.Qingming, 2024, -240) == range_of(2024, 4, 3, 1)
+    assert in_zone(.Qingming, 2027, 480) == range_of(2027, 4, 5, 1)
+    assert in_zone(.Qingming, 2044, 0) == range_of(2044, 4, 3, 1)
+    assert in_zone(.Qingming, 2044, 60) == range_of(2044, 4, 4, 1)
+    assert in_zone(.Qingming, 2100, 0) == range_of(2100, 4, 4, 1)
+    assert in_zone(.Qingming, 2101, 0) == NEVER
+}
+
+test "Diwali Passover and lunar new year table boundaries and offsets" {
+    assert get_holiday_by_year(.Passover, 2023) == range_of(2023, 4, 4, 5)
+    assert get_holiday_by_year(.Passover, 2029) == range_of(2029, 3, 28, 5)
+    assert get_holiday_by_year(.Passover, 2050) == range_of(2050, 4, 5, 5)
+    assert get_holiday_by_year(.Passover, 2051) == NEVER
+    assert get_holiday_by_year(.Diwali, 2024) == range_of(2024, 10, 30, 5)
+    assert get_holiday_by_year(.Diwali, 2040) == range_of(2040, 11, 2, 5)
+    assert get_holiday_by_year(.Diwali, 2023) == NEVER
+    assert get_holiday_by_year(.LunarNewYear, 2024) == range_of(2024, 2, 10, 1)
+    assert get_holiday_by_year(.LunarNewYear, 2100) == range_of(2100, 2, 9, 1)
+    assert get_holiday_by_year(.LunarNewYear, 2101) == NEVER
+}
+
+// These values were measured with the fork's core-5.0.8.jar in UTC.
+// Fold the Kotlin hash codes in traversal order, treating never as zero so that
+// the current wall clock cannot affect the result.
+@overflow(wrap)
+priv fn accumulate(previous: i32, value: i32) -> i32 { previous * 31 + value }
+
+test "JVM differential ranges for all 15 holidays over 2023 through 2100" {
+    let expected: [i32; 15] = [
+        1763601889, 1082778624, 850048672, -1428817696, 20575008,
+        1894979456, -1156223706, 1945818752, 436444160, -311572032,
+        -1459536896, -1447244800, -151530496, -714248192, -324292642
+    ]
+    for i in 0..15 {
+        let sum = 0i32
+        for year in 2023..=2100 {
+            let r = get_holiday_by_year(ENTRIES[i], year.to_i32())
+            let h = if r == NEVER { 0i32 } else { r.java_hash() }
+            sum = accumulate(sum, h)
+        }
+        assert sum == expected[i]
+    }
+}
+
+test "JVM differential daily date selection including overlaps and random chances" {
+    let years: [i32; 4] = [2024, 2026, 2029, 2031]
+    let expected: [i32; 4] = [-1206693014, 49786294, 1799232280, 1860014297]
+    for i in 0..4 {
+        let sum = 0i32
+        let day = local_date(years[i], 1, 1)
+        while day.year == years[i] {
+            let code = 0i32
+            if get_holiday_by_date(day) is .Some(found) {
+                for j in 0..15 {
+                    if found == ENTRIES[j] { code = j.to_i32() + 1 }
+                }
+            }
+            sum = accumulate(sum, code)
+            day = day.plus_days(1)
+        }
+        assert sum == expected[i]
+    }
+}

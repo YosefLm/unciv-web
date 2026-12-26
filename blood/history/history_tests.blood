@@ -1,0 +1,64 @@
+// Original: tests/src/com/unciv/logic/SerializationTests.kt
+// Original: core/src/com/unciv/logic/map/tile/TileHistory.kt
+namespace history
+
+// KotlinTest: tests/src/com/unciv/logic/SerializationTests.kt#test TileHistory serialization roundtrip
+test "test TileHistory serialization roundtrip" {
+    let data = TileHistory.new()
+    data.record(0, TileHistoryState { owner: .Some("Greece"), center: .Capital })
+    data.record(1, TileHistoryState { owner: .None, center: .None })
+    let saved = data.encode()
+    assert saved == "{\"0\":[\"Greece\",\"C\"],\"1\":[null,\"N\"]}"
+    let .Some(decoded) = TileHistory.decode(saved) else { assert false; return }
+    for event in data.entries() {
+        let state = decoded.get_state(event.turn)
+        assert state.owner == event.state.owner
+        assert state.center == event.state.center
+    }
+}
+
+test "Turns use floor lookup and later records replace the same turn" {
+    let data = TileHistory.new()
+    assert data.encode() == "{}"
+    assert data.get_state(0) == TileHistoryState {}
+    data.take_ownership(TileSnapshot { turn: 10, owner: .Some("Rome"), is_city_center: true, is_capital: true })
+    data.take_ownership(TileSnapshot { turn: 2, owner: .Some("China"), is_city_center: true, is_capital: false })
+    data.take_ownership(TileSnapshot { turn: -2, owner: .Some("Greece"), is_city_center: false, is_capital: true })
+    assert data.get_state(-3).owner == .None
+    assert data.get_state(-1).center == .None
+    assert data.get_state(1).owner == .Some("Greece")
+    assert data.get_state(7).center == .Regular
+    assert data.get_state(10).center == .Capital
+    assert data.get_state(27).owner == .Some("Rome")
+    let snapshot = data.clone()
+    data.relinquish_ownership(10)
+    assert data.entries().len() == 3
+    assert snapshot.get_state(10).owner == .Some("Rome")
+    assert data.get_state(10) == TileHistoryState {}
+    assert data.encode() == "{\"-2\":[\"Greece\",\"N\"],\"2\":[\"China\",\"R\"],\"10\":[null,\"N\"]}"
+}
+
+test "Legacy null, empty and non-string owners and future center codes" {
+    let raw = "{\"1\":[null,\"N\"],\"2\":[\"\",\"C\"],\"3\":[3,\"G\"],\"4\":[\"Korea\",\"future\"]}"
+    let .Some(data) = TileHistory.decode(raw) else { assert false; return }
+    assert data.get_state(1) == TileHistoryState {}
+    assert data.get_state(2) == TileHistoryState { center: .Capital }
+    assert data.get_state(3) == TileHistoryState {}
+    assert data.get_state(4) == TileHistoryState { owner: .Some("Korea") }
+}
+
+test "Escaped and non-ASCII owner strings round trip through save JSON" {
+    let data = TileHistory.new()
+    data.take_ownership(TileSnapshot { turn: 0, owner: .Some("Al \"Andalus\"\n日本"), is_city_center: true, is_capital: true })
+    let saved = data.encode()
+    assert TileHistory.decode(saved) == .Some(data)
+    assert TileHistory.decode("{}") == .Some(TileHistory.new())
+}
+
+test "Reject invalid turn keys, truncated events and multiple documents" {
+    assert TileHistory.decode("[]") == .None
+    assert TileHistory.decode("{\"invalid\":[null,\"N\"]}") == .None
+    assert TileHistory.decode("{\"2\":[null]}") == .None
+    assert TileHistory.decode("{\"3\":{}}") == .None
+    assert TileHistory.decode("{} {}") == .None
+}

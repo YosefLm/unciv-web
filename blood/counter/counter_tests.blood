@@ -2,6 +2,7 @@
 // Original: core/src/com/unciv/models/Counter.kt
 namespace counter
 
+// KotlinTest: tests/src/com/unciv/logic/SerializationTests.kt#test Counter(String) serialization roundtrip
 test "String counters serialize in insertion order and round trip" {
     let input: Map<str, i32> = Map.new()
     input.insert("Foo", 1)

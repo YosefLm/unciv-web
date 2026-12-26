@@ -1,0 +1,40 @@
+// Original: core/src/com/unciv/logic/map/MapParameters.kt
+// Original: core/src/com/unciv/logic/map/mapgenerator/MapResourceSetting.kt
+namespace hex
+
+test "Existing saves retain the medium non-wrapped hexagon defaults" {
+    let p = MapParameters.new(42)
+    assert p.dimensions() == "R20"
+    assert p.area() == 1261
+    assert p.total_tiles() == 1141
+    assert p.base_ruleset == "Civ V - Gods & Kings"
+    assert p.resources == "Default" && !p.world_wrap
+}
+
+test "Cloning isolates map settings, reset preserves map identity" {
+    let p = MapParameters.new(42)
+    p.name = "Demo"
+    p.mods.push("Custom")
+    p.shape = "Rectangular"
+    p.world_wrap = true
+    p.size = custom_rectangle(43, 30)
+    p.advanced.temperature_shift = 0.8
+    let copy = p.clone()
+    copy.mods.push("Another")
+    copy.reset_advanced(88)
+    assert copy.seed == 88 && p.seed == 42
+    assert copy.dimensions() == "43x30w" && copy.area() == 1260
+    assert copy.total_tiles() == 1290
+    assert copy.advanced.temperature_shift == 0.0 && p.advanced.temperature_shift == 0.8
+    assert p.mods.len() == 1 && copy.mods.len() == 2
+    assert copy.name == "Demo"
+}
+
+test "Legacy resource labels coexist with explicit flags" {
+    let p = MapParameters.new(42)
+    p.resources = "Legendary Start"
+    assert p.has_legendary_start() && !p.has_strategic_balance()
+    p.resources = "Strategic Balance"
+    p.legendary_start = true
+    assert p.has_strategic_balance() && p.has_legendary_start()
+}

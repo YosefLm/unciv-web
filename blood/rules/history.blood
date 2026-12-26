@@ -1,0 +1,77 @@
+// Original: core/src/com/unciv/logic/civilization/CivRankingHistory.kt
+// Original: core/src/com/unciv/ui/screens/victoryscreen/RankingType.kt
+namespace rules
+
+pub struct CivRankingHistory { pub turns: Map<i32, Map<RankingType, i32>> }
+
+pub fn CivRankingHistory.new() -> CivRankingHistory { CivRankingHistory { turns: Map.new() } }
+
+pub fn CivRankingHistory.record(mut h: CivRankingHistory, turn: i32, stat: RankingType -> i32) {
+    let values: Map<RankingType, i32> = Map.new()
+    for r in RANKINGS { values.insert(r, stat(r)) }
+    h.turns.insert(turn, values)
+}
+
+pub fn CivRankingHistory.encode(h: CivRankingHistory) -> str {
+    let out: str = "{"
+    for (turn, row) in h.turns.entries() {
+        if out.len() > 1 { out.push(",") }
+        out.push("\"$turn\":\"")
+        for (r, n) in row.entries() {
+            out.push_char(std.text.Char(r.id().to_u32()))
+            out.push("$n")
+        }
+        out.push("\"")
+    }
+    out.push("}")
+    out
+}
+
+priv fn decode_row(text: str) -> Map<RankingType, i32> {
+    let values: Map<RankingType, i32> = Map.new()
+    let pos: u64 = 0
+    while pos < text.len() {
+        let code = text.byte(pos)
+        pos += 1
+        let start = pos
+        while pos < text.len() {
+            let c = text.byte(pos)
+            if c != '-' && (c < '0' || c > '9') { break }
+            pos += 1
+        }
+        let .Some(r) = RankingType.from_id(code) else { continue }
+        let .Some(n) = (try std.num.parse_i32(text[start..pos])).ok() else { continue }
+        values.insert(r, n)
+    }
+    values
+}
+
+pub fn CivRankingHistory.decode(text: str) -> Option<CivRankingHistory> {
+    let cursor = std.json.Cursor.new(text)
+    let .Some(doc) = cursor.next_doc() ?? return .None else { return .None }
+    let h = CivRankingHistory.new()
+    loop {
+        let .Some(e) = doc.next_field() ?? return .None else { break }
+        let name = e.key_str() ?? return .None
+        let turn = std.num.parse_i32(name) ?? return .None
+        let v = e.value
+        let kind = v.kind() ?? return .None
+        if kind is .Str {
+            let compact = v.as_str() ?? return .None
+            h.turns.insert(turn, decode_row(compact))
+        } else {
+            let row: Map<RankingType, i32> = Map.new()
+            loop {
+                let .Some(pair) = v.next_field() ?? return .None else { break }
+                let key = pair.key_str() ?? return .None
+                if key.len() != 1 { continue }
+                let .Some(r) = RankingType.from_id(key.byte(0)) else { continue }
+                let number = pair.value.as_i64() ?? return .None
+                row.insert(r, number.to_i32())
+            }
+            h.turns.insert(turn, row)
+        }
+    }
+    if !cursor.at_end() { return .None }
+    .Some(h)
+}

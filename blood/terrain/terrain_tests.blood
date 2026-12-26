@@ -1,0 +1,114 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/MapResourceSetting.kt
+// Original: core/src/com/unciv/logic/map/tile/RoadStatus.kt
+namespace terrain
+
+test "MapResourceSetting names preserve Kotlin spellings and round-trip" {
+    assert MapResourceSetting.name(.Sparse) == "sparse"
+    assert MapResourceSetting.name(.Default) == "default"
+    assert MapResourceSetting.name(.Abundant) == "abundant"
+    assert MapResourceSetting.name(.StrategicBalance) == "strategicBalance"
+    assert MapResourceSetting.name(.LegendaryStart) == "legendaryStart"
+    for v in MAP_RESOURCE_SETTING_ENTRIES {
+        assert MapResourceSetting.from_name(v.name()) == .Some(v)
+    }
+    assert MapResourceSetting.from_name("Sparse") == .None
+    assert MapResourceSetting.from_name("STRATEGICBALANCE") == .None
+    assert MapResourceSetting.from_name("") == .None
+}
+
+test "MapResourceSetting labels and tuning values" {
+    assert MapResourceSetting.label(.Sparse) == "Sparse"
+    assert MapResourceSetting.label(.Default) == "Default"
+    assert MapResourceSetting.label(.Abundant) == "Abundant"
+    assert MapResourceSetting.label(.StrategicBalance) == "Strategic Balance"
+    assert MapResourceSetting.label(.LegendaryStart) == "Legendary Start"
+
+    assert MapResourceSetting.random_luxuries_percent(.Sparse) == 80
+    assert MapResourceSetting.random_luxuries_percent(.Default) == 100
+    assert MapResourceSetting.random_luxuries_percent(.Abundant) == 133
+    assert MapResourceSetting.random_luxuries_percent(.StrategicBalance) == 100
+    assert MapResourceSetting.random_luxuries_percent(.LegendaryStart) == 100
+
+    assert MapResourceSetting.regional_luxuries_delta(.Sparse) == -1
+    assert MapResourceSetting.regional_luxuries_delta(.Default) == 0
+    assert MapResourceSetting.regional_luxuries_delta(.Abundant) == 1
+    assert MapResourceSetting.regional_luxuries_delta(.StrategicBalance) == 0
+    assert MapResourceSetting.regional_luxuries_delta(.LegendaryStart) == 0
+
+    assert MapResourceSetting.special_luxuries_target_factor(.Sparse) == 0.5
+    assert MapResourceSetting.special_luxuries_target_factor(.Default) == 0.75
+    assert MapResourceSetting.special_luxuries_target_factor(.Abundant) == 0.9
+    assert MapResourceSetting.special_luxuries_target_factor(.StrategicBalance) == 0.75
+    assert MapResourceSetting.special_luxuries_target_factor(.LegendaryStart) == 0.75
+
+    assert MapResourceSetting.bonus_frequency_multiplier(.Sparse) == 1.5
+    assert MapResourceSetting.bonus_frequency_multiplier(.Default) == 1.0
+    assert MapResourceSetting.bonus_frequency_multiplier(.Abundant) == 0.6667
+    assert MapResourceSetting.bonus_frequency_multiplier(.StrategicBalance) == 1.0
+    assert MapResourceSetting.bonus_frequency_multiplier(.LegendaryStart) == 1.0
+}
+
+test "MapResourceSetting active filtering and safe lookup by label" {
+    assert MapResourceSetting.active(.Sparse)
+    assert MapResourceSetting.active(.Default)
+    assert MapResourceSetting.active(.Abundant)
+    assert !MapResourceSetting.active(.StrategicBalance)
+    assert !MapResourceSetting.active(.LegendaryStart)
+    assert MapResourceSetting.active_labels() == ["Sparse", "Default", "Abundant"]
+
+    assert MapResourceSetting.safe_value_of("Sparse") == .Sparse
+    assert MapResourceSetting.safe_value_of("Default") == .Default
+    assert MapResourceSetting.safe_value_of("Abundant") == .Abundant
+    assert MapResourceSetting.safe_value_of("Strategic Balance") == .StrategicBalance
+    assert MapResourceSetting.safe_value_of("Legendary Start") == .LegendaryStart
+    assert MapResourceSetting.safe_value_of("sparse") == .Default
+    assert MapResourceSetting.safe_value_of("StrategicBalance") == .Default
+    assert MapResourceSetting.safe_value_of("Unknown") == .Default
+    assert MapResourceSetting.safe_value_of("") == .Default
+}
+
+test "RoadStatus names, ordinals and round-trip" {
+    assert RoadStatus.name(.None) == "None"
+    assert RoadStatus.name(.Road) == "Road"
+    assert RoadStatus.name(.Railroad) == "Railroad"
+    for v in ROAD_STATUS_ENTRIES {
+        assert RoadStatus.from_name(v.name()) == .Some(v)
+    }
+    assert RoadStatus.from_name("road") == .None
+    assert RoadStatus.from_name("") == .None
+
+    assert RoadStatus.ordinal(.None) == 0
+    assert RoadStatus.ordinal(.Road) == 1
+    assert RoadStatus.ordinal(.Railroad) == 2
+}
+
+test "RoadStatus upkeep, movement and remove action" {
+    assert RoadStatus.upkeep(.None) == 0
+    assert RoadStatus.upkeep(.Road) == 1
+    assert RoadStatus.upkeep(.Railroad) == 2
+
+    assert RoadStatus.movement(.None) == 1.0
+    assert RoadStatus.movement(.Road) == 0.5
+    assert RoadStatus.movement(.Railroad) == 0.1
+
+    assert RoadStatus.movement_improved(.None) == 1.0
+    assert RoadStatus.movement_improved(.Road) == 1.0 / 3.0
+    assert RoadStatus.movement_improved(.Railroad) == 0.1
+
+    assert RoadStatus.remove_action(.None) == .None
+    assert RoadStatus.remove_action(.Road) == .Some("Remove Road")
+    assert RoadStatus.remove_action(.Railroad) == .Some("Remove Railroad")
+}
+
+test "RoadStatus improvement lookup is keyed by name and null for None" {
+    assert RoadStatus.improvement_name(.None) == .None
+    assert RoadStatus.improvement_name(.Road) == .Some("Road")
+    assert RoadStatus.improvement_name(.Railroad) == .Some("Railroad")
+
+    assert RoadStatus.improvement(.None, .Some("Road")) == .None
+    assert RoadStatus.improvement(.None, .None) == .None
+    assert RoadStatus.improvement(.Road, .Some("Road")) == .Some("Road")
+    assert RoadStatus.improvement(.Road, .None) == .None
+    assert RoadStatus.improvement(.Railroad, .Some("Railroad")) == .Some("Railroad")
+    assert RoadStatus.improvement(.Railroad, .None) == .None
+}

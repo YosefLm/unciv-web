@@ -1,0 +1,125 @@
+// Original: core/src/com/unciv/logic/map/tile/TileHistory.kt
+namespace history
+
+@derive(Copy, Eq)
+pub enum CityCenterType { None, Regular, Capital }
+
+pub fn CityCenterType.code(value: CityCenterType) -> str {
+    match value { .None => "N", .Regular => "R", .Capital => "C" }
+}
+
+pub fn CityCenterType.deserialize(code: str) -> CityCenterType {
+    if code == "C" { .Capital } else if code == "R" { .Regular } else { .None }
+}
+
+@derive(Eq)
+pub struct TileHistoryState {
+    pub owner: Option<str> = .None
+    pub center: CityCenterType = .None
+}
+
+@derive(Eq)
+pub struct Event {
+    pub turn: i32
+    pub state: TileHistoryState
+}
+
+@derive(Eq)
+pub struct TileHistory {
+    priv events: Vec<Event>
+}
+
+pub fn TileHistory.new() -> TileHistory { TileHistory { events: [] } }
+pub fn TileHistory.entries(h: TileHistory) -> Vec<Event> { h.events.clone() }
+
+// First event strictly after the query turn. Records are kept in numeric order.
+priv fn upper_bound(h: TileHistory, turn: i32) -> u64 {
+    let lo = 0u64
+    let hi = h.events.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if h.events[mid].turn <= turn { lo = mid + 1 } else { hi = mid }
+    }
+    lo
+}
+
+pub fn TileHistory.get_state(h: TileHistory, turn: i32) -> TileHistoryState {
+    let end = upper_bound(h, turn)
+    if end == 0 { TileHistoryState {} } else { h.events[end - 1].state.clone() }
+}
+
+pub fn TileHistory.record(mut h: TileHistory, turn: i32, move state: TileHistoryState) {
+    let end = upper_bound(h, turn)
+    if end > 0 && h.events[end - 1].turn == turn {
+        h.events[end - 1] = Event { turn, state }
+        return
+    }
+    let i = h.events.len()
+    h.events.push(Event { turn, state })
+    while i > end {
+        h.events.swap(i, i - 1)
+        i -= 1
+    }
+}
+
+// The map supplies these values from Tile and its current city at the turn boundary.
+// Replay entries never retain references to live game objects.
+pub struct TileSnapshot {
+    pub turn: i32
+    pub owner: Option<str>
+    pub is_city_center: bool
+    pub is_capital: bool
+}
+
+pub fn TileHistory.take_ownership(mut h: TileHistory, tile: TileSnapshot) {
+    let center: CityCenterType = if !tile.is_city_center {
+        .None
+    } else if tile.is_capital {
+        .Capital
+    } else {
+        .Regular
+    }
+    h.record(tile.turn, TileHistoryState { owner: tile.owner.clone(), center })
+}
+
+pub fn TileHistory.relinquish_ownership(mut h: TileHistory, turn: i32) {
+    h.record(turn, TileHistoryState {})
+}
+
+pub fn TileHistory.encode(h: TileHistory) -> str {
+    let out: str = "{"
+    for i in 0..h.events.len() {
+        if i > 0 { out.push(",") }
+        let turn = h.events[i].turn
+        out.push("\"$turn\":[")
+        out.push(std.json.encode(h.events[i].state.owner))
+        out.push(",")
+        out.push(std.json.encode(h.events[i].state.center.code()))
+        out.push("]")
+    }
+    out.push("}")
+    out
+}
+
+pub fn TileHistory.decode(data: str) -> Option<TileHistory> {
+    let stream = std.json.Cursor.new(data)
+    let .Some(doc) = stream.next_doc() ?? return .None else { return .None }
+    let result = TileHistory.new()
+    loop {
+        let .Some(field) = doc.next_field() ?? return .None else { break }
+        let key = field.key_str() ?? return .None
+        let turn = std.num.parse_i32(key) ?? return .None
+        let first = field.value.index(0) ?? return .None
+        let second = field.value.index(1) ?? return .None
+        let code = second.as_str() ?? return .None
+        let owner: Option<str> = .None
+        let kind = first.kind() ?? return .None
+        if kind is .Str {
+            let text = first.as_str() ?? return .None
+            if !text.is_empty() { owner = .Some(text) }
+        }
+        result.record(turn, TileHistoryState { owner, center: CityCenterType.deserialize(code) })
+    }
+    if !stream.at_end() { return .None }
+    .Some(result)
+}

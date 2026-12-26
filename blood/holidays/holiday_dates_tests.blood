@@ -1,0 +1,18 @@
+// Original: tests/src/com/unciv/logic/HolidayDatesTest.kt
+namespace holidays
+
+// KotlinTest: tests/src/com/unciv/logic/HolidayDatesTest.kt#testEasterExamples
+test "Easter examples from 1961 and 2022" {
+    let easter1961 = get_holiday_by_year(.Easter, 1961)
+    let known1961 = range_of(1961, 3, 31, 4)
+    let easter2022 = get_holiday_by_year(.Easter, 2022)
+    let known2022 = range_of(2022, 4, 15, 4)
+    assert easter1961 == known1961
+    assert easter2022 == known2022
+}
+
+// KotlinTest: tests/src/com/unciv/logic/HolidayDatesTest.kt#testGetHolidayByDate
+test "Good Friday 2022 belongs to Easter" {
+    let date = local_date(2022, 4, 15)
+    assert get_holiday_by_date(date) == .Some(.Easter)
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/HolidayDates.kt
+Package { name: "holidays", caps: [] }
