@@ -53,6 +53,13 @@ function ready(image, screen) {
         && red(25, 33) < 100 && red(25, 44) < 100;
 }
 
+function requireRuntimeCoverage(usage) {
+    for (const name of ['glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'city', 'backend']) {
+        if (!Object.values(usage?.[name] ?? {}).some(n => Number.isSafeInteger(n) && n > 0))
+            throw Error('No observed Blood calls for ' + name);
+    }
+}
+
 async function capture(url, dir, last) {
     const { chromium } = load('playwright');
     const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -180,6 +187,7 @@ async function capture(url, dir, last) {
         if (process.env.BLOOD_EXPECT_CALLS === '1') {
             const usage = await page.evaluate(() => window.bloodUsage);
             if (!usage?.glyph?.glyph_left) throw Error('Missing Blood export measurements');
+            if (process.env.BLOOD_WORLD === '1' && last === '03-world') requireRuntimeCoverage(usage);
             fs.writeFileSync(path.join(dir, 'blood-usage.json'), JSON.stringify(usage, null, 2));
             for (const [name, counts] of Object.entries(usage))
                 console.log('Blood calls', name, Object.values(counts).reduce((a, b) => a + b, 0));
@@ -212,7 +220,7 @@ async function main([mode, left, right, last = screens.at(-1), ...extra]) {
         require('./world.cjs').verify(left, right);
 }
 
-module.exports = {compare, PNG};
+module.exports = {compare, PNG, requireRuntimeCoverage};
 
 if (require.main === module) main(process.argv.slice(2)).catch(error => {
     console.error(error);

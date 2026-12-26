@@ -26,3 +26,15 @@ test('rejects any one-byte change including alpha', () => {
 test('rejects truncated image data', () => {
     assert.throws(() => compare(encode(pixels), encode(pixels).subarray(0, 25)));
 });
+
+test('full route fails when a staged gameplay module stops running', () => {
+    const {requireRuntimeCoverage} = require('./run.cjs');
+    const names = ['glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'city', 'backend'];
+    const usage = Object.fromEntries(names.map(name => [name, {sample: 1}]));
+    requireRuntimeCoverage(usage);
+    usage.city.sample = 0;
+    assert.throws(() => requireRuntimeCoverage(usage), /calls for city/);
+    usage.city.sample = 1;
+    delete usage.research;
+    assert.throws(() => requireRuntimeCoverage(usage), /calls for research/);
+});
