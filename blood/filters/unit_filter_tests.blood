@@ -7,8 +7,6 @@ namespace filters
 
 @derive(std.Json)
 priv struct UnitType { name: str, movementType: str, uniques: Vec<str> = [] }
-@derive(std.Json)
-priv struct Terrain { name: str, r#type: str }
 
 priv struct UnitTile {
     position: hex.HexCoord
@@ -102,11 +100,9 @@ test "testFilteredUnits" {
             types: std.json.decode<Vec<UnitType>>(unit_data("UnitTypes")?)?
         }
         let terrains = std.json.decode<Vec<Terrain>>(unit_data("Terrains")?)?
-        for terrain in terrains {
-            if terrain.name != "Desert" { continue }
-            for position in hex.disk(hex.coord(0, 0), 3, false) {
-                game.tiles.push(UnitTile { position, terrain: terrain.clone() })
-            }
+        let grid = TerrainGrid.hexagon(3, terrains)
+        for tile in grid.tiles {
+            game.tiles.push(UnitTile { position: tile.position, terrain: tile.terrain.clone() })
         }
         let civ = game.nations.len()
         game.nations.push(Nation { name: "Nation-$civ" })

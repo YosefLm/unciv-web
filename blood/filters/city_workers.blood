@@ -1,0 +1,66 @@
+// Original: core/src/com/unciv/logic/city/managers/CityFounder.kt
+// Original: core/src/com/unciv/logic/city/managers/CityExpansionManager.kt
+// Original: core/src/com/unciv/logic/city/managers/CityPopulationManager.kt
+// Original: core/src/com/unciv/logic/city/City.kt
+// Original: core/src/com/unciv/logic/automation/Automation.kt
+// Original: core/src/com/unciv/models/stats/Stats.kt
+// Original: core/src/com/unciv/models/ModConstants.kt
+namespace filters
+
+// Unimproved food, production and gold yields for an AI city with no
+// specialists, modifiers or blockades. Feed starving citizens before growth.
+priv fn rank_work(t: Terrain, surplus: f32) -> f32 {
+    let feed = if surplus < 0.0 { std.num.min(t.food, -surplus) } else { 0.0 }
+    feed * 14.0 * 8.0 + (t.food - feed) * 14.0 * 1.5 + t.production * 12.01 + t.gold * 6.0
+}
+
+priv fn later_tile(a: hex.HexCoord, b: hex.HexCoord) -> bool {
+    if hex.longitude(a) != hex.longitude(b) { return hex.longitude(a) > hex.longitude(b) }
+    hex.latitude(a) > hex.latitude(b)
+}
+
+pub fn TerrainGrid.assign_workers(mut grid: TerrainGrid, center: hex.HexCoord, population: i32, work_range: i32) {
+    let .Some(index) = grid.index(center) else { assert false; return }
+    let owner = grid.tiles[index].owner
+    assert owner != .None && grid.tiles[index].center
+    let surplus = std.num.max(grid.tiles[index].terrain.food, 2.0) - 2.0 * population.to_f32()
+    let free = population
+    for tile in grid.tiles {
+        if tile.working_city == .Some(center) {
+            surplus += tile.terrain.food
+            free -= 1
+        }
+    }
+    while free > 0 {
+        let best: Option<u64> = .None
+        let high: f32 = 0.0
+        for i in 0..grid.tiles.len() {
+            let tile = grid.tiles[i]
+            if tile.owner != owner || tile.center || tile.working_city != .None { continue }
+            if hex.distance(center, tile.position) > work_range { continue }
+            let score = rank_work(tile.terrain, surplus)
+            if score <= 0.0 || score < high { continue }
+            if best is .Some(previous) {
+                if score == high && !later_tile(tile.position, grid.tiles[previous].position) { continue }
+            }
+            high = score
+            best = .Some(i)
+        }
+        let .Some(choice) = best else { break }
+        grid.tiles[choice].working_city = .Some(center)
+        surplus += grid.tiles[choice].terrain.food
+        free -= 1
+    }
+}
+
+pub fn TerrainGrid.found_city(mut grid: TerrainGrid, owner: u64, center: hex.HexCoord, population: i32) {
+    let .Some(id) = grid.index(center) else { assert false; return }
+    grid.tiles[id].owner = .Some(owner)
+    grid.tiles[id].center = true
+    for coord in hex.ring(center, 1, 1, false) {
+        let .Some(i) = grid.index(coord) else { continue }
+        if grid.tiles[i].owner == .None { grid.tiles[i].owner = .Some(owner) }
+    }
+    grid.assign_workers(center, 1, 3)
+    if population > 1 { grid.assign_workers(center, population, 3) }
+}

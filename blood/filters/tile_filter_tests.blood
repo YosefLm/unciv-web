@@ -1,0 +1,53 @@
+// Original: tests/src/com/unciv/logic/filter/TileFilterTests.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace filters
+
+priv fn tile_count(game: TerrainGrid, civ: u64, filter: str) -> i32 {
+    let count: i32 = 0
+    for i in 0..game.tiles.len() {
+        if game.matches(i, filter, civ) { count += 1 }
+    }
+    count
+}
+
+priv fn tile_fixture() -> TerrainGrid needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let raw = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Terrains.json")?
+    // TestGame.makeHexagonalMap writes baseTerrain on the preceding map.
+    // The new map keeps TileMap's first naturally generated land terrain.
+    TerrainGrid.hexagon(3, std.json.decode<Vec<Terrain>>(basics.normalize_json(raw))?)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/filter/TileFilterTests.kt#testTileFilters
+test "testTileFilters" {
+    provide { std.sys.SystemFs } {
+        let game = tile_fixture()?
+        let civ: u64 = 0
+        game.found_city(civ, hex.coord(2, 0), 1)
+        assert game.change_terrain(hex.coord(-3, 0), "Turn this tile into a [Coast] tile")
+        assert game.change_terrain(hex.coord(3, 0), "Turn this tile into a [Coast] tile")
+        game.found_city(civ, hex.coord(-2, 0), 9)
+        assert tile_count(game, civ, "All") == 37
+        assert tile_count(game, civ, "worked") == 8
+        assert tile_count(game, civ, "Coastal") == 6
+        assert tile_count(game, civ, "Coast") == 2
+        assert tile_count(game, civ, "Land") == 35
+        assert tile_count(game, civ, "Farm") == 0
+    }
+}
+
+test "nested terrain filters and pillaged improvements" {
+    provide { std.sys.SystemFs } {
+        let grid = tile_fixture()?
+        grid.found_city(0, hex.coord(0, 0), 1)
+        assert !grid.change_terrain(hex.coord(0, 0), "Turn this tile into a [Coast] tile")
+        assert grid.change_terrain(hex.coord(1, 0), "Turn this tile into a [Coast] tile")
+        assert tile_count(grid, 0, "{Land} {non-[Coastal]}") == 30
+        assert tile_count(grid, 0, "non-[{Land} {non-[Coastal]}]") == 7
+        let .Some(i) = grid.index(hex.coord(-1, 0)) else { assert false; return }
+        grid.tiles[i].improvement = .Some("Farm")
+        assert grid.matches(i, "{Farm} {your}", 0)
+        grid.tiles[i].pillaged = true
+        assert grid.matches(i, "{unimproved} {pillaged}", 0)
+        assert !grid.matches(i, "Farm", 0)
+    }
+}

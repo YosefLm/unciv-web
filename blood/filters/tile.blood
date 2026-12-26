@@ -1,0 +1,106 @@
+// Original: core/src/com/unciv/logic/map/TileMap.kt
+// Original: core/src/com/unciv/logic/map/tile/Tile.kt
+// Original: core/src/com/unciv/models/ruleset/tile/Terrain.kt
+// Original: core/src/com/unciv/logic/map/mapgenerator/MapLandmassGenerator.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueTriggerActivation.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+// Original: core/src/com/unciv/Constants.kt
+namespace filters
+
+@derive(std.Json)
+pub struct Terrain {
+    pub name: str
+    pub r#type: str
+    pub food: f32 = 0.0
+    pub production: f32 = 0.0
+    pub gold: f32 = 0.0
+    pub uniques: Vec<str> = []
+}
+
+pub fn Terrain.is_coast(t: Terrain) -> bool {
+    t.r#type == "Water" && !t.uniques.contains("Fresh water") &&
+        (t.name == "Coast" || t.uniques.contains("Coastal Water"))
+}
+
+pub struct Tile {
+    pub position: hex.HexCoord
+    pub terrain: Terrain
+    pub owner: Option<u64> = .None
+    pub center: bool = false
+    pub working_city: Option<hex.HexCoord> = .None
+    pub improvement: Option<str> = .None
+    pub pillaged: bool = false
+    pub road: Option<str> = .None
+    pub road_pillaged: bool = false
+}
+
+pub struct TerrainGrid {
+    pub tiles: Vec<Tile> = []
+    pub terrains: Vec<Terrain>
+}
+
+pub fn TerrainGrid.hexagon(radius: i32, terrains: Vec<Terrain>) -> TerrainGrid {
+    let grid = TerrainGrid { terrains: terrains.clone() }
+    for t in terrains {
+        if t.r#type != "Land" || t.uniques.contains("Doesn't generate naturally") { continue }
+        for position in hex.disk(hex.coord(0, 0), radius, false) {
+            grid.tiles.push(Tile { position, terrain: t.clone() })
+        }
+        return grid
+    }
+    assert false
+    grid
+}
+
+pub fn TerrainGrid.index(grid: TerrainGrid, coord: hex.HexCoord) -> Option<u64> {
+    for i in 0..grid.tiles.len() { if grid.tiles[i].position == coord { return .Some(i) } }
+    .None
+}
+
+// Base terrain branch for empty tiles. Terrain features, natural wonders and
+// displacement of units require their own normalization and movement passes.
+pub fn TerrainGrid.change_terrain(mut grid: TerrainGrid, coord: hex.HexCoord, unique: str) -> bool {
+    if basics.placeholder(unique) != "Turn this tile into a [] tile" { return false }
+    let id = grid.index(coord) ?? return false
+    let name = unique.split("[")[1].split("]")[0].clone()
+    if grid.tiles[id].terrain.name == name { return false }
+    for t in grid.terrains {
+        if t.name != name || (t.r#type != "Land" && t.r#type != "Water") { continue }
+        if grid.tiles[id].center && t.r#type != "Land" { return false }
+        grid.tiles[id].terrain = t.clone()
+        return true
+    }
+    false
+}
+
+pub fn TerrainGrid.matches(grid: TerrainGrid, i: u64, filter: str, viewer: u64) -> bool {
+    if MultiFilter.is_and(filter) {
+        for part in MultiFilter.get_and_filters(filter) {
+            if !grid.matches(i, part, viewer) { return false }
+        }
+        return true
+    }
+    if MultiFilter.is_not(filter) { return !grid.matches(i, MultiFilter.get_not_filter(filter), viewer) }
+    let tile = grid.tiles[i]
+    let t = tile.terrain
+    match filter {
+        "Terrain" | "All" | "all" => true
+        "Water" | "Land" => t.r#type == filter
+        "Coastal" => {
+            if t.r#type != "Land" { return false }
+            for neighbor in grid.tiles {
+                if hex.distance(tile.position, neighbor.position) == 1 && neighbor.terrain.is_coast() { return true }
+            }
+            false
+        }
+        "Unowned" => tile.owner == .None
+        "your" => tile.owner == .Some(viewer)
+        "worked" => tile.working_city != .None
+        "unimproved" => tile.improvement == .None || tile.pillaged
+        "improved" => tile.improvement != .None && !tile.pillaged
+        "pillaged" => tile.pillaged || tile.road_pillaged
+        _ => t.name == filter || t.uniques.contains(filter) ||
+            (!tile.pillaged && tile.improvement == .Some(filter.clone())) ||
+            (!tile.road_pillaged && tile.road == .Some(filter.clone()))
+    }
+}
