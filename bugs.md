@@ -44,7 +44,7 @@ Source links refer to the original [fork revision](https://github.com/YosefLm/un
 [LongPriorityQueue.remove](core/src/com/unciv/utils/LongPriorityQueue.kt) fills the root hole whenever the queue is nonempty. It never checks the requested value. Deferred until the removal API is translated. The current [Blood queue](blood/queue/queue.blood) covers insertion, polling and heap-order snapshots.
 ## B010 · Victory fixture assumes insertion order
 
-[The Blood entry point test](blood/victory/availability_tests.blood#L90) checks the first victory by name and separately checks enabled membership. [The original](tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt) checks ruleset membership independently of order. The current single-victory fixture passes. Revisit when integrating the full ruleset. The [validation case](blood/pending/ruleset/availability_tests.blood) is tracked separately as pending.
+[The Blood entry point test](blood/victory/availability_tests.blood#L90) checks the first victory by name and separately checks enabled membership. [The original](tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt) checks ruleset membership independently of order. The current single-victory fixture passes. Revisit when integrating the full ruleset. The [validation case](blood/victory/availability_tests.blood) now exercises target checks and civilization filters.
 
 ## B011 · Conditional validation covers a subset of errors
 
@@ -69,3 +69,27 @@ Source links refer to the original [fork revision](https://github.com/YosefLm/un
 ## B016 · Template spacing check skips some malformed lines
 
 [The source reader](core/src/com/unciv/models/translations/TranslationFileReader.kt) treats lines missing the full separator as comments. [The template test](tests/src/com/unciv/logic/TranslationTests.kt#L351) skips those lines before checking for missing spaces. [Blood](blood/translations/template_tests.blood) preserves the original filtering.
+
+## B017 · Gold refund assertion checks the first trade
+
+[GoldGiftingTests.kt](tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt#L124) creates a 900-gold refund but evaluates the original offer before accepting the refund. [The Blood assertion](blood/deals/gifts_tests.blood#L128) retains this behavior. Neither assertion verifies the refund offer's acceptability.
+
+## B018 · Translation diagnostics can stop on mismatched group counts
+
+[Blood group translation](blood/translations/translation_extensions.blood#L149) asserts that the parameter counts agree. [The source diagnostic](tests/src/com/unciv/logic/TranslationTests.kt#L1098) handles a [Kotlin exception](core/src/com/unciv/models/translations/TranslationExtensions.kt#L287) and continues. Input equality alone cannot establish identical translated output.
+
+## B019 · Defensive pact checks one direction twice
+
+[DefensivePactTests](tests/src/com/unciv/logic/civilization/DefensivePactTests.kt#L39) checks the same relationship on both sides of an OR. [Blood](blood/deals/pact_tests.blood) preserves the original and tests symmetry separately.
+
+## B020 · TestGame assigns terrain before replacing the map
+
+[makeHexagonalMap](tests/src/com/unciv/testing/TestGame.kt#L119) updates the old map. [The Blood fixture](blood/filters/tile_filter_tests.blood) follows the resulting default land choice.
+
+## B021 · Translation writer uses explicit fields
+
+[Blood](blood/translations/translation_writer.blood) reads selected tables and field lists in place of [Kotlin reflection](core/src/com/unciv/models/translations/TranslationFileWriter.kt). Unknown and deprecated unique handling and exact file layout remain unverified.
+
+## B022 · A single explored tile at the origin looks empty
+
+[ExploredRegion.isEmpty](core/src/com/unciv/logic/civilization/ExploredRegion.kt) uses zero bounds as its empty sentinel. Adding the next tile can overwrite an origin-only region. [The original ignored test](tests/src/com/unciv/logic/civilization/ExploredRegionTests.kt) remains [pending](blood/pending/hex/region_tests.blood). [Blood](blood/hex/region.blood) preserves the original behavior.

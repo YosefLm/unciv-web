@@ -1,7 +1,7 @@
 <!-- Original: README.md -->
 # Unciv Blood migration
 
-Source [YosefLm/unciv-web](https://github.com/YosefLm/unciv-web/tree/0e86d0865585e269b1a9498ce88ea579792104a1). The fork contains 850 Kotlin files. **Partial conversion. All 13 current browser checkpoints match. The game still requires Kotlin.**
+Source [YosefLm/unciv-web](https://github.com/YosefLm/unciv-web/tree/0e86d0865585e269b1a9498ce88ea579792104a1). The fork contains 850 Kotlin files. **Partial conversion. All 19 current browser checkpoints match. The game still requires Kotlin.**
 
 - Created isolated worktree on codex/unciv-blood and continued on blood at the fork master revision above.
 - Verified Blood 0.0.23 Linux x86-64 against the release SHA256SUMS. Using Ubuntu 24.04 under WSL with Clang 18.
@@ -10,7 +10,13 @@ Source [YosefLm/unciv-web](https://github.com/YosefLm/unciv-web/tree/0e86d086558
 
 ## Tests first
 
-This batch activated 32 original methods across six areas.
+The last combined run passed 470 tests. Later uncached runs passed 37 hex tests and 35 filter tests. New coverage includes [freshwater edges](blood/filters/fresh_water_tests.blood), [explored regions](blood/hex/region_tests.blood) and [18 original visibility checks](blood/filters/visibility_tests.blood). Visibility uses the bundled terrain data on non-wrapping grids. Wrapped region bounds are tested separately.
+
+All three [victory milestone methods](blood/victory/milestones_tests.blood) now run, including out-of-order policy, construction and farm completion. The latest additions include [defensive pacts](blood/deals/pact_tests.blood), [diplomacy](blood/deals/relations_tests.blood), [notification JSON](blood/saves/diplomacy_action_tests.blood), [tile filters](blood/filters/tile_filter_tests.blood) and [expressions using city workers and terrain](blood/expressions/context.blood). The [translation writer](blood/translations/translation_writer.blood) scanned 19 Vanilla JSON sections. The generated input stream matched 65,987 Kotlin inputs. Translation output still has unresolved diagnostics.
+
+Earlier additions included [gold gifts](blood/deals/gifts_tests.blood), [language files](blood/translations/file_tests.blood), [nested filters](blood/filters/validation_tests.blood), [unit placements](blood/filters/unit_filter_tests.blood), [victory uniques](blood/victory/availability_tests.blood) and [invalid amounts](blood/victory/milestones_tests.blood). Gold trades have their own ledger and turn logic. Full diplomatic turns remain pending. The reader loads bundled translations. Complete mod integration and generated file layout remain pending. The milestone check handles numeric errors before countable matching.
+
+The preceding batch activated 32 original methods across six areas.
 
 | Original methods | Verified scope | Remaining integration |
 | ---: | --- | --- |
@@ -21,30 +27,46 @@ This batch activated 32 original methods across six areas.
 | 6 | [Icon flags, numbers and diacritics](blood/translations/locale_tests.blood) | Shared global font state and full locale coverage |
 | 3 | [Template key, parameter and whitespace checks](blood/translations/template_tests.blood) | Translated properties across all languages |
 
-Every original method has a Blood test draft with a source reference. Of 945 methods, 247 run in active packages and 698 remain pending. The team is now porting the dependencies needed to execute the drafts. The [test index](web/build/blood/test-index.csv) records the exact source method, fork line, Blood test and package status. Run python blood/check_sources.py --index for current counts.
+Every original method has a Blood test draft with a source reference. Of 945 methods, 361 run in active packages and 584 remain pending. The team is now porting the dependencies needed to execute the drafts. The [test index](web/build/blood/test-index.csv) records the exact source method, fork line, Blood test and package status. Run python blood/check_sources.py --index for current counts.
 
-Of the 108 original test files, 25 have every named method active, 13 have some active, and 70 have none active. The 26.1% active share measures test methods only. It does not estimate how much of the game or porting effort is complete.
+Of the 108 original test files, 37 have every named method active, 12 have some active, and 59 have none active. The 38.2% active share measures test methods only. It does not estimate how much of the game or porting effort is complete.
 
 | Pending area | Original methods |
 | --- | ---: |
-| Map, movement and automation | 229 |
+| Map, movement and automation | 202 |
 | Unique rules | 130 |
-| Civilizations | 96 |
-| Battle | 76 |
-| Cities | 68 |
-| Translations | 14 |
+| Civilizations | 70 |
+| Battle | 63 |
+| Cities | 54 |
+| Translations | 2 |
 | Saves | 14 |
-| Rulesets | 11 |
-| Stats and related game fixtures | 19 |
+| Rulesets | 6 |
+| Stats and related game fixtures | 4 |
 | Widgets | 21 |
 | Views | 11 |
 | UI | 6 |
-| Media, filters and expressions | 3 |
-| **Total** | **698** |
+| Media, filters and expressions | 1 |
+| **Total** | **584** |
 
-Files under [pending](blood/pending) are isolated because they depend on missing APIs such as TestGame, game-context expressions and graphics mocks. They need compilation, behavioral review and execution before they can be counted as passing. The source audit verifies references only. It also records 14 JUnit methods marked @Ignore in the original. The active Blood set includes an extra run of the originally ignored statMathStressTest. Run bash blood/check_pending.sh with the configured compiler to detect parser failures separately from missing dependencies.
+Files under [pending](blood/pending) are isolated because they depend on missing APIs such as TestGame, game-context expressions and graphics mocks. They need compilation, behavioral review and execution before they can be counted as passing. The source audit verifies references only. It also records 14 JUnit methods marked @Ignore in the original. The active Blood set includes extra runs of the originally ignored statMathStressTest and listTranslatedNames. Run bash blood/check_pending.sh with the configured compiler to detect parser failures separately from missing dependencies.
 
-The fresh [browser run](web/build/validation/blood/parity-41cznd2n) passed all 13 PNG and RGBA comparisons. The two interactive Pi sessions returned empty replies on several requests despite normal stop codes. Both returned final text after follow-up. A separate queue comparison reached the model output limit before returning a final answer. The launcher now checks its own session log and retries at most twice for an empty completion or output-limit termination. The queue reviewer returned text after a retry. Run ./blood/pi-status.ps1 to see each attached worker and its latest output status. Unreviewed output is excluded from the counts.
+### Browser execution
+
+[Per-export measurements](web/build/validation/blood/parity-am9v94dr/port/blood-usage.json) show calls to eight of the nine staged Blood modules in this controlled run. Counts vary with frame scheduling.
+
+| Module | Calls |
+| --- | ---: |
+| Glyph | 1,916 |
+| Hex | 335 |
+| Stats | 3,053 |
+| Calendar | 7 |
+| Language | 95 |
+| Research | 400 |
+| Battle | 0 |
+| City | 13 |
+| Backend | 1,454,293 |
+
+The expanded route returns from the unit overview, selects the settler, founds Istanbul, opens the technology tree, returns to the capital and opens construction. Battle still has no browser calls. Counts measure invocations, not the percentage of gameplay converted. The fresh [browser run](web/build/validation/blood/parity-am9v94dr) passed all 19 PNG and RGBA comparisons. The two interactive Pi sessions returned empty replies on several requests despite normal stop codes. Both returned final text after follow-up. A separate queue comparison reached the model output limit before returning a final answer. The launcher now checks its own session log and retries at most twice for an empty completion or output-limit termination. The queue reviewer returned text after a retry. Run ./blood/pi-status.ps1 to see each attached worker and its latest output status. Unreviewed output is excluded from the counts.
 
 The Pi review answered **NO**. The project still requires Kotlin and the selected browser checkpoints cover only part of the UI. Both psmux workers now run interactively in Windows Terminal. Review their live.jsonl drafts before integration.
 
@@ -52,7 +74,7 @@ The Pi review answered **NO**. The project still requires Kotlin and the selecte
 
 At commit ee162616 the reference inventory reached 945/945. The first four dependency ports afterwards activated 45 more original tests. Chart label generation matched Kotlin across 729 input pairs. Fixed-point movement passed the roundtrip for every 14-bit value. The default long priority queue passed all 40,320 permutations using both insertion paths. Its iteration and stream functions currently provide snapshots. The identifier parser passed all 16 original tests. Ktor URL and JDK Unicode edge cases beyond the fixtures still need comparison. None of these four ports has replaced the corresponding in-game path.
 
-Civilopedia history, key bindings, primitive and invalid expressions, and mod constants activated another 22 original cases. Expression evaluation with game context and libGDX keyboard handling remain pending.
+Civilopedia history, key bindings, primitive and invalid expressions, and mod constants activated another 22 original cases. The later expression port handles city and owned-tile queries. Additional countables and libGDX keyboard handling remain pending.
 
 The next 22 mapped cases cover save-location selection, chat routing, packed route nodes, compound filters, asset checks and calendar years. Chat tests use two fixed game UUIDs and synchronously delivered messages. UI and networking are still host responsibilities. The routing adapter currently supports nonwrapping hexagonal maps. The native filesystem tests read Android assets and an export of 647 original unique type declarations. Blood checked 756 unique occurrences and 59 obsolete units. The calendar case reads the original eras and speed schedules for all 14 year assertions.
 
@@ -60,7 +82,7 @@ Three native media tests use the original unpacked assets and the actual sound r
 
 Commit 60214ff6 activated 43 more original methods. This includes English bracket translation, nine victory availability scenarios, file conversion, policy, technology and city filters, serialization, timed unique behavior and startup defaults. Victory checks cover civilization predicates and building milestones. Timed combat tests isolate the policy strength calculation. The startup tests check launch options outside the browser. File conversion buffers the complete input. Loading and indexing the three real save fixtures passes separately. Restoring full gameplay state still requires transient links to loaded rulesets and mods.
 
-The browser build passed 375 Blood tests, 11 WebAssembly tests and four comparator tests. Later native additions cover trades, merging and translations. Pi independently answered **NO** to completion. Both reviewers remain attached to Windows Terminal. Use [pi-status.ps1](blood/pi-status.ps1) to check each session.
+The staged browser passed 11 WebAssembly tests and five comparison and coverage tests. The full browser run now requires calls to all eight previously exercised modules. Pi independently answered **NO** to completion. Both reviewers remain attached to Windows Terminal. Use [pi-status.ps1](blood/pi-status.ps1) to check each session.
 
 ## First integration
 
@@ -80,13 +102,13 @@ Nine packages compile to WebAssembly. The generated browser build calls Blood fo
 
 Other converted logic, including map sizing, coordinate serialization, stat formatting, keyboard cycling and rules constants, is tested separately. Kotlin still controls navigation, drawing, most gameplay, storage and platform services. There is no Android or desktop Blood build.
 
-400 uncached Blood tests across 30 packages and eleven WebAssembly tests passed, including 25,921 hex coordinate pairs, 10,001 years and all 1,001 percentage values. Four comparator tests passed including one-byte alpha changes. The hybrid app still requires TeaVM and Canvas. No standalone Blood client exists yet.
+470 uncached Blood tests across 30 packages and eleven WebAssembly tests passed, including 25,921 hex coordinate pairs, 10,001 years and all 1,001 percentage values. Five comparison and coverage tests passed, including detection of a one-byte alpha change and a missing runtime module. The hybrid app still requires TeaVM and Canvas. No standalone Blood client exists yet.
 
 ## Run locally
 
 From the worktree root, run `./blood/run.ps1 -Serve` and open [the local game](http://127.0.0.1:18083/). Use `./blood/run.ps1 -Verify` for the browser comparisons. Add `-RebuildWeb` after changing Kotlin or web assets. The first run needs Java 21, Python, Node, Chrome, WSL Ubuntu 24.04, Clang 18, lld 18 and Blood 0.0.23. Set `-Compiler` to a different Linux path if needed.
 
-The [source index](web/build/blood/source-index.csv) lists all 850 Kotlin paths, pinned GitHub links and corresponding Blood files. It is regenerated locally. The index distinguishes standalone translations, partial work, dependency references and tests. The current review lists 16 standalone translations, 134 partial or under review, 5 dependency-only references, 106 test-only references and 589 unreferenced Kotlin files. No complete Kotlin runtime cutover has been verified.
+The [source index](web/build/blood/source-index.csv) lists all 850 Kotlin paths, pinned GitHub links and corresponding Blood files. It is regenerated locally. The index distinguishes standalone translations, partial work, dependency references and tests. The current review lists 16 standalone translations, 156 partial or under review, 5 dependency-only references, 105 test-only references and 568 unreferenced Kotlin files. No complete Kotlin runtime cutover has been verified.
 
 ## Reproduce from this worktree
 
@@ -109,7 +131,7 @@ The staging script expects the pinned unobfuscated TeaVM output. It checks every
 
 ## Screen evidence
 
-The latest [13-view run](web/build/validation/blood/parity-gkfn1c6u) passed through `./blood/run.ps1 -Verify` on Chrome 159.0.8154.113. Two original captures and the staged hybrid at 1280×720 matched all 3,686,400 RGBA bytes per frame and the complete PNG files. The same route also passed [before the calendar integration](web/build/validation/blood/parity-9lqlnjc9).
+An earlier [13-view run](web/build/validation/blood/parity-gkfn1c6u) passed through `./blood/run.ps1 -Verify` on Chrome 159.0.8154.113. Two original captures and the staged hybrid at 1280×720 matched all 3,686,400 RGBA bytes per frame and the complete PNG files. The same route also passed [before the calendar integration](web/build/validation/blood/parity-9lqlnjc9).
 
 The route covers language selection, main menu, Gameplay, Display, Automation, Language options, the welcome and second tutorial popups, leader introduction, unobstructed map, and the initial, Stats and Units views of Empire Overview. Other screens, resolutions and platforms remain unverified.
 
@@ -117,7 +139,7 @@ The prior 304-byte difference came from font atlas packing. In two original capt
 
 ## Original test coverage
 
-The fork contains 124 Kotlin files in tests. Six commented annotations are excluded from the [named JUnit method index](web/build/blood/test-index.csv). There are 945 named methods in 108 files with uncommented annotations. This is a static inventory, not a runtime test count. 247 cases have explicit mappings in active packages, including hex geometry, holiday dates and save roundtrips. Several other Blood tests use original fixtures but have not been reviewed one by one.
+The fork contains 124 Kotlin files in tests. Six commented annotations are excluded from the [named JUnit method index](web/build/blood/test-index.csv). There are 945 named methods in 108 files with uncommented annotations. This is a static inventory, not a runtime test count. 361 cases have explicit mappings in active packages, including hex geometry, holiday dates and save roundtrips. Several other Blood tests use original fixtures but have not been reviewed one by one.
 
 For new ports, translate a corresponding test first where available. Immediately above its Blood test, add a `// KotlinTest: path/to/Original.kt#method` line and an Original header for the same path. The index checks those method names against the pinned revision.
 
@@ -130,7 +152,7 @@ Remaining work includes moving simulation and UI ownership into Blood, replacing
 
 ## Test migration checkpoint
 
-The initial browser integration preceded the Kotlin test migration. The team wrote tests first for TileHistory, LastSeenImprovement and HolidayDates. Some earlier cases received links after implementation. The 400 Blood tests include new edge cases. See the current test index for active and pending mappings. The holiday port matched JVM results for 1,170 date ranges and 1,461 daily selections.
+The initial browser integration preceded the Kotlin test migration. The team wrote tests first for TileHistory, LastSeenImprovement and HolidayDates. Some earlier cases received links after implementation. The 470 Blood tests include new edge cases. See the current test index for active and pending mappings. The holiday port matched JVM results for 1,170 date ranges and 1,461 daily selections.
 
 Both local Pi workers contributed code using muse-glimmer-1.5-30b. Trade names and terrain settings passed package tests. RoadStatus still relies on the caller for ruleset lookup. For subsequent small assignments use ./blood/pi-worker.ps1 -Slot a -Source core/path/to/File.kt with a real tracked path, or slot b. Review generated drafts before integrating them. The reusable launcher passed its configuration check. The two jobs ran separately through psmux.
 
