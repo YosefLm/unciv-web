@@ -1,0 +1,46 @@
+// Original: web/dependencies.lock.properties
+// Original: web/src/main/kotlin/com/unciv/app/web/WebLauncher.kt
+// Upstream: https://github.com/YosefLm/gdx-teavm/blob/c13aa5c34df6f9ab06a464c0c9f7df95c6915677/backends/backend-web/src/main/java/com/github/xpenatan/gdx/teavm/backends/web/WebGraphics.java
+namespace backend
+
+@export("backend_pixels")
+pub fn pixels(logical: i32, density: f64) -> i32 { as_int(logical.to_f64() * density) }
+
+@export("backend_ppi")
+pub fn ppi(density: f64) -> f64 { 96.0 * density }
+
+@export("backend_delta")
+pub fn delta(milliseconds: f64) -> f64 { milliseconds / 1000.0 }
+
+@export("backend_sample")
+pub fn sample(elapsed: f64) -> i32 { if elapsed > 1.0 { 1 } else { 0 } }
+
+pub struct FrameClock {
+    pub last_ms: i64
+    pub elapsed: f64 = 0.0
+    pub frames: i32 = 0
+    pub fps: i32 = 0
+}
+
+@overflow(wrap)
+pub fn FrameClock.begin(mut clock: FrameClock, now: i64) -> f64 {
+    let dt = (now - clock.last_ms).to_f64() / 1000.0
+    clock.last_ms = now
+    clock.frames += 1
+    clock.elapsed += dt
+    if clock.elapsed > 1.0 {
+        clock.fps = clock.frames
+        clock.frames = 0
+        clock.elapsed = 0.0
+    }
+    dt
+}
+
+test "The backend samples strictly after one second and resets its counter" {
+    let clock = FrameClock { last_ms: 500 }
+    assert clock.begin(1000) == 0.5
+    assert clock.begin(1500) == 0.5
+    assert clock.fps == 0
+    assert clock.begin(1510) == 0.01
+    assert clock.fps == 3 && clock.frames == 0 && clock.elapsed == 0.0
+}

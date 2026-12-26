@@ -1,0 +1,7 @@
+// Original: web/dependencies.lock.properties
+Package {
+    name: "backend"
+    src: "."
+    entry: "backend.double_to_int"
+    ffi: Ffi { symbols: ["backend_*"] }
+}

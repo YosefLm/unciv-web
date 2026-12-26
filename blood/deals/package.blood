@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/trade/Trade.kt
+Package { name: "deals", caps: [] }

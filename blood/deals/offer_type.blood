@@ -1,0 +1,27 @@
+// Original: core/src/com/unciv/logic/trade/TradeOfferType.kt
+namespace deals
+
+@derive(Copy, Eq, std.Json)
+pub enum TradeOfferType {
+    Embassy, Gold, Gold_Per_Turn, Treaty, Agreement, Luxury_Resource,
+    Strategic_Resource, Stockpiled_Resource, Technology, Introduction,
+    WarDeclaration, PeaceProposal, City
+}
+
+@derive(Copy, Eq)
+pub enum NumberType { None, Simple, Gold }
+
+pub fn TradeOfferType.number_type(kind: TradeOfferType) -> NumberType {
+    match kind {
+        .Gold | .Gold_Per_Turn => .Gold
+        .Luxury_Resource | .Strategic_Resource | .Stockpiled_Resource => .Simple
+        _ => .None
+    }
+}
+
+pub fn TradeOfferType.is_immediate(kind: TradeOfferType) -> bool {
+    match kind {
+        .Gold_Per_Turn | .Treaty | .Agreement | .Luxury_Resource | .Strategic_Resource => false
+        _ => true
+    }
+}

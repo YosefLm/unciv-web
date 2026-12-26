@@ -19,6 +19,7 @@ function Invoke-UncivBuildStep {
 
 Push-Location (Split-Path -Parent $PSScriptRoot)
 $oldOptions = $env:BLOOD_OPTIONS
+$oldWorld = $env:BLOOD_WORLD
 try {
     if ($RebuildWeb -or !(Test-Path -LiteralPath 'web/build/dist/js/webapp/app.js')) {
         Invoke-UncivBuildStep '.\gradlew.bat' @('-Pweb', '-PwebCompilerInProcess=true',
@@ -34,6 +35,7 @@ try {
             '--ignore-scripts', '--no-audit', '--no-fund', 'playwright@1.55.1', 'pngjs@7.0.0')
         Invoke-UncivBuildStep node @('--test', 'blood/parity/run.test.cjs')
         $env:BLOOD_OPTIONS = '1'
+        $env:BLOOD_WORLD = '1'
         Invoke-UncivBuildStep python @('-B', 'blood/parity/verify.py')
     }
     if ($Serve) {
@@ -43,5 +45,6 @@ try {
     }
 } finally {
     $env:BLOOD_OPTIONS = $oldOptions
+    $env:BLOOD_WORLD = $oldWorld
     Pop-Location
 }

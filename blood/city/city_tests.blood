@@ -1,0 +1,193 @@
+// Original: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt
+// Original: core/src/com/unciv/logic/city/managers/CityPopulationManager.kt
+// Original: core/src/com/unciv/logic/city/CityStats.kt
+// Original: core/src/com/unciv/logic/automation/Automation.kt
+namespace city
+
+test "Food cost grows with population and changes with speed, city state and AI difficulty" {
+    let standard = GrowthRules {}
+    assert food_required(1, standard) == 15
+    assert food_required(2, standard) == 24
+    assert food_required(5, standard) == 55
+    assert food_required(1, GrowthRules { speed: 0.67 }) == 10
+    assert food_required(1, GrowthRules { speed: 1.5 }) == 22
+    assert food_required(1, GrowthRules { city_state: true }) == 22
+    assert food_required(1, GrowthRules { human: false, ai_modifier: 1.2 }) == 18
+    assert food_required(1, GrowthRules { human: false, ai_modifier: 0.75 }) == 11
+    assert food_required(1, GrowthRules { ai_modifier: 0.75 }) == 15
+    assert city_food_base(10) == 114.0
+}
+
+test "Deficits notify even while reserves protect citizens and population never falls below one" {
+    let p = Population { citizens: 2, stored: 5 }
+    let rules = GrowthRules {}
+    assert next_turn(mut p, -5, rules) == PopulationChange { notify_starving: true }
+    assert p == Population { citizens: 2 }
+    assert next_turn(mut p, -1, rules).delta == -1
+    assert p == Population {}
+    assert next_turn(mut p, -100, rules).delta == 0
+    assert p == Population {}
+    assert add_population(mut p, 5) == 5
+    assert add_population(mut p, -20) == -5
+}
+
+test "Growth retains overflow and one matching carry bonus, capped at 95 percent" {
+    let p = Population { stored: 14 }
+    assert next_turn(mut p, 4, GrowthRules {}) == PopulationChange { delta: 1, notify_growth: true, should_reassign: true }
+    assert p == Population { citizens: 2, stored: 3 }
+    let q = Population { stored: 14 }
+    let _ = next_turn(mut q, 1, GrowthRules { carry_percent: 50 })
+    assert q == Population { citizens: 2, stored: 7 }
+    assert carry_food(100, 120) == 95
+    assert city_food_carry(15, 50) == 7
+    let _ = next_turn(mut q, 1000, GrowthRules {})
+    assert q.citizens == 3
+}
+
+test "Avoid-growth caps stores but nullification preserves excess" {
+    let p = Population { stored: 16 }
+    let _ = next_turn(mut p, 1, GrowthRules { avoid_growth: true, nullifies_growth: true })
+    assert p.stored == 17
+    let _ = next_turn(mut p, 1, GrowthRules { avoid_growth: true })
+    assert p.stored == 15
+    let _ = next_turn(mut p, 0, GrowthRules {})
+    assert p == Population { citizens: 2 }
+}
+
+test "Food turns round up and zero rates return no estimate" {
+    let p = Population { stored: 8 }
+    assert turns_to_growth(p, 2, GrowthRules {}) == .Some(4)
+    assert turns_to_growth(p, 0, GrowthRules {}) == .None
+    assert turns_to_growth(Population { stored: 19 }, 4, GrowthRules {}) == .Some(1)
+    assert turns_to_starvation(p, -2) == .Some(5)
+    assert turns_to_starvation(p, 0) == .None
+    assert food_next_turn(-1.5) == -1
+    assert food_next_turn(1.5) == 2
+}
+
+test "Population filters cover majority faith, employed, unemployed and specialist types" {
+    assert population_filter("Followers of this Religion", 7, 3, 2, 5, 0) == 5
+    assert population_filter("Population", 7, 3, 2, 5, 0) == 7
+    assert population_filter("Unemployed", 7, 3, 2, 5, 0) == 2
+    assert population_filter("Specialists", 7, 3, 2, 5, 0) == 2
+    assert population_filter("Engineer", 7, 3, 2, 5, 1) == 1
+    assert population_yields(7, 3, 2) == Yields { production: 2.0, science: 7.0 }
+}
+
+test "Consumption modifiers and growth bonuses apply to different food balances" {
+    let modifiers: [Consumption; 1] = [Consumption { count: 2, bonus: -50.0 }]
+    assert food_eaten(6, 2, modifiers) == 10.0
+    let bonuses: [f32; 2] = [50.0, 25.0]
+    assert growth(8.0, bonuses, FoodRules { king_day: true }) == 16.0
+    assert growth(8.0, bonuses, FoodRules { king_day: true, happiness: -1 }) == 14.0
+    assert growth(-8.0, bonuses, FoodRules { king_day: true }) == -8.0
+    let base = Yields { food: 18.0, gold: 3.0 }
+    let result = finish_yields(base, 10.0, bonuses, 1.9, FoodRules { king_day: true, food_to_production: true })
+    assert result == Yields { production: 6.0, gold: 2.0 }
+    assert finish_yields(base, 20.0, bonuses, 0.0, FoodRules { nullifies_growth: true }).food == -2.0
+    assert finish_yields(base, 0.0, bonuses, 0.0, FoodRules { resistance: true }) == Yields { production: 1.0 }
+}
+
+test "Food conversion uses nonlinear production thresholds" {
+    assert excess_production(0.9) == 0.0
+    assert excess_production(1.0) == 1.0
+    assert excess_production(3.9) == 2.0
+    assert excess_production(4.0) == 3.0
+    assert excess_production(7.9) == 3.0
+    assert city_excess_production(8.0) == 4.0
+    assert city_excess_production(7.99999999) == 3.0
+}
+
+test "Trade route bonuses apply after extras and nonpositive gold never converts to science" {
+    let bonus = Yields { gold: 50.0 }
+    let extras = Yields { gold: 1.0 }
+    assert trade_route(10, 10, true, extras, bonus).gold == 18.75
+    assert trade_route(10, 10, false, extras, bonus) == Yields {}
+    assert gold_to_science(5.0, 0.5) == Yields { gold: -2.0, science: 2.0 }
+    assert gold_to_science(-5.0, 0.5) == Yields {}
+    assert construction_conversion(8.0, 50.0) == 3.0
+}
+
+test "Worker selection reacts to starvation and then the city's gold focus" {
+    let tiles: [TileJob; 3] = [
+        TileJob { income: Yields { food: 3.0 } },
+        TileJob { income: Yields { gold: 5.0 } },
+        TileJob { income: Yields { gold: 100.0 }, blockaded: true }
+    ]
+    let jobs: [Specialist; 1] = [Specialist { income: Yields { gold: 3.0 }, slots: 1 }]
+    let food = assign_workers(mut tiles, mut jobs, Ranking { focus: .GoldFocus, citizens: 2 }, false, -1.0)
+    assert food == 2.0
+    assert tiles[0].worked && tiles[1].worked && !tiles[2].worked
+    assert jobs[0].assigned == 0
+    assert unemployed(2, tiles, jobs) == 0
+}
+
+test "Tile ties prefer longitude then latitude and specialists win equal scores" {
+    let tiles: [TileJob; 3] = [
+        TileJob { income: Yields { gold: 1.0 }, longitude: 1, latitude: 4 },
+        TileJob { income: Yields { gold: 1.0 }, longitude: 2, latitude: 2 },
+        TileJob { income: Yields { gold: 1.0 }, longitude: 2, latitude: 3 }
+    ]
+    let jobs: [Specialist; 1] = [Specialist { income: Yields { gold: 1.0 }, slots: 1 }]
+    let _ = assign_workers(mut tiles, mut jobs, Ranking { citizens: 2 }, false, 0.0)
+    assert jobs[0].assigned == 1
+    assert !tiles[0].worked && !tiles[1].worked && tiles[2].worked
+}
+
+test "Population loss clears invalid tiles and preserves manual specialists until necessary" {
+    let tiles: [TileJob; 2] = [
+        TileJob { income: Yields { gold: 4.0 }, worked: true, valid: false },
+        TileJob { income: Yields { gold: 5.0 }, worked: true }
+    ]
+    let jobs: [Specialist; 1] = [Specialist { income: Yields {}, slots: 2, assigned: 3 }]
+    unassign_extra(mut tiles, mut jobs, Ranking { citizens: 1 }, true, 0.0)
+    assert !tiles[0].worked && !tiles[1].worked
+    assert jobs[0].assigned == 1
+}
+
+test "Growth preferences, food deficits and great person points change rankings" {
+    assert food_weight(Ranking {}, 0.0) == 2.0
+    assert food_weight(Ranking { ai: true }, 0.0) == 1.5
+    assert food_weight(Ranking { ai: true, happiness: -9 }, 0.0) == 0.0
+    assert rank_work(Ranking { avoid_growth: true }, Yields { food: 2.0 }, -1.0, false) == 112.0
+    assert rank_specialist(Ranking { gpp_percent: 50 }, Yields {}, 0.0, 4) == 6.0
+    assert rank_work(Ranking { all_techs: true }, Yields { science: 5.0 }, 0.0, true) == 0.0
+    assert zero_food_focus(.FaithFocus) && !zero_food_focus(.GoldGrowthFocus)
+}
+
+test "Only positive happiness sources receive percent bonuses" {
+    let changes: [Consumption; 1] = [Consumption { count: 2, bonus: -50.0 }]
+    let h = happiness(5, changes, 1.8, -1.8, 1.5, HappinessRules { produced_percent: 50.0 })
+    assert h.cities == -3.0 && h.population == -4.0
+    assert h.specialists == 1.5 && h.buildings == -1.0 && h.tiles == 2.25
+    let ai = happiness(5, changes, 0.0, 0.0, 0.0, HappinessRules {
+        human: false, ai_modifier: 0.5, difficulty: 0.5, founder: false
+    })
+    assert ai.cities == -1.25 && ai.population == -1.34
+    assert !extra_annex_penalty(HappinessRules { founder: false, puppet: true })
+    assert !extra_annex_penalty(HappinessRules { founder: false, removes_annex_penalty: true })
+    assert maintenance(10.0, false, 0.75) == 7.5
+}
+
+test "Golden age, railroad tech, supply, puppet and building bonuses stack" {
+    let buildings: [Yields; 1] = [Yields { science: 50.0 }]
+    let bonuses = percent_bonuses(CityBonuses {
+        golden_age: true, railroad_available: true, capital: true, has_rail_tech: true
+        puppet: true, supply_deficit: 2, supply_penalty: -20.0
+    }, Yields { food: 10.0 }, buildings)
+    assert bonuses == Yields { food: 10.0, production: 25.0, science: 25.0, culture: -5.0 }
+    let conquered = percent_bonuses(CityBonuses { railroad_available: true, rail_connected: true }, Yields {}, buildings)
+    assert conquered.production == 0.0
+}
+
+test "Specialists add city and profession bonuses before scaling by occupancy" {
+    let general: [Yields; 1] = [Yields { gold: 2.0 }]
+    let named: [Yields; 1] = [Yields { faith: 1.0 }]
+    let base = Yields { science: 3.0 }
+    assert specialist_yields(false, base, general, named) == Yields {}
+    let jobs: [Specialist; 2] = [
+        Specialist { income: specialist_yields(true, base, general, named), assigned: 2, slots: 2 },
+        Specialist { income: Yields { gold: 9.0 }, assigned: 0, slots: 1 }
+    ]
+    assert assigned_yields(jobs) == Yields { science: 6.0, gold: 4.0, faith: 2.0 }
+}

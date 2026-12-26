@@ -1,0 +1,119 @@
+// Original: core/src/com/unciv/logic/city/managers/CityPopulationManager.kt
+namespace city
+
+@derive(Copy)
+pub struct TileJob {
+    pub longitude: i32 = 0
+    pub latitude: i32 = 0
+    pub income: Yields
+    pub valid: bool = true
+    pub blockaded: bool = false
+    pub provides_yield: bool = false
+    pub worked: bool = false
+    pub locked: bool = false
+}
+
+@derive(Copy)
+pub struct Specialist {
+    pub income: Yields
+    pub slots: i32 = 0
+    pub assigned: i32 = 0
+    pub gpp: i32 = 0
+}
+
+pub fn unemployed(citizens: i32, tiles: [TileJob], jobs: [Specialist]) -> i32 {
+    let n = citizens
+    for i in 0..tiles.len { if tiles[i].worked { n -= 1 } }
+    for i in 0..jobs.len { n -= jobs[i].assigned }
+    n
+}
+
+// Recompute the rankings after each assignment. The original uses the tile's
+// food directly and the current specialist food bonus is zero.
+pub fn assign_workers(mut tiles: [TileJob], mut jobs: [Specialist], r: Ranking, manual: bool, surplus: f32) -> f32 {
+    let food = surplus
+    let available = unemployed(r.citizens, tiles, jobs)
+    while available > 0 {
+        available -= 1
+        let best = tiles.len
+        let score = 0.0f32
+        for i in 0..tiles.len {
+            let t = tiles[i]
+            if !t.valid || t.blockaded || t.provides_yield || t.worked { continue }
+            let value = rank_work(r, t.income, food, false)
+            if best == tiles.len || value > score || (value == score &&
+                (t.longitude > tiles[best].longitude || (t.longitude == tiles[best].longitude &&
+                 t.latitude > tiles[best].latitude))) {
+                best = i
+                score = value
+            }
+        }
+        let specialty = jobs.len
+        let job_score = 0.0f32
+        if !manual {
+            for i in 0..jobs.len {
+                let j = jobs[i]
+                if j.assigned >= j.slots { continue }
+                let value = rank_specialist(r, j.income, food, j.gpp)
+                if specialty == jobs.len || value > job_score {
+                    specialty = i
+                    job_score = value
+                }
+            }
+        }
+        if score > job_score {
+            if best < tiles.len {
+                tiles[best].worked = true
+                food += tiles[best].income.food
+            }
+        } else if specialty < jobs.len {
+            jobs[specialty].assigned += 1
+        }
+    }
+    food
+}
+
+// Tiles marked invalid are foreign, assigned to another city, or beyond work range.
+pub fn unassign_extra(mut tiles: [TileJob], mut jobs: [Specialist], r: Ranking, manual: bool, surplus: f32) {
+    for i in 0..tiles.len { if !tiles[i].valid { tiles[i].worked = false } }
+    for i in 0..jobs.len {
+        if jobs[i].assigned > jobs[i].slots { jobs[i].assigned = jobs[i].slots }
+    }
+    let free = unemployed(r.citizens, tiles, jobs)
+    while free < 0 {
+        let worst = tiles.len
+        let score = 0.0f32
+        let protected_score = 0.0f32
+        for i in 0..tiles.len {
+            if !tiles[i].worked { continue }
+            let value = rank_work(r, tiles[i].income, surplus, false)
+            let weighted = value + if tiles[i].locked { 10.0f32 } else { 0.0f32 }
+            if worst == tiles.len || weighted < protected_score {
+                score = value
+                protected_score = weighted
+                worst = i
+            }
+        }
+        let specialty = jobs.len
+        let job_score = 0.0f32
+        if !manual || worst == tiles.len {
+            for i in 0..jobs.len {
+                let j = jobs[i]
+                if j.assigned <= 0 { continue }
+                let value = rank_specialist(r, j.income, surplus, j.gpp)
+                if specialty == jobs.len || value < job_score {
+                    specialty = i
+                    job_score = value
+                }
+            }
+        }
+        if worst < tiles.len && (specialty == jobs.len || score < job_score) {
+            tiles[worst].worked = false
+        } else if specialty < jobs.len {
+            jobs[specialty].assigned -= 1
+        } else {
+            break
+        }
+        free += 1
+    }
+}

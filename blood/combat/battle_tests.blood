@@ -1,0 +1,147 @@
+// Original: tests/src/com/unciv/logic/battle/BattleDamageTest.kt
+// Original: core/src/com/unciv/logic/battle/BattleDamage.kt
+// Original: core/src/com/unciv/logic/battle/Battle.kt
+// Original: core/src/com/unciv/logic/battle/CityCombatant.kt
+// Original: core/src/com/unciv/logic/battle/MapUnitCombatant.kt
+namespace combat
+
+test "Attack and retaliation use independent rolls and health penalties" {
+    let unit = Combatant { strength: 12.0 }
+    assert calculate(unit, unit, 0.0, 1.0) == Damage { to_attacker: 24, to_defender: 36 }
+    let wounded = Combatant { strength: 12.0, health: 40 }
+    assert calculate(wounded, unit, 0.5, 0.5) == Damage { to_attacker: 30, to_defender: 24 }
+    assert calculate(unit, wounded, 0.5, 0.5) == Damage { to_attacker: 24, to_defender: 30 }
+    let immune = Combatant { strength: 12.0, health: 1, ignore_wounds: true }
+    assert calculate(immune, unit, 0.5, 0.5).to_defender == 30
+}
+
+test "Stronger side dominates on attack and defence" {
+    let strong = Combatant { strength: 24.0 }
+    let weak = Combatant { strength: 12.0 }
+    assert calculate(strong, weak, 0.5, 0.5) == Damage { to_attacker: 17, to_defender: 52 }
+    assert calculate(weak, strong, 0.5, 0.5) == Damage { to_attacker: 52, to_defender: 17 }
+    let capped = Combatant { strength: 0.0 }
+    assert calculate(capped, capped, 0.5, 0.5) == Damage { to_attacker: 30, to_defender: 30 }
+}
+
+test "Air units retaliate, civilian defence is fixed and extra shots accumulate" {
+    let archer = Combatant { strength: 8.0, ranged: true }
+    let air = Combatant { strength: 8.0, air: true, ranged: true }
+    let civilian = Combatant { strength: 0.0, civilian: true }
+    assert calculate(archer, air, 0.5, 0.5) == Damage { to_attacker: 0, to_defender: 30 }
+    assert calculate(air, archer, 0.5, 0.5) == Damage { to_attacker: 30, to_defender: 30 }
+    assert calculate(air, civilian, 0.5, 0.5) == Damage { to_attacker: 0, to_defender: 40 }
+    assert extra_ranged_damage([archer, archer], air) == BonusRange { min: 48, max: 72 }
+    assert extra_ranged_damage([], air) == BonusRange { min: 0, max: 0 }
+}
+
+test "Modifier descriptions keep ruleset order and zeroed entries disappear" {
+    let m = Modifiers.new()
+    m.add("Alpha", 25)
+    m.add("Zeta", 15)
+    m.add("Alpha", 10)
+    assert m.entries.len() == 2
+    assert m.entries[0].source == "Alpha"
+    assert m.entries[0].amount == 35
+    assert m.entries[1].source == "Zeta"
+    assert m.strength(10) == 15.0
+    m.add("Alpha", -35)
+    assert m.entries.len() == 1
+    m.set("Zeta", -110)
+    assert m.strength(20) == 1.0
+}
+
+test "Great generals use strongest in range before applying double combat bonus" {
+    let g = General { double_general: true, capital_distance: .Some(3), missing_resource: true }
+    let m = general_modifiers(g, [Modifier { source: "Policy", amount: 25 }],
+        [Modifier { source: "Capital", amount: 15 }], ["-10", "-5"],
+        [Aura { name: "A", bonus: 30, radius: 2, distance: 3 },
+         Aura { name: "B", bonus: 15, radius: 2, distance: 2, war_general: true },
+         Aura { name: "C", bonus: 10, radius: 2, distance: 0 }])
+    assert m.get("Policy") == 25
+    assert m.get("Capital") == 6
+    assert m.get("Adjacent enemy units") == -5
+    assert m.get("Missing resource") == -25
+    assert m.get("B") == 30
+    assert m.get("A") == 0
+    let barb = general_modifiers(General { missing_resource: true, barbarian: true }, [], [], [], [])
+    assert barb.entries.len() == 0
+}
+
+test "Melee flanking and rivers honor bridges and their two endpoints" {
+    let m = Modifiers.new()
+    attack_modifiers(mut m, Attack { river: true, bridges: true, road_from: true, flankers: 2 }, [50.0, 50.0], [])
+    assert m.get("Across river") == -20
+    assert m.get("Flanking") == 45
+    let bridged = Modifiers.new()
+    attack_modifiers(mut bridged, Attack { river: true, bridges: true, road_from: true, road_to: true }, [], [])
+    assert bridged.entries.len() == 0
+}
+
+test "Landing, boarding, naval attack on cities and air sweep" {
+    let m = Modifiers.new()
+    attack_modifiers(mut m, Attack { embarked: true, on_water: true }, [], [])
+    assert m.get("Landing") == -50
+    let navy = Modifiers.new()
+    attack_modifiers(mut navy, Attack { land_unit: false, on_water: true, target_city: true }, [], [])
+    assert navy.entries.len() == 0
+    let land = Modifiers.new()
+    attack_modifiers(mut land, Attack { target_water: true }, [], [])
+    assert land.get("Boarding") == -50
+    let air = Modifiers.new()
+    attack_modifiers(mut air, Attack { melee: false, air: true, air_sweep: true, flankers: 1 }, [],
+                     [Modifier { source: "Ace", amount: 25 }])
+    assert air.entries.len() == 1
+    assert air.get("Ace") == 25
+}
+
+test "Embarked units ignore fortification and terrain, penalties and bonuses are independent" {
+    let m = Modifiers.new()
+    defence_modifiers(mut m, Defence { terrain: 0.25, fortified: true, turns: 1 })
+    assert m.get("Tile") == 25
+    assert m.get("Fortification") == 20
+    let at_sea = Modifiers.new()
+    defence_modifiers(mut at_sea, Defence { embarked: true, terrain: 0.25, guarding: true, turns: 2 })
+    assert at_sea.entries.len() == 0
+    let flat = Modifiers.new()
+    defence_modifiers(mut flat, Defence { terrain: 0.25, no_bonus: true })
+    assert flat.entries.len() == 0
+    defence_modifiers(mut flat, Defence { terrain: -0.25, no_bonus: true })
+    assert flat.get("Tile") == -25
+}
+
+test "City strength includes garrison health and multiplicative building modifiers" {
+    let city = City { population: 5, techs: 3, terrain_bonus: 2, garrison_strength: 20,
+                      garrison_health: 50, buildings: 4.0, extra: 1 }
+    let strength = city_strength(city, CityRules {}, [50.0, 100.0])
+    assert strength == 27
+    assert city_attack(strength) == 20
+    assert city_defence(strength, 1) == 1
+    assert city_defence(strength, 2) == 27
+    assert city_strength(City {}, CityRules {}, []) == 25
+}
+
+test "Ranged versus ranged and embarked unit strength" {
+    let archer = UnitStrength { melee: 4, ranged: 7, extra: 2 }
+    assert archer.attack() == 9
+    assert archer.defence(true) == 9
+    assert archer.defence(false) == 6
+    let embarked = UnitStrength { melee: 4, ranged: 7, extra: 2, embarked: true, embark_defence: 3 }
+    assert embarked.defence(true) == 3
+    assert display_name("Archer", .None, "Our ") == "Our [Archer]"
+    assert display_name("Archer", .Some("Falcon"), "Our ") == "[Falcon]"
+}
+
+test "Damage resolves one hit at a time and never destroys a city" {
+    let unit = Combatant { strength: 12.0, health: 5 }
+    let city = Combatant { strength: 12.0, health: 5, city: true }
+    let hits = Damage { to_attacker: 10, to_defender: 10 }
+    assert resolve(unit, city, hits, { _n => 0 }).damage == Damage { to_attacker: 0, to_defender: 4 }
+    assert resolve(unit, unit, hits, { n => n - 1 }).damage == Damage { to_attacker: 5, to_defender: 0 }
+    let civilian = Combatant { civilian: true, strength: 1.0 }
+    assert resolve(unit, civilian, hits, { _n => 0 }).capture
+    assert experience(unit, civilian) == Experience { attacker: 0, defender: 0 }
+    assert experience(unit, unit) == Experience { attacker: 5, defender: 4 }
+    assert xp_gained(unit, 5, true, 30, 30, 0, 100.0) == 0
+    assert xp_gained(unit, 5, false, 30, 30, 2, 50.0) == 10
+}

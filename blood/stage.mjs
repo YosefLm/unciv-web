@@ -2,6 +2,7 @@
 // Original: web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt
 // Original: core/src/com/unciv/logic/map/HexMath.kt
 // Original: core/src/com/unciv/ui/components/MayaCalendar.kt
+import { integrateGameplay } from './gameplay.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +20,7 @@ function replaceOne(pattern, value) {
 }
 
 const modules = {};
-for (const name of ['glyph', 'hex', 'stats', 'calendar', 'language']) {
+for (const name of ['glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'battle', 'city', 'backend']) {
     const bytes = fs.readFileSync(path.join(build, 'blood', name + '.wasm'));
     modules[name] = bytes.toString('base64');
 }
@@ -63,16 +64,17 @@ replaceOne(/(var\$10 = )(cbgss_Stage_getWidth\(\$rt_nullCheck\(var\$3\.\$stage\)
     '$1uncivBlood.language_width($2);');
 replaceOne(/990 <= var\$4 \? \(var\$4 < 1000 \? 1 : 0\) : 0/g,
     'uncivBlood.language_fraction(var$4)');
+app = integrateGameplay(app);
 const boot = `
 window.bloodGlyphCalls = 0;
 const uncivBlood = (() => {
     const api = {};
     for (const [name, data] of Object.entries(${JSON.stringify(modules)})) {
         const bin = Uint8Array.from(atob(data), c => c.charCodeAt(0));
-        const exports = new WebAssembly.Instance(new WebAssembly.Module(bin)).exports;
+        const exports = new WebAssembly.Instance(new WebAssembly.Module(bin), {env: {battle_pow: Math.pow}}).exports;
         exports.__wasm_call_ctors?.();
         for (const [key, fn] of Object.entries(exports))
-            if (/^(glyph|hex|stats|maya|language)_/.test(key)) api[key] = fn;
+            if (/^(glyph|hex|stats|maya|language|research|battle|city|backend|calendar)_/.test(key)) api[key] = fn;
     }
     return Object.freeze(api);
 })();

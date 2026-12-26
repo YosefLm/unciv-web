@@ -1,0 +1,21 @@
+// Original: web/dependencies.lock.properties
+// Upstream: https://github.com/YosefLm/teavm/blob/7c0ae4d1e6679f9bc5cc7fa604270dad0f7f2178/core/src/main/resources/org/teavm/backend/javascript/numeric.js
+namespace backend
+
+// TeaVM saturates out-of-range conversions instead of applying JS bitwise wrapping.
+pub fn as_int(n: f64) -> i32 {
+    if n != n { return 0 }
+    if n >= 2147483647.0 { return 2147483647 }
+    if n <= -2147483648.0 { return -2147483648 }
+    n.to_i32()
+}
+
+@export("backend_int")
+pub fn double_to_int(n: f64) -> i32 { as_int(n) }
+
+test "JVM conversion truncates toward zero and saturates" {
+    assert as_int(-3.9) == -3
+    assert as_int(3.9) == 3
+    assert as_int(2147483648.0) == 2147483647
+    assert as_int(-2147483649.0) == -2147483648
+}

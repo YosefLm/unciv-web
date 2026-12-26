@@ -1,0 +1,47 @@
+// Original: core/src/com/unciv/models/UncivSound.kt
+namespace rules
+
+@derive(Eq)
+pub struct UncivSound { pub file_name: str = "" }
+
+pub const SOUND_BOMBARD: UncivSound = UncivSound { file_name: "bombard" }
+pub const SOUND_CHIMES: UncivSound = UncivSound { file_name: "chimes" }
+pub const SOUND_CHOIR: UncivSound = UncivSound { file_name: "choir" }
+pub const SOUND_CLICK: UncivSound = UncivSound { file_name: "click" }
+pub const SOUND_COIN: UncivSound = UncivSound { file_name: "coin" }
+pub const SOUND_CONSTRUCTION: UncivSound = UncivSound { file_name: "construction" }
+pub const SOUND_FIRE: UncivSound = UncivSound { file_name: "fire" }
+pub const SOUND_FORTIFY: UncivSound = UncivSound { file_name: "fortify" }
+pub const SOUND_NOTIFICATION1: UncivSound = UncivSound { file_name: "notification1" }
+pub const SOUND_NOTIFICATION2: UncivSound = UncivSound { file_name: "notification2" }
+pub const SOUND_PAPER: UncivSound = UncivSound { file_name: "paper" }
+pub const SOUND_POLICY: UncivSound = UncivSound { file_name: "policy" }
+pub const SOUND_PROMOTE: UncivSound = UncivSound { file_name: "promote" }
+pub const SOUND_SETUP: UncivSound = UncivSound { file_name: "setup" }
+pub const SOUND_SILENT: UncivSound = UncivSound { file_name: "" }
+pub const SOUND_SLIDER: UncivSound = UncivSound { file_name: "slider" }
+pub const SOUND_SWAP: UncivSound = UncivSound { file_name: "swap" }
+pub const SOUND_UPGRADE: UncivSound = UncivSound { file_name: "upgrade" }
+pub const SOUND_WHOOSH: UncivSound = UncivSound { file_name: "whoosh" }
+
+pub const BUILT_IN_SOUNDS: [UncivSound; 19] = [
+    SOUND_BOMBARD,
+    SOUND_CHIMES,
+    SOUND_CHOIR,
+    SOUND_CLICK,
+    SOUND_COIN,
+    SOUND_CONSTRUCTION,
+    SOUND_FIRE,
+    SOUND_FORTIFY,
+    SOUND_NOTIFICATION1,
+    SOUND_NOTIFICATION2,
+    SOUND_PAPER,
+    SOUND_POLICY,
+    SOUND_PROMOTE,
+    SOUND_SETUP,
+    SOUND_SILENT,
+    SOUND_SLIDER,
+    SOUND_SWAP,
+    SOUND_UPGRADE,
+    SOUND_WHOOSH,
+]

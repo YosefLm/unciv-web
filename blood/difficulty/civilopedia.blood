@@ -1,0 +1,82 @@
+// Original: core/src/com/unciv/models/ruleset/nation/Difficulty.kt
+// Original: core/src/com/unciv/ui/components/fonts/Fonts.kt
+// Original: core/src/com/unciv/ui/objectdescriptions/FormattedLineListBuilder.kt
+namespace difficulty
+
+// Unique text is handed to the host's Unique formatter for links and icon hiding.
+pub struct Line {
+    pub text: str = ""
+    pub indent: i32 = 0
+    pub header: i32 = 0
+    pub link: str = ""
+    pub unique: bool = false
+}
+
+priv fn add(mut lines: Vec<Line>, move text: str) {
+    lines.push(Line { text, indent: 1 })
+}
+
+priv fn modifier(mut lines: Vec<Line>, key: str, value: f32, suffix: str) {
+    let amount = (value * 100.0).to_i32()
+    add(mut lines, "{${key}}: ${amount}%${suffix}")
+}
+
+priv fn units(mut lines: Vec<Line>, title: str, names: Vec<str>) {
+    if names.is_empty() { return }
+    lines.push(Line {})
+    add(mut lines, title.clone())
+    for i in 0..names.len() {
+        let count = 0i32
+        let first = true
+        for j in 0..names.len() {
+            if names[i] != names[j] { continue }
+            if j < i { first = false; break }
+            count += 1
+        }
+        if !first { continue }
+        let text = if count == 1 { "[${names[i]}]" } else { "$count [${names[i]}]" }
+        lines.push(Line { text, indent: 2, unique: true })
+    }
+}
+
+pub fn civilopedia(d: Difficulty) -> Vec<Line> {
+    let lines: Vec<Line> = []
+    lines.push(Line { text: "Player settings", header: 3 })
+    add(mut lines, "{Base happiness}: ${d.base_happiness} ⌣")
+    add(mut lines, "{Extra happiness per luxury}: ${d.extra_happiness_per_luxury.to_i32()} ⌣")
+    modifier(mut lines, "Research cost modifier", d.research_cost_modifier, " ⍾")
+    modifier(mut lines, "Unit cost modifier", d.unit_cost_modifier, " ⚙")
+    modifier(mut lines, "Building cost modifier", d.building_cost_modifier, " ⚙")
+    modifier(mut lines, "Policy cost modifier", d.policy_cost_modifier, " ♪")
+    modifier(mut lines, "Unhappiness modifier", d.unhappiness_modifier, "")
+    modifier(mut lines, "Bonus vs. Barbarians", d.barbarian_bonus, " †")
+    add(mut lines, "{Barbarian spawning delay}: ${d.barbarian_spawn_delay}")
+    units(mut lines, "{Bonus starting units}:", d.player_bonus_starting_units)
+    lines.push(Line {})
+    lines.push(Line { text: "AI settings", header: 3 })
+    let ai = d.ai_difficulty_level.clone() ?? "null"
+    add(mut lines, "{AI difficulty level}: {${ai}}")
+    modifier(mut lines, "AI city growth modifier", d.ai_city_growth_modifier, " ⁂")
+    modifier(mut lines, "AI unit cost modifier", d.ai_unit_cost_modifier, " ⚙")
+    modifier(mut lines, "AI building cost modifier", d.ai_building_cost_modifier, " ⚙")
+    modifier(mut lines, "AI wonder cost modifier", d.ai_wonder_cost_modifier, " ⚙")
+    modifier(mut lines, "AI building maintenance modifier", d.ai_building_maintenance_modifier, " ¤")
+    modifier(mut lines, "AI unit maintenance modifier", d.ai_unit_maintenance_modifier, " ¤")
+    modifier(mut lines, "AI unhappiness modifier", d.ai_unhappiness_modifier, "")
+    if !d.ai_free_techs.is_empty() {
+        lines.push(Line {})
+        add(mut lines, "{AI free techs}:")
+        for t in d.ai_free_techs {
+            lines.push(Line { text: t.clone(), indent: 2, link: "Technology/$t" })
+        }
+    }
+    units(mut lines, "{Major AI civilization bonus starting units}:", d.ai_major_civ_bonus_starting_units)
+    units(mut lines, "{City state bonus starting units}:", d.ai_city_state_bonus_starting_units)
+    lines.push(Line {})
+    lines.push(Line { text: "{Turns until barbarians enter player tiles}: ${d.turn_barbarians_can_enter_player_tiles} ⏳" })
+    lines.push(Line { text: "{Gold reward for clearing barbarian camps}: ${d.clear_barbarian_camp_reward} ¤" })
+    for unique in d.uniques {
+        lines.push(Line { text: unique.clone(), unique: true })
+    }
+    lines
+}

@@ -1,0 +1,51 @@
+// Original: core/src/com/unciv/logic/battle/CityCombatant.kt
+// Original: core/src/com/unciv/models/ModConstants.kt
+namespace combat
+
+@derive(Copy)
+pub struct CityRules {
+    pub base: f64 = 8.0
+    pub per_pop: f64 = 0.4
+    pub tech_multiplier: f64 = 5.5
+    pub tech_exponent: f64 = 2.8
+    pub full_multiplier: f64 = 1.0
+    pub garrison: f64 = 0.2
+}
+
+@derive(Copy)
+pub struct City {
+    pub health: i32 = 200
+    pub population: i32 = 1
+    pub terrain_bonus: i32 = 0
+    pub known: i32 = 0
+    pub techs: i32 = 0
+    pub garrison_strength: i32 = 0
+    pub garrison_health: i32 = 100
+    pub buildings: f32 = 0.0
+    pub extra: i32 = 0
+}
+
+priv fn round_int(value: f64) -> i32 {
+    if value >= 2147483647.0 { return 2147483647 }
+    if value <= -2147483648.0 { return -2147483648 }
+    let low = value.floor()
+    if value - low >= 0.5 { low.to_i32() + 1 } else { low.to_i32() }
+}
+
+pub fn city_strength(city: City, rules: CityRules, building_percents: [f32]) -> i32 {
+    let strength = rules.base + city.population.to_f64() * rules.per_pop
+    strength += city.terrain_bonus.to_f64()
+    let known = if city.techs > 0 { city.known.to_f32() / city.techs.to_f32() } else { 0.5f32 }
+    strength += std.f64.pow(known.to_f64() * rules.tech_multiplier, rules.tech_exponent) * rules.full_multiplier
+    let garrison = city.garrison_strength.to_f32() * (city.garrison_health.to_f32() / 100.0)
+    strength += garrison.to_f64() * rules.garrison
+    let buildings = city.buildings
+    for i in 0..building_percents.len { buildings *= 1.0 + building_percents[i] / 100.0 }
+    round_int(strength + buildings.to_f64() + city.extra.to_f64())
+}
+
+pub fn city_attack(strength: i32) -> i32 { round_int(strength.to_f64() * 0.75) }
+
+pub fn city_defence(strength: i32, health: i32) -> i32 {
+    if health == 1 { 1 } else { strength }
+}

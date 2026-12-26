@@ -1,0 +1,143 @@
+// Original: tests/src/com/unciv/logic/SerializationTests.kt
+// Original: core/src/com/unciv/models/Counter.kt
+namespace counter
+
+test "String counters serialize in insertion order and round trip" {
+    let input: Map<str, i32> = Map.new()
+    input.insert("Foo", 1)
+    input.insert("Bar", 3)
+    input.insert("Towel", 42)
+    let data = Counter.from_map(input)
+    assert encode(data) == "{\"Foo\":1,\"Bar\":3,\"Towel\":42}"
+    let .Some(saved) = decode(encode(data)) else { assert false; return }
+    assert saved.sum_values() == 46
+    assert saved.get("Towel") == 42
+    assert saved.get("Absent") == 0
+    assert !saved.contains("Absent")
+    assert encode(saved) == encode(data)
+    assert ZERO.is_empty()
+    assert ZERO.get("Absent") == 0
+}
+
+test "A zero write deletes the key but a constructor retains explicit zero" {
+    let input: Map<str, i32> = Map.new()
+    input.insert("Zero", 0)
+    let data = Counter.from_map(input)
+    assert data.contains("Zero")
+    assert data.put("Zero", 0) == .Some(0)
+    assert data.put("Zero", 0) == .None
+    assert data.is_empty()
+    assert input.contains("Zero")
+    assert data.put("Ore", -7) == .None
+    assert data.put("Ore", 8) == .Some(-7)
+    assert data.remove("Ore") == .Some(8)
+    assert data.remove("Ore") == .None
+}
+
+test "Removing a middle key leaves survivors in place, re-adding appends" {
+    let counts: Counter<i32> = Counter.new()
+    for i in 0..100 { counts.add(i.to_i32(), i.to_i32() + 1) }
+    for i in 0..50 { counts.add(2 * i.to_i32(), -(2 * i.to_i32() + 1)) }
+    assert counts.len() == 50
+    for i in 0..50 { assert counts.keys()[i] == 2 * i.to_i32() + 1 }
+    counts.add(0, 3)
+    assert counts.keys()[50] == 0
+    assert counts.values()[50] == 3
+    counts.clear()
+    assert counts.is_empty()
+}
+
+test "Arithmetic preserves inputs, cancels opposing entries and handles negative amounts" {
+    let a: Counter<str> = Counter.new()
+    let b: Counter<str> = Counter.new()
+    a.add("Faith", -2)
+    a.add("Gold", 7)
+    b.add("Faith", 2)
+    b.add("Science", 4)
+    let combined = a.plus(b)
+    assert combined.len() == 2
+    assert combined.sum_values() == 11
+    assert a.get("Faith") == -2
+    assert b.get("Faith") == 2
+    let scaled = combined.times(-2)
+    assert scaled.get("Gold") == -14
+    assert scaled.get("Science") == -8
+    assert scaled.times(0).is_empty()
+    combined.subtract_all(b)
+    assert combined.get("Gold") == 7
+    assert combined.get("Faith") == -2
+    assert !combined.contains("Science")
+    let copy = a.clone()
+    copy.add_all(b)
+    assert copy.sum_values() == 11
+    assert a.sum_values() == 5
+}
+
+test "Signed Int arithmetic wraps and multiplication to zero removes entries" {
+    let c: Counter<i32> = Counter.new()
+    c.add(1, 2147483647)
+    c.add(1, 1)
+    assert c.get(1) == -2147483648
+    assert c.times(2).is_empty()
+    let d: Counter<i32> = Counter.new()
+    d.subtract_all(c)
+    assert d.get(1) == -2147483648
+    d.add(2, -1)
+    assert d.sum_values() == 2147483647
+}
+
+test "Compact JSON and old LibGDX boxed values merge by key" {
+    let .Some(c) = decode("{\"A\":{\"class\":\"java.lang.Integer\",\"value\":3},\"B\":-4.75,\"C\":\"17\",\"D\":true,\"A\":0}") else { assert false; return }
+    assert !c.contains("A")
+    assert c.get("B") == -4
+    assert c.get("C") == 17
+    assert c.get("D") == 1
+    assert c.len() == 3
+}
+
+test "Escaped and Unicode keys round trip, non-string keys use the supplied name" {
+    let c: Counter<str> = Counter.new()
+    c.add("Café\n\"War\"", 4)
+    let .Some(saved) = decode(encode(c)) else { assert false; return }
+    assert saved.get("Café\n\"War\"") == 4
+    let ids: Counter<i32> = Counter.new()
+    ids.add(5, 2)
+    assert encode_with(ids, { id => "ID$id" }) == "{\"ID5\":2}"
+}
+
+test "Malformed or unrelated documents are rejected without partial state" {
+    assert !decode("").is_some()
+    assert !decode("[]").is_some()
+    assert !decode("null").is_some()
+    assert !decode("{}{}").is_some()
+    assert !decode("{\"ok\":1,\"bad\":{}}").is_some()
+    assert !decode("{\"bad\":null}").is_some()
+    assert !decode("{\"bad\":\"NaN\"}").is_some()
+}
+
+@derive(Copy, Eq, Hash)
+priv enum Belief { Pantheon, Follower, Founder }
+
+test "Belief counters support enum keys, absence and stable merging" {
+    let available: Counter<Belief> = Counter.new()
+    available.add(.Pantheon, 1)
+    available.add(.Follower, 2)
+    let spent: Counter<Belief> = Counter.new()
+    spent.add(.Pantheon, 1)
+    spent.add(.Follower, 1)
+    available.subtract_all(spent)
+    assert available.get(.Founder) == 0
+    assert !available.contains(.Pantheon)
+    assert available.get(.Follower) == 1
+    available.add_all(spent)
+    assert available.keys()[0] == .Follower
+    assert available.keys()[1] == .Pantheon
+    assert available.sum_values() == 3
+}
+
+test "Integer and floating point JSON preserve the JVM numeric conversion" {
+    let .Some(c) = decode("{\"A\":2147483648,\"B\":2147483648.25,\"C\":-2147483649.5}") else { assert false; return }
+    assert c.get("A") == -2147483648
+    assert c.get("B") == 2147483647
+    assert c.get("C") == -2147483648
+}

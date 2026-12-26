@@ -1,0 +1,80 @@
+// Original: core/src/com/unciv/models/Counter.kt
+namespace counter
+
+/// An insertion-ordered integer counter. Missing keys read as zero. A caller
+/// cannot mutate the value buffer directly and bypass put's zero removal.
+pub struct Counter<K> { priv data: Map<K, i32> }
+
+pub fn Counter.new<K>() -> Counter<K> { Counter { data: Map.new() } }
+
+/// Kotlin calls super.put during construction, retaining explicit zero values
+/// from the input map until the first write to that key.
+pub fn Counter.from_map<K: std.Clone>(source: Map<K, i32>) -> Counter<K> {
+    Counter { data: source.clone() }
+}
+
+pub fn Counter.len<K>(c: Counter<K>) -> u64 { c.data.len() }
+pub fn Counter.is_empty<K>(c: Counter<K>) -> bool { c.data.len() == 0 }
+pub fn Counter.keys<K>(c: Counter<K>) -> [K] { c.data.keys_view() }
+pub fn Counter.values<K>(c: Counter<K>) -> [i32] { c.data.values_view() }
+pub fn Counter.clear<K>(mut c: Counter<K>) { c.data.clear() }
+
+pub fn Counter.contains<K: std.Eq + std.Hash>(c: Counter<K>, key: K) -> bool {
+    c.data.contains(key)
+}
+
+pub fn Counter.get<K: std.Eq + std.Hash>(c: Counter<K>, key: K) -> i32 {
+    c.data.lookup(key) ?? 0
+}
+
+pub fn Counter.remove<K: std.Eq + std.Hash>(mut c: Counter<K>, key: K) -> Option<i32> {
+    c.data.shift_remove(key)
+}
+
+pub fn Counter.put<K: std.Eq + std.Hash + std.Clone>(mut c: Counter<K>, key: K, value: i32) -> Option<i32> {
+    if value == 0 { return c.remove(key) }
+    let prior = c.data.lookup(key)
+    c.data.insert(key.clone(), value)
+    prior
+}
+
+@overflow(wrap)
+pub fn Counter.add<K: std.Eq + std.Hash + std.Clone>(mut c: Counter<K>, key: K, value: i32) {
+    let total = c.get(key) + value
+    let _ = c.put(key, total)
+}
+
+pub fn Counter.add_all<K: std.Eq + std.Hash + std.Clone>(mut c: Counter<K>, other: Counter<K>) {
+    for i in 0..other.len() { c.add(other.keys()[i], other.values()[i]) }
+}
+
+@overflow(wrap)
+pub fn Counter.subtract_all<K: std.Eq + std.Hash + std.Clone>(mut c: Counter<K>, other: Counter<K>) {
+    for i in 0..other.len() { c.add(other.keys()[i], -other.values()[i]) }
+}
+
+@overflow(wrap)
+pub fn Counter.times<K: std.Eq + std.Hash + std.Clone>(c: Counter<K>, amount: i32) -> Counter<K> {
+    let result: Counter<K> = Counter { data: Map.new() }
+    for (key, value) in c.data.entries() {
+        let v = value * amount
+        if v != 0 { result.data.insert(key.clone(), v) }
+    }
+    result
+}
+
+pub fn Counter.plus<K: std.Eq + std.Hash + std.Clone>(c: Counter<K>, other: Counter<K>) -> Counter<K> {
+    let result = Counter.from_map(c.data)
+    for (key, value) in other.data.entries() { result.add(key.clone(), value) }
+    result
+}
+
+@overflow(wrap)
+pub fn Counter.sum_values<K>(c: Counter<K>) -> i32 {
+    let sum = 0i32
+    for i in 0..c.len() { sum += c.values()[i] }
+    sum
+}
+
+// The shared empty counter is immutable. Pass Counter.new() for a writable one.
+pub const ZERO: Counter<str> = Counter { data: Map.new() }

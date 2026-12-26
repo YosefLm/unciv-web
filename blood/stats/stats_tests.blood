@@ -3,6 +3,7 @@
 // Original: core/src/com/unciv/models/stats/Stats.kt
 namespace stats
 
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#statParserWorks
 test "statParserWorks" {
     assert is_stats("+1 Production")
     assert is_stats("+1 Gold, +2 Production")

@@ -1,0 +1,27 @@
+// Original: core/src/com/unciv/logic/battle/BattleDamage.kt
+// Original: core/src/com/unciv/logic/battle/BattleConstants.kt
+namespace battle
+
+// TeaVM's generated code performs Float math in JavaScript numbers. Preserve
+// those intermediates in the browser and round only in the original caller.
+@export("battle_health")
+@overflow(wrap)
+pub fn battle_health(health: i32) -> f64 {
+    1.0 - (100 - health).to_f64() / 300.0
+}
+
+// V8 and the standard math library can differ by one bit on pow, even
+// for exponent -1. Use the host runtime for all three exponentiations.
+priv extern service BrowserMath {
+    fn pow(x: f64, y: f64) -> f64 = "battle_pow"
+}
+
+@export("battle_damage")
+pub fn battle_damage(ratio: f64, to_attacker: i32, randomness: f64) -> f64 needs { BrowserMath } {
+    let stronger = BrowserMath.pow(ratio, if ratio < 1.0 { -1.0 } else { 1.0 })
+    let modifier = (BrowserMath.pow((stronger + 3.0) / 4.0, 4.0) + 1.0) / 2.0
+    if (to_attacker != 0 && ratio > 1.0) || (to_attacker == 0 && ratio < 1.0) {
+        modifier = BrowserMath.pow(modifier, -1.0)
+    }
+    (24.0 + 12.0 * randomness) * modifier
+}

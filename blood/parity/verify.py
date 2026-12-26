@@ -44,6 +44,9 @@ def verify_pngs(out):
     expected = ['01-language', '02-main-menu', '03-world']
     if os.environ.get('BLOOD_OPTIONS') == '1':
         expected.extend(['options-gameplay', 'options-display', 'options-automation', 'options-language'])
+    if os.environ.get('BLOOD_WORLD') == '1':
+        expected.extend(['04-tutorial', '05-leader', '06-map', '07-overview',
+                         '08-overview-stats', '09-overview-units'])
     for name in expected:
         filename = name + '.png'
         original = (out / 'original' / filename).read_bytes()

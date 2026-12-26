@@ -1,0 +1,75 @@
+// Original: core/src/com/unciv/logic/trade/Trade.kt
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyManager.kt
+// Original: core/src/com/unciv/models/ruleset/nation/Personality.kt
+namespace deals
+
+pub struct Trade {
+    pub our_offers: TradeOffersList
+    pub their_offers: TradeOffersList
+}
+
+pub fn Trade.new() -> Trade {
+    Trade { our_offers: TradeOffersList.new(), their_offers: TradeOffersList.new() }
+}
+
+pub fn Trade.reverse(t: Trade) -> Trade {
+    Trade { our_offers: t.their_offers.clone(), their_offers: t.our_offers.clone() }
+}
+
+pub fn Trade.equal_trade(t: Trade, other: Trade) -> bool {
+    t.our_offers.equivalent(other.our_offers) && t.their_offers.equivalent(other.their_offers)
+}
+
+// Blood owns its offers. Copy both lists without applying add's merge behavior.
+pub fn Trade.set(mut t: Trade, other: Trade) { t = other.clone() }
+
+pub fn Trade.is_peace_treaty(t: Trade) -> bool {
+    for i in 0..t.our_offers.len() {
+        if t.our_offers.offers[i].kind == .Treaty && t.our_offers.offers[i].name == PEACE { return true }
+    }
+    false
+}
+
+pub struct TradeRequest { pub requesting_civ: str, pub trade: Trade }
+
+@derive(Copy, Eq)
+pub enum Flag {
+    DeclinedLuxExchange, DeclinedResearchAgreement, DeclinedDefensivePact,
+    DeclinedOpenBorders, DeclinedEmbassy, DeclinedJoinWarOffer, DeclinedPeace
+}
+
+@derive(Copy, Eq)
+pub enum Manager { Requester, Decliner }
+
+@derive(Copy, Eq)
+pub struct Cooldown { pub flag: Flag, pub turns: i32, pub manager: Manager = .Requester }
+
+/// The host provides the requesting civilization's personality and applies
+/// these changes to the indicated diplomacy managers in order.
+pub fn TradeRequest.decline(r: TradeRequest, commerce: f32, science: f32, declining_ai: bool) -> Vec<Cooldown> {
+    let result: Vec<Cooldown> = []
+    let wait = if declining_ai { 5 } else { 10 }
+    if r.trade.our_offers.luxuries_only() && r.trade.their_offers.luxuries_only() {
+        result.push(Cooldown { flag: .DeclinedLuxExchange, turns: 5 - (commerce / 2.0).to_i32() })
+    }
+    if r.trade.our_offers.has_name(RESEARCH) {
+        result.push(Cooldown { flag: .DeclinedResearchAgreement, turns: 15 - science.to_i32() })
+    }
+    if r.trade.our_offers.has_name(DEFENCE) {
+        result.push(Cooldown { flag: .DeclinedDefensivePact, turns: 10 })
+    }
+    if r.trade.our_offers.has_name(OPEN_BORDERS) {
+        result.push(Cooldown { flag: .DeclinedOpenBorders, turns: wait })
+    }
+    if r.trade.our_offers.has_name(EMBASSY) || r.trade.their_offers.has_name(EMBASSY) {
+        result.push(Cooldown { flag: .DeclinedEmbassy, turns: wait })
+    }
+    if r.trade.their_offers.has_type(.WarDeclaration) {
+        result.push(Cooldown { flag: .DeclinedJoinWarOffer, turns: wait })
+    }
+    if r.trade.our_offers.has_type(.WarDeclaration) {
+        result.push(Cooldown { flag: .DeclinedJoinWarOffer, turns: wait, manager: .Decliner })
+    }
+    if r.trade.is_peace_treaty() { result.push(Cooldown { flag: .DeclinedPeace, turns: 3 }) }
+    result
+}

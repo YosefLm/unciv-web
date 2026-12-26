@@ -1,0 +1,63 @@
+// Original: core/src/com/unciv/logic/battle/Battle.kt
+// Original: core/src/com/unciv/logic/battle/CityCombatant.kt
+// Original: core/src/com/unciv/logic/map/mapunit/MapUnit.kt
+namespace combat
+
+@derive(Copy, Eq)
+pub struct Resolution {
+    pub damage: Damage
+    pub capture: bool
+}
+
+priv fn remaining(c: Combatant, amount: i32) -> i32 {
+    if c.city { std.num.max(1, c.health - amount) }
+    else { std.num.min(100, std.num.max(0, c.health - amount)) }
+}
+
+// The host supplies nextInt(bound) from the attack GameContext. Losing-HP
+// triggers, plunder and ownership transfer consume the returned delta.
+pub fn resolve(attacker: Combatant, defender: Combatant, potential: Damage,
+               next_int: i32 -> i32) -> Resolution {
+    let hits = Damage { to_attacker: 0, to_defender: 0 }
+    if defender.civilian && !attacker.ranged && !attacker.city {
+        return Resolution { damage: hits, capture: true }
+    }
+    if (attacker.ranged || attacker.city) && !attacker.air {
+        hits.to_defender = defender.health - remaining(defender, potential.to_defender)
+    } else {
+        let incoming = potential.to_attacker
+        let outgoing = potential.to_defender
+        while incoming + outgoing > 0 {
+            if next_int(incoming + outgoing) < outgoing {
+                outgoing -= 1
+                let hp = remaining(defender, hits.to_defender + 1)
+                hits.to_defender = defender.health - hp
+                if hp == 0 || (defender.city && hp == 1) { break }
+            } else {
+                incoming -= 1
+                let hp = remaining(attacker, hits.to_attacker + 1)
+                hits.to_attacker = attacker.health - hp
+                if hp == 0 || (attacker.city && hp == 1) { break }
+            }
+        }
+    }
+    Resolution { damage: hits, capture: false }
+}
+
+@derive(Copy, Eq)
+pub struct Experience { pub attacker: i32, pub defender: i32 }
+
+pub fn experience(attacker: Combatant, defender: Combatant) -> Experience {
+    if attacker.air { return Experience { attacker: 4, defender: 2 } }
+    if attacker.city || attacker.ranged {
+        return Experience { attacker: if defender.city { 3 } else { 2 }, defender: 2 }
+    }
+    if defender.civilian { return Experience { attacker: 0, defender: 0 } }
+    Experience { attacker: 5, defender: 4 }
+}
+
+pub fn xp_gained(unit: Combatant, amount: i32, enemy_barbarian: bool, produced: i32,
+                 max_barbarian_xp: i32, flat: i32, percent: f64) -> i32 {
+    if unit.city || (enemy_barbarian && produced >= max_barbarian_xp) { return 0 }
+    ((amount + flat).to_f64() * (1.0 + percent / 100.0)).to_i32()
+}

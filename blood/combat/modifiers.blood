@@ -1,0 +1,172 @@
+// Original: core/src/com/unciv/logic/battle/BattleDamage.kt
+// Original: core/src/com/unciv/logic/battle/BattleConstants.kt
+// Original: core/src/com/unciv/logic/battle/GreatGeneralImplementation.kt
+// Original: core/src/com/unciv/models/Counter.kt
+namespace combat
+
+pub struct Modifier { pub source: str, pub amount: i32 }
+
+// An ordered counter preserves the promotion display order and the order of
+// floating point additions. Reintroducing a zeroed modifier appends it.
+pub struct Modifiers { pub entries: Vec<Modifier> }
+
+pub fn Modifiers.new() -> Modifiers { Modifiers { entries: [] } }
+
+pub fn Modifiers.get(m: Modifiers, source: str) -> i32 {
+    for i in 0..m.entries.len() {
+        if m.entries[i].source == source { return m.entries[i].amount }
+    }
+    0
+}
+
+pub fn Modifiers.set(mut m: Modifiers, source: str, amount: i32) {
+    for i in 0..m.entries.len() {
+        if m.entries[i].source != source { continue }
+        if amount == 0 { let _ = m.entries.try_remove(i) }
+        else { m.entries[i].amount = amount }
+        return
+    }
+    if amount != 0 { m.entries.push(Modifier { source: source.clone(), amount }) }
+}
+
+@overflow(wrap)
+pub fn Modifiers.add(mut m: Modifiers, source: str, amount: i32) {
+    let total = m.get(source) + amount
+    m.set(source, total)
+}
+
+pub fn Modifiers.multiplier(m: Modifiers) -> f32 {
+    let bonus = 1.0f32
+    for i in 0..m.entries.len() { bonus += m.entries[i].amount.to_f32() / 100.0 }
+    bonus
+}
+
+pub fn Modifiers.strength(m: Modifiers, raw: i32) -> f32 {
+    let strength = raw.to_f32() * m.multiplier()
+    if strength < 1.0 { 1.0 } else { strength }
+}
+
+// These fields contain the matched unique effects, resolved against the
+// attack/defence GameContext. The ruleset and map remain host-owned.
+pub struct Aura {
+    pub name: str
+    pub bonus: i32
+    pub radius: i32
+    pub distance: i32
+    pub matches: bool = true
+    pub war_general: bool = false
+}
+
+pub fn strongest_aura(auras: [Aura]) -> Option<u64> {
+    let best: Option<u64> = .None
+    for i in 0..auras.len {
+        if !auras[i].matches || auras[i].distance > auras[i].radius { continue }
+        if best is .Some(index) {
+            if auras[i].bonus <= auras[index].bonus { continue }
+        }
+        best = .Some(i)
+    }
+    best
+}
+
+pub struct General {
+    pub city: bool = false
+    pub barbarian: bool = false
+    pub missing_resource: bool = false
+    pub enemy_barbarian: bool = false
+    pub difficulty_bonus: f32 = 0.0
+    pub capital_distance: Option<i32> = .None
+    pub double_general: bool = false
+}
+
+pub fn general_modifiers(g: General, strength: [Modifier], near_capital: [Modifier],
+                         adjacent_enemy_effects: [str], auras: [Aura]) -> Modifiers {
+    let m = Modifiers.new()
+    for i in 0..strength.len { m.add(strength[i].source, strength[i].amount) }
+    if !g.city {
+        if g.capital_distance is .Some(distance) {
+            for i in 0..near_capital.len {
+                let effect = near_capital[i].amount - 3 * distance
+                if effect > 0 { m.add(near_capital[i].source, effect) }
+            }
+        }
+        // Kotlin's maxByOrNull compares the raw params[0] strings before toInt.
+        if adjacent_enemy_effects.len > 0 {
+            let index = 0u64
+            for i in 1..adjacent_enemy_effects.len {
+                if adjacent_enemy_effects[i] > adjacent_enemy_effects[index] { index = i }
+            }
+            let malus = std.num.parse_i32(adjacent_enemy_effects[index]) ?? 0
+            m.add("Adjacent enemy units", malus)
+        }
+        if g.missing_resource && !g.barbarian { m.set("Missing resource", -25) }
+        if strongest_aura(auras) is .Some(i) {
+            let multiple = if g.double_general && auras[i].war_general { 2 } else { 1 }
+            if auras[i].bonus != 0 { m.set(auras[i].name, multiple * auras[i].bonus) }
+        }
+    }
+    if g.enemy_barbarian { m.set("Difficulty", (g.difficulty_bonus * 100.0).to_i32()) }
+    m
+}
+
+@derive(Copy)
+pub struct Attack {
+    pub city: bool = false
+    pub melee: bool = true
+    pub air: bool = false
+    pub land_unit: bool = true
+    pub embarked: bool = false
+    pub on_water: bool = false
+    pub target_water: bool = false
+    pub target_city: bool = false
+    pub across_coast: bool = false
+    pub across_river: bool = false
+    pub adjacent: bool = true
+    pub river: bool = false
+    pub road_from: bool = false
+    pub road_to: bool = false
+    pub bridges: bool = false
+    pub air_sweep: bool = false
+    pub flankers: i32 = 0
+}
+
+pub fn attack_modifiers(mut m: Modifiers, ctx: Attack, flank_percents: [f32], sweep: [Modifier]) {
+    if ctx.city { return }
+    if !ctx.across_coast {
+        if !ctx.target_water && (ctx.embarked || (!ctx.air && ctx.melee && ctx.on_water && !ctx.target_city)) {
+            m.add("Landing", -50)
+        }
+        if ctx.land_unit && !ctx.on_water && ctx.melee && ctx.target_water { m.add("Boarding", -50) }
+    }
+    if ctx.melee && ctx.adjacent && ctx.river && !ctx.across_river && !(ctx.road_from && ctx.road_to && ctx.bridges) {
+        m.add("Across river", -20)
+    }
+    if ctx.air_sweep {
+        for i in 0..sweep.len { m.add(sweep[i].source, sweep[i].amount) }
+    }
+    if ctx.melee && ctx.flankers > 0 {
+        let bonus = 10.0f32
+        for i in 0..flank_percents.len { bonus *= 1.0 + flank_percents[i] / 100.0 }
+        m.set("Flanking", (bonus * ctx.flankers.to_f32()).to_i32())
+    }
+}
+
+@derive(Copy)
+pub struct Defence {
+    pub city: bool = false
+    pub embarked: bool = false
+    pub terrain: f32 = 0.0
+    pub no_bonus: bool = false
+    pub no_penalty: bool = false
+    pub fortified: bool = false
+    pub guarding: bool = false
+    pub turns: i32 = 0
+}
+
+pub fn defence_modifiers(mut m: Modifiers, ctx: Defence) {
+    if ctx.city || ctx.embarked { return }
+    if (ctx.terrain > 0.0 && !ctx.no_bonus) || (ctx.terrain < 0.0 && !ctx.no_penalty) {
+        m.set("Tile", (ctx.terrain * 100.0).to_i32())
+    }
+    if ctx.fortified || ctx.guarding { m.set("Fortification", 20 * ctx.turns) }
+}

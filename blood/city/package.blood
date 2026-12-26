@@ -1,0 +1,8 @@
+// Original: core/src/com/unciv/logic/city/CityStats.kt
+Package {
+    name: "city"
+    src: "."
+    caps: []
+    entry: "city.city_food_base"
+    ffi: Ffi { symbols: ["city_*"] }
+}

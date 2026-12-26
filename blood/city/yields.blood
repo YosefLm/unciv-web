@@ -1,0 +1,139 @@
+// Original: core/src/com/unciv/logic/city/CityStats.kt
+// Original: core/src/com/unciv/models/stats/Stats.kt
+namespace city
+
+@derive(Copy, Eq)
+pub struct Yields {
+    pub production: f32 = 0.0
+    pub food: f32 = 0.0
+    pub gold: f32 = 0.0
+    pub science: f32 = 0.0
+    pub culture: f32 = 0.0
+    pub happiness: f32 = 0.0
+    pub faith: f32 = 0.0
+}
+
+pub fn Yields.add(mut s: Yields, other: Yields) {
+    s.production += other.production
+    s.food += other.food
+    s.gold += other.gold
+    s.science += other.science
+    s.culture += other.culture
+    s.happiness += other.happiness
+    s.faith += other.faith
+}
+
+pub fn Yields.sum(s: Yields) -> f32 {
+    s.production + s.food + s.gold + s.science + s.culture + s.happiness + s.faith
+}
+
+pub fn percent(bonus: f32) -> f32 { 1.0 + bonus / 100.0 }
+
+pub fn population_yields(citizens: i32, worked: i32, specialists: i32) -> Yields {
+    Yields {
+        production: free_population(citizens, worked, specialists).to_f32()
+        science: citizens.to_f32()
+    }
+}
+
+pub fn apply_bonuses(mut s: Yields, bonus: Yields) {
+    s.production *= percent(bonus.production)
+    s.gold *= percent(bonus.gold)
+    s.culture *= percent(bonus.culture)
+    s.food *= percent(bonus.food)
+    s.faith *= percent(bonus.faith)
+    s.science *= percent(bonus.science)
+    s.happiness *= percent(bonus.happiness)
+}
+
+pub fn trade_route(capital: i32, citizens: i32, connected_noncapital: bool, extras: Yields, bonuses: Yields) -> Yields {
+    if !connected_noncapital { return Yields {} }
+    let result = Yields { gold: capital.to_f32() * 0.15 + citizens.to_f32() * 1.1 - 1.0 }
+    result.add(extras)
+    apply_bonuses(mut result, bonuses)
+    result
+}
+
+@export("city_trade_gold")
+pub fn city_trade_gold(capital: i32, citizens: i32) -> f64 {
+    capital.to_f64() * 0.15f32.to_f64() + citizens.to_f64() * 1.1f32.to_f64() - 1.0
+}
+
+pub fn excess_production(food: f32) -> f32 {
+    if food >= 4.0 { return 2.0 + (food / 4.0).to_i32().to_f32() }
+    if food >= 2.0 { return 2.0 }
+    if food >= 1.0 { return 1.0 }
+    0.0
+}
+
+@export("city_excess_production")
+pub fn city_excess_production(food: f64) -> f64 {
+    if food >= 4.0 { return 2.0 + std.num.min(food / 4.0, 2147483647.0).to_i32().to_f64() }
+    if food >= 2.0 { return 2.0 }
+    if food >= 1.0 { return 1.0 }
+    0.0
+}
+
+@derive(Copy)
+pub struct Consumption {
+    pub count: i32
+    pub bonus: f32
+}
+
+// Each consumption modifier has already matched the city and its population filter.
+pub fn food_eaten(citizens: i32, specialists: i32, modifiers: [Consumption]) -> f32 {
+    let specialist_food = 2.0f32 * specialists.to_f32()
+    let amount = citizens.to_f32() * 2.0 - specialist_food
+    amount += specialist_food
+    for i in 0..modifiers.len {
+        let m = modifiers[i]
+        amount -= 2.0 * m.count.to_f32() * (1.0 - percent(m.bonus))
+    }
+    amount
+}
+
+@derive(Copy)
+pub struct FoodRules {
+    pub calculate_growth: bool = true
+    pub king_day: bool = false
+    pub happiness: i32 = 0
+    pub food_to_production: bool = false
+    pub nullifies_growth: bool = false
+    pub resistance: bool = false
+}
+
+// All growth bonuses use the same surplus, including We Love The King Day.
+pub fn growth(surplus: f32, bonuses: [f32], rules: FoodRules) -> f32 {
+    if surplus <= 0.0 || !rules.calculate_growth { return surplus }
+    let result = surplus
+    for i in 0..bonuses.len {
+        result += bonuses[i] / 100.0 * surplus
+    }
+    if rules.king_day && rules.happiness >= 0 { result += surplus / 4.0 }
+    result
+}
+
+// Caller supplies the construction-converted, percent-adjusted and stat-nullified
+// base yields. Preserve the source's minimum-production row, including resistance.
+pub fn finish_yields(base: Yields, consumed: f32, bonuses: [f32], maintenance: f32, rules: FoodRules) -> Yields {
+    let result = base
+    result.food = growth(base.food - consumed, bonuses, rules)
+    result.gold -= maintenance.to_i32().to_f32()
+    if result.food > 0.0 && rules.food_to_production {
+        result.production += excess_production(result.food)
+        result.food = 0.0
+    }
+    if result.food > 0.0 && rules.nullifies_growth { result.food = 0.0 }
+    if rules.resistance { result = Yields {} }
+    if result.production < 1.0 { result.production += 1.0 }
+    result
+}
+
+pub fn construction_conversion(production: f32, bonus: f32) -> f32 {
+    production * (0.25 * percent(bonus))
+}
+
+pub fn gold_to_science(gold: f64, fraction: f64) -> Yields {
+    let amount = (gold * fraction).to_i32().to_f32()
+    if amount > 0.0 { Yields { science: amount, gold: -amount } } else { Yields {} }
+}

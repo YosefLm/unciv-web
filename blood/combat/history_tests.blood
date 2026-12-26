@@ -1,0 +1,46 @@
+// Original: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt
+// Original: tests/src/com/unciv/logic/battle/AttackEventTest.kt
+namespace combat
+
+priv fn participant(id: i32, owner: str) -> Participant {
+    Participant { id, owner: owner.clone(), name: "Archer", position: Position { x: 1, y: 2 },
+                  health_before: 80, visible_to: Set.new() }
+}
+
+test "Identity, direct damage and visibility stay fixed after capture" {
+    let observers: [Observer; 2] = [
+        Observer { civ: "A", sees_attacker: true, sees_target_tile: false, sees_target_unit: false },
+        Observer { civ: "B", sees_attacker: false, sees_target_tile: true, sees_target_unit: false },
+    ]
+    let target = Position { x: 1, y: 3 }
+    assert !start_recording(1, 2, 3, participant(1, "A"), target, observers).is_some()
+    let .Some(r) = start_recording(1, 1, 3, participant(1, "A"), target, observers) else { assert false; return }
+    assert !r.record(2, participant(7, "B"), .Damage(5))
+    assert r.record(1, participant(2, "B"), .Snapshot)
+    assert r.record(1, participant(2, "B"), .Damage(10))
+    assert r.record(1, participant(2, "C"), .Damage(7))
+    assert r.record(1, participant(4, "C"), .Damage(-5))
+    let log = r.finish(.Some(.Completed), { id => FinalUnit { id, owner: "A", health: 70, alive: true } })
+    assert log.participants.len() == 2
+    assert log.participants[0].outcome == .Some(.Survived)
+    assert log.participants[1].owner == "B"
+    assert log.participants[1].outcome == .Some(.Captured)
+    assert log.participants[1].damage == 17
+    assert log.participants[1].health_after == .Some(70)
+    assert log.known_source.contains("A")
+    assert log.known_target.contains("A")
+    assert !log.known_source.contains("B")
+    assert !log.known_target.contains("B")
+}
+
+test "An interrupted attack preserves direct effects and explicit outcomes" {
+    let target = Position { x: 1, y: 3 }
+    let .Some(r) = start_recording(1, 1, 8, participant(1, "A"), target, []) else { assert false; return }
+    assert r.record(1, participant(2, "B"), .Withdrawal)
+    assert r.record(1, participant(3, "C"), .Capture)
+    let log = r.finish(.None, { id => FinalUnit { id, owner: "A", health: 0, alive: false } })
+    assert log.resolution == .None
+    assert log.participants[0].outcome == .Some(.Destroyed)
+    assert log.participants[1].outcome == .Some(.Withdrew)
+    assert log.participants[2].outcome == .Some(.Captured)
+}

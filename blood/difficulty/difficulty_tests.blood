@@ -1,0 +1,70 @@
+// Original: core/src/com/unciv/models/ruleset/nation/Difficulty.kt
+// Original: core/src/com/unciv/logic/civilization/Civilization.kt
+namespace difficulty
+
+test "Missing optional fields use original Kotlin defaults" {
+    let levels = parse("[{\"name\":\"Mod\"}]") ?? []
+    assert levels.len() == 1
+    assert levels[0].base_happiness == 0
+    assert levels[0].unit_supply_base == 5
+    assert levels[0].unit_supply_per_city == 2
+    assert levels[0].research_cost_modifier == 1.0
+    assert levels[0].ai_unit_supply_modifier == 0.0
+    assert levels[0].ai_city_growth_modifier == 1.0
+    assert levels[0].clear_barbarian_camp_reward == 25
+    assert levels[0].ai_free_techs.is_empty()
+    assert levels[0].ai_difficulty_level.is_none()
+    assert levels[0].link() == "Difficulty/Mod"
+    assert effective_index(levels, 0, false) == .Some(0)
+    assert parse("[{}]").is_none()
+}
+
+test "Bundled rulesets retain original order, costs and AI differences" {
+    let v = bundled(VANILLA) ?? []
+    let g = bundled(GODS_AND_KINGS) ?? []
+    assert v.len() == 8 && g.len() == 8
+    assert sort_group(v, "Prince") == 3
+    assert sort_group(v, "unknown") == -1
+    assert v[3].ai_unit_supply_modifier == 0.0 && g[3].ai_unit_supply_modifier == 0.2
+    assert v[7].ai_unhappiness_modifier == 0.6 && g[7].ai_unhappiness_modifier == 0.75
+    assert g[7].ai_major_civ_bonus_starting_units.len() == 6
+    assert g[7].ai_free_techs[3] == "The Wheel"
+    assert g[0].turn_barbarians_can_enter_player_tiles == 10000
+    assert effective_index(g, 7, false) == .Some(1)
+    assert effective_index(g, 7, true) == .Some(7)
+    assert bundled("Civ 5").is_none()
+}
+
+test "Civilopedia percentages, links, repeated bonus units and trailing rewards" {
+    let levels = bundled(GODS_AND_KINGS) ?? []
+    let lines = civilopedia(levels[7])
+    assert lines[0].header == 3 && lines[0].indent == 0
+    assert lines[12].text == "{AI difficulty level}: {Chieftain}"
+    assert lines[22].link == "Technology/Pottery"
+    assert lines[31].text == "3 [Era Starting Unit]"
+    assert lines[31].indent == 2 && lines[31].unique
+    assert lines[34].text == "{Gold reward for clearing barbarian camps}: 25 ¤"
+    let settler = civilopedia(levels[0])
+    assert settler[3].text == "{Research cost modifier}: 90% ⍾"
+}
+
+test "Unrecognized AI levels prefer Chieftain, then first, while configured levels win" {
+    let levels = parse("[{\"name\":\"A\",\"aiDifficultyLevel\":\"Z\"},{\"name\":\"Chieftain\"},{\"name\":\"B\",\"aiDifficultyLevel\":\"A\"}]") ?? []
+    assert effective_index(levels, 0, false) == .Some(1)
+    assert effective_index(levels, 2, false) == .Some(0)
+    assert effective_index(levels, 3, false) == .None
+}
+
+test "Ruleset names and order are retained without aliasing duplicate unique strings" {
+    let levels = bundled(GODS_AND_KINGS) ?? []
+    let names: [str; 8] = ["Settler", "Chieftain", "Warlord", "Prince", "King", "Emperor", "Immortal", "Deity"]
+    for i in 0..8 {
+        assert levels[i].name == names[i]
+        assert levels[i].origin_ruleset == "Civ V - Gods & Kings"
+    }
+    let v = bundled(VANILLA) ?? []
+    assert v[0].origin_ruleset == "Civ V - Vanilla"
+    let mod = parse("[{\"name\":\"Mod\",\"uniques\":[\"Alpha\",\"Alpha\"]}]") ?? []
+    assert mod[0].uniques.len() == 2
+    assert mod[0].origin_ruleset == ""
+}

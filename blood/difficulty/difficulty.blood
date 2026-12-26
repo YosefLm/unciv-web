@@ -1,0 +1,134 @@
+// Original: core/src/com/unciv/models/ruleset/nation/Difficulty.kt
+// Original: core/src/com/unciv/models/ruleset/RulesetObject.kt
+namespace difficulty
+
+pub struct Difficulty {
+    pub name: str
+    pub origin_ruleset: str = ""
+    pub base_happiness: i32 = 0
+    pub extra_happiness_per_luxury: f32 = 0.0
+    pub research_cost_modifier: f32 = 1.0
+    pub unit_cost_modifier: f32 = 1.0
+    pub unit_supply_base: i32 = 5
+    pub unit_supply_per_city: i32 = 2
+    pub building_cost_modifier: f32 = 1.0
+    pub policy_cost_modifier: f32 = 1.0
+    pub unhappiness_modifier: f32 = 1.0
+    pub barbarian_bonus: f32 = 0.0
+    pub barbarian_spawn_delay: i32 = 0
+    pub player_bonus_starting_units: Vec<str> = []
+    pub ai_difficulty_level: Option<str> = .None
+    pub ai_city_growth_modifier: f32 = 1.0
+    pub ai_unit_cost_modifier: f32 = 1.0
+    pub ai_building_cost_modifier: f32 = 1.0
+    pub ai_wonder_cost_modifier: f32 = 1.0
+    pub ai_building_maintenance_modifier: f32 = 1.0
+    pub ai_unit_maintenance_modifier: f32 = 1.0
+    pub ai_unit_supply_modifier: f32 = 0.0
+    pub ai_free_techs: Vec<str> = []
+    pub ai_major_civ_bonus_starting_units: Vec<str> = []
+    pub ai_city_state_bonus_starting_units: Vec<str> = []
+    pub ai_unhappiness_modifier: f32 = 1.0
+    pub turn_barbarians_can_enter_player_tiles: i32 = 0
+    pub clear_barbarian_camp_reward: i32 = 25
+    pub uniques: Vec<str> = []
+}
+
+@derive(std.Json)
+priv struct Wire {
+    @std.Json(rename_all: "camelCase") priv name: str
+    priv origin_ruleset: Option<str>
+    priv base_happiness: Option<i32>
+    priv extra_happiness_per_luxury: Option<f32>
+    priv research_cost_modifier: Option<f32>
+    priv unit_cost_modifier: Option<f32>
+    priv unit_supply_base: Option<i32>
+    priv unit_supply_per_city: Option<i32>
+    priv building_cost_modifier: Option<f32>
+    priv policy_cost_modifier: Option<f32>
+    priv unhappiness_modifier: Option<f32>
+    priv barbarian_bonus: Option<f32>
+    priv barbarian_spawn_delay: Option<i32>
+    priv player_bonus_starting_units: Option<Vec<str>>
+    priv ai_difficulty_level: Option<str>
+    priv ai_city_growth_modifier: Option<f32>
+    priv ai_unit_cost_modifier: Option<f32>
+    priv ai_building_cost_modifier: Option<f32>
+    priv ai_wonder_cost_modifier: Option<f32>
+    priv ai_building_maintenance_modifier: Option<f32>
+    priv ai_unit_maintenance_modifier: Option<f32>
+    priv ai_unit_supply_modifier: Option<f32>
+    priv ai_free_techs: Option<Vec<str>>
+    priv ai_major_civ_bonus_starting_units: Option<Vec<str>>
+    priv ai_city_state_bonus_starting_units: Option<Vec<str>>
+    priv ai_unhappiness_modifier: Option<f32>
+    priv turn_barbarians_can_enter_player_tiles: Option<i32>
+    priv clear_barbarian_camp_reward: Option<i32>
+    priv uniques: Option<Vec<str>>
+}
+
+priv fn resolve(move w: Wire) -> Difficulty {
+    Difficulty {
+        name: w.name
+        origin_ruleset: w.origin_ruleset ?? ""
+        base_happiness: w.base_happiness ?? 0
+        extra_happiness_per_luxury: w.extra_happiness_per_luxury ?? 0.0
+        research_cost_modifier: w.research_cost_modifier ?? 1.0
+        unit_cost_modifier: w.unit_cost_modifier ?? 1.0
+        unit_supply_base: w.unit_supply_base ?? 5
+        unit_supply_per_city: w.unit_supply_per_city ?? 2
+        building_cost_modifier: w.building_cost_modifier ?? 1.0
+        policy_cost_modifier: w.policy_cost_modifier ?? 1.0
+        unhappiness_modifier: w.unhappiness_modifier ?? 1.0
+        barbarian_bonus: w.barbarian_bonus ?? 0.0
+        barbarian_spawn_delay: w.barbarian_spawn_delay ?? 0
+        player_bonus_starting_units: w.player_bonus_starting_units ?? []
+        ai_difficulty_level: w.ai_difficulty_level
+        ai_city_growth_modifier: w.ai_city_growth_modifier ?? 1.0
+        ai_unit_cost_modifier: w.ai_unit_cost_modifier ?? 1.0
+        ai_building_cost_modifier: w.ai_building_cost_modifier ?? 1.0
+        ai_wonder_cost_modifier: w.ai_wonder_cost_modifier ?? 1.0
+        ai_building_maintenance_modifier: w.ai_building_maintenance_modifier ?? 1.0
+        ai_unit_maintenance_modifier: w.ai_unit_maintenance_modifier ?? 1.0
+        ai_unit_supply_modifier: w.ai_unit_supply_modifier ?? 0.0
+        ai_free_techs: w.ai_free_techs ?? []
+        ai_major_civ_bonus_starting_units: w.ai_major_civ_bonus_starting_units ?? []
+        ai_city_state_bonus_starting_units: w.ai_city_state_bonus_starting_units ?? []
+        ai_unhappiness_modifier: w.ai_unhappiness_modifier ?? 1.0
+        turn_barbarians_can_enter_player_tiles: w.turn_barbarians_can_enter_player_tiles ?? 0
+        clear_barbarian_camp_reward: w.clear_barbarian_camp_reward ?? 25
+        uniques: w.uniques ?? []
+    }
+}
+
+// Feed normalized JSON after the ruleset loader removes comments.
+pub fn parse(text: str) -> Option<Vec<Difficulty>> {
+    let raw = (try std.json.decode<Vec<Wire>>(text)).ok() ?? return .None
+    let out: Vec<Difficulty> = []
+    while (try raw.pop()).ok() is .Some(w) { out.push(resolve(move w)) }
+    out.reverse()
+    .Some(out)
+}
+
+// Original: core/src/com/unciv/logic/civilization/Civilization.kt
+pub const UNIQUE_TARGET: str = "Difficulty"
+
+pub fn Difficulty.link(d: Difficulty) -> str { "Difficulty/${d.name}" }
+
+pub fn sort_group(levels: Vec<Difficulty>, name: str) -> i32 {
+    for i in 0..levels.len() {
+        if levels[i].name == name { return i.to_i32() }
+    }
+    -1
+}
+
+pub fn effective_index(levels: Vec<Difficulty>, selected: u64, human: bool) -> Option<u64> {
+    if selected >= levels.len() { return .None }
+    if human { return .Some(selected) }
+    if levels[selected].ai_difficulty_level is .Some(preferred) {
+        let index = sort_group(levels, preferred)
+        if index >= 0 { return .Some(index.to_u64()) }
+    }
+    let index = sort_group(levels, "Chieftain")
+    if index >= 0 { .Some(index.to_u64()) } else { .Some(0) }
+}

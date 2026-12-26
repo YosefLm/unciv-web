@@ -1,0 +1,119 @@
+// Original: core/src/com/unciv/logic/city/managers/CityPopulationManager.kt
+// Original: core/src/com/unciv/logic/city/City.kt
+namespace city
+
+@derive(Copy, Eq)
+pub struct Population {
+    pub citizens: i32 = 1
+    pub stored: i32 = 0
+}
+
+@derive(Copy)
+pub struct GrowthRules {
+    pub speed: f32 = 1.0
+    pub city_state: bool = false
+    pub human: bool = true
+    pub ai_modifier: f32 = 1.0
+    pub avoid_growth: bool = false
+    pub nullifies_growth: bool = false
+    pub carry_percent: i32 = 0
+}
+
+@overflow(wrap)
+pub fn food_base(citizens: i32) -> f64 {
+    let n = citizens - 1
+    let x = n.to_f64()
+    (15 + 8 * n).to_f64() + (x * x.sqrt()).floor()
+}
+
+@export("city_food_base")
+pub fn city_food_base(citizens: i32) -> f64 { food_base(citizens) }
+
+pub fn food_required(citizens: i32, rules: GrowthRules) -> i32 {
+    let food = food_base(citizens) * rules.speed.to_f64()
+    if rules.city_state { food *= 1.5 }
+    if !rules.human { food *= rules.ai_modifier.to_f64() }
+    food.to_i32()
+}
+
+pub fn food_next_turn(net_food: f32) -> i32 {
+    (net_food.to_f64() + 0.5).floor().to_i32()
+}
+
+@overflow(wrap)
+pub fn free_population(citizens: i32, worked: i32, specialists: i32) -> i32 {
+    citizens - worked - specialists
+}
+
+// Resolve a named specialist count via the caller's allocation table only for custom filters.
+pub fn population_filter(filter: str, citizens: i32, worked: i32, specialists: i32,
+                         majority: i32, named_count: i32) -> i32 {
+    match filter {
+        "Specialists" => specialists
+        "Population" => citizens
+        "Followers of the Majority Religion" | "Followers of this Religion" => majority
+        "Unemployed" => free_population(citizens, worked, specialists)
+        _ => named_count
+    }
+}
+
+pub fn turns_to_starvation(p: Population, food: i32) -> Option<i32> {
+    if food >= 0 { return .None }
+    .Some(p.stored / -food + 1)
+}
+
+pub fn turns_to_growth(p: Population, food: i32, rules: GrowthRules) -> Option<i32> {
+    if food <= 0 { return .None }
+    let remaining = food_required(p.citizens, rules) - p.stored
+    let turns = (remaining.to_f32() / food.to_f32()).ceil().to_i32()
+    .Some(std.num.max(1, turns))
+}
+
+@derive(Copy, Eq)
+pub struct PopulationChange {
+    pub delta: i32 = 0
+    pub notify_starving: bool = false
+    pub notify_growth: bool = false
+    pub should_reassign: bool = false
+}
+
+// The city applies delta to religion pressure and reconciles worked tiles and specialists.
+pub fn add_population(mut p: Population, count: i32) -> i32 {
+    let delta = std.num.max(count, 1 - p.citizens)
+    p.citizens += delta
+    delta
+}
+
+@overflow(wrap)
+pub fn carry_food(needed: i32, percent: i32) -> i32 {
+    ((needed * std.num.min(percent, 95)).to_f32() / 100.0).to_i32()
+}
+
+// The JS target uses doubles for the division after signed Int multiplication.
+@export("city_food_carry")
+@overflow(wrap)
+pub fn city_food_carry(needed: i32, percent: i32) -> i32 {
+    ((needed * std.num.min(percent, 95)).to_f64() / 100.0).to_i32()
+}
+
+@overflow(wrap)
+pub fn next_turn(mut p: Population, food: i32, rules: GrowthRules) -> PopulationChange {
+    let change = PopulationChange { notify_starving: food < 0 }
+    p.stored += food
+    if p.stored < 0 {
+        change.delta = add_population(mut p, -1)
+        p.stored = 0
+    }
+    let needed = food_required(p.citizens, rules)
+    if p.stored < needed || rules.nullifies_growth { return change }
+    if rules.avoid_growth {
+        p.stored = needed
+        return change
+    }
+    p.stored -= needed
+    p.stored += carry_food(needed, rules.carry_percent)
+    change.delta += add_population(mut p, 1)
+    change.notify_growth = true
+    change.should_reassign = true
+    change
+}

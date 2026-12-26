@@ -1,34 +1,38 @@
 <!-- Original: README.md -->
 # Unciv Blood migration
 
-Source [YosefLm/unciv-web](https://github.com/YosefLm/unciv-web/tree/0e86d0865585e269b1a9498ce88ea579792104a1). The fork contains 850 Kotlin files. **Partial conversion. The latest seven-view comparison failed on Language options.**
+Source [YosefLm/unciv-web](https://github.com/YosefLm/unciv-web/tree/0e86d0865585e269b1a9498ce88ea579792104a1). The fork contains 850 Kotlin files. **Partial conversion. All 13 current browser checkpoints match. The game still requires Kotlin.**
 
-- Created isolated worktree on codex/unciv-blood at the fork master revision above.
+- Created isolated worktree on codex/unciv-blood and continued on blood at the fork master revision above.
 - Verified Blood 0.0.23 Linux x86-64 against the release SHA256SUMS. Using Ubuntu 24.04 under WSL with Clang 18.
 - Built the original browser app and staged a hybrid candidate in web/build/blood/site.
 - Acceptance requires identical dimensions and every RGBA byte equal for equivalent states. See screen evidence below.
 
 ## First integration
 
-Five packages compile to WebAssembly. The generated browser build calls Blood for these operations.
+Nine packages compile to WebAssembly. The generated browser build calls Blood for these operations.
 
 | Package | Operations in the browser |
 | --- | --- |
 | glyph | Font metrics, glyph extents, baseline and bearings |
 | hex | Tile counts and hex distances including signed 32-bit overflow |
 | stats | Empty check and sum, preserving TeaVM number precision |
-| calendar | Maya total tuns |
+| calendar | Maya total tuns, era turn offsets and fractional year progression |
 | language | First-run language table width and fractional percentage visibility |
+| research | Discounts, city modifiers, remaining science, turns, research agreements and overflow |
+| battle | Health modifier and damage with browser Math.pow to retain TeaVM precision |
+| city | Food threshold, growth carry and excess production |
+| backend | TeaVM integer conversion and GDX frame deltas, FPS window, physical canvas dimensions and pixel density |
 
 Other converted logic, including map sizing, coordinate serialization, stat formatting, keyboard cycling and rules constants, is tested separately. Kotlin still controls navigation, drawing, most gameplay, storage and platform services. There is no Android or desktop Blood build.
 
-31 Blood tests and six WebAssembly tests passed, including 25,921 hex coordinate pairs, 10,001 years and all 1,001 percentage values. Four comparator tests passed including one-byte alpha changes. The hybrid app still requires TeaVM and Canvas. No standalone Blood client exists yet.
+104 Blood tests and eleven WebAssembly tests passed, including 25,921 hex coordinate pairs, 10,001 years and all 1,001 percentage values. Four comparator tests passed including one-byte alpha changes. The hybrid app still requires TeaVM and Canvas. No standalone Blood client exists yet.
 
 ## Run locally
 
 From the worktree root, run `./blood/run.ps1 -Serve` and open [the local game](http://127.0.0.1:18083/). Use `./blood/run.ps1 -Verify` for the browser comparisons. Add `-RebuildWeb` after changing Kotlin or web assets. The first run needs Java 21, Python, Node, Chrome, WSL Ubuntu 24.04, Clang 18, lld 18 and Blood 0.0.23. Set `-Compiler` to a different Linux path if needed.
 
-The [source index](web/build/blood/source-index.csv) lists all 850 Kotlin paths, pinned GitHub links and corresponding Blood files. It is regenerated locally. Blood source and tests refer to 32 Kotlin files, including dependencies. This count does not measure how many files are fully converted.
+The [source index](web/build/blood/source-index.csv) lists all 850 Kotlin paths, pinned GitHub links and corresponding Blood files. It is regenerated locally. The index distinguishes standalone translations, partial work, dependency references and tests. The current review lists 15 standalone translations, 42 partial or under review, 5 dependency-only references, 13 test-only references and 775 unreferenced Kotlin files. No complete Kotlin runtime cutover has been verified.
 
 ## Reproduce from this worktree
 
@@ -43,6 +47,7 @@ node blood/stage.mjs
 npm install --prefix web/build/validation/blood --ignore-scripts --no-audit --no-fund playwright@1.55.1 pngjs@7.0.0
 node --test blood/parity/run.test.cjs
 $env:BLOOD_OPTIONS = '1'
+$env:BLOOD_WORLD = '1'
 python blood/parity/verify.py
 ```
 
@@ -50,29 +55,20 @@ The staging script expects the pinned unobfuscated TeaVM output. It checks every
 
 ## Screen evidence
 
-Chrome 159.0.8154.113 ran at 1280×720 with DPR 1, en-US, UTC, sRGB and software WebGL. Each comparison includes 3,686,400 RGBA bytes and checks encoded PNGs. Both builds received identical test inputs in memory. The map seed alone was insufficient because the game ID affects starting resources. See [test controls](blood/parity/README.md).
+The latest [13-view run](web/build/validation/blood/parity-gkfn1c6u) passed through `./blood/run.ps1 -Verify` on Chrome 159.0.8154.113. Two original captures and the staged hybrid at 1280×720 matched all 3,686,400 RGBA bytes per frame and the complete PNG files. The same route also passed [before the calendar integration](web/build/validation/blood/parity-9lqlnjc9).
 
-The direct Quickstart route passed with two original captures and the hybrid. The extended route opened four options tabs before Quickstart. The candidate recorded 125, 164 and 357 cumulative Blood glyph calls at the picker, menu and world checkpoints. The world checkpoint is the opening view with the welcome popup visible.
+The route covers language selection, main menu, Gameplay, Display, Automation, Language options, the welcome and second tutorial popups, leader introduction, unobstructed map, and the initial, Stats and Units views of Empire Overview. Other screens, resolutions and platforms remain unverified.
 
-### Latest extended run
+The prior 304-byte difference came from font atlas packing. In two original captures the same ê raster landed at (223,672) with 5 FPS shown and (104,836) with 60 FPS shown. The Display tab's offscreen FPS counter cached different digits, moving later glyphs and changing mipmap samples. The E2E harness now supplies 60 FPS only to that label in both test contexts and waits out the initial tile highlight. The live game retains real frame timing. No pixels are masked and no tolerance is applied.
 
-Six checkpoints matched. The overall result is **FAIL**. Local links point to the ignored build directory.
+## Original test coverage
 
-| View | Result | PNG SHA-256 of candidate |
-| --- | --- | --- |
-| [01-language](web/build/validation/blood/parity-45v1rzz8/port/01-language.png) | Matched | `1cedac37782e8cfc20b23e01a4a5fc3e0c4866fe4e6a53808497c9df236b5b09` |
-| [02-main-menu](web/build/validation/blood/parity-45v1rzz8/port/02-main-menu.png) | Matched | `5d7ba2004a6712e6e5556ea68c6d061a2a1fba1df3cfa7bb0ca8d7379572de23` |
-| [options-gameplay](web/build/validation/blood/parity-45v1rzz8/port/options-gameplay.png) | Matched | `152487b44b878f1a68cce89691656eb0c1c41eea001f94c2deb3b7412731f8bb` |
-| [options-display](web/build/validation/blood/parity-45v1rzz8/port/options-display.png) | Matched | `4874adf65491643b4b77c96062be6cc47428dcaad60830d8a6d3429412f3be61` |
-| [options-automation](web/build/validation/blood/parity-45v1rzz8/port/options-automation.png) | Matched | `3ed36e981780bd2b3fcf2798fb6829ca5316f46c6c4da5230d235f617f901bf5` |
-| [options-language](web/build/validation/blood/parity-45v1rzz8/port/options-language.png) | 304 differing bytes | `006e7cd715cdc7c14b298b5bf5f564f2e3d5f25d9d89c22984488880079e3934` |
-| [03-world](web/build/validation/blood/parity-45v1rzz8/port/03-world.png) | Matched | `23d20e4b3bffd865550e0fcd09d2304898bd0fdf2e7ef0e7c3ca4431a9da1232` |
+The fork contains 124 Kotlin files in tests. Six commented annotations are excluded from the [named JUnit method index](web/build/blood/test-index.csv). There are 945 named methods in 108 files with uncommented annotations. This is a static inventory, not a runtime test count. Three cases have explicit mappings so far, covering stat parsing, ranking serialization IDs and built-in sound registration. Several other Blood tests use original fixtures but have not been reviewed one by one.
 
-[Reference language tab](web/build/validation/blood/parity-45v1rzz8/original/options-language.png) and [candidate language tab](web/build/validation/blood/parity-45v1rzz8/port/options-language.png) first differ at (621, 638) in the red channel, within the ê glyph in Português. An earlier pair matched, but separate original-only repeats differed by 299 and 306 channel bytes. Pinning the Chrome font flags made the last two original captures agree. The remaining discrepancy has no confirmed cause. No masks or tolerance were applied.
+For new ports, translate a corresponding test first where available. Immediately above its Blood test, add a `// KotlinTest: path/to/Original.kt#method` line and an Original header for the same path. The index checks those method names against the pinned revision.
 
-## Remaining work
+## Continuation
 
-- Trace the glyph pixels from browser rasterization through font atlas placement and mipmap upload. Repeat the full comparison after isolating the difference.
-- Replace generated JavaScript substitutions with source-level interfaces as more subsystems move to Blood.
-- Integrate the remaining map, stats, language and rules functions. Port the remaining game simulation, UI widgets, saves, networking and platform backends.
-- Extend identical-state testing to the remaining views, animations, locales, resolutions and platforms. Matching selected hybrid screens cannot establish full game parity.
+Record nonblocking differences in [bugs.md](bugs.md) and continue conversion when the game runs. The hourly device-local Codex task continues on branch blood and runs E2E. Keep the working game separate from the unmodified reference build. The pinned [TeaVM and gdx-teavm sources](web/dependencies.lock.properties) provide runtime and browser behavior for the port. Current backend ports include direct upstream links in [graphics](blood/backend/graphics.blood) and [numeric conversions](blood/backend/numeric.blood). The compiler itself remains a build dependency for the original.
+
+Remaining work includes moving simulation and UI ownership into Blood, replacing generated JavaScript substitutions, implementing persistence and platform services, expanding coverage to all screens and removing Kotlin runtime dependencies.

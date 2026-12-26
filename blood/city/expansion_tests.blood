@@ -1,0 +1,40 @@
+// Original: core/src/com/unciv/logic/city/managers/CityExpansionManager.kt
+namespace city
+
+test "Expansion prices ignore the first ring and compound percentage modifiers" {
+    let distances: [i32; 4] = [0, 1, 2, 3]
+    assert tiles_claimed(distances) == 2
+    let normal: [f32; 1] = [0.0]
+    assert culture_cost(0, 1.0, false, normal) == 10
+    assert culture_cost(8, 1.0, false, normal) == 112
+    assert culture_cost(15, 1.0, false, normal) == 229
+    assert culture_cost(8, 1.0, true, normal) > culture_cost(8, 1.0, false, normal)
+    let modifiers: [f32; 2] = [-50.0, 50.0]
+    assert tile_price(3, 3, 1, 1.0, modifiers) == 90
+}
+
+test "Expansion considers explored neighbors, contested land and contiguity" {
+    let tile = BorderTile { distance: 2, water: true, income: Yields { food: 2.25 } }
+    let neighbors: [BorderTile; 5] = [
+        BorderTile { distance: 1, owned: true, owned_by_city: true },
+        BorderTile { distance: 2, owned: true },
+        BorderTile { distance: 2, owned: true },
+        BorderTile { distance: 3, resource: .Luxury, wonder: true },
+        BorderTile { distance: 3, resource: .Luxury, explored: false }
+    ]
+    assert expansion_rank(tile, neighbors, 3) == 197
+    assert can_buy(tile, neighbors, false, false, false, true)
+    assert !can_buy(tile, neighbors, true, false, false, true)
+    neighbors[0].owned_by_city = false
+    assert !can_buy(tile, neighbors, false, false, false, true)
+    assert expansion_rank(tile, neighbors, 3) == 1197
+}
+
+test "One tile per turn, ties use traversal order, remaining culture survives" {
+    let stored = 5i32
+    let ranks: [i32; 3] = [20, 10, 10]
+    assert expand(mut stored, 4.9, 10, ranks) == .None
+    assert stored == 9
+    assert expand(mut stored, 20.0, 10, ranks) == .Some(1)
+    assert stored == 19
+}

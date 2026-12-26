@@ -1,0 +1,42 @@
+// Original: core/src/com/unciv/logic/trade/Trade.kt
+// Original: core/src/com/unciv/logic/trade/TradeOffersList.kt
+// Original: core/src/com/unciv/logic/trade/TradeOffer.kt
+namespace deals
+
+// JSON represents each list as a plain array. Deserialization must not merge
+// offers when reading old saves that contain repeated entries.
+@derive(std.Json)
+priv struct SavedTrade {
+    @std.Json(rename: "theirOffers") priv theirs: Vec<TradeOffer> = []
+    @std.Json(rename: "ourOffers") priv ours: Vec<TradeOffer> = []
+}
+
+@derive(std.Json)
+priv struct SavedRequest {
+    @std.Json(rename: "requestingCiv") priv requester: str
+    priv trade: SavedTrade
+}
+
+priv fn save(t: Trade) -> SavedTrade {
+    SavedTrade { theirs: t.their_offers.offers.clone(), ours: t.our_offers.offers.clone() }
+}
+
+priv fn restore(move d: SavedTrade) -> Trade {
+    Trade { their_offers: TradeOffersList { offers: d.theirs }, our_offers: TradeOffersList { offers: d.ours } }
+}
+
+pub fn Trade.encode(t: Trade) -> str { std.json.encode(save(t)) }
+
+pub fn Trade.decode(text: str) -> Option<Trade> {
+    let data = std.json.decode<SavedTrade>(text) ?? return .None
+    .Some(restore(data))
+}
+
+pub fn TradeRequest.encode(r: TradeRequest) -> str {
+    std.json.encode(SavedRequest { requester: r.requesting_civ.clone(), trade: save(r.trade) })
+}
+
+pub fn TradeRequest.decode(text: str) -> Option<TradeRequest> {
+    let data = std.json.decode<SavedRequest>(text) ?? return .None
+    .Some(TradeRequest { requesting_civ: data.requester, trade: restore(data.trade) })
+}

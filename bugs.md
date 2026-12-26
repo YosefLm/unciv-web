@@ -1,0 +1,28 @@
+<!-- Original: web/BUGS.md -->
+# Blood migration bug log
+
+Source links refer to the original [fork revision](https://github.com/YosefLm/unciv-web/tree/0e86d0865585e269b1a9498ce88ea579792104a1) or the corresponding local files. The original browser report remains in [web/BUGS.md](web/BUGS.md).
+
+## B001 · Language options differed by 304 channel bytes
+
+**Original rendering variability, controlled in E2E.** Open Gameplay, Display, Automation and Language in order. The first differing channel was red at (621,638) in the ê in Português. The difference was confined to a 12×16 region. Two runs of the original alone also differed.
+
+[DisplayTab.kt lines 100–103](https://github.com/YosefLm/unciv-web/blob/0e86d0865585e269b1a9498ce88ea579792104a1/core/src/com/unciv/ui/popups/options/DisplayTab.kt#L100-L103) renders FPS digits even for the offscreen label. The font [packs glyphs on demand](core/src/com/unciv/ui/components/fonts/NativeBitmapFontData.kt) and [regenerates mipmaps](core/src/com/unciv/ui/components/fonts/MipmappedFontTexture.kt). At 5 FPS the glyph landed at (223,672) and at 60 FPS at (104,836), with the same source raster. Different positions changed the sampled pixels.
+
+[The harness](blood/parity/run.cjs) now provides 60 to this label only, in both browser contexts. The [seven-view run](web/build/validation/blood/parity-3se0l2lz) matched both RGBA and PNG bytes. Live FPS remains variable. This does not guarantee two different machines will produce the same screenshot at arbitrary times.
+
+## B002 · Opening tile highlight sampled in different phases
+
+**Test timing issue, fixed.** After Quickstart, screenshots taken every 600 ms could repeatedly observe one phase of the opening blink. The [map holder](https://github.com/YosefLm/unciv-web/blob/0e86d0865585e269b1a9498ce88ea579792104a1/core/src/com/unciv/ui/screens/worldscreen/worldmap/WorldMapHolder.kt#L664-L671) alternates visibility every 300 ms. The [capture loop](blood/parity/run.cjs) waits for the animation and then samples off-cycle. The game animation is unchanged.
+
+## B003 · Battle damage rounding differed before conversion to integer
+
+**Port arithmetic issue, fixed in the browser.** Computing powers with Blood library functions or using reciprocal division can differ from browser Math.pow. The generated version of [BattleDamage.kt](core/src/com/unciv/logic/battle/BattleDamage.kt) uses browser powers. [Blood damage](blood/battle/damage.blood) now imports the same operation from [the host](blood/stage.mjs). Run the battle test in [wasm.test.mjs](blood/wasm.test.mjs) for exact pre-rounding comparisons.
+
+## B004 · Windows build failed with CreateProcess error 206
+
+**Toolchain limitation, workaround verified.** The external TeaVM compiler command exceeded the Windows command length. [run.ps1](blood/run.ps1) uses the in-process setting described in [BUILDING.md](web/BUILDING.md) with an 8 GiB JVM heap. The original build completed with that setting.
+
+## B005 · Trade.set copies individual offers
+
+**Deferred port difference.** [Trade.kt lines 44–48](https://github.com/YosefLm/unciv-web/blob/0e86d0865585e269b1a9498ce88ea579792104a1/core/src/com/unciv/logic/trade/Trade.kt#L44-L48) adds existing offer objects to new lists. [Blood Trade.set](blood/deals/trade.blood) currently clones the owned lists. Mutating an offer after assigning a trade can therefore affect both trades in Kotlin and only one in Blood. This standalone package has not replaced the live trade subsystem. Add a cross-language mutation fixture before cutover.

@@ -25,6 +25,11 @@ async function captureOptions(page, dir) {
             const pixels = PNG.sync.read(bytes).data;
             count = last?.equals(pixels) ? count + 1 : 1;
             if (count >= 3 && !seen.some(prev => prev.equals(pixels))) {
+                if (name === 'options-display') {
+                    const reads = await page.evaluate(() => window.parityFpsReads);
+                    if (!(reads > 0)) throw Error('No DisplayTab FPS telemetry reads');
+                    console.log('DisplayTab FPS telemetry reads:', reads);
+                }
                 fs.writeFileSync(path.join(dir, name + '.png'), bytes);
                 seen.push(pixels);
                 console.log('Captured', name);

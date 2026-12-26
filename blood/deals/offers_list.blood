@@ -1,0 +1,69 @@
+// Original: core/src/com/unciv/logic/trade/TradeOffersList.kt
+namespace deals
+
+pub struct TradeOffersList { pub offers: Vec<TradeOffer> }
+
+pub fn TradeOffersList.new() -> TradeOffersList { TradeOffersList { offers: [] } }
+pub fn TradeOffersList.len(list: TradeOffersList) -> u64 { list.offers.len() }
+
+// Match on name and type only. Merging retains the first duration. A new
+// zero amount is kept as-is, but an existing entry that hits zero disappears.
+@overflow(wrap)
+pub fn TradeOffersList.add(mut list: TradeOffersList, move item: TradeOffer) -> bool {
+    for i in 0..list.offers.len() {
+        if !list.offers[i].same_item(item) { continue }
+        list.offers[i].amount += item.amount
+        if list.offers[i].amount == 0 { let _ = list.offers.try_remove(i) }
+        return true
+    }
+    list.offers.push(item)
+    true
+}
+
+@overflow(wrap)
+pub fn TradeOffersList.without(list: TradeOffersList, other: TradeOffersList) -> TradeOffersList {
+    let result = TradeOffersList.new()
+    for i in 0..list.len() { let _ = result.add(list.offers[i].clone()) }
+    for i in 0..other.len() {
+        let item = other.offers[i].clone()
+        item.amount = -item.amount
+        let _ = result.add(item)
+    }
+    result
+}
+
+pub fn TradeOffersList.has_name(list: TradeOffersList, name: str) -> bool {
+    for i in 0..list.len() {
+        if list.offers[i].name == name { return true }
+    }
+    false
+}
+
+pub fn TradeOffersList.has_type(list: TradeOffersList, kind: TradeOfferType) -> bool {
+    for i in 0..list.len() {
+        if list.offers[i].kind == kind { return true }
+    }
+    false
+}
+
+pub fn TradeOffersList.luxuries_only(list: TradeOffersList) -> bool {
+    for i in 0..list.len() {
+        if list.offers[i].kind != .Luxury_Resource { return false }
+    }
+    true
+}
+
+pub fn TradeOffersList.contains(list: TradeOffersList, item: TradeOffer) -> bool {
+    for i in 0..list.len() {
+        if list.offers[i].equivalent(item) { return true }
+    }
+    false
+}
+
+pub fn TradeOffersList.equivalent(list: TradeOffersList, other: TradeOffersList) -> bool {
+    if list.len() != other.len() { return false }
+    for i in 0..other.len() {
+        if !list.contains(other.offers[i]) { return false }
+    }
+    true
+}

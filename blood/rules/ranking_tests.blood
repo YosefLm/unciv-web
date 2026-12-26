@@ -1,0 +1,18 @@
+// Original: tests/src/com/unciv/ui/screens/victoryscreen/RankingTypeTests.kt
+namespace rules
+
+// KotlinTest: tests/src/com/unciv/ui/screens/victoryscreen/RankingTypeTests.kt#checkIdForSerializationUniqueness
+test "checkIdForSerializationUniqueness" {
+    let unique: Set<u8> = Set.new()
+    for ranking in RANKINGS {
+        assert unique.insert(ranking.id())
+        assert RankingType.from_id(ranking.id()) == .Some(ranking)
+    }
+}
+
+test "Vanilla ranking settings filter only the additional entries" {
+    assert filtered_rankings(false).len() == 10
+    assert filtered_rankings(true).len() == 11
+    assert RankingType.TilesExplored.label() == "Tiles Explored"
+    assert RankingType.from_id('!') == .None
+}

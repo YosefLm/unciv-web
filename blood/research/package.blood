@@ -1,0 +1,7 @@
+// Original: core/src/com/unciv/logic/civilization/managers/TechManager.kt
+Package {
+    name: "research"
+    src: "."
+    entry: "research.remaining"
+    ffi: Ffi { symbols: ["research_*"] }
+}

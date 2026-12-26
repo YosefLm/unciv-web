@@ -3,5 +3,5 @@ Package {
     name: "calendar"
     src: "."
     entry: "calendar.maya_tuns"
-    ffi: Ffi { symbols: ["maya_tuns"] }
+    ffi: Ffi { symbols: ["maya_tuns", "calendar_*"] }
 }

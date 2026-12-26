@@ -1,0 +1,183 @@
+// Original: core/src/com/unciv/logic/trade/TradeOffer.kt
+// Original: core/src/com/unciv/logic/trade/TradeOfferType.kt
+// Original: core/src/com/unciv/logic/trade/TradeOffersList.kt
+// Original: core/src/com/unciv/logic/trade/Trade.kt
+// Original: tests/src/com/unciv/logic/GameInfoCloneTests.kt
+// Original: tests/src/com/unciv/ui/screens/worldscreen/TradePopupTest.kt
+namespace deals
+
+priv fn make(name: str, kind: TradeOfferType, amount: i32) -> TradeOffer {
+    offer(name, kind, amount, Speed {})
+}
+
+priv fn lookup(id: str) -> Option<City> {
+    if id == "xyz" { .Some(City { name: "Florence", population: 8 }) } else { .None }
+}
+
+priv fn identity(key: str, _hide_icons: bool) -> str { key.clone() }
+
+test "All thirteen kinds retain their immediacy and speed-dependent duration" {
+    let immediate: [TradeOfferType; 8] = [.Embassy, .Gold, .Stockpiled_Resource, .Technology,
+        .Introduction, .WarDeclaration, .PeaceProposal, .City]
+    let recurring: [TradeOfferType; 5] = [.Gold_Per_Turn, .Treaty, .Agreement, .Luxury_Resource, .Strategic_Resource]
+    let speed = Speed { peace: 7, deal: 45 }
+    for kind in immediate { assert offer("Offer", kind, 1, speed).duration == -1 }
+    for kind in recurring { assert offer("Offer", kind, 1, speed).duration == 45 }
+    assert offer(PEACE, .Treaty, 1, speed).duration == 7
+    assert offer(PEACE, .PeaceProposal, 1, speed).duration == -1
+}
+
+test "Gold quantities, research cost, hourglasses and untradable copies" {
+    assert make("Gold", .Gold, 30).text(0, lookup, identity) == "Gold (30)"
+    assert make("Gold per turn", .Gold_Per_Turn, 3).text(0, lookup, identity) == "Gold per turn (3)\n30⏳"
+    assert make(RESEARCH, .Treaty, 100).text(0, lookup, identity) == "Research Agreement (-100¤)\n30⏳"
+    assert make("Marble", .Luxury_Resource, 2).text(1, lookup, identity) == "Marble (2)\n30⏳\n+[1] untradable copy"
+    assert make("Oil", .Stockpiled_Resource, 4).text(3, lookup, identity) == "Oil (4)\n+[3] untradable copies"
+}
+
+test "Offer keys resolve city IDs and delegate translation with hideIcons" {
+    assert make("xyz", .City, 1).label_key(lookup) == "{Florence} (8)"
+    assert make("gone", .City, 1).label_key(lookup) == "Non-existent city"
+    assert make("Rome", .WarDeclaration, 1).label_key(lookup) == "Declare war on [Rome]"
+    assert make("Rome", .PeaceProposal, 1).label_key(lookup) == "Make peace with [Rome]"
+    assert make("Rome", .Introduction, 1).label_key(lookup) == "Introduction to [Rome]"
+    let text = make("Gold", .Gold, 5).text(2, lookup, { key, hide => if hide { "hidden" } else { key.clone() } })
+    assert text == "hidden (5)\n+[2] untradable copies"
+}
+
+test "Same name and type merge without changing duration; cancellation erases the entry" {
+    let list = TradeOffersList.new()
+    assert list.add(make("Gold", .Gold, 10))
+    assert list.add(make("Gold", .Gold_Per_Turn, 1))
+    assert list.add(TradeOffer { name: "Gold", amount: -5, duration: 4 })
+    assert list.len() == 2
+    assert list.offers[0].amount == 5
+    assert list.offers[0].duration == -1
+    assert list.add(make("Gold", .Gold, -5))
+    assert list.len() == 1
+    assert list.offers[0].kind == .Gold_Per_Turn
+    assert list.add(make("Iron", .Strategic_Resource, 0))
+    assert list.len() == 2
+    assert !list.offers[1].tradable()
+}
+
+test "Subtracting copies preserves both inputs and creates negative missing offers" {
+    let a = TradeOffersList.new()
+    let b = TradeOffersList.new()
+    assert a.add(make("Silk", .Luxury_Resource, 2))
+    assert b.add(make("Silk", .Luxury_Resource, 1))
+    assert b.add(make("Iron", .Strategic_Resource, 4))
+    let result = a.without(b)
+    assert result.offers[0].amount == 1
+    assert result.offers[0].tradable()
+    assert result.offers[1].amount == -4
+    assert !result.offers[1].tradable()
+    assert a.offers[0].amount == 2
+    assert b.offers[1].amount == 4
+}
+
+test "Reverse, clone and set retain both sides and isolate subsequent writes" {
+    let t = Trade.new()
+    assert t.our_offers.add(make(OPEN_BORDERS, .Treaty, 1))
+    assert t.their_offers.add(make("Gold per turn", .Gold_Per_Turn, 3))
+    let reversed = t.reverse()
+    assert reversed.our_offers.offers[0].amount == 3
+    assert reversed.their_offers.offers[0].name == OPEN_BORDERS
+    assert !t.equal_trade(reversed)
+    assert t.equal_trade(reversed.reverse())
+    let copy = t.clone()
+    copy.their_offers.offers[0].amount = 4
+    assert !t.equal_trade(copy)
+    let updated = Trade.new()
+    updated.set(copy)
+    assert updated.equal_trade(copy)
+    copy.their_offers.offers[0].amount = 5
+    assert updated.their_offers.offers[0].amount == 4
+    assert t.their_offers.offers[0].amount == 3
+}
+
+test "Equivalent trades ignore duration and order but data equality includes duration" {
+    let a = Trade.new()
+    let b = Trade.new()
+    assert a.our_offers.add(make(PEACE, .Treaty, 1))
+    assert a.our_offers.add(make("Gold", .Gold, 50))
+    assert b.our_offers.add(make("Gold", .Gold, 50))
+    assert b.our_offers.add(TradeOffer { name: PEACE, kind: .Treaty, duration: 99 })
+    assert a.equal_trade(b)
+    assert a.our_offers.offers[0] != b.our_offers.offers[1]
+    assert a.is_peace_treaty()
+    assert !a.reverse().is_peace_treaty()
+}
+
+test "Luxury exchange cooldown takes the requesting personality, including empty list behavior" {
+    let r = TradeRequest { requesting_civ: "Civ", trade: Trade.new() }
+    assert r.decline(7.5, 0.0, false)[0].turns == 2
+    assert r.trade.our_offers.add(make("Marble", .Luxury_Resource, 1))
+    assert r.trade.their_offers.add(make("Wine", .Luxury_Resource, 1))
+    let flags = r.decline(9.5, 1.0, true)
+    assert flags.len() == 1
+    assert flags[0] == Cooldown { flag: .DeclinedLuxExchange, turns: 1 }
+}
+
+test "Decline order and direction for bilateral war and one-sided agreements" {
+    let r = TradeRequest { requesting_civ: "Rome", trade: Trade.new() }
+    assert r.trade.our_offers.add(make(RESEARCH, .Treaty, 100))
+    assert r.trade.our_offers.add(make(DEFENCE, .Treaty, 1))
+    assert r.trade.our_offers.add(make(OPEN_BORDERS, .Agreement, 1))
+    assert r.trade.their_offers.add(make(EMBASSY, .Embassy, 1))
+    assert r.trade.their_offers.add(make("Rome", .WarDeclaration, 1))
+    assert r.trade.our_offers.add(make("Greece", .WarDeclaration, 1))
+    assert r.trade.our_offers.add(make(PEACE, .Treaty, 1))
+    let flags = r.decline(7.5, 6.9, true)
+    assert flags.len() == 7
+    assert flags[0] == Cooldown { flag: .DeclinedResearchAgreement, turns: 9 }
+    assert flags[1] == Cooldown { flag: .DeclinedDefensivePact, turns: 10 }
+    assert flags[2] == Cooldown { flag: .DeclinedOpenBorders, turns: 5 }
+    assert flags[3] == Cooldown { flag: .DeclinedEmbassy, turns: 5 }
+    assert flags[4] == Cooldown { flag: .DeclinedJoinWarOffer, turns: 5 }
+    assert flags[5] == Cooldown { flag: .DeclinedJoinWarOffer, turns: 5, manager: .Decliner }
+    assert flags[6] == Cooldown { flag: .DeclinedPeace, turns: 3 }
+    assert r.decline(7.5, 6.9, false)[3].turns == 10
+}
+
+test "New and compact legacy saves preserve offer names and amounts" {
+    let t = Trade.new()
+    assert t.our_offers.add(make("Iron", .Strategic_Resource, 5))
+    let r = TradeRequest { requesting_civ: "Rome", trade: t }
+    let .Some(saved) = TradeRequest.decode(r.encode()) else { assert false; return }
+    assert saved.requesting_civ == "Rome"
+    assert saved.trade.equal_trade(r.trade)
+    let .Some(old) = Trade.decode("{\"ourOffers\":[{\"name\":\"Gold\"}]}") else { assert false; return }
+    assert old.our_offers.offers[0] == make("Gold", .Gold, 1)
+    assert old.their_offers.len() == 0
+    assert !Trade.decode("{\"ourOffers\":[{\"type\":\"BadType\"}]}").is_some()
+}
+
+test "Trade save field names and enum spellings retain original casing" {
+    let text = "{\"requestingCiv\":\"Rome\",\"trade\":{\"ourOffers\":[{\"name\":\"Gold per turn\",\"type\":\"Gold_Per_Turn\",\"amount\":3,\"duration\":30}],\"theirOffers\":[{\"name\":\"Marble\",\"type\":\"Luxury_Resource\",\"duration\":30}]}}"
+    let .Some(r) = TradeRequest.decode(text) else { assert false; return }
+    assert r.trade.our_offers.offers[0] == make("Gold per turn", .Gold_Per_Turn, 3)
+    assert r.trade.their_offers.offers[0] == make("Marble", .Luxury_Resource, 1)
+    let encoded = r.encode()
+    assert encoded.contains("\"requestingCiv\":\"Rome\"")
+    assert encoded.contains("\"type\":\"Gold_Per_Turn\"")
+    assert encoded.contains("\"type\":\"Luxury_Resource\"")
+    assert encoded.contains("\"ourOffers\":[")
+    assert encoded.contains("\"theirOffers\":[")
+}
+
+test "Overflow wraps as Int and subtracting minimum Int retains its sign" {
+    let a = TradeOffersList.new()
+    let b = TradeOffersList.new()
+    assert b.add(make("Gold", .Gold, 2147483647))
+    assert b.add(make("Gold", .Gold, 1))
+    assert b.offers[0].amount == -2147483648
+    assert a.without(b).offers[0].amount == -2147483648
+}
+
+test "A peace name alone does not trigger the treaty cooldown" {
+    let r = TradeRequest { requesting_civ: "Civ", trade: Trade.new() }
+    assert r.trade.our_offers.add(make(PEACE, .PeaceProposal, 1))
+    assert !r.trade.is_peace_treaty()
+    assert r.decline(0.0, 0.0, false).len() == 0
+}

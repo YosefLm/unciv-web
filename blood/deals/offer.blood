@@ -1,0 +1,71 @@
+// Original: core/src/com/unciv/logic/trade/TradeOffer.kt
+// Original: core/src/com/unciv/Constants.kt
+// Original: core/src/com/unciv/models/ruleset/Speed.kt
+// Original: core/src/com/unciv/ui/components/fonts/Fonts.kt
+namespace deals
+
+pub const PEACE: str = "Peace Treaty"
+pub const RESEARCH: str = "Research Agreement"
+pub const DEFENCE: str = "Defensive Pact"
+pub const OPEN_BORDERS: str = "Open Borders"
+pub const EMBASSY: str = "Accept Embassy"
+
+@derive(Copy)
+pub struct Speed { pub peace: i32 = 10, pub deal: i32 = 30 }
+
+@derive(Eq, std.Json)
+pub struct TradeOffer {
+    pub name: str = ""
+    @std.Json(rename: "type") pub kind: TradeOfferType = .Gold
+    pub amount: i32 = 1
+    pub duration: i32 = -1
+}
+
+pub fn offer(name: str, kind: TradeOfferType, amount: i32, speed: Speed) -> TradeOffer {
+    // Preserve the original branch order: PeaceProposal is immediate.
+    let duration = if kind.is_immediate() { -1 }
+        else if name == PEACE || kind == .PeaceProposal { speed.peace }
+        else { speed.deal }
+    TradeOffer { name: name.clone(), kind, amount, duration }
+}
+
+pub fn TradeOffer.tradable(o: TradeOffer) -> bool { o.amount > 0 }
+
+pub fn TradeOffer.same_item(o: TradeOffer, other: TradeOffer) -> bool {
+    o.kind == other.kind && o.name == other.name
+}
+
+// The typed Kotlin overload ignores duration, unlike data class equality.
+pub fn TradeOffer.equivalent(o: TradeOffer, other: TradeOffer) -> bool {
+    o.same_item(other) && o.amount == other.amount
+}
+
+pub struct City { pub name: str, pub population: i32 }
+
+pub fn TradeOffer.label_key(o: TradeOffer, find_city: str -> Option<City>) -> str {
+    match o.kind {
+        .WarDeclaration => "Declare war on [${o.name}]"
+        .PeaceProposal => "Make peace with [${o.name}]"
+        .Introduction => "Introduction to [${o.name}]"
+        .City => {
+            let .Some(city) = find_city(o.name) else { return "Non-existent city" }
+            "{${city.name}} (${city.population})"
+        }
+        _ => o.name.clone()
+    }
+}
+
+/// The translation callback receives the key and the original hideIcons flag.
+pub fn TradeOffer.text(o: TradeOffer, untradable: i32, find_city: str -> Option<City>,
+                        translate: fn(str, bool) -> str) -> str {
+    let result = translate(o.label_key(find_city), true)
+    if o.kind.number_type() != .None { result.push(" (${o.amount})") }
+    else if o.name == RESEARCH { result.push(" (-${o.amount}¤)") }
+    if o.duration > 0 { result.push("\n${o.duration}⏳") }
+    if untradable > 0 {
+        let key = if untradable == 1 { "+[1] untradable copy" } else { "+[$untradable] untradable copies" }
+        result.push("\n")
+        result.push(translate(key, false))
+    }
+    result
+}

@@ -94,11 +94,27 @@ async function capture(url, dir, last) {
                 '$this.$gameId0 = $rt_str("a1120f23-f36f-47a3-b4e2-fdb29fc3baa6"); window.parityGameIds++;');
             fixture(/\$this\.\$seed = jl_System_currentTimeMillis\(\);/g, 2,
                 '$this.$seed = 1736942400000n; window.paritySeedReads++;');
+            // Original: core/src/com/unciv/ui/popups/options/DisplayTab.kt
+            // Original: core/src/com/unciv/ui/components/fonts/NativeBitmapFontData.kt
+            // DisplayTab measures its offscreen FPS label while laying out the tab.
+            // Different digits change the order of glyph packing and mipmap sampling
+            // later in LanguageTab. Control only the reported telemetry in this label.
+            // No clocks, frame scheduling, text rendering or screenshots are modified.
+            if (process.env.BLOOD_OPTIONS === '1') {
+                const label = /cuupo_DisplayTab_lateInitialize\$fpsText = [^}]+\}[\s\S]*?\n\},/g;
+                const matches = source.match(label);
+                if (matches?.length !== 1) throw Error('Unexpected DisplayTab FPS label count');
+                const read = 'cgxgtbw_WebGraphics_getFramesPerSecond($rt_nullCheck(cbg_Gdx_graphics))';
+                const parts = matches[0].split(read);
+                if (parts.length !== 2) throw Error('Unexpected DisplayTab FPS telemetry source');
+                fixture(label, 1, parts.join('(++window.parityFpsReads, 60)'));
+            }
             await route.fulfill({response, body: source});
         });
         await page.addInitScript(() => {
             window.paritySeedReads = 0;
             window.parityGameIds = 0;
+            window.parityFpsReads = 0;
             let state = 12345;
             Math.random = () => ((state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296);
         });
@@ -106,6 +122,7 @@ async function capture(url, dir, last) {
         for (const name of screens) {
             const deadline = Date.now() + 120000;
             let previous, stable = 0;
+            let worldSettled = false;
             while (true) {
                 const bytes = await page.screenshot({timeout: 120000});
                 if (process.env.BLOOD_DIAGNOSTICS) fs.writeFileSync(path.join(dir, 'latest.png'), bytes);
@@ -115,6 +132,15 @@ async function capture(url, dir, last) {
                     throw Error(errors.join('\n') || 'No stable image for ' + name);
                 }
                 if (ready(image, name)) {
+                    // Original: core/src/com/unciv/ui/screens/worldscreen/worldmap/WorldMapHolder.kt
+                    // setCenterPosition blinks the selected tile for three 600 ms cycles.
+                    // Wait past the animation, then sample off-cycle so low frame rates
+                    // cannot alias a blinking highlight into a supposedly stable frame.
+                    if (name === '03-world' && !worldSettled) {
+                        await page.waitForTimeout(4500);
+                        worldSettled = true;
+                        continue;
+                    }
                     stable = previous?.equals(image.data) ? stable + 1 : 1;
                     previous = image.data;
                     if (stable >= 3) {
@@ -134,7 +160,11 @@ async function capture(url, dir, last) {
                         break;
                     }
                 } else stable = 0;
-                await page.waitForTimeout(600);
+                await page.waitForTimeout(name === '03-world' ? 431 : 600);
+            }
+            if (name === '03-world' && process.env.BLOOD_WORLD === '1') {
+                await require('./world.cjs').capture(page, dir);
+                if (errors.length) throw Error(errors.join('\n'));
             }
             if (name === last) break;
             if (name === '02-main-menu' && process.env.BLOOD_OPTIONS === '1')
@@ -169,6 +199,8 @@ async function main([mode, left, right, last = screens.at(-1), ...extra]) {
     }
     if (process.env.BLOOD_OPTIONS === '1' && last === '03-world')
         require('./options.cjs').compareOptions(left, right);
+    if (process.env.BLOOD_WORLD === '1' && last === '03-world')
+        require('./world.cjs').verify(left, right);
 }
 
 module.exports = {compare, PNG};

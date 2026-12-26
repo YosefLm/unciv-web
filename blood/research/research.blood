@@ -1,0 +1,63 @@
+// Original: core/src/com/unciv/logic/civilization/managers/TechManager.kt
+namespace research
+
+// Preserve the original Float literal but use JS Number precision between operations.
+@export("research_discount")
+pub fn discounted_cost(base: f64, known: i32, living: i32) -> f64 {
+    base / (1.0 + known.to_f64() / living.to_f64() * 0.3f32.to_f64())
+}
+
+@export("research_cities")
+pub fn city_penalty(non_puppets: i32, per_city: f64) -> f64 {
+    (non_puppets - 1).to_f64() * per_city
+}
+
+@export("research_total")
+pub fn total(cost: f64, penalty: f64) -> f64 { cost * (1.0 + penalty) }
+
+@export("research_remaining")
+pub fn remaining(cost: i32, invested: i32, spare: i32) -> i32 {
+    subtract(cost, invested, spare)
+}
+
+@overflow(wrap)
+priv fn subtract(cost: i32, invested: i32, spare: i32) -> i32 { cost - invested - spare }
+
+@export("research_agreement")
+pub fn agreement(points: i32, modifier: f64) -> f64 {
+    (points / 3).to_f64() * modifier
+}
+
+@export("research_turns")
+pub fn turns(needed: f64, rate: f64) -> f64 {
+    if needed <= 0.0 { return 0.0 }
+    if rate <= 0.0 { return -1.0 }
+    std.f64.ceil(needed / rate)
+}
+
+@export("research_overflow")
+pub fn overflow(extra: i32, five_turns: i32, raw_cost: i32) -> i32 {
+    std.num.min(extra, std.num.max(five_turns, raw_cost))
+}
+
+pub fn available(blocked: bool, researched: bool, repeating: bool, prerequisites_met: bool) -> bool {
+    !blocked && (!researched || repeating) && prerequisites_met
+}
+
+@derive(Copy)
+pub struct Investment {
+    pub invested: i32 = 0
+    pub overflow: i32 = 0
+    pub complete: bool = false
+}
+
+// Caller performs addTechnology notifications and other game-state effects.
+@overflow(wrap)
+pub fn add_science(current: Option<i32>, points: i32, revised_cost: i32, raw_cost: i32,
+                   science_per_turn: i32, carry: i32) -> Investment {
+    let .Some(previous) = current else { return Investment { overflow: carry + points } }
+    let invested = previous + points
+    if invested < revised_cost { return Investment { invested, overflow: carry } }
+    let extra = std.num.min(invested - revised_cost, std.num.max(science_per_turn * 5, raw_cost))
+    Investment { invested, overflow: carry + extra, complete: true }
+}

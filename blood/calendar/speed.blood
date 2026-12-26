@@ -1,0 +1,88 @@
+// Original: core/src/com/unciv/models/ruleset/Speed.kt
+// Original: core/src/com/unciv/logic/GameInfo.kt
+namespace calendar
+
+pub const DEFAULT_SPEED: str = "Quick"
+pub const SIMULATION_SPEED: str = "Standard"
+
+@derive(Copy)
+pub struct YearsPerTurn { pub interval: f32, pub until_turn: i32 }
+
+@derive(Copy)
+pub struct Speed {
+    pub modifier: f32 = 1.0
+    pub gold_cost: f32 = 1.0
+    pub production_cost: f32 = 1.0
+    pub science_cost: f32 = 1.0
+    pub culture_cost: f32 = 1.0
+    pub faith_cost: f32 = 1.0
+    pub gold_gift: f32 = 1.0
+    pub tribute_interval: f32 = 6.5
+    pub barbarian: f32 = 1.0
+    pub build_length: f32 = 1.0
+    pub golden_age_length: f32 = 1.0
+    pub religious_pressure: i32 = 6
+    pub peace_duration: i32 = 10
+    pub deal_duration: i32 = 30
+    pub start_year: f32 = -4000.0
+}
+
+pub fn Speed.stat_cost(s: Speed, stat: str) -> f32 {
+    match stat {
+        "Gold" => s.gold_cost
+        "Production" => s.production_cost
+        "Science" => s.science_cost
+        "Culture" => s.culture_cost
+        "Faith" => s.faith_cost
+        _ => 1.0
+    }
+}
+
+@export("calendar_turn")
+@overflow(wrap)
+pub fn equivalent_turn(turn: i32, total: i32, start_percent: i32, offset: i32) -> i32 {
+    turn + (total * start_percent / 100) + offset
+}
+
+// TeaVM carries JS Numbers through intermediate calculations. Keep a separate
+// single-precision implementation for the Kotlin/JVM reference.
+@export("calendar_year")
+@overflow(wrap)
+pub fn web_interval(year: f64, start: i32, end: i32, rate: f64) -> f64 {
+    year + (end - start).to_f64() * rate
+}
+
+pub fn Speed.turn_to_year(s: Speed, turn: i32, rows: [YearsPerTurn]) -> Option<f32> {
+    if rows.len == 0 { return .None }
+    let year = s.start_year
+    let start = 0i32
+    let last = rows[rows.len - 1].until_turn
+    for i in 0..rows.len {
+        if start >= turn { break }
+        let row = rows[i]
+        if turn <= row.until_turn || row.until_turn == last {
+            year += (turn - start).to_f32() * row.interval
+            break
+        }
+        year += (row.until_turn - start).to_f32() * row.interval
+        start = row.until_turn
+    }
+    .Some(year)
+}
+
+test "Negative turns, interval boundaries and extrapolation" {
+    let speed = Speed {}
+    let rows = [YearsPerTurn { interval: 20.0, until_turn: 10 },
+                YearsPerTurn { interval: 0.5, until_turn: 20 }]
+    assert speed.turn_to_year(-1, rows) == .Some(-4000.0)
+    assert speed.turn_to_year(10, rows) == .Some(-3800.0)
+    assert speed.turn_to_year(11, rows) == .Some(-3799.5)
+    assert speed.turn_to_year(30, rows) == .Some(-3790.0)
+    assert equivalent_turn(10, 251, 30, -1) == 84
+}
+
+test "Science cost modifier does not affect growth yields" {
+    let speed = Speed { science_cost: 0.6 }
+    assert speed.stat_cost("Science") == 0.6
+    assert speed.stat_cost("Food") == 1.0
+}

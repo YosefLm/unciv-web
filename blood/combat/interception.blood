@@ -1,0 +1,70 @@
+// Original: core/src/com/unciv/logic/battle/AirInterception.kt
+namespace combat
+
+@derive(Copy)
+pub struct Interceptor {
+    pub air: bool = false
+    pub chance: i32
+    pub eligible: bool = true
+    pub forbidden: bool = false
+    pub defender: bool = false
+    pub damage_bonus: i32 = 0
+}
+
+// For sweeps the host supplies candidates in shuffled order. A stable max
+// preserves that order on ties. Regular interception excludes the defender.
+pub fn interceptor(candidates: [Interceptor], sweep: bool) -> Option<u64> {
+    let selected: Option<u64> = .None
+    for i in 0..candidates.len {
+        let c = candidates[i]
+        if !c.eligible || (!sweep && (c.forbidden || c.defender)) { continue }
+        if selected is .Some(j) {
+            let prev = candidates[j]
+            if sweep && prev.air != c.air {
+                if prev.air { continue }
+            } else if c.chance <= prev.chance { continue }
+        }
+        selected = .Some(i)
+    }
+    selected
+}
+
+@derive(Copy, Eq)
+pub struct Interception {
+    pub selected: Option<u64>
+    pub damage: i32 = 0
+    pub xp: i32 = 0
+}
+
+// A miss still consumes the selected unit's attack. None means no shot.
+pub fn intercept(candidates: [Interceptor], immune: bool, roll: f32, raw_damage: i32,
+                 received_factor: f32, attacker_hp: i32) -> Interception {
+    if immune { return Interception { selected: .None } }
+    let selected = interceptor(candidates, false)
+    let .Some(i) = selected else { return Interception { selected: .None } }
+    let c = candidates[i]
+    if roll > c.chance.to_f32() / 100.0 { return Interception { selected } }
+    let factor = (1.0f32 + c.damage_bonus.to_f32() / 100.0) * received_factor
+    let damage = std.num.min((raw_damage.to_f32() * factor).to_i32(), attacker_hp)
+    Interception { selected, damage, xp: if damage > 0 { 2 } else { 0 } }
+}
+
+test "Air sweep prioritizes aircraft and regular interception excludes the defender" {
+    let candidates: [Interceptor; 4] = [
+        Interceptor { chance: 95, defender: true },
+        Interceptor { chance: 90, forbidden: true },
+        Interceptor { chance: 80 },
+        Interceptor { chance: 40, air: true },
+    ]
+    assert interceptor(candidates, false) == .Some(2)
+    assert interceptor(candidates, true) == .Some(3)
+    assert interceptor([], false) == .None
+}
+
+test "Interception misses spend attacks and hits clamp damage" {
+    let candidates: [Interceptor; 1] = [Interceptor { chance: 50, damage_bonus: 50 }]
+    assert intercept(candidates, true, 0.0, 15, 0.5, 30).selected == .None
+    assert intercept(candidates, false, 0.51, 15, 0.5, 30) == Interception { selected: .Some(0) }
+    assert intercept(candidates, false, 0.5, 15, 0.5, 30) == Interception { selected: .Some(0), damage: 11, xp: 2 }
+    assert intercept(candidates, false, 0.1, 15, 0.5, 7).damage == 7
+}

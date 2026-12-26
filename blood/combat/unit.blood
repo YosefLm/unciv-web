@@ -1,0 +1,28 @@
+// Original: core/src/com/unciv/logic/battle/MapUnitCombatant.kt
+namespace combat
+
+@derive(Copy)
+pub struct UnitStrength {
+    pub melee: i32
+    pub ranged: i32 = 0
+    pub extra: i32 = 0
+    pub embarked: bool = false
+    pub embark_defence: i32 = 0
+    pub civilian: bool = false
+}
+
+pub fn UnitStrength.attack(u: UnitStrength) -> i32 {
+    if u.ranged > 0 { u.ranged + u.extra } else { u.melee + u.extra }
+}
+
+pub fn UnitStrength.defence(u: UnitStrength, ranged_attack: bool) -> i32 {
+    if u.embarked && !u.civilian { return u.embark_defence }
+    if ranged_attack && u.ranged > 0 { u.ranged + u.extra } else { u.melee + u.extra }
+}
+
+pub fn display_name(name: str, instance: Option<str>, leading: str) -> str {
+    if instance is .Some(label) {
+        if !label.is_empty() { return "[$label]" }
+    }
+    "$leading[$name]"
+}

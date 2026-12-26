@@ -1,0 +1,108 @@
+// Original: core/src/com/unciv/logic/battle/AttackParticipant.kt
+// Original: core/src/com/unciv/logic/battle/AttackEvent.kt
+// Original: core/src/com/unciv/logic/battle/AttackRecorder.kt
+namespace combat
+
+@derive(Copy, Eq)
+pub enum Outcome { Survived, Destroyed, Captured, Withdrew }
+
+@derive(Copy, Eq)
+pub enum AttackResolution { Completed, Withdrawn }
+
+@derive(Copy, Eq)
+pub struct Position { pub x: i32, pub y: i32 }
+
+pub struct Participant {
+    pub id: i32
+    pub owner: str
+    pub name: str
+    pub instance_name: Option<str> = .None
+    pub position: Position
+    pub health_before: i32
+    pub health_after: Option<i32> = .None
+    pub damage: i32 = 0
+    pub outcome: Option<Outcome> = .None
+    pub visible_to: Set<str>
+}
+
+pub struct Observer {
+    pub civ: str
+    pub sees_attacker: bool
+    pub sees_target_tile: bool
+    pub sees_target_unit: bool
+}
+
+// Participants are stored in encounter order, with the attacker at index 0.
+// Visibility is fixed at event time; later exploration cannot change this log.
+pub struct AttackEvent {
+    pub turn: i32
+    pub source: Position
+    pub target: Position
+    pub known_source: Set<str>
+    pub known_target: Set<str>
+    pub participants: Vec<Participant>
+    pub resolution: Option<AttackResolution> = .None
+}
+
+pub struct Recorder { priv game: u64, priv event: AttackEvent }
+
+pub fn start_recording(game: u64, target_game: u64, turn: i32, move attacker: Participant,
+                       target: Position, observers: [Observer]) -> Option<Recorder> {
+    if game != target_game { return .None }
+    let source = attacker.position
+    let known_source: Set<str> = Set.new()
+    let known_target: Set<str> = Set.new()
+    for i in 0..observers.len {
+        let own = observers[i].civ == attacker.owner
+        if own || observers[i].sees_attacker { let _ = known_source.insert(observers[i].civ.clone()) }
+        if own || (observers[i].sees_target_tile && observers[i].sees_target_unit) {
+            let _ = known_target.insert(observers[i].civ.clone())
+        }
+    }
+    .Some(Recorder {
+        game, event: AttackEvent { turn, source, target, known_source, known_target, participants: [attacker] }
+    })
+}
+
+@derive(Copy)
+pub enum Effect { Snapshot, Damage(i32), Capture, Withdrawal }
+
+pub fn Recorder.record(mut r: Recorder, game: u64, move unit: Participant, effect: Effect) -> bool {
+    if r.game != game { return false }
+    if effect is .Damage(amount) {
+        if amount <= 0 { return true }
+    }
+    let index = r.event.participants.len()
+    for i in 0..index {
+        if r.event.participants[i].id == unit.id { index = i; break }
+    }
+    if index == r.event.participants.len() { r.event.participants.push(unit) }
+    match effect {
+        .Damage(amount) => { r.event.participants[index].damage += amount }
+        .Capture => { r.event.participants[index].outcome = .Some(.Captured) }
+        .Withdrawal => { r.event.participants[index].outcome = .Some(.Withdrew) }
+        .Snapshot => {}
+    }
+    true
+}
+
+pub struct FinalUnit { pub id: i32, pub owner: str, pub health: i32, pub alive: bool }
+
+// Consuming the recorder makes a second finish impossible. The caller looks
+// up each stable ID and includes the last known HP for destroyed units.
+// A null resolution preserves partial records after an interrupted attack.
+pub fn Recorder.finish(move r: Recorder, resolution: Option<AttackResolution>,
+                       lookup: i32 -> FinalUnit) -> AttackEvent {
+    let event = r.event
+    for i in 0..event.participants.len() {
+        let current = lookup(event.participants[i].id)
+        event.participants[i].health_after = .Some(current.health)
+        if event.participants[i].outcome.is_some() { continue }
+        let outcome: Outcome = if !current.alive { .Destroyed }
+            else if current.owner != event.participants[i].owner { .Captured }
+            else { .Survived }
+        event.participants[i].outcome = .Some(outcome)
+    }
+    event.resolution = resolution
+    event
+}

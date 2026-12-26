@@ -1,0 +1,97 @@
+// Original: core/src/com/unciv/logic/city/managers/CityExpansionManager.kt
+namespace city
+
+// Only tiles outside the city's center and its six immediate neighbors count.
+pub fn tiles_claimed(owned_distances: [i32]) -> i32 {
+    let count = 0i32
+    for i in 0..owned_distances.len {
+        if owned_distances[i] > 1 { count += 1 }
+    }
+    count
+}
+
+priv fn adjusted_cost(base: f64, modifiers: [f32]) -> i32 {
+    let amount = base
+    for i in 0..modifiers.len { amount *= percent(modifiers[i]).to_f64() }
+    (amount + 0.5).floor().to_i32()
+}
+
+pub fn culture_cost(claimed: i32, speed: f32, city_state: bool, modifiers: [f32]) -> i32 {
+    let n = std.num.max(0, claimed).to_f64()
+    let amount = 6.0 * std.f64.pow(n + 1.4813, 1.3) * speed.to_f64()
+    if city_state { amount *= 1.5 }
+    adjusted_cost(amount, modifiers)
+}
+
+pub fn tile_price(distance: i32, claimed: i32, extra: i32, speed: f32, modifiers: [f32]) -> i32 {
+    let base = (50 * (distance - 1)).to_f64() + (claimed + extra).to_f64() * 5.0
+    adjusted_cost(base * speed.to_f64(), modifiers)
+}
+
+@derive(Copy, Eq)
+pub enum Resource { Unseen, Bonus, Strategic, Luxury }
+
+@derive(Copy)
+pub struct BorderTile {
+    pub distance: i32
+    pub owned: bool = false
+    pub owned_by_civ: bool = false
+    pub owned_by_city: bool = false
+    pub explored: bool = true
+    pub water: bool = false
+    pub resource: Resource = .Unseen
+    pub wonder: bool = false
+    pub income: Yields = Yields {}
+}
+
+pub fn can_buy(tile: BorderTile, neighbors: [BorderTile], puppet: bool, razing: bool,
+              resistance: bool, in_range: bool) -> bool {
+    if puppet || razing || resistance || tile.owned || !in_range { return false }
+    for i in 0..neighbors.len { if neighbors[i].owned_by_city { return true } }
+    false
+}
+
+pub fn expansion_rank(tile: BorderTile, neighbors: [BorderTile], work_range: i32) -> i32 {
+    let score = tile.distance * 100
+    if tile.resource != .Unseen {
+        if tile.resource != .Bonus { score -= 105 }
+        else if tile.distance <= work_range { score -= 104 }
+    } else {
+        if tile.water { score += 3 }
+        if tile.distance > work_range { score += 100 }
+    }
+    if tile.wonder { score -= 105 }
+    score -= tile.income.sum().to_i32()
+    let adjacent_wonder = false
+    let contested = false
+    let connected = false
+    for i in 0..neighbors.len {
+        let n = neighbors[i]
+        if n.owned_by_city { connected = true }
+        if !n.explored || n.owned_by_civ || n.owned_by_city { continue }
+        if n.owned {
+            contested = true
+            continue
+        }
+        if n.resource != .Unseen && (n.distance <= work_range || n.resource != .Bonus) { score -= 1 }
+        if n.wonder {
+            if n.distance <= work_range { adjacent_wonder = true }
+            score -= 1
+        }
+    }
+    if adjacent_wonder { score -= 1 }
+    if contested { score -= 1 }
+    if !connected { score += 1000 }
+    score
+}
+
+// Caller passes the unowned candidates within expansion range, in map traversal
+// order. Return the one index whose ownership should transfer this turn.
+pub fn expand(mut stored: i32, culture: f32, cost: i32, ranks: [i32]) -> Option<u64> {
+    stored += culture.to_i32()
+    if stored < cost || ranks.len == 0 { return .None }
+    let best = 0u64
+    for i in 1..ranks.len { if ranks[i] < ranks[best] { best = i } }
+    stored -= cost
+    .Some(best)
+}

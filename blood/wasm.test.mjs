@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 
 function load(name) {
     const bytes = readFileSync(new URL('../web/build/blood/' + name + '.wasm', import.meta.url));
-    const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes));
+    const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes), {env: {battle_pow: Math.pow}});
     exports.__wasm_call_ctors?.();
     return exports;
 }
@@ -81,4 +81,80 @@ test('Language picker spacing and translation display thresholds', () => {
     for (const w of [640, 768.25, 1280, 1920]) assert.equal(api.language_width(w), w - 60);
     for (let t = 0; t <= 1000; t++)
         assert.equal(api.language_fraction(t), Number(t >= 990 && t < 1000));
+});
+
+// Original: core/src/com/unciv/logic/civilization/managers/TechManager.kt
+test('Research discounts, per-city cost, overflow and agreement truncation', () => {
+    const r = load('research');
+    for (let total = 1; total <= 30; total++) {
+        for (let n = 0; n <= total; n++) {
+            const cost = 515 / (1 + n / total * Math.fround(0.3));
+            assert.equal(r.research_discount(515, n, total), cost);
+            assert.equal(r.research_cities(n, 0.05), (n-1) * 0.05);
+            assert.equal(r.research_total(cost, n/20), cost*(1+n/20));
+            assert.equal(r.research_remaining(515, n, total), 515-n-total);
+            assert.equal(r.research_agreement(total, 0.7), (total/3|0)*0.7);
+            assert.equal(r.research_turns(cost, total), Math.ceil(cost/total));
+            assert.equal(r.research_overflow(total, n*5, 10), Math.min(total, Math.max(n*5, 10)));
+        }
+    }
+});
+
+// Original: core/src/com/unciv/logic/battle/BattleDamage.kt
+test('Battle magnitude and inverse power match TeaVM before rounding', () => {
+    const b = load('battle');
+    for (let i = 1; i <= 100; i++) {
+        assert.equal(b.battle_health(i), 1-(100-i)/300);
+        for (let j = 1; j <= 100; j++) {
+            const ratio = i/j;
+            const factor = Math.pow(ratio, ratio < 1 ? -1 : 1);
+            const modifier = (Math.pow((factor+3)/4,4)+1)/2;
+            for (const toAttacker of [0,1]) {
+                const reverse = toAttacker ? ratio > 1 : ratio < 1;
+                const damage = 30 * (reverse ? Math.pow(modifier, -1) : modifier);
+                assert.equal(b.battle_damage(ratio, toAttacker, 0.5), damage);
+            }
+        }
+    }
+});
+
+// Original: core/src/com/unciv/logic/city/managers/CityPopulationManager.kt
+// Original: core/src/com/unciv/logic/city/CityStats.kt
+test('Food and growth thresholds agree with TeaVM', () => {
+    const c = load('city');
+    for (let n = 0; n < 1000; n++) {
+        const food = 15 + 8*n + Math.floor(Math.pow(n, 1.5));
+        assert.equal(c.city_food_base(n+1), food);
+        assert.equal(c.city_food_carry(food, n%96), food*(n%96)/100|0);
+        const extra = n/10;
+        assert.equal(c.city_excess_production(extra), extra >= 4 ? 2+(extra/4|0) : Math.min(2, Math.floor(extra)));
+    }
+});
+
+// Original: web/dependencies.lock.properties
+test('TeaVM conversions, frame times and physical canvas pixels', () => {
+    const api = load('backend');
+    for (const n of [Infinity,-Infinity,NaN,0,-0,-2.99,1.9,2147483647.99,2147483648,-2147483649,1e30]) {
+        assert.equal(api.backend_int(n), Math.abs(n) < 2147483648 ? n|0 :
+            Number.isNaN(n) ? 0 : n > 0 ? 2147483647 : -2147483648);
+    }
+    for (const d of [0.85,1,1.25,1.33,1.5,2,3]) {
+        assert.equal(api.backend_pixels(1023, d), 1023*d|0);
+        assert.equal(api.backend_ppi(d), 96*d);
+    }
+    for (const ms of [-1, 0, 16, 999, 1000, 1001, 5000]) {
+        assert.equal(api.backend_delta(ms), ms/1000);
+        assert.equal(api.backend_sample(ms/1000), Number(ms > 1000));
+    }
+});
+
+// Original: core/src/com/unciv/models/ruleset/Speed.kt
+// Original: core/src/com/unciv/logic/GameInfo.kt
+test('Equivalent turn and fractional years use generated TeaVM arithmetic', () => {
+    const api = load('calendar');
+    for (let t = 1; t <= 1000; ++t) {
+        const turn = api.calendar_turn(t, 251, 30, -3);
+        assert.equal(turn, t + Math.trunc(251*30/100) - 3);
+        assert.equal(api.calendar_year(-3900, 10, turn, 0.125), -3900 + (turn-10)*0.125);
+    }
 });

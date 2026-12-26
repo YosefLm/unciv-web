@@ -1,0 +1,7 @@
+// Original: core/src/com/unciv/logic/battle/BattleDamage.kt
+Package {
+    name: "battle"
+    src: "."
+    entry: "battle.battle_damage"
+    ffi: Ffi { symbols: ["battle_*"], common: Link { ld_flags: ["--allow-undefined"] } }
+}

@@ -1,0 +1,63 @@
+// Original: core/src/com/unciv/logic/battle/BattleDamage.kt
+// Original: core/src/com/unciv/logic/battle/BattleConstants.kt
+namespace combat
+
+@derive(Copy, Eq)
+pub enum CombatAction { Attack, Defend, Intercept }
+
+// Kotlin's other backends round after each Float operation. Its Float.pow(Int)
+// evaluates in Double and casts the result back to Float.
+pub fn damage_modifier(ratio: f32, to_attacker: bool, randomness: f32) -> f32 {
+    let stronger = if ratio < 1.0 { 1.0f32 / ratio } else { ratio }
+    let base = (stronger + 3.0) / 4.0
+    let modifier = (std.f64.pow(base.to_f64(), 4.0).to_f32() + 1.0) / 2.0
+    if (to_attacker && ratio > 1.0) || (!to_attacker && ratio < 1.0) {
+        modifier = 1.0 / modifier
+    }
+    (24.0 + 12.0 * randomness) * modifier
+}
+
+@derive(Copy, Eq)
+pub struct Damage { pub to_attacker: i32, pub to_defender: i32 }
+
+@derive(Copy)
+pub struct Combatant {
+    pub strength: f32
+    pub health: i32 = 100
+    pub city: bool = false
+    pub civilian: bool = false
+    pub ranged: bool = false
+    pub air: bool = false
+    pub ignore_wounds: bool = false
+}
+
+pub fn Combatant.health_ratio(c: Combatant) -> f32 {
+    if c.city || c.ignore_wounds { 1.0 } else { 1.0 - (100 - c.health).to_f32() / 300.0 }
+}
+
+priv fn positive_round(value: f32) -> i32 {
+    if value >= 2147483648.0 { return 2147483647 }
+    value.round().to_i32()
+}
+
+pub fn calculate(attacker: Combatant, defender: Combatant, attacker_roll: f32, defender_roll: f32) -> Damage {
+    if defender.civilian { return Damage { to_attacker: 0, to_defender: 40 } }
+    let ratio = std.num.max(1.0f32, attacker.strength) / std.num.max(1.0f32, defender.strength)
+    let to_attacker = if attacker.city || (attacker.ranged && !attacker.air) { 0 } else {
+        positive_round(damage_modifier(ratio, true, attacker_roll) * defender.health_ratio())
+    }
+    let to_defender = positive_round(damage_modifier(ratio, false, defender_roll) * attacker.health_ratio())
+    Damage { to_attacker, to_defender }
+}
+
+@derive(Copy, Eq)
+pub struct BonusRange { pub min: i32, pub max: i32 }
+
+pub fn extra_ranged_damage(fake_attackers: [Combatant], defender: Combatant) -> BonusRange {
+    let result = BonusRange { min: 0, max: 0 }
+    for i in 0..fake_attackers.len {
+        result.min += calculate(fake_attackers[i], defender, 0.0, 0.0).to_defender
+        result.max += calculate(fake_attackers[i], defender, 1.0, 1.0).to_defender
+    }
+    result
+}

@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/models/UncivSoundTest.kt
+namespace rules
+
+// KotlinTest: tests/src/com/unciv/models/UncivSoundTest.kt#built in sound registry matches companion sound properties and order
+test "built in sound registry matches companion sound properties and order" {
+    // Kotlin reflection enumerates companion properties in name order.
+    let names = ["bombard", "chimes", "choir", "click", "coin", "construction", "fire",
+                 "fortify", "notification1", "notification2", "paper", "policy", "promote",
+                 "setup", "", "slider", "swap", "upgrade", "whoosh"]
+    assert BUILT_IN_SOUNDS.len == names.len
+    for i in 0..names.len {
+        assert BUILT_IN_SOUNDS[i].file_name == names[i]
+    }
+}

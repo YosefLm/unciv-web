@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/battle/BattleDamage.kt
+Package { name: "combat", caps: [] }

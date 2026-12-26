@@ -3,6 +3,8 @@
 from pathlib import Path
 import argparse
 import csv
+import io
+import zipfile
 import re
 import subprocess
 
@@ -19,12 +21,20 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--index", action="store_true", help="Write an index of Kotlin sources and their Blood references")
 args = parser.parse_args()
 originals = files("ls-tree", "-r", "--name-only", BASE)
-added = files("ls-files", "--cached", "--others", "--exclude-standard", "--", "blood", "progress.md")
+added = files("ls-files", "--cached", "--others", "--exclude-standard", "--", "blood", "progress.md", "bugs.md")
 links = {path: [] for path in originals if path.endswith(".kt")}
+case_links = {}
 errors = []
 for name in sorted(added):
     text = (ROOT / name).read_text(encoding="utf-8")
     refs = re.findall(r"^(?://|#|<!--) Original: ([^\s]+)", text, re.MULTILINE)
+    if name.endswith(".blood"):
+        for source, method, test in re.findall(
+            r'^// KotlinTest: ([^#]+)#([^\n]+)\ntest "([^"]+)"', text, re.MULTILINE
+        ):
+            if source not in refs:
+                errors.append(f"{name} is missing the test source {source}")
+            case_links.setdefault((source, method), []).append(f"{name}#{test}")
     if not refs:
         errors.append(f"{name} has no Original reference")
     for ref in refs:
@@ -36,14 +46,66 @@ if errors:
     raise SystemExit("\n".join(errors))
 print(f"Verified original references in {len(added)} files at {BASE}")
 
+# Reviewed by source file. This tracks translated logic separately from runtime cutover.
+# Never count a helper's reference to a Kotlin dependency as a port of that dependency.
+standalone = {
+    "BattleConstants", "PlayerType", "CityStatePersonality", "DiplomaticStatus",
+    "NeighborDirection", "BaseRuleset", "TerrainType", "GameResource", "INamed",
+    "TradeOfferType", "UncivSound", "Counter", "NamedStats", "SubStat", "YearTextUtil",
+}
+dependencies = {"NotificationIcons", "Fonts", "ModConstants", "ImageGetter", "WebLauncher"}
+
+def classify(original, targets):
+    stem = Path(original).stem
+    if not targets:
+        return "unstarted"
+    if all("test" in Path(t).stem for t in targets):
+        return "test only"
+    if stem in dependencies:
+        return "dependency"
+    if stem in standalone:
+        return "standalone translation"
+    return "partial or under review"
+
+
 if args.index:
     index = ROOT / "web/build/blood/source-index.csv"
     index.parent.mkdir(exist_ok=True, parents=True)
     with index.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
-        writer.writerow(["Original", "Fork URL", "Blood files referencing this source"])
+        writer.writerow(["Original", "Fork URL", "Status", "Blood files referencing this source"])
         for original, targets in sorted(links.items()):
             url = f"https://github.com/YosefLm/unciv-web/blob/{BASE}/{original}"
-            writer.writerow([original, url, " | ".join(targets)])
+            writer.writerow([original, url, classify(original, targets), " | ".join(targets)])
     print(f"{sum(bool(v) for v in links.values())} of {len(links)} Kotlin files referenced. References do not imply completion.")
+    from collections import Counter
+    print(dict(Counter(classify(k,v) for k,v in links.items())))
     print(index)
+
+    # Collect named JUnit methods from the immutable input. Ignore commented-out
+    # annotations. A case is mapped only when a reviewed Blood test names its source.
+    methods = {}
+    archive = subprocess.check_output(["git", "archive", "--format=zip", BASE, "tests"], cwd=ROOT)
+    with zipfile.ZipFile(io.BytesIO(archive)) as sources:
+        for path in sources.namelist():
+            if not path.endswith(".kt"):
+                continue
+            source = sources.read(path).decode("utf-8")
+            for match in re.finditer(r"(?m)^[ \t]*@Test\b", source):
+                declaration = re.search(r"\bfun\s+(`[^`]+`|\w+)\s*\(", source[match.end():])
+                if not declaration:
+                    raise SystemExit(f"Cannot identify test in {path}")
+                key = (path, declaration[1].strip("`"))
+                if key in methods:
+                    raise SystemExit(f"Ambiguous test {key}")
+                methods[key] = source.count("\n", 0, match.start()) + 1
+    missing = case_links.keys() - methods.keys()
+    if missing:
+        raise SystemExit(f"Unknown original tests: {missing}")
+    with index.with_name("test-index.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["Original", "JUnit method", "Fork URL", "Blood test"])
+        for (path, method), line in sorted(methods.items()):
+            url = f"https://github.com/YosefLm/unciv-web/blob/{BASE}/{path}#L{line}"
+            writer.writerow([path, method, url, " | ".join(case_links.get((path, method), []))])
+    print(f"{len(case_links)} explicitly mapped JUnit methods out of {len(methods)} in {len(set(k[0] for k in methods))} source files")

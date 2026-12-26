@@ -1,0 +1,70 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/RankingType.kt
+// Original: core/src/com/unciv/ui/images/ImageGetter.kt
+namespace rules
+
+@derive(Copy, Eq)
+pub enum RankingType { Score, Population, Growth, Production, Gold, Territory, Force, Happiness, Technologies, Culture, TilesExplored }
+
+pub const RANKINGS: [RankingType; 11] = [.Score, .Population, .Growth, .Production, .Gold, .Territory, .Force, .Happiness, .Technologies, .Culture, .TilesExplored]
+
+pub fn RankingType.id(r: RankingType) -> u8 {
+    match r {
+        .Score => 'S'
+        .Population => 'N'
+        .Growth => 'C'
+        .Production => 'P'
+        .Gold => 'G'
+        .Territory => 'T'
+        .Force => 'F'
+        .Happiness => 'H'
+        .Technologies => 'W'
+        .Culture => 'A'
+        .TilesExplored => 'E'
+    }
+}
+
+pub fn RankingType.label(r: RankingType) -> str {
+    match r {
+        .Score => "Score"
+        .Population => "Population"
+        .Growth => "Growth"
+        .Production => "Production"
+        .Gold => "Gold"
+        .Territory => "Territory"
+        .Force => "Force"
+        .Happiness => "Happiness"
+        .Technologies => "Technologies"
+        .Culture => "Culture"
+        .TilesExplored => "Tiles Explored"
+    }
+}
+
+pub fn RankingType.icon(r: RankingType) -> Option<str> {
+    match r {
+        .Score => .Some("OtherIcons/Score")
+        .Population => .Some("StatIcons/Population")
+        .Growth => .Some("StatIcons/Food")
+        .Production => .None
+        .Gold => .None
+        .Territory => .Some("OtherIcons/Hexagon")
+        .Force => .Some("OtherIcons/Shield")
+        .Happiness => .None
+        .Technologies => .Some("StatIcons/Science")
+        .Culture => .None
+        .TilesExplored => .Some("UnitPromotionIcons/Scouting")
+    }
+}
+
+pub fn RankingType.from_id(id: u8) -> Option<RankingType> {
+    for r in RANKINGS { if r.id() == id { return .Some(r) } }
+    .None
+}
+
+pub fn RankingType.firebrick(r: RankingType) -> bool { r == .Score }
+pub fn RankingType.is_vanilla(r: RankingType) -> bool { r != .TilesExplored }
+
+pub fn filtered_rankings(extra: bool) -> Vec<RankingType> {
+    let result: Vec<RankingType> = []
+    for r in RANKINGS { if r.is_vanilla() || extra { result.push(r) } }
+    result
+}

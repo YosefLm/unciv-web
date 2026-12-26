@@ -1,0 +1,102 @@
+// Original: core/src/com/unciv/logic/city/CityFocus.kt
+// Original: core/src/com/unciv/logic/automation/Automation.kt
+// Original: core/src/com/unciv/models/stats/Stats.kt
+namespace city
+
+@derive(Copy, Eq)
+pub enum Focus {
+    NoFocus, Manual, FoodFocus, ProductionFocus, GoldFocus, ScienceFocus,
+    CultureFocus, HappinessFocus, FaithFocus, GoldGrowthFocus, ProductionGrowthFocus
+}
+
+pub fn zero_food_focus(f: Focus) -> bool {
+    match f {
+        .CultureFocus | .FaithFocus | .GoldFocus | .HappinessFocus | .ProductionFocus | .ScienceFocus => true
+        _ => false
+    }
+}
+
+pub fn apply_focus(mut s: Yields, f: Focus) {
+    match f {
+        .NoFocus | .Manual => {}
+        .FoodFocus => { s.food *= 3.05 }
+        .ProductionFocus => { s.production *= 3.05 }
+        .GoldFocus => { s.gold *= 3.05 }
+        .ScienceFocus => { s.science *= 3.05 }
+        .CultureFocus => { s.culture *= 3.05 }
+        .HappinessFocus => { s.happiness *= 3.05 }
+        .FaithFocus => { s.faith *= 3.05 }
+        .GoldGrowthFocus => { s.gold *= 2.0; s.food *= 1.5 }
+        .ProductionGrowthFocus => { s.production *= 2.0; s.food *= 1.5 }
+    }
+}
+
+// Resolve construction, tech and matching uniques once per assignment pass.
+@derive(Copy)
+pub struct Ranking {
+    pub focus: Focus = .NoFocus
+    pub citizens: i32 = 1
+    pub perpetual: bool = false
+    pub all_techs: bool = false
+    pub negative_gold: bool = false
+    pub happiness: i32 = 0
+    pub ai: bool = false
+    pub food_threshold: f32 = 1.5
+    pub growth_multiplier: f32 = 1.0
+    pub specialist_happiness: f32 = 0.0
+    pub convert_food: bool = false
+    pub avoid_growth: bool = false
+    pub gpp_percent: i32 = 0
+}
+
+pub fn ranking_context(citizens: i32, policy: GrowthRules, rules: FoodRules, bonuses: [f32]) -> Ranking {
+    Ranking {
+        citizens, ai: !policy.human, avoid_growth: policy.avoid_growth
+        convert_food: rules.food_to_production, happiness: rules.happiness
+        food_threshold: food_required(citizens, policy).to_f32() / (10.0 * policy.speed)
+        growth_multiplier: if policy.nullifies_growth { 0.0 } else { growth(1.0, bonuses, rules) }
+    }
+}
+
+pub fn food_weight(r: Ranking, surplus: f32) -> f32 {
+    if r.happiness < -8 { return 0.0 }
+    if r.ai { return 1.5 }
+    if r.focus == .NoFocus {
+        if r.citizens < 5 { return 2.0 }
+        if surplus > r.food_threshold { return 0.75 }
+    }
+    1.0
+}
+
+pub fn rank_work(r: Ranking, income: Yields, surplus: f32, specialist: bool) -> f32 {
+    let s = income
+    if specialist {
+        s.happiness += r.specialist_happiness
+        if s.science == 3.0 || s.science >= 5.0 { s.science *= 1.3 }
+    }
+    if surplus > 0.0 && r.convert_food {
+        s.production += excess_production(surplus + s.food) - excess_production(surplus)
+        s.food = 0.0
+    }
+    let feed = if surplus < 0.0 { std.num.max(0.0f32, std.num.min(s.food, -surplus)) } else { 0.0f32 }
+    let extra = if r.avoid_growth { 0.0f32 } else { s.food - feed }
+    s.production *= 12.01
+    s.gold *= 6.0
+    s.science *= 9.01
+    s.culture *= 8.0
+    s.happiness *= 10.0
+    s.faith *= 7.0
+    s.food = feed * 112.0
+    s.food += std.num.max(extra * r.growth_multiplier, 0.0f32) * 14.0 * food_weight(r, surplus)
+    if r.citizens < 10 { s.science /= 2.0 }
+    if r.negative_gold { s.gold *= 2.0 }
+    if r.happiness < 5 { s.happiness *= 2.0 }
+    if r.all_techs { s.science = 0.0 }
+    if r.perpetual { s.production /= 6.0 }
+    apply_focus(mut s, r.focus)
+    s.sum()
+}
+
+pub fn rank_specialist(r: Ranking, income: Yields, surplus: f32, gpp: i32) -> f32 {
+    rank_work(r, income, surplus, true) + gpp.to_f32() * (100 + r.gpp_percent).to_f32() / 100.0
+}

@@ -1,0 +1,57 @@
+// Original: core/src/com/unciv/models/Counter.kt
+namespace counter
+
+/// Non-string keys use the caller's original toString representation.
+/// Serialization is intentionally asymmetric: read always returns string keys.
+pub fn encode_with<K>(c: Counter<K>, key_name: K -> str) -> str {
+    let result: str = "{"
+    for i in 0..c.len() {
+        if i != 0 { result.push(",") }
+        result.push(std.json.encode(key_name(c.keys()[i])))
+        result.push(":")
+        result.push("${c.values()[i]}")
+    }
+    result.push("}")
+    result
+}
+
+pub fn encode(c: Counter<str>) -> str { encode_with(c, { key => key.clone() }) }
+
+@overflow(wrap)
+priv fn scalar(v: std.json.Cursor) -> Option<i32> {
+    let kind = v.kind() ?? return .None
+    match kind {
+        .Number => {
+            if (try v.as_i64()).ok() is .Some(n) { return .Some(n.to_i32()) }
+            let n = v.as_f64() ?? return .None
+            if n <= -2147483648.0 { return .Some(-2147483648) }
+            if n >= 2147483647.0 { return .Some(2147483647) }
+            .Some(n.to_i32())
+        }
+        .Bool => {
+            let b = v.as_bool() ?? return .None
+            if b { .Some(1) } else { .Some(0) }
+        }
+        .Str => {
+            let s = v.as_str() ?? return .None
+            (try std.num.parse_i32(s)).ok()
+        }
+        _ => .None
+    }
+}
+
+pub fn decode(text: str) -> Option<Counter<str>> {
+    let stream = std.json.Cursor.new(text)
+    let .Some(doc) = stream.next_doc() ?? return .None else { return .None }
+    let result: Counter<str> = Counter.new()
+    loop {
+        let .Some(entry) = doc.next_field() ?? return .None else { break }
+        let key = entry.key_str() ?? return .None
+        let kind = entry.value.kind() ?? return .None
+        let raw = if kind is .Object { entry.value.field("value") ?? return .None } else { entry.value }
+        let value = scalar(raw) ?? return .None
+        let _ = result.put(key, value)
+    }
+    if !stream.at_end() { return .None }
+    .Some(result)
+}
