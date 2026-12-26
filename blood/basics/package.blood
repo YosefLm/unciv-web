@@ -1,0 +1,6 @@
+// Original: tests/src/com/unciv/testing/BasicTests.kt
+Package {
+    name: "basics"
+    caps: []
+    test_caps: [.Fs]
+}

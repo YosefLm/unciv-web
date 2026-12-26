@@ -2,6 +2,7 @@
 Package {
     name: "calendar"
     src: "."
+    test_caps: [.Fs]
     entry: "calendar.maya_tuns"
     ffi: Ffi { symbols: ["maya_tuns", "calendar_*"] }
 }

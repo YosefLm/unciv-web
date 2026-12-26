@@ -1,0 +1,125 @@
+// Original: tests/src/com/unciv/testing/BasicTests.kt
+namespace basics
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#gamePngExists
+test "gamePngExists" {
+    provide { std.sys.SystemFs } {
+        let found = false
+        for file in std.sys.Fs.list("../../android/assets")? {
+            if file.name.ends_with(".png") { found = true }
+        }
+        assert found
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#rulesetLoadingWorks
+test "rulesetLoadingWorks" {
+    provide { std.sys.SystemFs } {
+        assert !read_file("Buildings")?.is_empty()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allObsoletingUnitsHaveUpgrades
+test "allObsoletingUnitsHaveUpgrades" {
+    provide { std.sys.SystemFs } {
+        for unit in read_file("Units")? {
+            if unit.obsoleteTech.is_some() && unit.name != "Scout" {
+                assert unit.upgradesTo.is_some()
+            }
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allUniqueTypesHaveAtLeastOneTarget
+test "allUniqueTypesHaveAtLeastOneTarget" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        for kind in catalog.types { assert !kind.targets.is_empty() }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allUnitsUniquesHaveTheirUniqueTypes
+test "allUnitsUniquesHaveTheirUniqueTypes" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        for rule in read_file("Units")? {
+            for unique in rule.uniques { check_unique(catalog.types, unique) }
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allBuildingsUniquesHaveTheirUniqueTypes
+test "allBuildingsUniquesHaveTheirUniqueTypes" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        for rule in read_file("Buildings")? {
+            for unique in rule.uniques { check_unique(catalog.types, unique) }
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allPromotionsUniquesHaveTheirUniqueTypes
+test "allPromotionsUniquesHaveTheirUniqueTypes" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        for rule in read_file("UnitPromotions")? {
+            for unique in rule.uniques { check_unique(catalog.types, unique) }
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allPolicyRelatedUniquesHaveTheirUniqueTypes
+test "allPolicyRelatedUniquesHaveTheirUniqueTypes" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        for rule in read_file("Policies")? {
+            for unique in rule.uniques { check_unique(catalog.types, unique) }
+            for policy in rule.policies {
+                for unique in policy.uniques { check_unique(catalog.types, unique) }
+            }
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allBeliefRelatedUniquesHaveTheirUniqueTypes
+test "allBeliefRelatedUniquesHaveTheirUniqueTypes" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        for rule in read_file("Beliefs")? {
+            for unique in rule.uniques { check_unique(catalog.types, unique) }
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allEraRelatedUniquesHaveTheirUniqueTypes
+test "allEraRelatedUniquesHaveTheirUniqueTypes" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        for rule in read_file("Eras")? {
+            for unique in rule.uniques { check_unique(catalog.types, unique) }
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#allRuinRelatedUniquesHaveTheirUniqueTypes
+test "allRuinRelatedUniquesHaveTheirUniqueTypes" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        for rule in read_file("Ruins")? {
+            for unique in rule.uniques { check_unique(catalog.types, unique) }
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#uniqueTypesHaveNoUnknownParameters
+test "uniqueTypesHaveNoUnknownParameters" {
+    provide { std.sys.SystemFs } {
+        let catalog = unique_types()?
+        for kind in catalog.types {
+            if kind.deprecated { continue }
+            for names in parameter_type_map(kind.text, catalog.parameters) {
+                assert !names.is_empty()
+            }
+        }
+    }
+}

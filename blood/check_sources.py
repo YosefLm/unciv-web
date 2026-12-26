@@ -19,7 +19,10 @@ def files(*args):
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--index", action="store_true", help="Write an index of Kotlin sources and their Blood references")
+parser.add_argument("--require-all", action="store_true", help="Require complete JUnit references, including dependency-blocked tests")
 args = parser.parse_args()
+if args.require_all:
+    args.index = True
 originals = files("ls-tree", "-r", "--name-only", BASE)
 added = files("ls-files", "--cached", "--others", "--exclude-standard", "--", "blood", "progress.md", "bugs.md")
 links = {path: [] for path in originals if path.endswith(".kt")}
@@ -124,3 +127,8 @@ if args.index:
             status = "active" if key in runnable else "pending dependencies" if key in case_links else "unmapped"
             writer.writerow([path, method, url, " | ".join(case_links.get(key, [])), status, key in ignored])
     print(f"{len(case_links)} explicitly mapped JUnit methods out of {len(methods)} in {len(set(k[0] for k in methods))} source files")
+
+    if args.require_all:
+        unmapped = methods.keys() - case_links.keys()
+        if len(methods) != 945 or unmapped:
+            raise SystemExit(f"Expected 945 pinned methods. Unmapped: {sorted(unmapped)}")

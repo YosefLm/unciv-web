@@ -1,0 +1,94 @@
+// Original: core/src/com/unciv/logic/multiplayer/chat/ChatStore.kt
+// Original: core/src/com/unciv/logic/IdChecker.kt
+namespace identifiers
+
+@derive(Eq)
+pub struct ChatMessage { pub sender: str, pub text: str }
+
+pub fn ChatMessage.new(sender: str, text: str) -> ChatMessage {
+    ChatMessage { sender: sender.clone(), text: text.clone() }
+}
+
+pub struct Chat {
+    pub game_id: str
+    pub unread_count: i32 = 0
+    pub messages: Vec<ChatMessage>
+}
+
+// Called on the UI thread, once for every received server message.
+// The host reads popup_messages and indication_count to update the display.
+pub struct ChatStore {
+    priv chats: Vec<Chat> = []
+    pub popup_id: Option<str> = .None
+    pub popup_messages: Vec<ChatMessage> = []
+    pub world_id: Option<str> = .None
+    pub current_player: str = ""
+    pub indication_count: i32 = 0
+    pub has_global_message: bool = false
+    pub global_messages: Vec<ChatMessage> = []
+}
+
+priv fn game_key(id: str) -> Option<str> {
+    if id.len() > 36 || !uuid_valid(id) { return .None }
+    let parts = id.split("-")
+    let widths: [u64; 5] = [8, 4, 4, 4, 12]
+    let bytes = std.bytes.Bytes.new()
+    for i in 0..5 {
+        let part = parts[i]
+        let w = widths[i]
+        let first = if part.starts_with("+") { 1u64 } else { 0u64 }
+        if i > 0 { bytes.push_byte('-') }
+        for j in 0..w {
+            if part.len() - first + j < w { bytes.push_byte('0') }
+            else { bytes.push_byte(upper(part.byte(part.len() + j - w))) }
+        }
+    }
+    .Some(bytes.to_str() ?? return .None)
+}
+
+pub fn ChatStore.get_chat_by_game_id(mut store: ChatStore, id: str) -> u64 {
+    let key = game_key(id) ?? ""
+    assert key != ""
+    for i in 0..store.chats.len() {
+        if store.chats[i].game_id == key { return i }
+    }
+    let index = store.chats.len()
+    store.chats.push(Chat { game_id: key, messages: [ChatMessage.new("System", "Welcome to Chat!")] })
+    index
+}
+
+pub fn ChatStore.open(mut store: ChatStore, id: str) {
+    let _ = store.get_chat_by_game_id(id)
+    store.popup_id = game_key(id)
+    store.popup_messages.clear()
+}
+
+pub fn ChatStore.clear(mut store: ChatStore) {
+    store.chats.clear()
+    store.global_messages.clear()
+}
+
+pub fn ChatStore.relay_chat_message(mut store: ChatStore, sender: str, text: str, id: str) {
+    if id.trim() == "" {
+        if sender != "System" {
+            store.has_global_message = store.popup_id == .None
+            if store.has_global_message { store.indication_count += 1 }
+        }
+        if store.popup_id == .None { store.global_messages.push(ChatMessage.new(sender, text)) }
+        else { store.popup_messages.push(ChatMessage.new(sender, text)) }
+        return
+    }
+    let key = game_key(id) ?? return
+    let index = store.get_chat_by_game_id(id)
+    store.chats[index].messages.push(ChatMessage.new(sender, text))
+    if store.popup_id == .Some(key.clone()) {
+        store.popup_messages.push(ChatMessage.new(sender, text))
+    } else if sender != "System" {
+        if store.world_id != .Some(key.clone()) {
+            store.chats[index].unread_count += 1
+        } else if store.current_player != sender {
+            store.chats[index].unread_count += 1
+            store.indication_count += 1
+        }
+    }
+}

@@ -3,6 +3,7 @@ Package {
     name: "hex"
     src: "."
     caps: []
+    deps: [Dep { name: "movement", source: .Path { path: "../movement" } }]
     entry: "hex.enclosing_count"
     ffi: Ffi { symbols: ["hex_*"] }
 }

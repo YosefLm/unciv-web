@@ -1,0 +1,123 @@
+// Original: tests/src/com/unciv/logic/files/SaveLocationTest.kt
+namespace storage
+
+priv struct VirtualFile {
+    path: str
+    exists: bool
+    listing: Vec<FileHandle>
+    directory: bool = false
+    file_calls: i32 = 0
+    parent_mkdirs_calls: i32 = 0
+    delete_calls: i32 = 0
+}
+
+priv struct MockFiles {
+    files: Vec<VirtualFile>
+    local_paths: Map<str, FileHandle>
+    external_paths: Map<str, FileHandle>
+    available: bool
+    native_access: bool = false
+    external_calls: i32 = 0
+}
+
+priv fn mock_files(available: bool) -> MockFiles {
+    MockFiles { files: [], local_paths: Map.new(), external_paths: Map.new(), available: available }
+}
+
+priv fn add_file(mut f: MockFiles, external: bool, key: str, path: str, exists: bool) -> FileHandle {
+    let handle = FileHandle { id: f.files.len() }
+    f.files.push(VirtualFile { path: path.clone(), exists: exists, listing: [] })
+    if external { let _ = f.external_paths.insert(key.clone(), handle) }
+    else { let _ = f.local_paths.insert(key.clone(), handle) }
+    handle
+}
+
+impl Files for MockFiles {
+    fn local(mut f: MockFiles, path: str) -> FileHandle {
+        assert f.local_paths.contains(path)
+        f.local_paths.lookup(path) ?? FileHandle { id: f.files.len() }
+    }
+
+    fn absolute_child(mut f: MockFiles, directory: str, path: str) -> FileHandle {
+        f.local("$directory/$path")
+    }
+
+    fn external(mut f: MockFiles, path: str) -> FileHandle {
+        f.external_calls += 1
+        assert f.available
+        assert f.external_paths.contains(path)
+        f.external_paths.lookup(path) ?? FileHandle { id: f.files.len() }
+    }
+
+    fn external_available(f: MockFiles) -> bool { f.available }
+    fn has_java_file_access(f: MockFiles) -> bool { f.native_access }
+
+    fn native_path(mut f: MockFiles, file: FileHandle) -> str {
+        f.files[file.id].file_calls += 1
+        assert f.native_access
+        f.files[file.id].path.clone()
+    }
+
+    fn exists(f: MockFiles, file: FileHandle) -> bool { f.files[file.id].exists }
+    fn is_directory(f: MockFiles, file: FileHandle) -> bool { f.files[file.id].directory }
+
+    fn delete_directory(mut f: MockFiles, file: FileHandle) {
+        f.files[file.id].delete_calls += 1
+        f.files[file.id].directory = false
+        f.files[file.id].exists = false
+    }
+
+    fn mkdirs_parent(mut f: MockFiles, file: FileHandle) { f.files[file.id].parent_mkdirs_calls += 1 }
+
+    fn list(f: MockFiles, folder: FileHandle) -> Vec<FileHandle> {
+        f.files[folder.id].listing.clone()
+    }
+
+    fn name(f: MockFiles, file: FileHandle) -> str {
+        let parts = f.files[file.id].path.split("/")
+        parts[parts.len() - 1].clone()
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/SaveLocationTest.kt#listsVirtualLocalSavesWithoutNativeFiles
+test "listsVirtualLocalSavesWithoutNativeFiles" {
+    let backend = mock_files(false)
+    let folder = add_file(mut backend, false, "SaveFiles", "SaveFiles", true)
+    let save = add_file(mut backend, false, "SaveFiles/game", "SaveFiles/game", true)
+    backend.files[folder.id].listing.push(save)
+    let cfg = UncivFiles {}
+    let saves = cfg.get_saves(mut backend, true)
+    assert saves.len() == 1
+    assert saves[0] == save
+    assert backend.external_calls == 0
+    assert backend.files[save.id].file_calls == 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/SaveLocationTest.kt#unavailableExternalStorageUsesVirtualLocalHandle
+test "unavailableExternalStorageUsesVirtualLocalHandle" {
+    let backend = mock_files(false)
+    let local = add_file(mut backend, false, "SaveFiles/game", "SaveFiles/game", false)
+    let cfg = UncivFiles {}
+    assert cfg.get_save(mut backend, "game") == local
+    assert backend.external_calls == 0
+    assert backend.files[local.id].file_calls == 0
+    assert backend.files[local.id].parent_mkdirs_calls == 1
+}
+
+// KotlinTest: tests/src/com/unciv/logic/files/SaveLocationTest.kt#availableStoragePreservesExistingSaveAndPreferenceSelection
+test "availableStoragePreservesExistingSaveAndPreferenceSelection" {
+    for prefer in [false, true] {
+        let cfg = UncivFiles { prefer_external_storage: prefer }
+        for has_local in [false, true] {
+            for has_external in [false, true] {
+                let backend = mock_files(true)
+                let local = add_file(mut backend, false, "SaveFiles/game", "local/SaveFiles/game", has_local)
+                let external = add_file(mut backend, true, "SaveFiles/game", "external/SaveFiles/game", has_external)
+                let use_external = if has_external == has_local { prefer } else { has_external }
+                let expected = if use_external { external } else { local }
+                assert cfg.get_save(mut backend, "game") == expected
+                assert backend.files[expected.id].parent_mkdirs_calls == 1
+            }
+        }
+    }
+}

@@ -1,0 +1,106 @@
+// Original: core/src/com/unciv/logic/files/UncivFiles.kt
+namespace storage
+
+pub const SAVE_FILES_FOLDER: str = "SaveFiles"
+pub const MULTIPLAYER_FILES_FOLDER: str = "MultiplayerGames"
+priv const AUTOSAVE_FILE_NAME: str = "Autosave"
+priv const TEMP_FILE_EXTENSION: str = ".tmp"
+
+// Handle identity is local to a backend. Ordinary lookups and listing do not
+// require a native path, so browser and Android backends can use virtual files.
+@derive(Copy, Eq)
+pub struct FileHandle { pub id: u64 }
+
+pub trait Files {
+    fn local(mut f: Self, path: str) -> FileHandle
+    fn absolute_child(mut f: Self, directory: str, path: str) -> FileHandle
+    fn external(mut f: Self, path: str) -> FileHandle
+    fn external_available(f: Self) -> bool
+    fn has_java_file_access(f: Self) -> bool
+    fn native_path(mut f: Self, file: FileHandle) -> str
+    fn exists(f: Self, file: FileHandle) -> bool
+    fn is_directory(f: Self, file: FileHandle) -> bool
+    fn delete_directory(mut f: Self, file: FileHandle)
+    fn mkdirs_parent(mut f: Self, file: FileHandle)
+    fn list(f: Self, folder: FileHandle) -> Vec<FileHandle>
+    fn name(f: Self, file: FileHandle) -> str
+}
+
+// The host supplies the preference at the time of each operation. Keeping it
+// off a global lets two saves use different preferences without interference.
+pub struct UncivFiles {
+    pub prefer_external_storage: bool = false
+    pub custom_data_directory: Option<str> = .None
+}
+
+pub fn UncivFiles.get_local_file<F: Files>(cfg: UncivFiles, mut f: F, path: str) -> FileHandle {
+    if cfg.custom_data_directory is .Some(root) { return f.absolute_child(root, path) }
+    f.local(path)
+}
+
+pub fn UncivFiles.path_to_file_handle<F: Files>(cfg: UncivFiles, mut f: F, path: str) -> FileHandle {
+    if cfg.prefer_external_storage && f.external_available() { return f.external(path) }
+    cfg.get_local_file(mut f, path)
+}
+
+priv fn select_save<F: Files>(cfg: UncivFiles, mut f: F, folder: str, game: str) -> FileHandle {
+    let path = "$folder/$game"
+    let local = cfg.get_local_file(mut f, path)
+    let chosen = local
+    if f.external_available() {
+        let external = f.external(path)
+        let only_external = f.exists(external) && !f.exists(local)
+        if only_external || (cfg.prefer_external_storage && (f.exists(external) || !f.exists(local))) {
+            // As in #13113, a stale directory can occupy the selected filename.
+            if f.is_directory(external) { f.delete_directory(external) }
+            chosen = external
+        }
+    }
+    f.mkdirs_parent(chosen)
+    chosen
+}
+
+pub fn UncivFiles.get_save<F: Files>(cfg: UncivFiles, mut f: F, game: str) -> FileHandle {
+    select_save(cfg, mut f, SAVE_FILES_FOLDER, game)
+}
+
+pub fn UncivFiles.get_multiplayer_save<F: Files>(cfg: UncivFiles, mut f: F, game: str) -> FileHandle {
+    select_save(cfg, mut f, MULTIPLAYER_FILES_FOLDER, game)
+}
+
+priv fn append_saves<F: Files>(f: F, folder: FileHandle, autosaves: bool, mut saves: Vec<FileHandle>) {
+    for file in f.list(folder) {
+        let name = f.name(file)
+        if name.ends_with(TEMP_FILE_EXTENSION) { continue }
+        if !autosaves && name.starts_with(AUTOSAVE_FILE_NAME) { continue }
+        saves.push(file)
+    }
+}
+
+// Materialize at the caller's collection point. Preserve local-then-external
+// order and avoid listing the same root twice.
+priv fn collect_saves<F: Files>(cfg: UncivFiles, mut f: F, folder: str, autosaves: bool) -> Vec<FileHandle> {
+    let separate = false
+    if f.external_available() && f.has_java_file_access() {
+        let root = cfg.get_local_file(mut f, "")
+        let local_path = f.native_path(root)
+        let external_root = f.external("")
+        separate = local_path != f.native_path(external_root)
+    }
+    let saves: Vec<FileHandle> = []
+    let local = cfg.get_local_file(mut f, folder)
+    append_saves(f, local, autosaves, mut saves)
+    if separate {
+        let external = f.external(folder)
+        append_saves(f, external, autosaves, mut saves)
+    }
+    saves
+}
+
+pub fn UncivFiles.get_saves<F: Files>(cfg: UncivFiles, mut f: F, autosaves: bool) -> Vec<FileHandle> {
+    collect_saves(cfg, mut f, SAVE_FILES_FOLDER, autosaves)
+}
+
+pub fn UncivFiles.get_multiplayer_saves<F: Files>(cfg: UncivFiles, mut f: F) -> Vec<FileHandle> {
+    collect_saves(cfg, mut f, MULTIPLAYER_FILES_FOLDER, true)
+}

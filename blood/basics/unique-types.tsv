@@ -1,0 +1,712 @@
+# Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+# Original: core/src/com/unciv/models/ruleset/unique/UniqueTarget.kt
+# Original: core/src/com/unciv/models/ruleset/unique/UniqueParameterType.kt
+param	amount
+param	positiveAmount
+param	nonNegativeAmount
+param	fraction
+param	relativeAmount
+param	countable
+param	'all'
+param	combatantFilter
+param	mapUnitFilter
+param	baseUnitFilter
+param	unitType
+param	unit
+param	greatPerson
+param	stats
+param	stat
+param	civWideStat
+param	civFilter
+param	nationFilter
+param	cityFilter
+param	buildingName
+param	buildingFilter
+param	populationFilter
+param	terrainFilter
+param	tileFilter
+param	simpleTerrain
+param	baseTerrain
+param	terrainFeature
+param	terrainName
+param	regionType
+param	terrainQuality
+param	promotion
+param	era
+param	eraFilter
+param	speed
+param	difficulty
+param	improvementName
+param	improvementFilter
+param	resource
+param	stockpiledResource
+param	stockpile
+param	resourceFilter
+param	beliefType
+param	spyAction
+param	belief
+param	religionFilter
+param	foundingOrEnhancing
+param	event
+param	tech
+param	techFilter
+param	specialist
+param	policy
+param	policyFilter
+param	victoryType
+param	unitNameGroup
+param	costOrStrength
+param	unitTriggerTarget
+param	modFilter
+param	validationWarning
+param	pediaLink
+param	comment
+param	leaderTitle
+param	param
+type	Stats	[stats]	Global,Improvement,Terrain
+type	StatsPerCity	[stats] [cityFilter]	FollowerBelief,Global
+type	StatsFromSpecialist	[stats] from every specialist [cityFilter]	FollowerBelief,Global
+type	StatsPerPopulation	[stats] per [positiveAmount] population [cityFilter]	FollowerBelief,Global
+type	StatsPerPolicies	[stats] per [positiveAmount] social policies adopted	Global
+type	StatsPerStat	[stats] per every [positiveAmount] [civWideStat]	Global
+type	StatsFromCitiesOnSpecificTiles	[stats] in cities on [terrainFilter] tiles	FollowerBelief,Global
+type	StatsFromBuildings	[stats] from all [buildingFilter] buildings	FollowerBelief,Global
+type	StatsFromTiles	[stats] from [tileFilter] tiles [cityFilter]	FollowerBelief,Global
+type	StatsFromTilesWithout	[stats] from [tileFilter] tiles without [tileFilter] [cityFilter]	FollowerBelief,Global
+type	StatsFromObject	[stats] from every [tileFilter/specialist/buildingFilter]	FollowerBelief,Global
+type	StatsFromTradeRoute	[stats] from each Trade Route	FollowerBelief,Global
+type	StatsFromGlobalCitiesFollowingReligion	[stats] for each global city following this religion	FounderBelief
+type	StatsFromGlobalFollowers	[stats] from every [positiveAmount] global followers [cityFilter]	FounderBelief
+type	StatPercentBonus	[relativeAmount]% [stat]	FollowerBelief,Global
+type	StatPercentBonusCities	[relativeAmount]% [stat] [cityFilter]	FollowerBelief,Global
+type	StatPercentFromObject	[relativeAmount]% [stat] from every [tileFilter/buildingFilter]	FollowerBelief,Global
+type	StatPercentFromObjectToResource	[positiveAmount]% of [stat] from every [improvementFilter/buildingFilter] in the city added to [resource]	Building
+type	AllStatsPercentFromObject	[relativeAmount]% Yield from every [tileFilter/buildingFilter]	FollowerBelief,Global
+type	StatPercentFromReligionFollowers	[relativeAmount]% [stat] from every follower, up to [relativeAmount]%	FollowerBelief,FounderBelief
+type	BonusStatsFromCityStates	[relativeAmount]% [stat] from City-States	Global
+type	StatPercentFromTradeRoutes	[relativeAmount]% [stat] from Trade Routes	Global
+type	NullifiesStat	Nullifies [stat] [cityFilter]	Global
+type	NullifiesGrowth	Nullifies Growth [cityFilter]	Global
+type	PercentProductionBuildings	[relativeAmount]% Production when constructing [buildingFilter] buildings [cityFilter]	FollowerBelief,Global
+type	PercentProductionUnits	[relativeAmount]% Production when constructing [baseUnitFilter] units [cityFilter]	FollowerBelief,Global
+type	PercentProductionWonders	[relativeAmount]% Production when constructing [buildingFilter] wonders [cityFilter]	FollowerBelief,Global
+type	PercentProductionBuildingsInCapital	[relativeAmount]% Production towards any buildings that already exist in the Capital	FollowerBelief,Global
+type	PercentYieldFromPillaging	[relativeAmount]% Yield from pillaging tiles	Global,Unit
+type	PercentHealthFromPillaging	[relativeAmount]% Health from pillaging tiles	Global,Unit
+type	CityStateMilitaryUnits	Provides [baseUnitFilter] units every ≈[positiveAmount] turns	CityState
+type	CityStateUniqueLuxury	Provides a unique luxury	CityState
+type	CityStateGiftedUnitsStartWithXp	Military Units gifted from City-States start with [positiveAmount] XP	Global
+type	CityStateMoreGiftedUnits	Militaristic City-States grant units [positiveAmount] times as fast when you are at war with a common nation	Global
+type	CityStateGoldGiftsProvideMoreInfluence	Gifts of Gold to City-States generate [relativeAmount]% more Influence	Global
+type	CityStateCanBeBoughtForGold	Can spend Gold to annex or puppet a City-State that has been your Ally for [nonNegativeAmount] turns	Global
+type	CityStateTerritoryAlwaysFriendly	City-State territory always counts as friendly territory	Global
+type	CityStateCanGiftGreatPeople	Allied City-States will occasionally gift Great People	Global
+type	CityStateInfluenceDegradation	[relativeAmount]% City-State Influence degradation	Global
+type	CityStateRestingPoint	Resting point for Influence with City-States is increased by [amount]	Global
+type	CityStateStatPercent	Allied City-States provide [stat] equal to [relativeAmount]% of what they produce for themselves	Global
+type	CityStateResources	[relativeAmount]% resources gifted by City-States	Global
+type	CityStateLuxuryHappiness	[relativeAmount]% Happiness from luxury resources gifted by City-States	Global
+type	CityStateInfluenceRecoversTwiceNormalRate	City-State Influence recovers at twice the normal rate	Global
+type	CityStateInfluenceGainWhenAfraid	Gain [positiveAmount] Influence per turn with City-States you could demand tribute from	Global
+type	CityStateEasilyIntimidatedByForce	Units are [relativeAmount]% more effective at intimidating City-States	Global
+type	GrowthPercentBonus	[relativeAmount]% growth [cityFilter]	FollowerBelief,Global
+type	CarryOverFood	[amount]% Food is carried over after population increases [cityFilter]	FollowerBelief,Global
+type	FoodConsumptionByPopulation	[relativeAmount]% Food consumption by [populationFilter] [cityFilter]	FollowerBelief,Global
+type	UnhappinessFromCitiesPercentage	[relativeAmount]% unhappiness from the number of cities	Global
+type	UnhappinessFromPopulationTypePercentageChange	[relativeAmount]% Unhappiness from [populationFilter] [cityFilter]	FollowerBelief,Global
+type	BonusHappinessFromLuxury	[amount] Happiness from each type of luxury resource	Global
+type	RetainHappinessFromLuxury	Retain [relativeAmount]% of the happiness from a luxury after the last copy has been traded away	Global
+type	ExcessHappinessToGlobalStat	[relativeAmount]% of excess happiness converted to [stat]	Global
+type	CannotBuildUnits	Cannot build [baseUnitFilter] units	Global
+type	EnablesConstructionOfSpaceshipParts	Enables construction of Spaceship parts	Global
+type	BuyUnitsIncreasingCost	May buy [baseUnitFilter] units for [nonNegativeAmount] [stat] [cityFilter] at an increasing price ([amount])	FollowerBelief,Global
+type	BuyBuildingsIncreasingCost	May buy [buildingFilter] buildings for [nonNegativeAmount] [stat] [cityFilter] at an increasing price ([amount])	FollowerBelief,Global
+type	BuyUnitsForAmountStat	May buy [baseUnitFilter] units for [nonNegativeAmount] [stat] [cityFilter]	FollowerBelief,Global
+type	BuyBuildingsForAmountStat	May buy [buildingFilter] buildings for [nonNegativeAmount] [stat] [cityFilter]	FollowerBelief,Global
+type	BuyUnitsWithStat	May buy [baseUnitFilter] units with [stat] [cityFilter]	FollowerBelief,Global
+type	BuyBuildingsWithStat	May buy [buildingFilter] buildings with [stat] [cityFilter]	FollowerBelief,Global
+type	BuyUnitsByProductionCost	May buy [baseUnitFilter] units with [stat] for [nonNegativeAmount] times their normal Production cost	FollowerBelief,Global
+type	BuyBuildingsByProductionCost	May buy [buildingFilter] buildings with [stat] for [nonNegativeAmount] times their normal Production cost	FollowerBelief,Global
+type	BuyItemsDiscount	[stat] cost of purchasing items in cities [relativeAmount]%	FollowerBelief,Global
+type	BuyBuildingsDiscount	[stat] cost of purchasing [buildingFilter] buildings [relativeAmount]%	FollowerBelief,Global
+type	BuyUnitsDiscount	[stat] cost of purchasing [baseUnitFilter] units [relativeAmount]%	FollowerBelief,Global
+type	EnablesStatProduction	Enables conversion of city production to [stat]	Global
+type	ProductionToStatConversionBonus	Production to [stat] conversion in cities changed by [relativeAmount]%	Global
+type	RoadMovementSpeed	Improves movement speed on roads	Global
+type	RoadsConnectAcrossRivers	Roads connect tiles across rivers	Global
+type	RoadMaintenance	[relativeAmount]% maintenance on road & railroads	Global
+type	NoImprovementMaintenanceInSpecificTiles	No Maintenance costs for improvements in [tileFilter] tiles	Global
+type	SpecificImprovementTime	[relativeAmount]% construction time for [improvementFilter] improvements	Global,Unit
+type	ImprovementTimeIncrease	Can build [improvementFilter] improvements at a [relativeAmount]% rate	Global,Unit
+type	GainFreeBuildings	Gain a free [buildingName] [cityFilter]	Global,Triggerable
+type	BuildingMaintenance	[relativeAmount]% maintenance cost for [buildingFilter] buildings [cityFilter]	FollowerBelief,Global
+type	RemoveBuilding	Remove [buildingFilter] [cityFilter]	Global,Triggerable
+type	OneTimeSellBuilding	Sell [buildingFilter] buildings [cityFilter]	Global,Triggerable
+type	BorderGrowthPercentage	[relativeAmount]% Culture cost of natural border growth [cityFilter]	FollowerBelief,Global
+type	TileCostPercentage	[relativeAmount]% Gold cost of acquiring tiles [cityFilter]	FollowerBelief,Global
+type	LessPolicyCostFromCities	Each city founded increases culture cost of policies [relativeAmount]% less than normal	Global
+type	LessPolicyCost	[relativeAmount]% Culture cost of adopting new Policies	Global
+type	LessTechCostFromCities	Each city founded increases Science cost of Technologies [relativeAmount]% less than normal	Global
+type	LessTechCost	[relativeAmount]% Science cost of researching new Technologies	Global
+type	StatsFromNaturalWonders	[stats] for every known Natural Wonder	Global
+type	StatBonusWhenDiscoveringNaturalWonder	[stats] for discovering a Natural Wonder (bonus enhanced to [stats] if first to discover it)	Global
+type	GreatPersonPointPercentage	[relativeAmount]% Great Person generation [cityFilter]	FollowerBelief,Global
+type	PercentGoldFromTradeMissions	[relativeAmount]% Gold from Great Merchant trade missions	Global,Unit
+type	GreatGeneralProvidesDoubleCombatBonus	Great General provides double combat bonus	Global,Unit
+type	MayanGainGreatPerson	Receive a free Great Person at the end of every [comment] (every 394 years), after researching [tech]. Each bonus person can only be chosen once.	Global
+type	MayanCalendarDisplay	Once The Long Count activates, the year on the world screen displays as the traditional Mayan Long Count.	Global
+type	BaseUnitSupply	[amount] Unit Supply	Global
+type	UnitSupplyPerPop	[amount] Unit Supply per [positiveAmount] population [cityFilter]	Global
+type	UnitSupplyPerCity	[amount] Unit Supply per city	Global
+type	FreeUnits	[amount] units cost no maintenance	Global
+type	UnitsInCitiesNoMaintenance	Units in cities cost no Maintenance	Global
+type	LandUnitEmbarkation	Enables embarkation for land units	Global
+type	UnitsMayEnterOcean	Enables [mapUnitFilter] units to enter ocean tiles	Global
+type	LandUnitsCrossTerrainAfterUnitGained	Land units may cross [terrainName] tiles after the first [baseUnitFilter] is earned	Global
+type	EnemyUnitsSpendExtraMovement	Enemy [mapUnitFilter] units must spend [positiveAmount] extra movement points when inside your territory	Global
+type	UnitStartingExperience	New [baseUnitFilter] units start with [amount] XP [cityFilter]	FollowerBelief,Global
+type	UnitStartingPromotions	All newly-trained [baseUnitFilter] units [cityFilter] receive the [promotion] promotion	FollowerBelief,Global
+type	CityHealingUnits	[mapUnitFilter] Units adjacent to this city heal [amount] HP per turn when healing	FollowerBelief,Global
+type	XPForPromotionModifier	[relativeAmount]% XP required for promotions	Global
+type	BetterDefensiveBuildings	[relativeAmount]% City Strength from defensive buildings	Global
+type	StrengthForCities	[relativeAmount]% Strength for cities	FollowerBelief,Global
+type	ConsumesResources	Consumes [amount] [resource]	Building,Improvement,Unit
+type	ProvidesResources	Provides [amount] [resource]	FollowerBelief,Global,Improvement
+type	CostsResources	Costs [amount] [stockpiledResource]	Building,Improvement,Unit
+type	PercentResourceProduction	[relativeAmount]% [resourceFilter] resource production	Global
+type	EnablesEmbassies	Enables establishment of embassies	Global
+type	RequiresEmbassiesForDiplomacy	Requires establishing embassies to conduct advanced diplomacy	Global
+type	EnablesOpenBorders	Enables Open Borders agreements	Global
+type	EnablesResearchAgreements	Enables Research agreements	Global
+type	ScienceFromResearchAgreements	Science gained from research agreements [relativeAmount]%	Global
+type	EnablesDefensivePacts	Enables Defensive Pacts	Global
+type	GreatPersonBoostWithFriendship	When declaring friendship, both parties gain a [relativeAmount]% boost to great person generation	Global
+type	OtherCivsCityStateRelationsDegradeFaster	Influence of all other civilizations with all city-states degrades [relativeAmount]% faster	Global
+type	GainInfluenceWithUnitGiftToCityState	Gain [amount] Influence with a [baseUnitFilter] gift to a City-State	Global
+type	RestingPointOfCityStatesFollowingReligionChange	Resting point for Influence with City-States following this religion [amount]	Global
+type	NotifiedOfBarbarianEncampments	Notified of new Barbarian encampments	Global
+type	GoldFromEncampmentsAndCities	Receive [relativeAmount]% Gold from Barbarian encampments and pillaging Cities	Global
+type	GainFromEncampment	When conquering an encampment, earn [amount] Gold and recruit a Barbarian unit	Global
+type	GainFromDefeatingUnit	When defeating a [mapUnitFilter] unit, earn [amount] Gold and recruit it	Global
+type	DisablesReligion	Starting in this era disables religion	Era
+type	FreeExtraBeliefs	May choose [amount] additional [beliefType] beliefs when [foundingOrEnhancing] a religion	Global
+type	FreeExtraAnyBeliefs	May choose [amount] additional belief(s) of any type when [foundingOrEnhancing] a religion	Global
+type	StatsWhenAdoptingReligion	[stats] when a city adopts this religion for the first time	Global
+type	NaturalReligionSpreadStrength	[relativeAmount]% Natural religion spread [cityFilter]	FollowerBelief,Global
+type	ReligionSpreadDistance	Religion naturally spreads to cities [amount] tiles away	FollowerBelief,Global
+type	MayNotGenerateGreatProphet	May not generate great prophet equivalents naturally	Global
+type	FaithCostOfGreatProphetChange	[relativeAmount]% Faith cost of generating Great Prophet equivalents	Global
+type	SpyEffectiveness	[relativeAmount]% spy effectiveness [cityFilter]	Global
+type	EnemySpyEffectiveness	[relativeAmount]% enemy spy effectiveness [cityFilter]	Global
+type	CounterIntelligenceEffectiveness	[relativeAmount]% counterintelligence effectiveness [cityFilter]	Global
+type	EnemyCounterEffectiveness	[relativeAmount]% enemy counterintelligence effectiveness [cityFilter]	Global
+type	SpyStartingLevel	New spies start with [amount] level(s)	Global
+type	CounterIntelligenceSpyRankBonus	Spies in [cityFilter] cities act as though they have [relativeAmount] levels for [spyAction]	Global
+type	StartingTech	Starting tech	Tech
+type	StartsWithTech	Starts with [tech]	Nation
+type	StartsWithPolicy	Starts with [policy] adopted	Nation
+type	StartBias	Start bias [terrainFilter]	CityState,Nation
+type	TriggersVictory	Triggers victory	Global
+type	TriggersCulturalVictory	Triggers a Cultural Victory upon completion	Global
+type	MayBuyConstructionsInPuppets	May buy items in puppet cities	Global
+type	MayNotAnnexCities	May not annex cities	Global
+type	BorrowsCityNames	"Borrows" city names from other civilizations in the game	Global
+type	CitiesAreRazedXTimesFaster	Cities are razed [amount] times as fast	Global
+type	TechBoostWhenScientificBuildingsBuiltInCapital	Receive a tech boost when scientific buildings/wonders are built in capital	Global
+type	ResearchableMultipleTimes	Can be continually researched	Tech
+type	GoldenAgeLength	[relativeAmount]% Golden Age length	Global
+type	PopulationLossFromNukes	Population loss from nuclear attacks [relativeAmount]% [cityFilter]	Global
+type	GarrisonDamageFromNukes	Damage to garrison from nuclear attacks [relativeAmount]% [cityFilter]	Global
+type	SpawnRebels	Rebel units may spawn	Global
+type	OnlyFirstAvailableChoiceIsChosen	Only the first available choice is offered	Event
+type	Unbuildable	Unbuildable	Building,Improvement,Unit
+type	CannotBePurchased	Cannot be purchased	Building,Unit
+type	CanBePurchasedWithStat	Can be purchased with [stat] [cityFilter]	Building,Unit
+type	CanBePurchasedForAmountStat	Can be purchased for [amount] [stat] [cityFilter]	Building,Unit
+type	MaxNumberBuildable	Limited to [amount] per Civilization	Building,Unit
+type	OnlyAvailable	Only available	Building,Event,EventChoice,FollowerBelief,FounderBelief,Improvement,Policy,Promotion,Ruins,Tech,Unit,Victory
+type	Unavailable	Unavailable	Building,Event,EventChoice,FollowerBelief,FounderBelief,Improvement,Policy,Promotion,Ruins,Tech,Unit,Victory
+type	CannotBuildBuildings	Cannot build [buildingFilter] buildings	Global
+type	ConvertFoodToProductionWhenConstructed	Excess Food converted to Production when under construction	Building,Unit
+type	RequiresPopulation	Requires at least [amount] population	Building,Unit
+type	TriggersAlertOnStart	Triggers a global alert upon build start	Building,Unit
+type	TriggersAlertOnCompletion	Triggers a global alert upon completion	Building,Unit
+type	CostIncreasesPerCity	Cost increases by [amount] per owned city	Building,Unit
+type	CostIncreasesWhenBuilt	Cost increases by [amount] when built	Building,Unit
+type	CostPercentageChange	[amount]% production cost	Building,Unit
+type	CanOnlyBeBuiltWhen	Can only be built	Building,Unit
+type	MustHaveOwnedWithinTiles	Must have an owned [tileFilter] within [amount] tiles	Building
+type	EnablesNuclearWeapons	Enables nuclear weapon	Building
+type	MustBeOn	Must be on [tileFilter]	Building
+type	MustNotBeOn	Must not be on [tileFilter]	Building
+type	MustBeNextTo	Must be next to [tileFilter]	Building,Improvement
+type	MustNotBeNextTo	Must not be next to [tileFilter]	Building
+type	Unsellable	Unsellable	Building
+type	ObsoleteWith	Obsolete with [tech]	Building,Improvement,Resource
+type	IndicatesCapital	Indicates the capital city	Building
+type	MovesToNewCapital	Moves to new capital when capital changes	Building
+type	ProvidesExtraLuxuryFromCityResources	Provides 1 extra copy of each improved luxury resource near this City	Building
+type	DestroyedWhenCityCaptured	Destroyed when the city is captured	Building
+type	NotDestroyedWhenCityCaptured	Never destroyed when the city is captured	Building
+type	GoldFromCapturingCity	[relativeAmount]% Gold given to enemy if city is captured	Building
+type	RemovesAnnexUnhappiness	Removes extra unhappiness from annexed cities	Building
+type	ConnectTradeRoutes	Connects trade routes over water	Building
+type	GainBuildingWhereBuildable	Automatically built in all cities where it is buildable	Building
+type	CreatesOneImprovement	Creates a [improvementName] improvement on a specific tile	Building
+type	FoundCity	Founds a new city	UnitAction
+type	FoundPuppetCity	Founds a new puppet city	UnitAction
+type	ConstructImprovementInstantly	Can instantly construct a [improvementFilter] improvement	UnitAction
+type	CreateWaterImprovements	May create improvements on water resources	Unit
+type	BuildImprovements	Can build [improvementFilter/terrainFilter] improvements on tiles	Unit
+type	CanSpreadReligion	Can Spread Religion	UnitAction
+type	CanRemoveHeresy	Can remove other religions from cities	UnitAction
+type	MayFoundReligion	May found a religion	UnitAction
+type	MayEnhanceReligion	May enhance a religion	UnitAction
+type	AddInCapital	Can be added to [comment] in the Capital	Unit
+type	PreventSpreadingReligion	Prevents spreading of religion to the city it is next to	Unit
+type	RemoveOtherReligions	Removes other religions when spreading religion	Unit
+type	MayParadrop	May Paradrop to [tileFilter] tiles up to [positiveAmount] tiles away	Unit
+type	CanAirsweep	Can perform Air Sweep	Unit
+type	CanSpeedupConstruction	Can speed up construction of a building	Unit
+type	CanSpeedupWonderConstruction	Can speed up the construction of a wonder	Unit
+type	CanHurryResearch	Can hurry technology research	Unit
+type	CanHurryPolicy	Can generate a large amount of culture	Unit
+type	CanTradeWithCityStateForGoldAndInfluence	Can undertake a trade mission with City-State, giving a large sum of gold and [amount] Influence	Unit
+type	CanTransform	Can transform to [unit]	UnitAction
+type	AutomationPrimaryAction	Automation is a primary action	Unit
+type	Strength	[relativeAmount]% Strength	Global,Unit
+type	StrengthAmount	[relativeAmount] Strength	Global,Unit
+type	StrengthNearCapital	[relativeAmount]% Strength decreasing with distance from the capital	Global,Unit
+type	FlankAttackBonus	[relativeAmount]% to Flank Attack bonuses	Global,Unit
+type	StrengthForAdjacentEnemies	[relativeAmount]% Strength for enemy [mapUnitFilter] units in adjacent [tileFilter] tiles	Unit
+type	StrengthBonusInRadius	[relativeAmount]% Strength bonus for [mapUnitFilter] units within [amount] tiles	Unit
+type	AdditionalAttacks	[amount] additional attacks per turn	Global,Unit
+type	Movement	[amount] Movement	Global,Unit
+type	Sight	[amount] Sight	Global,Improvement,Terrain,Unit
+type	Range	[amount] Range	Global,Unit
+type	AirInterceptionRange	[relativeAmount] Air Interception Range	Global,Unit
+type	Heal	[amount] HP when healing	Global,Unit
+type	ExtraRangedAttack	Before engaging in combat performs an extra ranged attack with [amount]% of melee combat strength	Unit
+type	SpreadReligionStrength	[relativeAmount]% Spread Religion Strength	Global,Unit
+type	StatsWhenSpreading	When spreading religion to a city, gain [amount] times the amount of followers of other religions as [stat]	Global,Unit
+type	CanOnlyAttackUnits	Can only attack [combatantFilter] units	Unit
+type	CanOnlyAttackTiles	Can only attack [tileFilter] tiles	Unit
+type	CannotAttack	Cannot attack	Unit
+type	MustSetUp	Must set up to ranged attack	Unit
+type	SelfDestructs	Self-destructs when attacking	Unit
+type	AttackAcrossCoast	Eliminates combat penalty for attacking across a coast	Unit
+type	AttackOnSea	May attack when embarked	Unit
+type	AttackAcrossRiver	Eliminates combat penalty for attacking over a river	Unit
+type	BlastRadius	Blast radius [amount]	Unit
+type	IndirectFire	Ranged attacks may be performed over obstacles	Global,Unit
+type	NuclearWeapon	Nuclear weapon of Strength [amount]	Unit
+type	NoDefensiveTerrainBonus	No defensive terrain bonus	Global,Unit
+type	NoDefensiveTerrainPenalty	No defensive terrain penalty	Global,Unit
+type	NoDamagePenaltyWoundedUnits	No damage penalty for wounded units	Global,Unit
+type	Uncapturable	Uncapturable	Unit
+type	WithdrawsBeforeMeleeCombat	Withdraws before melee combat	Unit
+type	CannotCaptureCities	Unable to capture cities	Global,Unit
+type	CannotPillage	Unable to pillage tiles	Global,Unit
+type	CanDestroyCities	Destroys [cityFilter] cities instead of capturing	Unit
+type	NoMovementToPillage	No movement cost to pillage	Global,Unit
+type	CanMoveAfterAttacking	Can move after attacking	Unit
+type	TransferMovement	Transfer Movement to [mapUnitFilter]	Unit
+type	CanMoveImmediatelyOnceBought	Can move immediately once bought	Unit
+type	HealsOutsideFriendlyTerritory	May heal outside of friendly territory	Global,Unit
+type	HealingEffectsDoubled	All healing effects doubled	Global,Unit
+type	HealsAfterKilling	Heals [amount] damage if it kills a unit	Global,Unit
+type	HealOnlyByPillaging	Can only heal by pillaging	Global,Unit
+type	HealsEvenAfterAction	Unit will heal every turn, even if it performs an action	Unit
+type	HealAdjacentUnits	All adjacent units heal [amount] HP when healing	Unit
+type	NoSight	No Sight	Unit
+type	CanSeeOverObstacles	Can see over obstacles	Unit
+type	CarryAirUnits	Can carry [amount] [mapUnitFilter] units	Unit
+type	CarryExtraAirUnits	Can carry [amount] extra [mapUnitFilter] units	Building,Unit
+type	CannotBeCarriedBy	Cannot be carried by [mapUnitFilter] units	Unit
+type	ChanceInterceptAirAttacks	[relativeAmount]% chance to intercept air attacks	Unit
+type	DamageFromInterceptionReduced	Damage taken from interception reduced by [relativeAmount]%	Unit
+type	DamageWhenIntercepting	[relativeAmount]% Damage when intercepting	Unit
+type	ExtraInterceptionsPerTurn	[amount] extra interceptions may be made per turn	Unit
+type	CannotBeIntercepted	Cannot be intercepted	Unit
+type	CannotInterceptUnits	Cannot intercept [mapUnitFilter] units	Unit
+type	StrengthWhenAirsweep	[relativeAmount]% Strength when performing Air Sweep	Unit
+type	UnitMaintenanceDiscount	[relativeAmount]% maintenance costs	Global,Unit
+type	UnitUpgradeCost	[relativeAmount]% Gold cost of upgrading	Global,Unit
+type	DamageUnitsPlunder	Earn [amount]% of the damage done to [combatantFilter] units as [stockpile]	Global,Unit
+type	CaptureCityPlunder	Upon capturing a city, receive [amount] times its [stat] production as [stockpile] immediately	Global,Unit
+type	KillUnitPlunder	Earn [amount]% of killed [mapUnitFilter] unit's [costOrStrength] as [stockpile]	Global,Unit
+type	KillUnitPlunderNearCity	Earn [amount]% of [mapUnitFilter] unit's [costOrStrength] as [stockpile] when killed within 4 tiles of a city following this religion	FollowerBelief
+type	KillUnitCapture	May capture killed [mapUnitFilter] units	Unit
+type	FlatXPGain	[amount] XP gained from combat	Global,Unit
+type	PercentageXPGain	[relativeAmount]% XP gained from combat	Global,Unit
+type	GreatPersonFromCombat	Can be earned through combat	Unit
+type	GreatPersonEarnedFaster	[greatPerson] is earned [relativeAmount]% faster	Global,Unit
+type	Invisible	Invisible to others	Unit
+type	InvisibleToNonAdjacent	Invisible to non-adjacent units	Unit
+type	CanSeeInvisibleUnits	Can see invisible [mapUnitFilter] units	Unit
+type	RuinsUpgrade	May upgrade to [unit] through ruins-like effects	Unit
+type	CanUpgrade	Can upgrade to [unit]	Unit
+type	CannotUpgrade	Cannot upgrade	Unit
+type	DestroysImprovementUponAttack	Destroys tile improvements when attacking	Unit
+type	CannotMove	Cannot move	Unit
+type	DoubleMovementOnTerrain	Double movement in [terrainFilter]	Unit
+type	AllTilesCost1Move	All tiles cost 1 movement	Unit
+type	CanMoveOnWater	May travel on Water tiles without embarking	Unit
+type	CanPassImpassable	Can pass through impassable tiles	Unit
+type	IgnoresTerrainCost	Ignores terrain cost	Unit
+type	IgnoresZOC	Ignores Zone of Control	Unit
+type	RoughTerrainPenalty	Rough terrain penalty	Unit
+type	CanEnterIceTiles	Can enter ice tiles	Unit
+type	CannotEmbark	Cannot embark	Unit
+type	CannotEnterOcean	Cannot enter ocean tiles	Unit
+type	CanEnterForeignTiles	May enter foreign tiles without open borders	Unit
+type	CanEnterForeignTilesButLosesReligiousStrength	May enter foreign tiles without open borders, but loses [amount] religious strength each turn it ends there	Unit
+type	ReducedDisembarkCost	[nonNegativeAmount] Movement point cost to disembark	Global,Unit
+type	ReducedEmbarkCost	[nonNegativeAmount] Movement point cost to embark	Global,Unit
+type	ForestsAndJunglesAreRoads	All units move through Forest and Jungle Tiles in friendly territory as if they have roads. These tiles can be used to establish City Connections upon researching the Wheel.	Nation
+type	IgnoreHillMovementCost	Units ignore terrain costs when moving into any tile with Hills	Nation
+type	CannotBeBarbarian	Never appears as a Barbarian unit	Unit
+type	ReligiousUnit	Religious Unit	Unit
+type	SpaceshipPart	Spaceship part	Building,Unit
+type	TakeReligionOverBirthCity	Takes your religion over the one in their birth city	Unit
+type	CannotBeHurried	Cannot be hurried	Building,Tech
+type	GreatPerson	Great Person - [comment]	Unit
+type	GPPointPool	Is part of Great Person group [comment]	Unit
+type	UnitActionConsumeUnit	by consuming this unit	UnitActionModifier
+type	UnitActionMovementCost	for [amount] movement	UnitActionModifier
+type	UnitActionMovementCostAll	for all movement	UnitActionModifier
+type	UnitActionMovementCostRequired	requires [nonNegativeAmount] movement	UnitActionModifier
+type	UnitActionStatsCost	costs [stats] stats	UnitActionModifier
+type	UnitActionStockpileCost	costs [amount] [stockpiledResource]	UnitActionModifier
+type	UnitActionRemovingPromotion	removing the [promotion] promotion/status	UnitActionModifier
+type	UnitActionOnce	once	UnitActionModifier
+type	UnitActionLimitedTimes	[positiveAmount] times	UnitActionModifier
+type	UnitActionExtraLimitedTimes	[nonNegativeAmount] additional time(s)	UnitActionModifier
+type	UnitActionAfterWhichConsumed	after which this unit is consumed	UnitActionModifier
+type	NaturalWonderNeighborCount	Must be adjacent to [amount] [simpleTerrain] tiles	Terrain
+type	NaturalWonderNeighborsRange	Must be adjacent to [amount] to [amount] [simpleTerrain] tiles	Terrain
+type	NaturalWonderSmallerLandmass	Must not be on [amount] largest landmasses	Resource,Terrain
+type	NaturalWonderLargerLandmass	Must be on [amount] largest landmasses	Resource,Terrain
+type	NaturalWonderLatitude	Occurs on latitudes from [amount] to [amount] percent of distance equator to pole	Terrain
+type	NaturalWonderGroups	Occurs in groups of [amount] to [amount] tiles	Terrain
+type	NaturalWonderConvertNeighbors	Neighboring tiles will convert to [baseTerrain/terrainFeature]	Terrain
+type	GrantsStatsToFirstToDiscover	Grants [stats] to the first civilization to discover it	Terrain
+type	DamagesContainingUnits	Units ending their turn on this terrain take [amount] damage	Terrain
+type	TerrainGrantsPromotion	Grants [promotion] ([comment]) to adjacent [mapUnitFilter] units for the rest of the game	Terrain
+type	GrantsCityStrength	[amount] Strength for cities built on this terrain	Terrain
+type	ProductionBonusWhenRemoved	Provides a one-time bonus of [stats] to the closest city when cut down	Terrain
+type	Vegetation	Vegetation	Improvement,Terrain
+type	TileProvidesYieldWithoutPopulation	Tile provides yield without assigned population	Improvement,Terrain
+type	NullifyYields	Nullifies all other stats this tile provides	Terrain
+type	RestrictedBuildableImprovements	Only [improvementFilter] improvements may be built on this tile	Terrain
+type	BlocksLineOfSightAtSameElevation	Blocks line-of-sight from tiles at same elevation	Terrain
+type	VisibilityElevation	Has an elevation of [amount] for visibility calculations	Terrain
+type	OverrideFertility	Always Fertility [amount] for Map Generation	Terrain
+type	AddFertility	[amount] to Fertility for Map Generation	Terrain
+type	RegionRequirePercentSingleType	A Region is formed with at least [amount]% [simpleTerrain] tiles, with priority [amount]	Terrain
+type	RegionRequirePercentTwoTypes	A Region is formed with at least [amount]% [simpleTerrain] tiles and [simpleTerrain] tiles, with priority [amount]	Terrain
+type	RegionRequireFirstLessThanSecond	A Region can not contain more [simpleTerrain] tiles than [simpleTerrain] tiles	Terrain
+type	IgnoreBaseTerrainForRegion	Base Terrain on this tile is not counted for Region determination	Terrain
+type	RegionExtraResource	Starts in regions of this type receive an extra [resource]	Terrain
+type	BlocksResources	Never receives any resources	Terrain
+type	ChangesTerrain	Becomes [terrainName] when adjacent to [terrainFilter]	Terrain
+type	HasQuality	Considered [terrainQuality] when determining start locations	Terrain
+type	NoNaturalGeneration	Doesn't generate naturally	Resource,Terrain
+type	TileGenerationConditions	Occurs at temperature between [fraction] and [fraction] and humidity between [fraction] and [fraction]	Resource,Terrain
+type	OccursInChains	Occurs in chains at high elevations	Terrain
+type	OccursInGroups	Occurs in groups around high elevations	Terrain
+type	MajorStrategicFrequency	Every [amount] tiles with this terrain will receive a major deposit of a strategic resource.	Terrain
+type	RareFeature	Rare feature	Terrain
+type	DestroyableByNukesChance	[amount]% Chance to be destroyed by nukes	Terrain
+type	FreshWater	Fresh water	Terrain
+type	RoughTerrain	Rough terrain	Terrain
+type	CoastalWater	Coastal Water	Terrain
+type	ExcludedFromMapEditor	Excluded from map editor	Improvement,Nation,Resource,Terrain
+type	ResourceAmountOnTiles	Deposits in [tileFilter] tiles always provide [amount] resources	Resource
+type	CityStateOnlyResource	Can only be created by Mercantile City-States	Resource
+type	Stockpiled	Stockpiled	Resource
+type	CityResource	City-level resource	Resource
+type	CannotBeTraded	Cannot be traded	Resource
+type	NotShownOnWorldScreen	Not shown on world screen	Promotion,Resource
+type	ResourceWeighting	Generated with weight [amount]	Resource
+type	MinorDepositWeighting	Minor deposits generated with weight [amount]	Resource
+type	LuxuryWeightingForCityStates	Generated near City States with weight [amount]	Resource
+type	LuxurySpecialPlacement	Special placement during map generation	Resource
+type	ResourceFrequency	Generated on every [amount] tiles	Resource
+type	StrategicBalanceResource	Guaranteed with Strategic Balance resource option	Resource
+type	AiWillSellAt	AI will sell at [amount] Gold	Resource
+type	AiWillBuyAt	AI will buy at [amount] Gold	Resource
+type	ImprovementBuildableByFreshWater	Can also be built on tiles adjacent to fresh water	Improvement
+type	ImprovementStatsOnTile	[stats] from [tileFilter] tiles	Improvement
+type	ImprovementStatsForAdjacencies	[stats] for each adjacent [tileFilter]	Improvement
+type	EnsureMinimumStats	Ensures a minimum tile yield of [stats]	Improvement
+type	CanBuildOutsideBorders	Can be built outside your borders	Improvement
+type	CanBuildJustOutsideBorders	Can be built just outside your borders	Improvement
+type	CanOnlyBeBuiltOnTile	Can only be built on [tileFilter] tiles	Improvement
+type	CannotBuildOnTile	Cannot be built on [tileFilter] tiles	Improvement
+type	CanOnlyImproveResource	Can only be built to improve a resource	Improvement
+type	NoFeatureRemovalNeeded	Does not need removal of [terrainFeature]	Improvement
+type	RemovesFeaturesIfBuilt	Removes removable features when built	Improvement
+type	DefensiveBonus	Gives a defensive bonus of [relativeAmount]%	Improvement
+type	ImprovementMaintenance	Costs [amount] [stat] per turn when in your territory	Improvement
+type	ImprovementAllMaintenance	Costs [amount] [stat] per turn	Improvement
+type	DamagesAdjacentEnemyUnits	Adjacent enemy units ending their turn take [amount] damage	Improvement
+type	GreatImprovement	Great Improvement	Improvement
+type	IsAncientRuinsEquivalent	Provides a random bonus when entered	Improvement
+type	IsBarbarianCampEquivalent	Marks a barbarian camp	Improvement
+type	Unpillagable	Unpillagable	Improvement
+type	PillageYieldRandom	Pillaging this improvement yields approximately [stats]	Improvement
+type	PillageYieldFixed	Pillaging this improvement yields [stats]	Improvement
+type	DestroyedWhenPillaged	Destroyed when pillaged	Improvement
+type	Irremovable	Irremovable	Improvement
+type	AutomatedUnitsWillNotReplace	Will not be replaced by automated units	Improvement
+type	ImprovesResources	Improves [resourceFilter] resource in this tile	Improvement
+type	WillNotBuild	Will not build [baseUnitFilter/buildingFilter]	Personality
+type	PersonalityAiWeight	[relativeAmount]% weight to [baseUnitFilter/buildingFilter] for AI decisions	Personality
+type	ConditionalEveryTurns	every [positiveAmount] turns	Conditional
+type	ConditionalBeforeTurns	before turn number [nonNegativeAmount]	Conditional
+type	ConditionalAfterTurns	after turn number [nonNegativeAmount]	Conditional
+type	ConditionalSpeed	on [speed] game speed	Conditional
+type	ConditionalDifficulty	on [difficulty] difficulty	Conditional
+type	ConditionalDifficultyOrHigher	on [difficulty] difficulty or higher	Conditional
+type	ConditionalDifficultyOrLower	on [difficulty] difficulty or lower	Conditional
+type	ConditionalVictoryEnabled	when [victoryType] Victory is enabled	Conditional
+type	ConditionalVictoryDisabled	when [victoryType] Victory is disabled	Conditional
+type	ConditionalReligionEnabled	when religion is enabled	Conditional
+type	ConditionalReligionDisabled	when religion is disabled	Conditional
+type	ConditionalEspionageEnabled	when espionage is enabled	Conditional
+type	ConditionalEspionageDisabled	when espionage is disabled	Conditional
+type	ConditionalNuclearWeaponsEnabled	when nuclear weapons are enabled	Conditional
+type	ConditionalNuclearWeaponsDisabled	when nuclear weapons are disabled	Conditional
+type	ConditionalChance	with [nonNegativeAmount]% chance	Conditional
+type	ConditionalTutorialsEnabled	if tutorials are enabled	Conditional
+type	ConditionalTutorialCompleted	if tutorial [comment] is completed	Conditional
+type	ConditionalCivFilter	for [civFilter] Civilizations	Conditional
+type	ConditionalWar	when at war	Conditional
+type	ConditionalNotWar	when not at war	Conditional
+type	ConditionalGoldenAge	during a Golden Age	Conditional
+type	ConditionalNotGoldenAge	when not in a Golden Age	Conditional
+type	ConditionalWLTKD	during We Love The King Day	Conditional
+type	ConditionalHappy	while the empire is happy	Conditional
+type	ConditionalDuringEra	during the [era]	Conditional
+type	ConditionalBeforeEra	before the [era]	Conditional
+type	ConditionalStartingFromEra	starting from the [era]	Conditional
+type	ConditionalIfStartingInEra	if starting in the [era]	Conditional
+type	ConditionalFirstCivToResearch	if no other Civilization has researched this	Conditional
+type	ConditionalTech	after discovering [techFilter]	Conditional
+type	ConditionalNoTech	before discovering [techFilter]	Conditional
+type	ConditionalWhileResearching	while researching [techFilter]	Conditional
+type	ConditionalFirstCivToAdopt	if no other Civilization has adopted this	Conditional
+type	ConditionalNoCivAdopted	if no Civilization has adopted [policy/belief]	Conditional
+type	ConditionalAfterPolicyOrBelief	after adopting [policy/belief]	Conditional
+type	ConditionalBeforePolicyOrBelief	before adopting [policy/belief]	Conditional
+type	ConditionalBeforePantheon	before founding a Pantheon	Conditional
+type	ConditionalAfterPantheon	after founding a Pantheon	Conditional
+type	ConditionalBeforeReligion	before founding a religion	Conditional
+type	ConditionalAfterReligion	after founding a religion	Conditional
+type	ConditionalBeforeEnhancingReligion	before enhancing a religion	Conditional
+type	ConditionalAfterEnhancingReligion	after enhancing a religion	Conditional
+type	ConditionalAfterGeneratingGreatProphet	after generating a Great Prophet	Conditional
+type	ConditionalBuildingBuilt	if [buildingFilter] is constructed	Conditional
+type	ConditionalBuildingNotBuilt	if [buildingFilter] is not constructed	Conditional
+type	ConditionalBuildingBuiltAll	if [buildingFilter] is constructed in all [cityFilter] cities	Conditional
+type	ConditionalBuildingBuiltAmount	if [buildingFilter] is constructed in at least [positiveAmount] of [cityFilter] cities	Conditional
+type	ConditionalBuildingBuiltByAnybody	if [buildingFilter] is constructed by anybody	Conditional
+type	ConditionalBuildingNotBuiltByAnybody	if [buildingFilter] is not constructed by anybody	Conditional
+type	ConditionalWithResource	with [resource]	Conditional
+type	ConditionalWithoutResource	without [resource]	Conditional
+type	ConditionalInternationalProjectPlurality	if our contribution is the highest	Conditional
+type	ConditionalInternationalProjectContributionAbove	if contribution is above [countable]%	Conditional
+type	ConditionalWhenAboveAmountStatResource	when above [amount] [stat/resource]	Conditional
+type	ConditionalWhenBelowAmountStatResource	when below [amount] [stat/resource]	Conditional
+type	ConditionalWhenBetweenStatResource	when between [amount] and [amount] [stat/resource]	Conditional
+type	ConditionalInThisCity	in this city	Conditional
+type	ConditionalCityFilter	in [cityFilter] cities	Conditional
+type	ConditionalCityConnected	in cities connected to the capital	Conditional
+type	ConditionalCityReligion	in cities with a [religionFilter] religion	Conditional
+type	ConditionalCityNotReligion	in cities not following a [religionFilter] religion	Conditional
+type	ConditionalCityMajorReligion	in cities with a major religion	Conditional
+type	ConditionalCityEnhancedReligion	in cities with an enhanced religion	Conditional
+type	ConditionalCityThisReligion	in cities following our religion	Conditional
+type	ConditionalCityWithBuilding	in cities with a [buildingFilter]	Conditional
+type	ConditionalCityWithoutBuilding	in cities without a [buildingFilter]	Conditional
+type	ConditionalPopulationFilter	in cities with at least [positiveAmount] [populationFilter]	Conditional
+type	ConditionalExactPopulationFilter	in cities with [nonNegativeAmount] [populationFilter]	Conditional
+type	ConditionalBetweenPopulationFilter	in cities with between [amount] and [amount] [populationFilter]	Conditional
+type	ConditionalBelowPopulationFilter	in cities with less than [amount] [populationFilter]	Conditional
+type	ConditionalWhenGarrisoned	with a garrison	Conditional
+type	ConditionalOurUnit	for [mapUnitFilter] units	Conditional
+type	ConditionalOurUnitOnUnit	when [mapUnitFilter]	Conditional
+type	ConditionalUnitWithPromotion	for units with [promotion]	Conditional
+type	ConditionalUnitWithoutPromotion	for units without [promotion]	Conditional
+type	ConditionalVsCity	vs cities	Conditional
+type	ConditionalVsUnits	vs [mapUnitFilter] units	Conditional
+type	ConditionalVsCombatant	vs [combatantFilter]	Conditional
+type	ConditionalVsLargerCiv	when fighting units from a Civilization with more Cities than you	Conditional
+type	ConditionalAttacking	when attacking	Conditional
+type	ConditionalDefending	when defending	Conditional
+type	ConditionalFightingInTiles	when fighting in [tileFilter] tiles	Conditional
+type	ConditionalForeignContinent	on foreign continents	Conditional
+type	ConditionalAdjacentUnit	when adjacent to a [mapUnitFilter] unit	Conditional
+type	ConditionalAboveHP	when above [positiveAmount] HP	Conditional
+type	ConditionalBelowHP	when below [positiveAmount] HP	Conditional
+type	ConditionalBelowMovement	when below [positiveAmount] movement	Conditional
+type	ConditionalAboveMovement	when above [nonNegativeAmount] movement	Conditional
+type	ConditionalHasNotUsedOtherActions	if it hasn't used other actions yet	Conditional
+type	ConditionalStackedWithUnit	when stacked with a [mapUnitFilter] unit	Conditional
+type	ConditionalNotStackedWithUnit	when not stacked with a [mapUnitFilter] unit	Conditional
+type	ConditionalNeighborTiles	with [nonNegativeAmount] to [nonNegativeAmount] neighboring [tileFilter] tiles	Conditional
+type	ConditionalInTiles	in [tileFilter] tiles	Conditional
+type	ConditionalInTilesNot	in tiles without [tileFilter]	Conditional
+type	ConditionalNearTiles	within [positiveAmount] tiles of a [tileFilter]	Conditional
+type	ConditionalAdjacentTo	in tiles adjacent to [tileFilter] tiles	Conditional
+type	ConditionalNotAdjacentTo	in tiles not adjacent to [tileFilter] tiles	Conditional
+type	ConditionalOnWaterMaps	on water maps	Conditional
+type	ConditionalInRegionOfType	in [regionType] Regions	Conditional
+type	ConditionalInRegionExceptOfType	in all except [regionType] Regions	Conditional
+type	ConditionalCountableEqualTo	when number of [countable] is equal to [countable]	Conditional
+type	ConditionalCountableDifferentThan	when number of [countable] is different than [countable]	Conditional
+type	ConditionalCountableMoreThan	when number of [countable] is more than [countable]	Conditional
+type	ConditionalCountableLessThan	when number of [countable] is less than [countable]	Conditional
+type	ConditionalCountableBetween	when number of [countable] is between [countable] and [countable]	Conditional
+type	ConditionalWhenCarriedBy	when carried by [mapUnitFilter] units	Conditional
+type	OneTimeFreeUnit	Free [unit] appears	Triggerable
+type	OneTimeAmountFreeUnits	[positiveAmount] free [unit] units appear	Triggerable
+type	OneTimeRebel	A [unit] rebels	Triggerable
+type	OneTimeAmountRebels	[positiveAmount] [unit]s rebel	Triggerable
+type	OneTimeFreeUnitRuins	Free [unit] found in the ruins	Ruins
+type	OneTimeFreePolicy	Free Social Policy	Triggerable
+type	OneTimeAmountFreePolicies	[positiveAmount] Free Social Policies	Triggerable
+type	OneTimeEnterGoldenAge	Empire enters golden age	Triggerable
+type	OneTimeEnterGoldenAgeTurns	Empire enters a [positiveAmount]-turn Golden Age	Triggerable
+type	OneTimeFreeGreatPerson	Free Great Person	Triggerable
+type	OneTimeGainPopulation	[amount] population [cityFilter]	Triggerable
+type	OneTimeGainPopulationRandomCity	[amount] population in a random city	Triggerable
+type	OneTimeDiscoverTech	Discover [tech]	Triggerable
+type	OneTimeAdoptPolicyOrBelief	Adopt [policy/belief]	Triggerable
+type	OneTimeRemovePolicy	Remove [policyFilter]	Triggerable
+type	OneTimeRemovePolicyRefund	Remove [policyFilter] and refund [amount]% of its cost	Triggerable
+type	OneTimeFreeTech	Free Technology	Triggerable
+type	OneTimeAmountFreeTechs	[positiveAmount] Free Technologies	Triggerable
+type	OneTimeFreeTechRuins	[positiveAmount] free random researchable Tech(s) from the [eraFilter]	Triggerable
+type	OneTimeRevealEntireMap	Reveals the entire map	Triggerable
+type	OneTimeFreeBelief	Gain a free [beliefType] belief	Triggerable
+type	OneTimeTriggerVoting	Triggers voting for the Diplomatic Victory	Triggerable
+type	OneTimeConsumeResources	Instantly consumes [positiveAmount] [stockpiledResource]	Triggerable
+type	OneTimeProvideResources	Instantly provides [positiveAmount] [stockpiledResource]	Triggerable
+type	OneTimeSetStockpile	Set [stockpile] to [countable]	Triggerable
+type	OneTimeGainResource	Instantly gain [amount] [stockpile]	Triggerable
+type	OneTimeGainStat	Gain [amount] [civWideStat]	Triggerable
+type	OneTimeGainStatRange	Gain [amount]-[amount] [civWideStat]	Triggerable
+type	OneTimeGainPantheon	Gain enough Faith for a Pantheon	Triggerable
+type	OneTimeGainProphet	Gain enough Faith for [positiveAmount]% of a Great Prophet	Triggerable
+type	OneTimeGainTechPercent	Research [relativeAmount]% of [tech]	Triggerable
+type	OneTimeTakeOverTilesInRadius	Gain control over [tileFilter] tiles in a [nonNegativeAmount]-tile radius	Triggerable
+type	OneTimeTakeOverTilesInCity	Gain control over [positiveAmount] tiles [cityFilter]	Triggerable
+type	OneTimeRevealSpecificMapTiles	Reveal up to [positiveAmount/'all'] [tileFilter] within a [positiveAmount] tile radius	Triggerable
+type	OneTimeRevealCrudeMap	From a randomly chosen tile [positiveAmount] tiles away from the ruins, reveal tiles up to [positiveAmount] tiles away with [positiveAmount]% chance	Ruins
+type	OneTimeGlobalAlert	Triggers the following global alert: [comment]	Triggerable
+type	OneTimeGlobalSpiesWhenEnteringEra	Every major Civilization gains a spy once a civilization enters this era	Era
+type	OneTimeSpiesLevelUp	Promotes all spies [positiveAmount] time(s)	Triggerable
+type	OneTimeGainSpy	Gain an extra spy	Triggerable
+type	SkipPromotion	Doing so will consume this opportunity to choose a Promotion	Promotion
+type	FreePromotion	This Promotion is free	Promotion
+type	OneTimeChangeTerrain	Turn this tile into a [terrainName] tile	Triggerable
+type	OneTimeAddResource	Add [resource] to this tile	Triggerable
+type	OneTimeRemoveResourcesFromTile	Remove [resourceFilter] resources from this tile	Triggerable
+type	OneTimeRemoveImprovementsFromTile	Remove [improvementFilter] improvements from this tile	Triggerable
+type	UnitsGainPromotion	[mapUnitFilter] units gain the [promotion] promotion	Triggerable
+type	FreeStatBuildings	Provides the cheapest [stat] building in your first [positiveAmount] cities for free	Triggerable
+type	FreeSpecificBuildings	Provides a [buildingName] in your first [positiveAmount] cities for free	Triggerable
+type	TriggerEvent	Triggers a [event] event	Triggerable
+type	MarkTutorialComplete	Mark tutorial [comment] complete	Triggerable
+type	PlaySound	Play [comment] sound	Triggerable
+type	GetLeaderTitle	Get the leader title of [leaderTitle]	Triggerable
+type	ChooseMusic	Choose a music track for [param], [param], [param]	Triggerable
+type	OneTimeUnitHeal	[unitTriggerTarget] heals [positiveAmount] HP	UnitTriggerable
+type	OneTimeUnitDamage	[unitTriggerTarget] takes [positiveAmount] damage	UnitTriggerable
+type	OneTimeUnitGainXP	[unitTriggerTarget] gains [amount] XP	UnitTriggerable
+type	OneTimeUnitUpgrade	[unitTriggerTarget] upgrades for free	UnitTriggerable
+type	OneTimeUnitSpecialUpgrade	[unitTriggerTarget] upgrades for free including special upgrades	UnitTriggerable
+type	OneTimeUnitGainPromotion	[unitTriggerTarget] gains the [promotion] promotion	UnitTriggerable
+type	OneTimeUnitRemovePromotion	[unitTriggerTarget] loses the [promotion] promotion	UnitTriggerable
+type	OneTimeUnitGainMovement	[unitTriggerTarget] gains [positiveAmount] movement	UnitTriggerable
+type	OneTimeUnitLoseMovement	[unitTriggerTarget] loses [positiveAmount] movement	UnitTriggerable
+type	OneTimeUnitGainStatus	[unitTriggerTarget] gains the [promotion] status for [positiveAmount] turn(s)	UnitTriggerable
+type	OneTimeUnitLoseStatus	[unitTriggerTarget] loses the [promotion] status	UnitTriggerable
+type	OneTimeUnitDestroyed	[unitTriggerTarget] is destroyed	UnitTriggerable
+type	OneTimeUnitTakeOverCityState	[unitTriggerTarget] takes over the City-State owning the tile it's standing on	UnitTriggerable
+type	OneTimeUnitGetsName	[unitTriggerTarget] gets a name from the [unitNameGroup] group	UnitTriggerable
+type	TriggerUponResearch	upon discovering [techFilter] technology	TriggerCondition
+type	TriggerUponEnteringEra	upon entering the [era]	TriggerCondition
+type	TriggerUponEnteringEraUnfiltered	upon entering a new era	TriggerCondition
+type	TriggerUponAdoptingPolicyOrBelief	upon adopting [policy/belief]	TriggerCondition
+type	TriggerUponDeclaringWarFiltered	upon declaring war on [civFilter] Civilizations	TriggerCondition
+type	TriggerUponBeingDeclaredWarUpon	upon being declared war on by [civFilter] Civilizations	TriggerCondition
+type	TriggerUponEnteringWar	upon entering a war with [civFilter] Civilizations	TriggerCondition
+type	TriggerUponSigningPeace	upon signing a peace treaty with [civFilter] Civilizations	TriggerCondition
+type	TriggerUponDeclaringFriendship	upon declaring friendship	TriggerCondition
+type	TriggerUponSigningDefensivePact	upon declaring a defensive pact	TriggerCondition
+type	TriggerUponEnteringGoldenAge	upon entering a Golden Age	TriggerCondition
+type	TriggerUpponEndingGoldenAge	upon ending a Golden Age	TriggerCondition
+type	TriggerUponConqueringCity	upon conquering a city	TriggerCondition,UnitTriggerCondition
+type	TriggerUponLosingCity	upon losing a city	TriggerCondition
+type	TriggerUponFoundingCity	upon founding a city	TriggerCondition
+type	TriggerUponBuildingImprovement	upon building a [improvementFilter] improvement	TriggerCondition,UnitTriggerCondition
+type	TriggerUponDiscoveringNaturalWonder	upon discovering a Natural Wonder	TriggerCondition
+type	TriggerUponConstructingBuilding	upon constructing [buildingFilter]	TriggerCondition
+type	TriggerUponConstructingBuildingCityFilter	upon constructing [buildingFilter] [cityFilter]	TriggerCondition
+type	TriggerUponGainingUnit	upon gaining a [baseUnitFilter] unit	TriggerCondition
+type	TriggerUponLosingUnit	upon losing a [mapUnitFilter] unit	TriggerCondition
+type	TriggerUponTurnEnd	upon turn end	TriggerCondition,UnitTriggerCondition
+type	TriggerUponTurnStart	upon turn start	TriggerCondition,UnitTriggerCondition
+type	TriggerUponFoundingPantheon	upon founding a Pantheon	TriggerCondition
+type	TriggerUponFoundingReligion	upon founding a Religion	TriggerCondition
+type	TriggerUponEnhancingReligion	upon enhancing a Religion	TriggerCondition
+type	TriggerUponCombat	upon entering combat	UnitTriggerCondition
+type	TriggerUponDamagingUnit	upon damaging a [mapUnitFilter] unit	UnitTriggerCondition
+type	TriggerUponDefeatingUnit	upon defeating a [mapUnitFilter] unit	UnitTriggerCondition
+type	TriggerUponExpendingUnit	upon expending a [mapUnitFilter] unit	TriggerCondition
+type	TriggerUponDefeat	upon being defeated	UnitTriggerCondition
+type	TriggerUponPromotion	upon being promoted	UnitTriggerCondition
+type	TriggerUponPromotionGain	upon gaining the [promotion] promotion	UnitTriggerCondition
+type	TriggerUponPromotionLoss	upon losing the [promotion] promotion	UnitTriggerCondition
+type	TriggerUponStatusGain	upon gaining the [promotion] status	UnitTriggerCondition
+type	TriggerUponStatusLoss	upon losing the [promotion] status	UnitTriggerCondition
+type	TriggerUponLosingHealth	upon losing at least [positiveAmount] HP in a single attack	UnitTriggerCondition
+type	TriggerUponEndingTurnInTile	upon ending a turn in a [tileFilter] tile	UnitTriggerCondition
+type	TriggerUponDiscoveringTile	upon discovering a [tileFilter] tile	UnitTriggerCondition
+type	TriggerUponEnteringTile	upon entering a [tileFilter] tile	UnitTriggerCondition
+type	ConditionalTimedUnique	for [nonNegativeAmount] turns	MetaModifier
+type	AiChoiceWeight	[relativeAmount]% weight to this choice for AI decisions	Building,EventChoice,FollowerBelief,FounderBelief,Policy,Promotion,Tech
+type	UnitActionPriority	with [amount] priority	MetaModifier,UnitActionModifier
+type	HiddenFromCivilopedia	Will not be displayed in Civilopedia	Building,Difficulty,EventChoice,FollowerBelief,FounderBelief,Improvement,Nation,Policy,Promotion,Resource,Ruins,Speed,Tech,Terrain,Unit,UnitType
+type	ShowsWhenUnbuilable	Shown while unbuilable	Building,Unit
+type	ModifierHiddenFromUsers	hidden from users	MetaModifier
+type	WillNotBeChosenForNewGames	Will not be chosen for new games	Nation,Victory
+type	ForEveryCountable	for every [countable]	MetaModifier
+type	ForEveryAdjacentTile	for every adjacent [tileFilter]	MetaModifier
+type	ForEveryAmountCountable	for every [positiveAmount] [countable]	MetaModifier
+type	ModifiedByGameSpeed	(modified by game speed)	MetaModifier
+type	ModifiedByGameProgress	(modified by game progress up to [relativeAmount]%)	MetaModifier
+type	Comment	Comment [comment]	Building,Difficulty,EventChoice,FollowerBelief,FounderBelief,Improvement,Nation,Policy,Promotion,Resource,Ruins,Speed,Tech,Terrain,Unit,UnitType
+type	CivilopediaLink	Civilopedia link [pediaLink]	MetaModifier
+type	DiplomaticRelationshipsCannotChange	Diplomatic relationships cannot change	ModOptions
+type	ConvertGoldToScience	Can convert gold to science with sliders	ModOptions
+type	AllowCityStatesSpawnUnits	Allow City States to spawn with additional units	ModOptions
+type	TradeCivIntroductions	Can trade civilization introductions for [positiveAmount] Gold	ModOptions
+type	DisableReligion	Disable religion	ModOptions
+type	CanOnlyStartFromStartingEra	Can only start games from the starting era	ModOptions
+type	AllowRazeCapital	Allow raze capital	ModOptions
+type	AllowRazeHolyCity	Allow raze holy city	ModOptions
+type	CityStatesSearchForFirstCitySite	City-states search for first city location	ModOptions
+type	SuppressWarnings	Suppress warning [validationWarning]	MetaModifier,ModOptions,Speed,Terrain,Triggerable
+type	ModIncompatibleWith	Mod is incompatible with [modFilter]	ModOptions
+type	ModRequires	Mod requires [modFilter]	ModOptions
+type	ModIsAudioVisualOnly	Should only be used as permanent audiovisual mod	ModOptions
+type	ModIsAudioVisual	Can be used as permanent audiovisual mod	ModOptions
+type	ModIsNotAudioVisual	Cannot be used as permanent audiovisual mod	ModOptions
+type	ModMapPreselection	Mod preselects map [comment]	ModOptions
+type	ConditionalModEnabled	if [modFilter] is enabled	Conditional
+type	ConditionalModNotEnabled	if [modFilter] is not enabled	Conditional
+deprecated	CityStateMilitaryUnitsOld	Provides military units every ≈[positiveAmount] turns	CityState

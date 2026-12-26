@@ -1,30 +1,6 @@
 // Original: tests/src/com/unciv/logic/MultiFilterTests.kt
 namespace filters
 
-fn accepts_a(term: str) -> bool { term == "A" }
-fn accepts_b(term: str) -> bool { term == "B" }
-fn accepts_c(term: str) -> bool { term == "C" }
-fn accepts_both(term: str) -> bool { accepts_a(term) || accepts_b(term) }
-
-// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#testSplitTerms
-test "testSplitTerms" {
-    assert MultiFilter.multi_filter("{A} {B}", accepts_both)
-    assert !MultiFilter.multi_filter("{A} {B}", accepts_a)
-    assert !MultiFilter.multi_filter("{A} {B}", accepts_b)
-}
-
-// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#testNotTerm
-test "testNotTerm" {
-    assert MultiFilter.multi_filter("non-[B]", accepts_a)
-    assert !MultiFilter.multi_filter("non-[A]", accepts_a)
-}
-
-// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#testSplitNotTerm
-test "testSplitNotTerm" {
-    assert MultiFilter.multi_filter("{non-[A]} {non-[B]}", accepts_c)
-    assert !MultiFilter.multi_filter("{non-[A]} {non-[B]}", accepts_a)
-}
-
 // KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#testParameterTypeSplits
 test "testParameterTypeSplits" {
     let game = TestGame.new()

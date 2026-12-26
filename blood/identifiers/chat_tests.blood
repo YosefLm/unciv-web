@@ -1,0 +1,64 @@
+// Original: tests/src/com/unciv/logic/multiplayer/chat/ChatStoreTest.kt
+namespace identifiers
+
+
+// KotlinTest: tests/src/com/unciv/logic/multiplayer/chat/ChatStoreTest.kt#message for another game should not go into the chat that is open
+test "message for another game should not go into the chat that is open" {
+    let store = ChatStore {}
+    let open = "2ddb3a34-0699-4126-b7a5-38603e665928"
+    let other = "c872b8e0-f274-47d4-b761-ce684c5d224c"
+    store.open(open)
+    store.relay_chat_message("Rome", "Salve", other)
+    let current = store.get_chat_by_game_id(open)
+    let second = store.get_chat_by_game_id(other)
+    assert store.chats[current].messages == [ChatMessage.new("System", "Welcome to Chat!")]
+    assert store.chats[second].messages == [ChatMessage.new("System", "Welcome to Chat!"), ChatMessage.new("Rome", "Salve")]
+    assert store.chats[second].unread_count == 1
+    assert store.chats[current].unread_count == 0
+    assert store.popup_messages.is_empty()
+    store.clear()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/multiplayer/chat/ChatStoreTest.kt#message for the open chat should be stored and shown without counting as unread
+test "message for the open chat should be stored and shown without counting as unread" {
+    let store = ChatStore {}
+    let open = "2ddb3a34-0699-4126-b7a5-38603e665928"
+    store.open(open)
+    store.relay_chat_message("Rome", "Salve", open)
+    let current = store.get_chat_by_game_id(open)
+    assert store.chats[current].messages == [ChatMessage.new("System", "Welcome to Chat!"), ChatMessage.new("Rome", "Salve")]
+    assert store.chats[current].unread_count == 0
+    assert store.popup_messages == [ChatMessage.new("Rome", "Salve")]
+    store.clear()
+}
+
+test "ignore invalid IDs and suppress own and system unread counts" {
+    let store = ChatStore {}
+    let id = "2ddb3a34-0699-4126-b7a5-38603e665928"
+    store.world_id = game_key(id)
+    store.current_player = "Rome"
+    store.relay_chat_message("Rome", "bad", "not-a-uuid")
+    store.relay_chat_message("Rome", "mine", id)
+    store.relay_chat_message("System", "server", id)
+    let index = store.get_chat_by_game_id(id)
+    assert store.chats.len() == 1
+    assert store.chats[index].messages.len() == 3
+    assert store.chats[index].unread_count == 0
+    store.relay_chat_message("Egypt", "hello", "2DDB3A34-0699-4126-B7A5-38603E665928")
+    assert store.chats[index].unread_count == 1
+    assert store.indication_count == 1
+}
+
+test "global messages use popup or pending queue" {
+    let store = ChatStore {}
+    store.relay_chat_message("Rome", "before", " ")
+    assert store.has_global_message
+    assert store.indication_count == 1
+    assert store.global_messages == [ChatMessage.new("Rome", "before")]
+    store.open("2ddb3a34-0699-4126-b7a5-38603e665928")
+    store.relay_chat_message("Rome", "during", "")
+    assert !store.has_global_message
+    assert store.popup_messages == [ChatMessage.new("Rome", "during")]
+    store.clear()
+    assert store.global_messages.is_empty()
+}

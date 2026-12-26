@@ -1,0 +1,75 @@
+// Original: tests/src/com/unciv/testing/BasicTests.kt
+// Original: core/src/com/unciv/models/metadata/GameParameters.kt
+// Original: core/src/com/unciv/models/ruleset/Speed.kt
+// Original: core/src/com/unciv/logic/GameInfo.kt
+namespace calendar
+
+@derive(std.Json)
+priv struct TurnRate { yearsPerTurn: f32, untilTurn: i32 }
+
+@derive(std.Json)
+priv struct GameSpeed { name: str, startYear: f32, turns: Vec<TurnRate> }
+
+@derive(std.Json)
+priv struct Era { name: str, startPercent: i32 }
+
+// Eras.json in the pinned Vanilla ruleset uses line comments and trailing
+// commas. Only these two libGDX extensions occur in this fixture.
+priv fn era_json(raw: str) -> str {
+    let joined: str = ""
+    for line in raw.split("\n") {
+        let parts = line.split("//")
+        joined.push(parts[0].trim())
+    }
+    joined.replace(",}", "}").replace(",]", "]")
+}
+
+priv fn schedule_for(speeds: Vec<GameSpeed>, name: str) -> (Speed, Vec<YearsPerTurn>) {
+    for speed in speeds {
+        if speed.name != name { continue }
+        let schedule: Vec<YearsPerTurn> = []
+        for rate in speed.turns {
+            schedule.push(YearsPerTurn { interval: rate.yearsPerTurn, until_turn: rate.untilTurn })
+        }
+        return (Speed { start_year: speed.startYear }, schedule)
+    }
+    assert false
+    (Speed {}, [])
+}
+
+// KotlinTest: tests/src/com/unciv/testing/BasicTests.kt#turnToYearTest
+test "turnToYearTest" {
+    provide { std.sys.SystemFs } {
+        let era_data = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Vanilla/Eras.json")?
+        let speed_data = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Vanilla/Speeds.json")?
+        let eras = std.json.decode<Vec<Era>>(era_json(era_data))?
+        let speeds = std.json.decode<Vec<GameSpeed>>(speed_data)?
+        let start: i32 = -1
+        for era in eras { if era.name == "Ancient era" { start = era.startPercent } }
+        assert start == 0
+        let cases: [(str, i32, i32); 14] = [
+            ("Quick", 0, -4000),
+            ("Quick", 100, 800),
+            ("Quick", 200, 1860),
+            ("Quick", 300, 2020),
+            ("Quick", 5000, 6720),
+            ("Standard", 99, -400),
+            ("Standard", 479, 2039),
+            ("Standard", 999, 2299),
+            ("Epic", 66, -2350),
+            ("Epic", 666, 2008),
+            ("Epic", 4242, 3796),
+            ("Marathon", 222, -1280),
+            ("Marathon", 1111, 1978),
+            ("Marathon", 1400, 2041),
+        ]
+        for item in cases {
+            let (name, offset, expected) = item
+            let (speed, schedule) = schedule_for(speeds, name)
+            let total = schedule[schedule.len() - 1].until_turn
+            let turn = equivalent_turn(0, total, start, offset)
+            let .Some(result) = speed.turn_to_year(turn, schedule) else { assert false; return }
+            assert result.to_i32() == expected
+        }
+    }
+}

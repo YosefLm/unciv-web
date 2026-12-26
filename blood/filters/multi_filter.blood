@@ -1,0 +1,55 @@
+// Original: core/src/com/unciv/logic/MultiFilter.kt
+namespace filters
+
+pub struct MultiFilter {}
+
+pub fn MultiFilter.is_and(input: str) -> bool {
+    input.starts_with("{") && input.ends_with("}") && input.contains("} {")
+}
+
+pub fn MultiFilter.is_not(input: str) -> bool {
+    input.starts_with("non-[") && input.ends_with("]")
+}
+
+pub fn MultiFilter.get_and_filters(input: str) -> Vec<str> {
+    let text = if input.starts_with("{") && input.ends_with("}") { input[1..input.len() - 1].clone() } else { input.clone() }
+    let parts: Vec<str> = []
+    for term in text.split("} {") { parts.push(term.clone()) }
+    parts
+}
+
+pub fn MultiFilter.get_not_filter(input: str) -> str {
+    if MultiFilter.is_not(input) { input[5..input.len() - 1].clone() } else { input.clone() }
+}
+
+pub fn MultiFilter.multi_filter(input: str, predicate: str -> bool) -> bool {
+    MultiFilter.evaluate(input, predicate, false)
+}
+
+pub fn MultiFilter.evaluate(input: str, predicate: str -> bool, validating: bool) -> bool {
+    if MultiFilter.is_and(input) {
+        for part in MultiFilter.get_and_filters(input) {
+            if !MultiFilter.evaluate(part, predicate, validating) { return false }
+        }
+        return true
+    }
+    if MultiFilter.is_not(input) {
+        let result = MultiFilter.evaluate(MultiFilter.get_not_filter(input), predicate, validating)
+        return if validating { result } else { !result }
+    }
+    predicate(input)
+}
+
+pub fn MultiFilter.get_all_single_filters(input: str) -> Vec<str> {
+    if MultiFilter.is_and(input) {
+        let out: Vec<str> = []
+        for part in MultiFilter.get_and_filters(input) {
+            for term in MultiFilter.get_all_single_filters(part) { out.push(term.clone()) }
+        }
+        return out
+    }
+    if MultiFilter.is_not(input) {
+        return MultiFilter.get_all_single_filters(MultiFilter.get_not_filter(input))
+    }
+    [input.clone()]
+}

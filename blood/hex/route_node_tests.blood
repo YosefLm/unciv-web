@@ -1,0 +1,66 @@
+// Original: tests/src/com/unciv/logic/map/pathingmap/RouteNodeTest.kt
+namespace hex
+
+// KotlinTest: tests/src/com/unciv/logic/map/pathingmap/RouteNodeTest.kt#bitsInRouteNodeRoundTrip
+test "bitsInRouteNodeRoundTrip" {
+    let map = RouteMap.hexagonal(209)
+    let index: u64 = (1 << 17) | 1
+    let tile = map.tile_list[index]
+    let relationship = RelationshipLevel.Unforgivable
+    let since_stop = movement.FixedPointMovement.from_bits((1 << 8) | 1)
+    let used = movement.FixedPointMovement.from_bits((1 << 8) | 1)
+    let turns: i32 = (1 << 5) | 1
+    let parent = map.clock_neighbor(tile, 12)
+    assert parent.is_some()
+    let damage: i32 = 3
+    let total = movement.FixedPointMovement.from_bits((1 << 13) | 1)
+    let node = RouteNode.new(map, tile, relationship, since_stop, used, turns, parent ?? ZERO, damage, true)
+    assert node.tile_idx() == index
+    assert node.tile(map) == tile
+    assert node.parent_clock_dir() == 12
+    assert parent == .Some(node.parent_tile(map))
+    assert !node.can_stop_on()
+    assert node.move_used_this_turn() == used
+    assert node.move_since_stoppable() == since_stop
+    assert node.turns() == turns
+    assert node.damaging_tiles() == damage
+    assert !node.end_turn_without_more_damage()
+    assert node.relationship_level() == relationship
+    assert node.initialized()
+    assert node.bits == 0x6007430180f20001
+    let prioritized = PrioritizedNode.new(node, total)
+    assert prioritized.tile_idx() == index
+    assert prioritized.underestimated_total() == total
+    assert prioritized.bits == 0x7000c30180f20001
+    let restored = RouteNode { bits: prioritized.bits }
+    assert restored.tile_idx() == index
+    assert restored.tile(map) == tile
+    assert restored.move_used_this_turn() == used
+    assert restored.move_since_stoppable() == since_stop
+    assert restored.turns() == turns
+    assert restored.damaging_tiles() == damage
+    assert restored.relationship_level() == relationship
+    assert restored.initialized()
+}
+
+test "All six parents, relationship priorities and route sentinels" {
+    let map = RouteMap.hexagonal(2)
+    assert !(RouteNode {}).initialized()
+    let root = RouteNode.root(map, ZERO, movement.FPM_ONE)
+    assert root.parent_clock_dir() == 14 && root.parent_tile(map) == ZERO
+    assert root.can_stop_on() && root.end_turn_without_more_damage()
+    let blocked = RouteNode.no_path(map, ZERO, MAX_TURNS)
+    assert blocked.is_no_pathing_node()
+    assert blocked.turns() == 63 && blocked.damaging_tiles() == 3
+    for level in RELATIONSHIPS {
+        for hour in [2i32, 4, 6, 8, 10, 12] {
+            let tile = clock_coord(hour)
+            let node = RouteNode.new(map, ZERO, level, movement.FPM_ZERO, movement.FPM_ONE, 0, tile, 0, false)
+            assert node.relationship_level() == level
+            assert node.parent_clock_dir() == hour
+            assert node.parent_tile(map) == tile
+        }
+    }
+    let max = movement.FixedPointMovement.from_bits(MAX_ESTIMATE_BITS)
+    assert PrioritizedNode.new(blocked, max).underestimated_total() == max
+}

@@ -25,7 +25,7 @@ try {
         Invoke-UncivBuildStep '.\gradlew.bat' @('-Pweb', '-PwebCompilerInProcess=true',
             '-Dorg.gradle.jvmargs=-Xmx8192m -XX:MaxMetaspaceSize=1024m', ':web:gdx_teavm_web_js_build')
     }
-    Invoke-UncivBuildStep python @('blood/check_sources.py', '--index')
+    Invoke-UncivBuildStep python @('blood/check_sources.py', '--index', '--require-all')
     Invoke-UncivBuildStep wsl @('-d', $Distribution, '--', 'env', 'BLOOD_CC=clang-18',
         'BLOOD_WASM_LD=wasm-ld-18', "BLOOD=$Compiler", 'bash', 'blood/test.sh')
     Invoke-UncivBuildStep node @('--test', 'blood/wasm.test.mjs')

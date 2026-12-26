@@ -1,0 +1,141 @@
+// Original: core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
+// Original: core/src/com/unciv/logic/map/pathingmap/PrioritizedNode.kt
+// Original: core/src/com/unciv/logic/map/TileMap.kt
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyManager.kt
+namespace hex
+
+// Routing needs the tile list in map construction order. This is different
+// from HexMath.getZeroBasedIndex, which also enumerates the rings but in
+// another order. This adapter covers non-wrapping hexagonal maps.
+pub struct RouteMap { pub tile_list: Vec<HexCoord> }
+
+pub fn RouteMap.hexagonal(radius: i32) -> RouteMap {
+    RouteMap { tile_list: disk(ZERO, radius, false) }
+}
+
+pub fn RouteMap.clock_neighbor(map: RouteMap, tile: HexCoord, hour: i32) -> Option<HexCoord> {
+    let offset = clock_coord(hour)
+    if offset == ZERO { return .None }
+    let neighbor = plus(tile, offset)
+    let idx = redblob_index(neighbor)
+    if idx < 0 || idx.to_u64() >= map.tile_list.len() { return .None }
+    .Some(map.tile_list[idx.to_u64()])
+}
+
+@derive(Copy, Eq)
+pub enum RelationshipLevel { Unforgivable, Enemy, Afraid, Competitor, Neutral, Favorable, Friend, Ally }
+
+pub const RELATIONSHIPS: [RelationshipLevel; 8] = [
+    .Unforgivable, .Enemy, .Afraid, .Competitor, .Neutral, .Favorable, .Friend, .Ally
+]
+
+priv fn priority(level: RelationshipLevel) -> u64 {
+    for i in 0..8 { if RELATIONSHIPS[i] == level { return 7 - i } }
+    0
+}
+
+priv fn parent_dir(tile: HexCoord, parent: HexCoord) -> u64 {
+    if tile == parent { return 7 }
+    let offset = minus(parent, tile)
+    for i in 1..=6 { if offset == clock_coord(2 * i.to_i32()) { return i } }
+    0
+}
+
+@derive(Copy, Eq)
+pub struct RouteNode { pub bits: u64 = 0 }
+
+@derive(Copy, Eq)
+pub struct PrioritizedNode { pub bits: u64 }
+
+pub const MAX_TURNS: i32 = 63
+pub const MAX_VALID_TURNS: i32 = 62
+pub const MAX_DAMAGING_TILES: i32 = 3
+pub const MAX_MOVE_BITS: i32 = 511
+pub const MAX_ESTIMATE_BITS: i32 = 16383
+priv const TILE_MASK: u64 = 0xfffff
+
+pub fn RouteNode.new(
+    map: RouteMap, tile: HexCoord, relationship: RelationshipLevel,
+    since_stop: movement.FixedPointMovement, used: movement.FixedPointMovement,
+    turns: i32, parent: HexCoord, damage: i32, damaging: bool
+) -> RouteNode {
+    let index = redblob_index(tile).to_u64()
+    let direction = parent_dir(tile, parent)
+    assert index < map.tile_list.len() && map.tile_list.len() <= TILE_MASK
+    assert map.tile_list[index] == tile
+    assert since_stop.bits >= 0 && since_stop.bits <= MAX_MOVE_BITS
+    assert used.bits >= 0 && used.bits <= MAX_MOVE_BITS
+    assert turns >= 0 && turns <= MAX_TURNS
+    assert direction > 0
+    assert damage >= 0 && damage <= MAX_DAMAGING_TILES
+    let flag: u64 = if damaging { 1 } else { 0 }
+    let bits = index | (priority(relationship) << 20)
+        | (since_stop.bits.to_u64() << 23) | (used.bits.to_u64() << 32)
+        | (turns.to_u64() << 41) | (direction << 47)
+        | (flag << 50) | (damage.to_u64() << 61)
+    RouteNode { bits }
+}
+
+pub fn RouteNode.initialized(n: RouteNode) -> bool { n.bits != 0 }
+
+priv fn packed(n: RouteNode) -> u64 {
+    assert n.initialized()
+    n.bits
+}
+
+pub fn RouteNode.tile_idx(n: RouteNode) -> u64 { packed(n) & TILE_MASK }
+pub fn RouteNode.tile(n: RouteNode, map: RouteMap) -> HexCoord { map.tile_list[n.tile_idx()] }
+pub fn RouteNode.parent_clock_dir(n: RouteNode) -> i32 { ((packed(n) >> 47) & 7).to_i32() * 2 }
+
+pub fn RouteNode.parent_tile(n: RouteNode, map: RouteMap) -> HexCoord {
+    let hour = n.parent_clock_dir()
+    let tile = n.tile(map)
+    if hour == 14 { return tile }
+    let parent = map.clock_neighbor(tile, hour)
+    assert parent.is_some()
+    parent ?? tile
+}
+
+pub fn RouteNode.relationship_level(n: RouteNode) -> RelationshipLevel {
+    RELATIONSHIPS[7 - ((packed(n) >> 20) & 7)]
+}
+
+pub fn RouteNode.move_since_stoppable(n: RouteNode) -> movement.FixedPointMovement {
+    movement.FixedPointMovement.from_bits(((packed(n) >> 23) & 511).to_i32())
+}
+
+pub fn RouteNode.move_used_this_turn(n: RouteNode) -> movement.FixedPointMovement {
+    movement.FixedPointMovement.from_bits(((packed(n) >> 32) & 511).to_i32())
+}
+
+pub fn RouteNode.turns(n: RouteNode) -> i32 { ((packed(n) >> 41) & 63).to_i32() }
+pub fn RouteNode.can_stop_on(n: RouteNode) -> bool { n.move_since_stoppable() == movement.FPM_ZERO }
+pub fn RouteNode.end_turn_without_more_damage(n: RouteNode) -> bool { ((packed(n) >> 50) & 1) == 0 }
+pub fn RouteNode.damaging_tiles(n: RouteNode) -> i32 { ((packed(n) >> 61) & 3).to_i32() }
+pub fn RouteNode.is_no_pathing_node(n: RouteNode) -> bool { n.move_since_stoppable().bits == MAX_MOVE_BITS }
+
+pub fn RouteNode.root(map: RouteMap, tile: HexCoord, used: movement.FixedPointMovement) -> RouteNode {
+    RouteNode.new(map, tile, .Favorable, movement.FPM_ZERO, used, 0, tile, 0, false)
+}
+
+pub fn RouteNode.no_path(map: RouteMap, tile: HexCoord, turn: i32) -> RouteNode {
+    let limit = movement.FixedPointMovement.from_bits(MAX_MOVE_BITS)
+    RouteNode.new(map, tile, .Unforgivable, limit, limit, turn, tile, MAX_DAMAGING_TILES, false)
+}
+
+// Priorities replace only the 14 bits starting at offset 47. They retain
+// damaging tile count but discard parent direction and the single-tile flag.
+pub fn PrioritizedNode.new(n: RouteNode, total: movement.FixedPointMovement) -> PrioritizedNode {
+    assert total.bits > 0 && total.bits <= MAX_ESTIMATE_BITS
+    let keep: u64 = 0xe0007fffffffffff
+    PrioritizedNode { bits: (n.bits & keep) | (total.bits.to_u64() << 47) }
+}
+
+pub fn PrioritizedNode.initialized(n: PrioritizedNode) -> bool { n.bits > 0 }
+pub fn PrioritizedNode.tile_idx(n: PrioritizedNode) -> u64 {
+    assert n.initialized()
+    n.bits & TILE_MASK
+}
+pub fn PrioritizedNode.underestimated_total(n: PrioritizedNode) -> movement.FixedPointMovement {
+    movement.FixedPointMovement.from_bits(((n.bits >> 47) & 16383).to_i32())
+}
