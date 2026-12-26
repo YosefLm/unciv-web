@@ -1,0 +1,97 @@
+// Original: core/src/com/unciv/models/translations/TranslationCache.kt
+// Original: core/src/com/unciv/models/translations/TranslationExtensions.kt
+// Original: core/src/com/unciv/models/metadata/LocaleCode.kt
+namespace translations
+
+@derive(Copy)
+pub enum LocalNumber { Integer(i64), Double(f64) }
+
+priv fn zero_digit(language: str) -> u32 {
+    if language == "Bangla" { 0x09e6 } else { 48 }
+}
+
+priv fn is_word(code: u32) -> bool {
+    (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code == 95
+}
+
+priv fn is_digit(code: u32, zero: u32) -> bool {
+    (code >= 48 && code <= 57) || (code >= zero && code <= zero + 9)
+}
+
+priv fn digit_value(code: u32, zero: u32) -> u32 {
+    if code <= 57 { code - 48 } else { code - zero }
+}
+
+// TranslationCache uses integer matches even in decimal strings so trailing zeroes remain visible.
+pub fn reformat_numbers(language: str, text: str) -> str {
+    let zero = zero_digit(language)
+    let chars: Vec<u32> = []
+    let found = false
+    for c: u32 in text.chars() {
+        chars.push(c)
+        if is_digit(c, zero) { found = true }
+    }
+    if !found { return text.clone() }
+    let out: str = ""
+    let i: u64 = 0
+    while i < chars.len() {
+        let start = i
+        if chars[i] == 45 && i + 1 < chars.len() && is_digit(chars[i+1], zero) { i += 1 }
+        if !is_digit(chars[i], zero) || (start > 0 && is_word(chars[start - 1])) {
+            out.push_char(std.text.Char(chars[start]))
+            i = start + 1
+            continue
+        }
+        let digits: Vec<u32> = []
+        while i < chars.len() && is_digit(chars[i], zero) {
+            digits.push(digit_value(chars[i], zero))
+            i += 1
+        }
+        while i + 3 < chars.len() && chars[i] == 44 && is_digit(chars[i+1], zero) && is_digit(chars[i+2], zero) && is_digit(chars[i+3], zero) {
+            if i + 4 < chars.len() && is_word(chars[i+4]) { break }
+            for j in 1..4 { digits.push(digit_value(chars[i+j], zero)) }
+            i += 4
+        }
+        if i < chars.len() && is_word(chars[i]) {
+            for k in start..i { out.push_char(std.text.Char(chars[k])) }
+            continue
+        }
+        if chars[start] == 45 { out.push("-") }
+        let first: u64 = 0
+        while first + 1 < digits.len() && digits[first] == 0 { first += 1 }
+        for k in first..digits.len() {
+            if k != first && (digits.len() - k) % 3 == 0 { out.push(",") }
+            out.push_char(std.text.Char(zero + digits[k]))
+        }
+    }
+    out
+}
+
+pub fn localized_number(language: str, number: LocalNumber) -> str {
+    match number {
+        .Integer(n) => reformat_numbers(language, "$n")
+        .Double(x) => {
+            let negative = x < 0.0
+            let magnitude = if negative { -x } else { x }
+            let scaled = (magnitude * 1000.0).round().to_u64()
+            let integer = scaled / 1000
+            let out = reformat_numbers(language, "$integer")
+            let fraction = scaled % 1000
+            if fraction != 0 {
+                out.push(".")
+                let divisor: u64 = 100
+                while divisor > 0 && fraction != 0 {
+                    out.push_char(std.text.Char(zero_digit(language) + (fraction / divisor).to_u32()))
+                    fraction = fraction % divisor
+                    divisor = divisor / 10
+                }
+            }
+            if negative { "-$out" } else { out }
+        }
+    }
+}
+
+
+pub fn Translations.tr_number(t: Translations, number: LocalNumber, language: Option<str>) -> str {
+    localized_number(language ?? t.language.clone(), number)
+}

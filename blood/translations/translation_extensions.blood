@@ -4,8 +4,8 @@ namespace translations
 
 pub const SHOULD_CAPITALIZE_KEY: str = "StartWithCapitalLetter"
 priv struct Entry { original: str, result: str }
-pub struct Translations { priv entries: Map<str, Entry> }
-pub fn Translations.new() -> Translations { Translations { entries: Map.new() } }
+pub struct Translations { priv entries: Map<str, Entry>, pub language: str = "English", pub ruleset_icons: Map<str,str> }
+pub fn Translations.new() -> Translations { Translations { entries: Map.new(), ruleset_icons: Map.new() } }
 pub fn Translations.add(mut t: Translations, original: str, result: str) {
     let _ = t.entries.insert(placeholder_text(original), Entry { original: original.clone(), result: result.clone() })
 }
@@ -165,6 +165,10 @@ priv fn translate_groups(t: Translations, text: str, open: u8) -> str {
 
 // A table represents a single language.
 pub fn Translations.tr(t: Translations, text: str) -> str {
+    t.tr_flags(text, false, false)
+}
+
+pub fn Translations.tr_flags(t: Translations, text: str, hide_icons: bool, hide_stats: bool) -> str {
     if text.contains("<") {
         let parts = pairs(text, '<', false)
         if !parts.inside.is_empty() {
@@ -175,6 +179,21 @@ pub fn Translations.tr(t: Translations, text: str) -> str {
         let c = text.byte(pos)
         if c == '[' || c == '{' { return translate_groups(t, text, c) }
     }
-    let .Some(entry) = t.entries.lookup(text) else { return text.clone() }
-    entry.result.clone()
+    if stats.Stats.parse(text) is .Some(values) {
+        return values.format(true, { n => reformat_numbers(t.language, "$n") },
+            { key => t.tr_word(key.name(), false, hide_stats) })
+    }
+    t.tr_word(text, hide_icons, hide_stats)
+}
+
+priv fn Translations.tr_word(t: Translations, text: str, hide_icons: bool, hide_stats: bool) -> str {
+    let raw = if t.entries.lookup(text) is .Some(entry) { entry.result.clone() } else { text.clone() }
+    let output = reformat_numbers(t.language, raw)
+    if !hide_stats {
+        if stats.Stat.from_name(text) is .Some(key) { return "${key.glyph()}$output" }
+    }
+    if !hide_icons {
+        if t.ruleset_icons.lookup(text) is .Some(icon) { return "$icon$output" }
+    }
+    output
 }

@@ -1,0 +1,24 @@
+// Original: tests/src/com/unciv/logic/TranslationTests.kt
+namespace translations
+
+// KotlinTest: tests/src/com/unciv/logic/TranslationTests.kt#isStatsRecognizesStatsIncludingStatCharacter
+test "isStatsRecognizesStatsIncludingStatCharacter" {
+    let game = Translations.new()
+    let one = stats.Stats { production: 1.0 }.for_notifications()
+    let two = stats.Stats { production: 1.0, food: -2.0 }.for_notifications()
+    assert stats.is_stats(one)
+    assert stats.is_stats(two)
+    let p = stats.Stat.Production.glyph()
+    let f = stats.Stat.Food.glyph()
+    assert game.tr_flags(one, false, false) == "+1 ${p}Production"
+    assert game.tr_flags(two, false, false) == "+1 ${p}Production, -2 ${f}Food"
+    assert game.tr_flags(one, false, true) == "+1 Production"
+    assert game.tr_flags(two, false, true) == "+1 Production, -2 Food"
+    game.add("Production", "উৎপাদন")
+    game.add("Food", "খাদ্য")
+    game.language = "Bangla"
+    assert game.tr_flags(one, false, false) == "+১ ${p}উৎপাদন"
+    assert game.tr_flags(two, false, false) == "+১ ${p}উৎপাদন, -২ ${f}খাদ্য"
+    assert game.tr_flags(one, false, true) == "+১ উৎপাদন"
+    assert game.tr_flags(two, false, true) == "+১ উৎপাদন, -২ খাদ্য"
+}
