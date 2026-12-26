@@ -1,0 +1,59 @@
+// Original: core/src/com/unciv/logic/map/TileMap.kt
+// Original: core/src/com/unciv/logic/map/tile/Tile.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+namespace filters
+
+@derive(Copy)
+pub struct Elevation { pub unit: i32 = 0, pub terrain: i32 = 0 }
+
+priv fn Elevation.include(mut height: Elevation, terrain: Terrain) {
+    for unique in terrain.uniques {
+        if unique == "Blocks line-of-sight from tiles at same elevation" {
+            height.terrain = height.unit + 1
+        } else if basics.placeholder(unique) == "Has an elevation of [] for visibility calculations" {
+            let value = std.num.parse_i32(unique.split("[")[1].split("]")[0]) ?? 0
+            height.unit += value
+            height.terrain += value
+        }
+    }
+}
+
+pub fn Tile.elevation(tile: Tile) -> Elevation {
+    let height = Elevation {}
+    height.include(tile.terrain)
+    for feature in tile.features { height.include(feature) }
+    height
+}
+
+@derive(Copy)
+priv struct SightStep { position: hex.HexCoord, maximum: i32 }
+
+// A previous ring still contributes its obstruction even for an invisible
+// tile. Commit a whole ring together so sight cannot propagate sideways.
+pub fn TerrainGrid.get_viewable_tiles(grid: TerrainGrid, origin: hex.HexCoord, sight: i32, for_attack: bool) -> Vec<hex.HexCoord> {
+    let .Some(start) = grid.index(origin) else { return [] }
+    let observer = grid.tiles[start].elevation().unit
+    let seen: Vec<SightStep> = [SightStep { position: origin, maximum: observer }]
+    let result: Vec<hex.HexCoord> = []
+    if !for_attack { result.push(origin) }
+    let radius: i32 = 1
+    while radius <= sight + 1 {
+        let next: Vec<SightStep> = []
+        for pos in hex.ring(origin, radius, radius, false) {
+            let .Some(id) = grid.index(pos) else { continue }
+            let height = grid.tiles[id].elevation()
+            if radius == sight + 1 && (for_attack || height.terrain <= observer) { continue }
+            let horizon = std.i32.MAX
+            for step in seen {
+                if hex.distance(step.position, pos) == 1 { horizon = std.num.min(horizon, step.maximum) }
+            }
+            assert horizon != std.i32.MAX
+            let target = if for_attack { height.unit } else { height.terrain }
+            if observer >= horizon || target > horizon { result.push(pos) }
+            next.push(SightStep { position: pos, maximum: std.num.max(height.terrain, horizon) })
+        }
+        for step in next { seen.push(step) }
+        radius += 1
+    }
+    result
+}

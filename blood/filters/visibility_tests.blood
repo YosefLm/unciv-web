@@ -1,0 +1,227 @@
+// Original: tests/src/com/unciv/logic/map/VisibilityTests.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace filters
+
+priv fn visibility_map() -> TerrainGrid needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let raw = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Terrains.json")?
+    TerrainGrid.hexagon(5, std.json.decode<Vec<Terrain>>(basics.normalize_json(raw))?)
+}
+
+priv fn TerrainGrid.set_tile_terrain_and_features(mut game: TerrainGrid, at: hex.HexCoord, name: str, features: Vec<str>) -> hex.HexCoord {
+    let .Some(id) = game.index(at) else { assert false; return at }
+    for terrain in game.terrains {
+        if terrain.name == name { game.tiles[id].terrain = terrain.clone(); break }
+    }
+    assert game.tiles[id].terrain.name == name
+    game.tiles[id].features.clear()
+    for feature in features {
+        for terrain in game.terrains {
+            if terrain.name == feature { game.tiles[id].features.push(terrain.clone()); break }
+        }
+    }
+    assert game.tiles[id].features.len() == features.len()
+    at
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#canSeeNearbyForest
+test "canSeeNearbyForest" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let grassland = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let forest = game.set_tile_terrain_and_features(hex.coord(1, 0), "Grassland", ["Forest"])
+    let viewableTiles = game.get_viewable_tiles(grassland, 1, false)
+    assert viewableTiles.contains(forest)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#canSeeForestOverPlains
+test "canSeeForestOverPlains" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let grassland = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Plains", [])
+    let forest = game.set_tile_terrain_and_features(hex.coord(2, 0), "Grassland", ["Forest"])
+    let viewableTiles = game.get_viewable_tiles(grassland, 2, false)
+    assert viewableTiles.contains(forest)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#cannotSeePlainsOverForest
+test "cannotSeePlainsOverForest" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let grassland = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Grassland", ["Forest"])
+    let plains = game.set_tile_terrain_and_features(hex.coord(2, 0), "Plains", [])
+    let viewableTiles = game.get_viewable_tiles(grassland, 2, false)
+    assert !viewableTiles.contains(plains)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#cannotSeeForestOverForest
+test "cannotSeeForestOverForest" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let grassland = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Grassland", ["Forest"])
+    let plains = game.set_tile_terrain_and_features(hex.coord(2, 0), "Plains", ["Forest"])
+    let viewableTiles = game.get_viewable_tiles(grassland, 2, false)
+    assert !viewableTiles.contains(plains)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#canSeeHillOverPlains
+test "canSeeHillOverPlains" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let grassland = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Plains", [])
+    let hill = game.set_tile_terrain_and_features(hex.coord(2, 0), "Grassland", ["Hill"])
+    let viewableTiles = game.get_viewable_tiles(grassland, 2, false)
+    assert viewableTiles.contains(hill)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#cannotSeePlainsOverHill
+test "cannotSeePlainsOverHill" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let grassland = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Grassland", ["Hill"])
+    let plains = game.set_tile_terrain_and_features(hex.coord(2, 0), "Plains", [])
+    let viewableTiles = game.get_viewable_tiles(grassland, 2, false)
+    assert !viewableTiles.contains(plains)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#cannotSeeHillOverHill
+test "cannotSeeHillOverHill" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let grassland = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Grassland", ["Hill"])
+    let hill = game.set_tile_terrain_and_features(hex.coord(2, 0), "Grassland", ["Hill"])
+    let viewableTiles = game.get_viewable_tiles(grassland, 2, false)
+    assert !viewableTiles.contains(hill)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#cannotSeeHillOverForest
+test "cannotSeeHillOverForest" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let grassland = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Grassland", ["Forest"])
+    let hill = game.set_tile_terrain_and_features(hex.coord(2, 0), "Grassland", ["Hill"])
+    let viewableTiles = game.get_viewable_tiles(grassland, 2, false)
+    assert !viewableTiles.contains(hill)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#cannotSeeForestOverHill
+test "cannotSeeForestOverHill" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let grassland = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Grassland", ["Hill"])
+    let hill = game.set_tile_terrain_and_features(hex.coord(2, 0), "Grassland", ["Forest"])
+    let viewableTiles = game.get_viewable_tiles(grassland, 2, false)
+    assert !viewableTiles.contains(hill)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#canSeeHillForestOverHill
+test "canSeeHillForestOverHill" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let grassland = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Grassland", ["Forest"])
+    let hill = game.set_tile_terrain_and_features(hex.coord(2, 0), "Grassland", ["Hill", "Forest"])
+    let viewableTiles = game.get_viewable_tiles(grassland, 2, false)
+    assert viewableTiles.contains(hill)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#canSeeMountainOverHill
+test "canSeeMountainOverHill" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let grassland = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Grassland", ["Hill"])
+    let mountain = game.set_tile_terrain_and_features(hex.coord(2, 0), "Mountain", [])
+    let viewableTiles = game.get_viewable_tiles(grassland, 2, false)
+    assert viewableTiles.contains(mountain)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#cannotSeeMountainOverHillForest
+test "cannotSeeMountainOverHillForest" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let grassland = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", ["Hill"])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Grassland", ["Hill", "Forest"])
+    let mountain = game.set_tile_terrain_and_features(hex.coord(2, 0), "Mountain", [])
+    let viewableTiles = game.get_viewable_tiles(grassland, 4, false)
+    assert !viewableTiles.contains(mountain)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#cannotSee3TilesAwayPlain
+test "cannotSee3TilesAwayPlain" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let source = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(2, 0), "Grassland", [])
+    let beyondSight = game.set_tile_terrain_and_features(hex.coord(3, 0), "Grassland", [])
+    let viewableTiles = game.get_viewable_tiles(source, 2, false)
+    assert !viewableTiles.contains(beyondSight)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#canSeeElevation3Tiles
+test "canSeeElevation3Tiles" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let source = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(2, 0), "Grassland", [])
+    let beyondSight = game.set_tile_terrain_and_features(hex.coord(3, 0), "Grassland", ["Hill"])
+    let viewableTiles = game.get_viewable_tiles(source, 2, false)
+    assert viewableTiles.contains(beyondSight)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#canSeeElevation3TilesEvenWithInvisibleIntermediate
+test "canSeeElevation3TilesEvenWithInvisibleIntermediate" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let source = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Grassland", ["Hill"])
+    let intermediate = game.set_tile_terrain_and_features(hex.coord(2, 0), "Grassland", ["Hill"])
+    let beyondSight = game.set_tile_terrain_and_features(hex.coord(3, 0), "Grassland", ["Hill", "Forest"])
+    let viewableTiles = game.get_viewable_tiles(source, 2, false)
+    assert viewableTiles.contains(beyondSight)
+    assert !viewableTiles.contains(intermediate)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#cannotSeeHiddenElevation3Tiles
+test "cannotSeeHiddenElevation3Tiles" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let source = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(2, 0), "Grassland", ["Forest"])
+    let beyondSight = game.set_tile_terrain_and_features(hex.coord(3, 0), "Grassland", ["Hill"])
+    let viewableTiles = game.get_viewable_tiles(source, 2, false)
+    assert !viewableTiles.contains(beyondSight)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#canSeeButNotAttackHillForestOverHill
+test "canSeeButNotAttackHillForestOverHill" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let grassland = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Grassland", ["Hill"])
+    let hillForest = game.set_tile_terrain_and_features(hex.coord(2, 0), "Grassland", ["Hill", "Forest"])
+    let viewableTiles = game.get_viewable_tiles(grassland, 2, false)
+    assert viewableTiles.contains(hillForest)
+    let attackableTiles = game.get_viewable_tiles(grassland, 2, true)
+    assert !attackableTiles.contains(hillForest)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/VisibilityTests.kt#canSeeAndAttackMountainOverHill
+test "canSeeAndAttackMountainOverHill" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let grassland = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", [])
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Grassland", ["Hill"])
+    let mountain = game.set_tile_terrain_and_features(hex.coord(2, 0), "Mountain", [])
+    let viewableTiles = game.get_viewable_tiles(grassland, 2, false)
+    assert viewableTiles.contains(mountain)
+    let attackableTiles = game.get_viewable_tiles(grassland, 2, true)
+    assert attackableTiles.contains(mountain)
+}
+
+test "a lower second route opens sight only through earlier rings" {
+    let game = provide { std.sys.SystemFs } { visibility_map()? }
+    let origin = hex.coord(0, 0)
+    let target = hex.coord(2, 1)
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 0), "Mountain", [])
+    assert game.get_viewable_tiles(origin, 2, false).contains(target)
+    assert game.get_viewable_tiles(origin, 2, true).contains(target)
+    let _ = game.set_tile_terrain_and_features(hex.coord(1, 1), "Grassland", ["Forest"])
+    assert !game.get_viewable_tiles(origin, 2, false).contains(target)
+    assert game.get_viewable_tiles(origin, 2, false).contains(origin)
+    assert !game.get_viewable_tiles(origin, 2, true).contains(origin)
+    assert game.get_viewable_tiles(origin, 0, false).contains(hex.coord(1, 0))
+    assert game.get_viewable_tiles(origin, 0, true).is_empty()
+}
