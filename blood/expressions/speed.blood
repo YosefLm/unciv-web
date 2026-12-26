@@ -1,0 +1,44 @@
+// Original: core/src/com/unciv/models/ruleset/Speed.kt
+// Original: core/src/com/unciv/logic/GameInfo.kt
+// Original: core/src/com/unciv/models/ruleset/unique/Countables.kt
+namespace expressions
+
+@derive(std.Json)
+pub struct Pace { pub yearsPerTurn: f32, pub untilTurn: i32 }
+
+@derive(std.Json)
+pub struct SpeedRule {
+    pub name: str
+    pub modifier: f32 = 1.0
+    pub goldCostModifier: f32 = 1.0
+    pub productionCostModifier: f32 = 1.0
+    pub cultureCostModifier: f32 = 1.0
+    pub scienceCostModifier: f32 = 1.0
+    pub faithCostModifier: f32 = 1.0
+    pub startYear: f32 = -4000.0
+    pub turns: Vec<Pace> = []
+}
+
+pub fn GameContext.select_speed(mut game: GameContext, name: str, rules: Vec<SpeedRule>) -> bool {
+    for rule in rules {
+        if rule.name != name { continue }
+        game.speed = calendar.Speed {
+            modifier: rule.modifier, start_year: rule.startYear, gold_cost: rule.goldCostModifier,
+            production_cost: rule.productionCostModifier, culture_cost: rule.cultureCostModifier,
+            science_cost: rule.scienceCostModifier, faith_cost: rule.faithCostModifier
+        }
+        game.years = []
+        for row in rule.turns {
+            game.years.push(calendar.YearsPerTurn { interval: row.yearsPerTurn, until_turn: row.untilTurn })
+        }
+        return true
+    }
+    false
+}
+
+pub fn GameContext.countable(game: GameContext, text: str) -> Option<i32> {
+    if game.amount(text) is .Some(number) { return .Some(number) }
+    let result = Parser.eval_in(text, game)
+    if result.issue != .None { return .None }
+    .Some((result.number + 0.5).floor().to_i32())
+}

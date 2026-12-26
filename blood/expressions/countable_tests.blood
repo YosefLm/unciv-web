@@ -49,3 +49,34 @@ test "testFilteredCitiesCountable" {
         assert context.amount("[Your] Cities") == .Some(2)
     }
 }
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testTimeCountables
+test "testTimeCountables" {
+    provide { std.sys.SystemFs } {
+        let (context, _) = fixture()?
+        let raw = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Speeds.json")?
+        let speeds = std.json.decode<Vec<SpeedRule>>(basics.normalize_json(raw))?
+        assert context.select_speed("Standard", speeds)
+        context.turns = 7
+        assert context.countable("[year] - ([-4000] + [40] * [turns])") == .Some(0)
+        context.turns = 42
+        assert context.countable("[year] - (-4000 + 40 * [turns])") == .Some(0)
+        context.turns = 124
+        assert context.countable("[year]") == .Some(225)
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testSpeedModifierCountable
+test "testSpeedModifierCountable" {
+    provide { std.sys.SystemFs } {
+        let (context, _) = fixture()?
+        let raw = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Speeds.json")?
+        let speeds = std.json.decode<Vec<SpeedRule>>(basics.normalize_json(raw))?
+        assert context.select_speed("Quick", speeds)
+        assert context.countable("Speed modifier for [Production]") == .Some(67)
+        assert context.select_speed("Standard", speeds)
+        assert context.countable("Speed modifier for [Gold]") == .Some(100)
+        assert context.select_speed("Marathon", speeds)
+        assert context.countable("Speed modifier for [Faith]") == .Some(300)
+    }
+}

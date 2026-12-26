@@ -278,33 +278,6 @@ test "testEraNumberCountable" {
     assert Countables.getCountableAmount("Era number", context) == .Some(3)
 }
 
-// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testTimeCountables
-test "testTimeCountables" {
-    let (game, civ, city) = countableFixture([])
-    let context = GameContext.new(civ)
-    game.gameInfo.turns = 7
-    assert Countables.getCountableAmount("[year] - ([-4000] + [40] * [turns])", context) == .Some(0)
-    game.gameInfo.turns = 42
-    assert Countables.getCountableAmount("[year] - (-4000 + 40 * [turns])", context) == .Some(0)
-    game.gameInfo.turns = 124
-    assert Countables.getCountableAmount("[year]", context) == .Some(225)
-}
-
-// KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#testSpeedModifierCountable
-test "testSpeedModifierCountable" {
-    let (game, civ, city) = countableFixture([])
-    let context = GameContext.new(civ)
-    game.gameInfo.gameParameters.speed = "Quick"
-    game.gameInfo.setGlobalTransients()
-    assert Countables.getCountableAmount("Speed modifier for [Production]", context) == .Some(67)
-    game.gameInfo.gameParameters.speed = "Standard"
-    game.gameInfo.setGlobalTransients()
-    assert Countables.getCountableAmount("Speed modifier for [Gold]", context) == .Some(100)
-    game.gameInfo.gameParameters.speed = "Marathon"
-    game.gameInfo.setGlobalTransients()
-    assert Countables.getCountableAmount("Speed modifier for [Faith]", context) == .Some(300)
-}
-
 // KotlinTest: tests/src/com/unciv/uniques/CountableTests.kt#countableCanUseContext
 test "countableCanUseContext" {
     let (game, civ, city) = countableFixture([])

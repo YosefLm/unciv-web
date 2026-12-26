@@ -7,6 +7,9 @@ namespace expressions
 
 pub struct GameContext {
     pub grid: filters.TerrainGrid
+    pub turns: i32 = 0
+    pub speed: calendar.Speed = calendar.Speed {}
+    pub years: Vec<calendar.YearsPerTurn> = []
     pub owner: u64
     pub cities: Vec<filters.CityFacts> = []
 }
@@ -26,6 +29,21 @@ pub fn GameContext.found_with_population(mut game: GameContext, center: hex.HexC
 }
 
 pub fn GameContext.amount(game: GameContext, text: str) -> Option<i32> {
+    if text == "turns" { return .Some(game.turns) }
+    if text == "year" {
+        let .Some(year) = game.speed.turn_to_year(game.turns, game.years) else { return .None }
+        return .Some(year.to_i32())
+    }
+    let speed_prefix = "Speed modifier for ["
+    if text.starts_with(speed_prefix) && text.ends_with("]") {
+        let stat = text[speed_prefix.len()..text.len() - 1]
+        let modifier = match stat {
+            "Food" | "Happiness" => game.speed.modifier
+            "Gold" | "Production" | "Science" | "Culture" | "Faith" => game.speed.stat_cost(stat)
+            _ => return .None
+        }
+        return .Some((modifier * 100.0).to_i32())
+    }
     let total = 0i32
     if text == "Cities" { return .Some(game.cities.len().to_i32()) }
     if text.starts_with("[") && text.ends_with("] Cities") {
@@ -38,6 +56,9 @@ pub fn GameContext.amount(game: GameContext, text: str) -> Option<i32> {
                 total += 1
             }
         }
-    } else { return .None }
+    } else {
+        let number = std.num.parse_i32(text) ?? return .None
+        return .Some(number)
+    }
     .Some(total)
 }
