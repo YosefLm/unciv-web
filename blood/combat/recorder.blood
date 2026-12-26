@@ -11,9 +11,11 @@ pub enum RecordStatus { Recorded, WrongGame, Finished }
 pub struct AlreadyFinished {}
 pub struct MissingResolution {}
 
-priv fn snapshot(u: MapUnit) -> Participant {
+priv fn snapshot(m: CombatMap, u: MapUnit) -> Participant {
     let visible: Set<str> = Set.new()
-    let _ = visible.insert(u.owner.clone())
+    for civ in m.civs {
+        if m.visible_to(u, civ) { let _ = visible.insert(civ.clone()) }
+    }
     Participant {
         id: u.id, owner: u.owner.clone(), name: u.name.clone(), instance_name: u.instance_name.clone(),
         position: u.position, health_before: u.health, visible_to: visible
@@ -23,9 +25,14 @@ priv fn snapshot(u: MapUnit) -> Participant {
 pub fn AttackRecorder.start(m: CombatMap, attacker: u64, target_game: u64, target: Position) -> Option<AttackRecorder> {
     if m.instance != target_game || !m.tiles.contains(target) { return .None }
     let source = m.units[attacker]
-    let observers = [Observer { civ: source.owner.clone(), sees_attacker: true,
-        sees_target_tile: false, sees_target_unit: false }]
-    let recorder = start_recording(m.instance, target_game, m.turn, snapshot(source), target, observers) ?? return .None
+    let observers: Vec<Observer> = []
+    for civ in m.civs {
+        let victim = m.unit_at(target)
+        let seen = if victim is .Some(h) { m.visible_to(m.units[h], civ) } else { false }
+        observers.push(Observer { civ: civ.clone(), sees_attacker: m.visible_to(source, civ),
+            sees_target_tile: m.sees_tile(civ, target), sees_target_unit: seen })
+    }
+    let recorder = start_recording(m.instance, target_game, m.turn, snapshot(m, source), target, observers) ?? return .None
     let handles: Map<i32,u64> = Map.new()
     let _ = handles.insert(source.id, attacker)
     .Some(AttackRecorder { state: .Some(recorder), handles })
@@ -41,7 +48,7 @@ pub fn AttackRecorder.report(mut r: AttackRecorder, m: CombatMap, h: u64, effect
     let ignored = if effect is .Damage(n) { n <= 0 } else { false }
     if !ignored {
         let _ = r.handles.insert(unit.id, h)
-        let _ = active.record(m.instance, snapshot(unit), effect)
+        let _ = active.record(m.instance, snapshot(m, unit), effect)
     }
     r.state = .Some(active)
     .Recorded

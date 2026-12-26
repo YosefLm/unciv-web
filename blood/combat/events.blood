@@ -1,0 +1,110 @@
+// Original: core/src/com/unciv/logic/map/mapunit/MapUnit.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+// Original: core/src/com/unciv/logic/battle/AttackParticipant.kt
+// Original: core/src/com/unciv/logic/battle/AttackEvent.kt
+namespace combat
+
+pub fn CombatMap.sees_tile(m: CombatMap, civ: str, tile: Position) -> bool {
+    let positions = m.viewable.lookup(civ) ?? return false
+    positions.contains(tile)
+}
+
+// For clear terrain, evaluate active detector filters within sight on the current map.
+pub fn CombatMap.visible_to(m: CombatMap, unit: MapUnit, civ: str) -> bool {
+    if unit.owner == civ { return true }
+    if !m.sees_tile(civ, unit.position) { return false }
+    if !unit.uniques.contains("Invisible to others") { return true }
+    for detector in m.units {
+        if detector.destroyed || detector.owner != civ { continue }
+        let from_tile = hex.coord(detector.position.x, detector.position.y)
+        let target = hex.coord(unit.position.x, unit.position.y)
+        if hex.distance(from_tile, target) > detector.sight { continue }
+        for unique in detector.uniques {
+            let prefix = "Can see invisible ["
+            let suffix = "] units"
+            if !unique.starts_with(prefix) || !unique.ends_with(suffix) { continue }
+            let filter = unique[prefix.len()..unique.len() - suffix.len()]
+            if filter == "All" || filter == unit.name || (filter == "Melee" && !unit.ranged) || (filter == "Ranged" && unit.ranged) { return true }
+        }
+    }
+    false
+}
+
+priv fn witnesses(names: Vec<str>) -> Set<str> {
+    let result: Set<str> = Set.new()
+    for name in names { let _ = result.insert(name.clone()) }
+    result
+}
+
+pub fn Participant.detached(p: Participant) -> Participant {
+    Participant {
+        owner: p.owner.clone(), id: p.id, name: p.name.clone(), instance_name: p.instance_name.clone(),
+        position: p.position, health_before: p.health_before, health_after: p.health_after,
+        damage: p.damage, outcome: p.outcome, visible_to: witnesses(p.visible_to.items())
+    }
+}
+
+pub fn AttackEvent.detached(e: AttackEvent) -> AttackEvent {
+    let participants: Vec<Participant> = []
+    for p in e.participants { participants.push(p.detached()) }
+    AttackEvent { turn: e.turn, source: e.source, target: e.target, resolution: e.resolution, participants,
+        known_source: witnesses(e.known_source.items()), known_target: witnesses(e.known_target.items()) }
+}
+
+@derive(std.Json)
+priv struct JsonParticipant {
+    unitID: i32
+    civID: str
+    name: str
+    instanceName: Option<str> = .None
+    position: Position
+    healthBefore: i32
+    healthAfter: Option<i32> = .None
+    damageReceived: i32
+    outcome: Option<Outcome> = .None
+    civIdsThatKnowMe: Vec<str>
+}
+
+@derive(std.Json)
+priv struct JsonEvent {
+    turn: i32
+    sourceTile: Position
+    targetTile: Position
+    civIdsKnowingAttackSource: Vec<str>
+    civIdsKnowingAttackTarget: Vec<str>
+    resolution: Option<AttackResolution> = .None
+    attacker: JsonParticipant
+    targets: Vec<JsonParticipant>
+}
+
+priv fn serialized(p: Participant) -> JsonParticipant {
+    JsonParticipant {
+        unitID: p.id, civID: p.owner.clone(), name: p.name.clone(), instanceName: p.instance_name.clone(),
+        position: p.position, healthBefore: p.health_before, healthAfter: p.health_after,
+        damageReceived: p.damage, outcome: p.outcome, civIdsThatKnowMe: p.visible_to.items()
+    }
+}
+
+priv fn restored(p: JsonParticipant) -> Participant {
+    Participant {
+        id: p.unitID, owner: p.civID.clone(), name: p.name.clone(), instance_name: p.instanceName.clone(),
+        position: p.position, health_before: p.healthBefore, health_after: p.healthAfter,
+        damage: p.damageReceived, outcome: p.outcome, visible_to: witnesses(p.civIdsThatKnowMe)
+    }
+}
+
+pub fn AttackEvent.to_json(e: AttackEvent) -> str {
+    let targets: Vec<JsonParticipant> = []
+    for i in 1..e.participants.len() { targets.push(serialized(e.participants[i])) }
+    std.json.encode(JsonEvent { turn: e.turn, sourceTile: e.source, targetTile: e.target,
+        civIdsKnowingAttackSource: e.known_source.items(), civIdsKnowingAttackTarget: e.known_target.items(),
+        resolution: e.resolution, attacker: serialized(e.participants[0]), targets })
+}
+
+pub fn AttackEvent.from_json(text: str) -> AttackEvent fails { std.json.Bad } {
+    let e = std.json.decode<JsonEvent>(text)?
+    let participants: Vec<Participant> = [restored(e.attacker)]
+    for target in e.targets { participants.push(restored(target)) }
+    AttackEvent { turn: e.turn, source: e.sourceTile, target: e.targetTile, resolution: e.resolution, participants,
+        known_source: witnesses(e.civIdsKnowingAttackSource), known_target: witnesses(e.civIdsKnowingAttackTarget) }
+}

@@ -1,0 +1,156 @@
+// Original: tests/src/com/unciv/logic/battle/AttackEventTest.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace combat
+
+priv fn observed_game() -> CombatMap {
+    let m = encounter()
+    m.civs.push("C")
+    m.units[ARCHER].instance_name = .Some("Original archers")
+    m.units[WARRIOR].instance_name = .Some("Original defenders")
+    let _ = m.viewable.insert("A", [SOURCE, TARGET])
+    let _ = m.viewable.insert("B", [TARGET])
+    let _ = m.viewable.insert("C", [SOURCE, TARGET])
+    m
+}
+
+priv fn completed_event(mut m: CombatMap) -> AttackEvent fails { AlreadyFinished, MissingResolution } {
+    m.units[ARCHER].health = 75
+    m.units[WARRIOR].health = 40
+    let .Some(r) = recorder(m) else { fail AlreadyFinished {} }
+    assert r.report(m, WARRIOR, .Snapshot) == .Recorded
+    deal_damage(mut r, mut m, ARCHER, 9)
+    deal_damage(mut r, mut m, WARRIOR, 5)
+    r.complete(m, .Some(.Completed))?
+}
+
+priv fn check_witnesses(known: Set<str>, expected: Vec<str>) {
+    assert known.len() == expected.len()
+    for name in expected { assert known.contains(name) }
+}
+
+priv fn check_participant(expected: Participant, actual: Participant) {
+    assert expected.id == actual.id
+    assert expected.owner == actual.owner
+    assert expected.name == actual.name
+    assert expected.instance_name == actual.instance_name
+    assert expected.position == actual.position
+    assert expected.health_before == actual.health_before
+    assert expected.health_after == actual.health_after
+    assert expected.damage == actual.damage
+    assert expected.outcome == actual.outcome
+    check_witnesses(actual.visible_to, expected.visible_to.items())
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackEventTest.kt#identity endpoints and witnesses remain those observed before movement or renaming
+test "identity endpoints and witnesses remain those observed before movement or renaming" {
+    let m = observed_game()
+    m.turn = 12
+    let .Some(r) = recorder(m) else { assert false; return }
+    assert r.report(m, WARRIOR, .Snapshot) == .Recorded
+    assert m.move_adjacent(ARCHER, Position { x: -1, y: 0 })
+    assert m.move_adjacent(WARRIOR, Position { x: 2, y: 0 })
+    m.units[ARCHER].instance_name = .Some("Renamed archers")
+    m.units[WARRIOR].instance_name = .Some("Renamed defenders")
+    let _ = m.viewable.insert("B", m.tiles.clone())
+    let _ = m.viewable.insert("C", [])
+    m.turn += 1
+    let event = r.complete(m, .Some(.Completed))?
+    assert event.turn == 12
+    assert event.source == SOURCE
+    assert event.target == TARGET
+    assert event.participants[0].owner == "A"
+    check_witnesses(event.known_source, ["A", "C"])
+    check_witnesses(event.known_target, ["A", "B", "C"])
+    assert event.participants[0].instance_name == .Some("Original archers")
+    assert event.participants.len() == 2
+    assert event.participants[1].instance_name == .Some("Original defenders")
+    assert event.participants[0].position == SOURCE
+    assert event.participants[1].position == TARGET
+    assert !event.participants[0].visible_to.contains("B")
+    assert event.participants[0].visible_to.contains("C")
+}
+
+@derive(std.Json)
+priv struct CombatType { name: str, rangedStrength: i32 = 0 }
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackEventTest.kt#invisible origin requires a matching current detector rather than a stale tile cache
+test "invisible origin requires a matching current detector rather than a stale tile cache" {
+    let m = observed_game()
+    let types = provide { std.sys.SystemFs } {
+        let text = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Units.json")?
+        std.json.decode<Vec<CombatType>>(basics.normalize_json(text))?
+    }
+    for kind in types {
+        if kind.name == m.units[ARCHER].name { m.units[ARCHER].ranged = kind.rangedStrength > 0 }
+    }
+    m.units[ARCHER].uniques.push("Invisible to others")
+    let _ = m.viewable.insert("B", [SOURCE, TARGET])
+    let .Some(first) = recorder(m) else { assert false; return }
+    let .Some(undetected) = first.state.take() else { assert false; return }
+    assert !undetected.event.known_source.contains("B")
+    assert !undetected.event.participants[0].visible_to.contains("B")
+    assert undetected.event.known_target.contains("B")
+    assert undetected.event.known_source.contains("A")
+    let melee = m.add_unit("Warrior", "B", Position { x: -1, y: 0 })
+    m.units[melee].uniques.push("Can see invisible [Melee] units")
+    let _ = m.viewable.insert("B", [SOURCE, TARGET])
+    let .Some(second) = recorder(m) else { assert false; return }
+    let .Some(wrong) = second.state.take() else { assert false; return }
+    assert !wrong.event.known_source.contains("B")
+    let ranged = m.add_unit("Warrior", "B", Position { x: 0, y: 1 })
+    m.units[ranged].uniques.push("Can see invisible [Ranged] units")
+    let _ = m.viewable.insert("B", [SOURCE, TARGET])
+    let .Some(third) = recorder(m) else { assert false; return }
+    let .Some(detected) = third.state.take() else { assert false; return }
+    assert detected.event.known_source.contains("B")
+    assert detected.event.participants[0].visible_to.contains("B")
+    assert !undetected.event.known_source.contains("B")
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackEventTest.kt#cloning deeply detaches participant data and all witness collections
+test "cloning deeply detaches participant data and all witness collections" {
+    let m = observed_game()
+    let event = completed_event(mut m)?
+    // Blood owns each nested collection. Verify detachment by mutation.
+    let copy = event.detached()
+    assert copy.participants.len() == 2
+    assert event.participants.len() == 2
+    check_participant(event.participants[0], copy.participants[0])
+    check_participant(event.participants[1], copy.participants[1])
+    let _ = copy.known_source.insert("B")
+    copy.known_target.clear()
+    copy.participants[0].visible_to.clear()
+    copy.participants[1].visible_to.clear()
+    copy.participants[1].instance_name = .Some("Changed clone")
+    copy.participants[1].damage = 99
+    let _ = copy.participants.pop()?
+    assert !event.known_source.contains("B")
+    assert event.known_target.contains("B")
+    assert event.participants[0].visible_to.contains("A")
+    assert event.participants[1].visible_to.contains("B")
+    assert event.participants[1].instance_name == .Some("Original defenders")
+    assert event.participants[1].damage == 5
+}
+
+// KotlinTest: tests/src/com/unciv/logic/battle/AttackEventTest.kt#event JSON round trip preserves outcomes identity health and observation permissions
+test "event JSON round trip preserves outcomes identity health and observation permissions" {
+    let m = observed_game()
+    m.turn = 12
+    let event = completed_event(mut m)?
+    let decoded = AttackEvent.from_json(event.to_json())?
+    assert event.turn == decoded.turn
+    assert event.source == decoded.source
+    assert event.target == decoded.target
+    assert event.participants[0].owner == decoded.participants[0].owner
+    assert event.resolution == decoded.resolution
+    check_witnesses(decoded.known_source, event.known_source.items())
+    check_witnesses(decoded.known_target, event.known_target.items())
+    assert event.participants.len() == 2
+    assert decoded.participants.len() == 2
+    check_participant(event.participants[0], decoded.participants[0])
+    check_participant(event.participants[1], decoded.participants[1])
+    decoded.participants[0].visible_to.clear()
+    let _ = decoded.participants.pop()?
+    assert event.participants[0].visible_to.contains("A")
+    assert event.participants.len() == 2
+}

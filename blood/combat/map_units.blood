@@ -14,6 +14,9 @@ pub struct MapUnit {
     pub name: str
     pub instance_name: Option<str> = .None
     pub position: Position
+    pub ranged: bool = false
+    pub uniques: Vec<str> = []
+    pub sight: i32 = 2
     pub health: i32 = 100
     pub destroyed: bool = false
     pub doubled_healing: bool = false
@@ -29,6 +32,7 @@ pub struct CombatMap {
     pub units: Vec<MapUnit> = []
     pub next_id: i32 = 1
     pub civs: Vec<str> = []
+    pub viewable: Map<str, Vec<Position>> = Map.new()
 }
 
 pub fn CombatMap.hexagonal(instance: u64, save_id: str, radius: i32) -> CombatMap {

@@ -3,13 +3,13 @@
 // Original: core/src/com/unciv/logic/battle/AttackRecorder.kt
 namespace combat
 
-@derive(Copy, Eq)
+@derive(Copy, Eq, std.Json)
 pub enum Outcome { Survived, Destroyed, Captured, Withdrew }
 
-@derive(Copy, Eq)
+@derive(Copy, Eq, std.Json)
 pub enum AttackResolution { Completed, Withdrawn }
 
-@derive(Copy, Eq)
+@derive(Copy, Eq, std.Json)
 pub struct Position { pub x: i32, pub y: i32 }
 
 pub struct Participant {
