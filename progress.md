@@ -667,3 +667,23 @@ Connected the warmed manifest to translation, repair and coverage. Each worker c
 ## 2026-12-27 • Queue diagnosis
 
 The scheduler reached 28 passing candidates and exhausted runnable translations. The live audit reports 99 proposals, zero ready for translation and three transport failures requeued separately (GameInfo, UncivKtor and Versioning). Nemo review is advisory. The new watchdog migrates legacy timeout markers. The controller patch records retry state, backs off, and holds after four failed attempts. Current in-flight jobs were left intact, so controller-side retry limits take effect on restart. Three focused tests passed, including migration and retry limits.
+
+2026-12-27T20:38:11.544Z · Muse test coverage core/src/com/unciv/logic/city/managers/CityConquestFunctions.kt — proposal only, independent reference required
+
+2026-12-27T20:44:40.247Z · Local watchdog restarted slot 0 from its checkpoint.
+
+2026-12-27T20:44:40.828Z · Local watchdog restarted slot 1 from its checkpoint.
+
+2026-12-27T20:44:45.947Z · Muse 0 passed core/src/com/unciv/logic/event/Event.kt - source-derived checks only. 29 passing candidates. Saved in VM regression suite. Runtime integration pending.
+
+2026-12-27T20:44:46.109Z · Muse 1 passed core/src/com/unciv/logic/map/tile/TileInterface.kt - source-derived checks only. 30 passing candidates. Saved in VM regression suite. Runtime integration pending.
+
+2026-12-27T20:44:47.053Z · Worker 1 held core/src/com/unciv/ui/components/widgets/AutoScrollPane.kt for repair after attempt 1. Error: check-failed [access] rejected moved_read_param: cannot move out of read parameter `styleName`; parameter 5 is a read borrow; its value is move
+
+2026-12-27T20:44:50.984Z · Muse 0 passed core/src/com/unciv/utils/StringExtensions.kt - source-derived checks only. 31 passing candidates. Saved in VM regression suite. Runtime integration pending.
+
+## Coding queue recovery, 2026-12-27
+
+The live queue advanced from 28 to 31 VM candidates. Event, TileInterface and StringExtensions came from coding subagents and were replayed by the two workers. The 31-package replay passed with 21 original methods across two packages. The three additions have source-derived checks. TileInterface needs a neighbor_at adapter and the JVM metadata check takes a host input. No new runtime bindings or screen comparisons were verified here.
+
+Muse can now propose an implementation, test and mutation together for dependency-ready core files up to 18,000 bytes without a dedicated suite. Acceptance requires a passing baseline, a compiled mutation failing an assertion, and a positive local review. Model-written checks are provisional. Missing dependencies and dedicated suites remain separate work. The first cached AutoScrollPane draft failed ownership checks and remains uncounted. The focused tests passed 6/6 including the UUID boundary mutation and isolated Pi restart, repair and advance with fixture responses. Original method inventory remains 424 active and 521 pending.

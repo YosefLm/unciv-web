@@ -12,8 +12,11 @@ import {read,out} from './worker'
 export const multiSource='core/src/com/unciv/logic/MultiFilter.kt'
 export const configSource='buildSrc/src/main/kotlin/BuildConfig.kt'
 export const constSource='core/src/com/unciv/Constants.kt'
+import {interfaces} from './interfaces'
+import {stringPort} from './string-port'
+export const ports=[...interfaces,stringPort]
 export const contracts:Record<string,[string,string]>={
- ...leaves, ...ui, ...extra, ...platform,
+ ...Object.fromEntries(ports.map(p=>[p.source,[p.abi,p.test]])), ...leaves, ...ui, ...extra, ...platform,
  [configSource]:['Public APP_NAME, APP_CODE_NUMBER, APP_VERSION and IDENTIFIER constants.',
  constants.pinnedAssertions('build_config_tests.blood')],
  [constSource]:[constants.abi,constants.test],
@@ -30,8 +33,8 @@ export async function originals(source:string,dir:string){
  if(source===multiSource)return (await multi.verifyOriginal(dir)).methods
  return []
 }
-export function dedicatedSuite(source:string){
- const links:string[]=JSON.parse(read(join(out,'test-inputs.json')))[source]??[]
+export function dedicatedSuite(source:string,index=JSON.parse(read(join(out,'test-inputs.json')))){
+ const links:string[]=index[source]??[]
  const key=basename(source,'.kt')
  return links.some(f=>[key+'Test.kt',key+'Tests.kt'].includes(basename(f)))
 }

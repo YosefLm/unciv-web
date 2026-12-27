@@ -1,0 +1,27 @@
+// Original: core/src/com/unciv/logic/map/tile/TileInterface.kt
+namespace candidate
+test "reference behavior" {
+let tile = ProbeTile { id: 12, degree: 2 }
+let cursor = neighbors_of(tile)
+let .Some(first) = cursor.next() else { assert false; return }
+assert first.id == 13
+let .Some(second) = cursor.next() else { assert false; return }
+assert second.id == 14
+assert cursor.next() is .None
+assert tile.id == 12
+let empty = neighbors_of(first)
+assert empty.next() is .None
+assert cursor.next() is .None
+let next_cursor = neighbors_of(tile)
+let .Some(repeated) = next_cursor.next() else { assert false; return }
+assert repeated.id == 13
+let view = ProbeView { label: "visible" }
+let adjacent = neighbors_of(view)
+let .Some(v) = adjacent.next() else { assert false; return }
+assert v.label == "visible"
+assert adjacent.next() is .None
+assert view.label == "visible"
+let sum: i32 = 0
+for next in tile.get_neighbors() { sum = sum + next.id }
+assert sum == 27
+}

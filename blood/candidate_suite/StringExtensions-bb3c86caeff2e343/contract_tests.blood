@@ -1,0 +1,73 @@
+// Original: core/src/com/unciv/utils/StringExtensions.kt
+namespace candidate
+test "reference behavior" {
+assert is_uuid("0-0-0-0-0")
+assert to_uuid_or_null("0-0-0-0-0") == .Some(Uuid { most: 0u64, least: 0u64 })
+assert is_uuid("a-B-3-4-5")
+assert to_uuid_or_null("a-B-3-4-5") == .Some(Uuid { most: 42950393859u64, least: 1125899906842629u64 })
+assert is_uuid("a1b2c3d4-ABCD-4321-9AcF-0099ff0Ff110")
+assert to_uuid_or_null("a1b2c3d4-ABCD-4321-9AcF-0099ff0Ff110") == .Some(Uuid { most: 11651590504143733537u64, least: 11155135463429239056u64 })
+assert is_uuid("ffffffff-ffff-ffff-ffff-ffffffffffff")
+assert to_uuid_or_null("ffffffff-ffff-ffff-ffff-ffffffffffff") == .Some(Uuid { most: 18446744073709551615u64, least: 18446744073709551615u64 })
+assert is_uuid("+1-+2-+3-+4-+5")
+assert to_uuid_or_null("+1-+2-+3-+4-+5") == .Some(Uuid { most: 4295098371u64, least: 1125899906842629u64 })
+assert is_uuid("123456789-fffff-abcde-10000-0")
+assert to_uuid_or_null("123456789-fffff-abcde-10000-0") == .Some(Uuid { most: 2541551407123643614u64, least: 0u64 })
+assert is_uuid("1-2-3-4-123456789abcd")
+assert to_uuid_or_null("1-2-3-4-123456789abcd") == .Some(Uuid { most: 4295098371u64, least: 1164680903633869u64 })
+assert is_uuid("7fffffffffffffff-0-0-0-0")
+assert to_uuid_or_null("7fffffffffffffff-0-0-0-0") == .Some(Uuid { most: 18446744069414584320u64, least: 0u64 })
+assert is_uuid("0000000000000000000000000000-0-0-0-0")
+assert to_uuid_or_null("0000000000000000000000000000-0-0-0-0") == .Some(Uuid { most: 0u64, least: 0u64 })
+assert is_uuid("00000000-0000-0000-0000-000000000000")
+assert to_uuid_or_null("00000000-0000-0000-0000-000000000000") == .Some(Uuid { most: 0u64, least: 0u64 })
+assert is_uuid("０１２３４５６７-８９ＡＢ-ＣＤＥＦ-０１２３-４５６７８９ａｂｃｄｅｆ")
+assert to_uuid_or_null("０１２３４５６７-８９ＡＢ-ＣＤＥＦ-０１２３-４５６７８９ａｂｃｄｅｆ") == .Some(Uuid { most: 81985529216486895u64, least: 81985529216486895u64 })
+assert is_uuid("٣-४-๕-౬-૭")
+assert to_uuid_or_null("٣-४-๕-౬-૭") == .Some(Uuid { most: 12885164037u64, least: 1688849860263943u64 })
+assert !is_uuid("")
+assert to_uuid_or_null("") is .None
+assert !is_uuid("8000000000000000-0-0-0-0")
+assert to_uuid_or_null("8000000000000000-0-0-0-0") is .None
+assert !is_uuid("0-0-0-0-8000000000000000")
+assert to_uuid_or_null("0-0-0-0-8000000000000000") is .None
+assert !is_uuid("00000000000000000000000000000-0-0-0-0")
+assert to_uuid_or_null("00000000000000000000000000000-0-0-0-0") is .None
+assert !is_uuid("٣-४-฿-1-2")
+assert to_uuid_or_null("٣-४-฿-1-2") is .None
+assert !is_uuid("𝟙-2-3-4-5")
+assert to_uuid_or_null("𝟙-2-3-4-5") is .None
+assert !is_uuid("a-b-c-d")
+assert to_uuid_or_null("a-b-c-d") is .None
+assert !is_uuid("a-b-c-d-e-f")
+assert to_uuid_or_null("a-b-c-d-e-f") is .None
+assert !is_uuid("a-b-c-d-e-")
+assert to_uuid_or_null("a-b-c-d-e-") is .None
+assert !is_uuid("-1-2-3-4")
+assert to_uuid_or_null("-1-2-3-4") is .None
+assert !is_uuid("1--3-4-5")
+assert to_uuid_or_null("1--3-4-5") is .None
+assert !is_uuid("1-2-3-4-")
+assert to_uuid_or_null("1-2-3-4-") is .None
+assert !is_uuid("+-1-2-3-4")
+assert to_uuid_or_null("+-1-2-3-4") is .None
+assert !is_uuid("++3-1-2-3-4")
+assert to_uuid_or_null("++3-1-2-3-4") is .None
+assert !is_uuid(" 1-2-3-4-5")
+assert to_uuid_or_null(" 1-2-3-4-5") is .None
+assert !is_uuid("1-2-3-4-5 ")
+assert to_uuid_or_null("1-2-3-4-5 ") is .None
+assert !is_uuid("1-2-3-4-g")
+assert to_uuid_or_null("1-2-3-4-g") is .None
+assert !is_uuid("1-2-3-4-0x01")
+assert to_uuid_or_null("1-2-3-4-0x01") is .None
+assert !is_uuid("1-2-3-4-5+")
+assert to_uuid_or_null("1-2-3-4-5+") is .None
+assert !is_uuid("1-2-3-4-+")
+assert to_uuid_or_null("1-2-3-4-+") is .None
+assert !is_uuid("{00000000-0000-0000-0000-000000000000}")
+assert to_uuid_or_null("{00000000-0000-0000-0000-000000000000}") is .None
+assert !is_run_from_jar(.None)
+assert is_run_from_jar(.Some("1.2"))
+assert is_run_from_jar(.Some(""))
+}

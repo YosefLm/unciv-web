@@ -2,7 +2,9 @@
 import {join,basename} from 'node:path'
 import {readdirSync,existsSync,mkdirSync,rmSync,appendFileSync} from 'node:fs'
 import {models,root,out,log,read,save,translate,digest,check} from './worker'
-import {contracts,originals,register,multiSource,dedicatedSuite} from './contracts'
+import {codeJob} from './code-job'
+import {folder} from './coding'
+import {ports,contracts,originals,register,multiSource,dedicatedSuite} from './contracts'
 import {advise} from './manager'
 import {coverageJob,coveragePath,fixed,fixedBody} from './coverage'
 import {validateProposal} from './validate'
@@ -49,11 +51,14 @@ async function run(slot:number){
  for(const j of jobs)await unlock(j.path)
  const eligible=jobs.filter(x=>contracts[x.path]&&(!dedicatedSuite(x.path)||x.path===multiSource||x.path===fixed))
  const deferred=jobs.filter(x=>!eligible.includes(x)).map(x=>x.path)
- save(join(base,'needs-coverage.json'),deferred)
  const passed=(file:string)=>existsSync(file)&&json(file).status==='contract-pass'
  const previous=join(out,'continuous',digest(JSON.stringify([model,plan])).slice(0,12))
  mkdirSync(base,{recursive:true})
  const state=(s:string)=>join(base,digest(s).slice(0,20)+'.json')
+ const refresh=()=>save(join(base,'needs-coverage.json'),deferred.filter(s=>!eligible.some(j=>j.path===s)&&!passed(state(s))))
+ refresh()
+ const index=json(join(out,'test-inputs.json'))
+ const coding=jobs.filter(j=>j.path.startsWith('core/')&&j.bytes>0&&j.bytes<=18000&&!contracts[j.path]&&!dedicatedSuite(j.path,index)).sort((a,b)=>a.group-b.group||a.bytes-b.bytes)
  log('Worker',slot,model,'benchmark',counts,'queue',jobs.length,base)
  const ready=(x:Job)=>x.deps.every(d=>byPath.get(d)!.status==='standalone translation'||passed(state(d)))
  function context(x:Job){
@@ -94,9 +99,10 @@ async function run(slot:number){
      return {status,dir,error:''}
     }
    }
-   if(source===fixed){
+   const port=ports.find(p=>p.source===source)
+   if(port||source===fixed){
     const dir=join(base,'recheck',digest(source+test))
-    const code=fixedBody()
+    const code=port?.code??fixedBody()
     save(join(dir,'answer.json'),{answer:code})
     return {status:await check(dir,code,source,test),dir,error:''}
    }
@@ -162,13 +168,13 @@ async function run(slot:number){
     if(await unlock(source)){
      eligible.push(byPath.get(source)!)
      eligible.sort((a,b)=>a.group-b.group)
-     save(join(base,'needs-coverage.json'),deferred.filter(d=>!eligible.some(j=>j.path===d)))
+     refresh()
      report('Validated proposal and rejected mutant for '+source+'. Translation queued.')
     }
     if(source===fixed&&existsSync(approved)&&json(approved).hash===digest(fixedBody())){
      contracts[fixed]=['Use existing fixed point API',json(approved).test]
      if(!eligible.some(j=>j.path===fixed))eligible.unshift(byPath.get(fixed)!)
-     save(join(base,'needs-coverage.json'),deferred.filter(d=>d!==fixed))
+     refresh()
     }
     return true
    }
@@ -191,7 +197,7 @@ async function run(slot:number){
     }
     if(changed){
      eligible.sort((a,b)=>a.group-b.group)
-     save(join(base,'needs-coverage.json'),deferred.filter(d=>!eligible.some(j=>j.path===d)))
+     refresh()
     }
    }
   }
@@ -199,7 +205,7 @@ async function run(slot:number){
   let x:Job|undefined,batch:any[]|undefined,end=0
   try{
    const rows=existsSync(ledger)?json(ledger):[]
-   const active=eligible.filter(j=>existsSync(state(j.path)+'.lock')).length
+   const active=readdirSync(base).filter(f=>f.endsWith('.json.lock')).length
    end=rows.length
    const nextGate=(Math.floor(end/50)+1)*50
    if(end&&end%50===0&&!existsSync(join(base,'gate-'+end+'.json'))){
@@ -208,6 +214,15 @@ async function run(slot:number){
     const available=eligible.filter(j=>!passed(state(j.path))&&ready(j)&&!existsSync(state(j.path)+'.lock'))
     const last=existsSync(assigned)?read(assigned).trim():''
     x=available.find(j=>j.path===last&&existsSync(state(j.path)+'.failure'))??available[0]
+    if(!x){
+     const choices=coding.filter(j=>{
+      const f=state(j.path)
+      return !contracts[j.path]&&!passed(f)&&!existsSync(f+'.lock')&&ready(j)&&
+       (existsSync(join(folder(j.path),"draft.json"))||existsSync(join(coveragePath(j.path),"done.json"))||!/^\s*(?:internal )?(?:const )?val [A-Z][A-Z_0-9]* = /m.test(read(join(out,"source",j.path))))&&
+       (!existsSync(f+'.retry')||json(f+'.retry').at<=Date.now())
+     })
+     x=choices.find(j=>j.path===last&&existsSync(state(j.path)+'.retry'))??choices.find(j=>existsSync(join(folder(j.path),'draft.json'))&&!existsSync(state(j.path)+'.retry'))??choices[0]
+    }
     if(x&&!claim(state(x.path)+'.lock'))x=undefined
    }
   }finally{rmSync(mutex,{recursive:true,force:true})}
@@ -230,7 +245,7 @@ async function run(slot:number){
   save(assigned,x.path)
   const file=state(x.path)
   try{
-   const row=await attempt(x)
+   const row=contracts[x.path]?await attempt(x):await codeJob(x.path,model,slot,x.group)
    await integrate(row)
    while(!claim(mutex))await Bun.sleep(250)
    try{
@@ -238,14 +253,22 @@ async function run(slot:number){
     if(!rows.some((r:any)=>r.source===row.source))rows.push(row)
     save(ledger,rows)
     save(file,row)
+    refresh()
+    rmSync(file+'.retry',{force:true})
     rmSync(file+'.failure',{force:true})
     report('Muse '+slot+' passed '+x.path+' - '+(row.methods.length?row.methods.length+' original methods':'source-derived checks only')+'. '+rows.length+' passing candidates. Saved in VM regression suite. Runtime integration pending.')
    }finally{rmSync(mutex,{recursive:true,force:true})}
   }catch(e){
+   if(!contracts[x.path]){
+    const retry=file+'.retry'
+    const count=1+(existsSync(retry)?json(retry).count:0)
+    save(retry,{count,at:Date.now()+(count===1?0:Math.min(count*60000,3600000)),error:String(e).slice(0,600)})
+    report('Worker '+slot+' held '+x.path+' for repair after attempt '+count+'. '+String(e).replace(/\s+/g,' ').slice(0,150).trim())
+    continue
+   }
    report('Muse '+slot+' paused on '+x.path+' - '+String(e).slice(0,240))
    throw e
-  }
-  rmSync(file+'.lock',{recursive:true,force:true})
+  }finally{rmSync(file+'.lock',{recursive:true,force:true})}
 
  }
 }

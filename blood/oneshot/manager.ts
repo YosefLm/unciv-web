@@ -141,7 +141,8 @@ export async function advise(source:string,task:string,details:string){
  const data=read(join(out,'source',source))
  const review=task.startsWith('Review the proposed tests')
  const guide=review?instruction.split('## Before writing')[0]+instruction.slice(instruction.lastIndexOf('Your role is local manager.')):instruction
- const prompt=task+'\n'+source+'\nKotlin excerpt:\n'+data.slice(0,review?4300:7500)+'\nEvidence:\n'+(review?compactEvidence(details):details.slice(0,7500))
+ const judging=task.startsWith('Judge the entire port')
+ const prompt=task+'\n'+source+'\nKotlin excerpt:\n'+(judging?data:data.slice(0,review?4300:7500))+'\nEvidence:\n'+(judging?details:review?compactEvidence(details):details.slice(0,7500))
  const path=join(folder,digest(skillHash+prompt)+'.json')
  try{
   const cached=()=>JSON.parse(read(path)).advice as string

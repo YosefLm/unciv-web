@@ -1,0 +1,9 @@
+// Original: core/src/com/unciv/logic/event/Event.kt
+namespace candidate
+test "reference behavior" {
+let a = ProbeStarted { id: 91 }
+let b = ProbeStopped { reason: "finished" }
+assert accept_event(a.clone()).id == 91
+assert accept_event(b.clone()).reason == "finished"
+assert accept_event(a.clone()).id == 91
+}

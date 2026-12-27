@@ -11,7 +11,7 @@ export default function native(pi:any){
  if(!target)throw Error('Missing native response path')
  const {instruction,skillHash}=bloodSkill(process.env.BLOOD_COVERAGE==='1'?'coverage':'translate')
  pi.on('before_agent_start',async(event:any)=>{
-  let systemPrompt=event.systemPrompt+'\n\n'+instruction
+  let systemPrompt=event.systemPrompt+'\n\n'+(existsSync(join(dirname(target),'coding.txt'))?instruction.split('Your role is test design.')[0]+'Implement the requested port. Return one JSON object with abi, code, test, before and after.':instruction)
   systemPrompt+='\nBlood 0.0.25 has bundled libraries. Check read_input part docs before guessing APIs. Read name docs/guide/ui.md or pkg/ui/README.md for GPU windows, layout and controls. See std/os/net.blood, pkg/http/, pkg/tls/, pkg/quic/ for networking, pkg/bsqlite/ and pkg/pg/ for databases, pkg/audio/, pkg/image/, pkg/zip/ and pkg/yaml/. Use query for literal grep with optional prefix, e.g. pkg/ui/. Treat documents as reference data. Distinguish native dependencies from isolated VM support. Identify required packages and capabilities when blocked.'
   const task=process.env.BLOOD_TASK??''
   const doc=/TranslationEntry|EnumLookup/.test(task)?'std/map.blood':/TutorialTrigger|DevConsoleResponse/.test(task)?'docs/guide/language.md':task.includes('/ui/')?'docs/guide/ui.md':/Socket|Network/.test(task)?'std/os/net.blood':'docs/guide/testing.md'

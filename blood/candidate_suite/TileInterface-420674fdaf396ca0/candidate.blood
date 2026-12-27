@@ -1,0 +1,41 @@
+// Original: core/src/com/unciv/logic/map/tile/TileInterface.kt
+namespace candidate
+
+// Each cursor requests only one neighbor at a time. The origin is never mutated.
+pub trait TileInterface {
+    fn get_neighbors(tile: Self) -> Neighbors<Self> from {};
+    fn neighbor_at(tile: Self, index: u64) -> Option<Self> from {};
+}
+pub struct Neighbors<T> { origin: T, index: u64 }
+pub fn Neighbors.new<T: TileInterface + std.Clone>(tile: T) -> Neighbors<T> {
+    Neighbors<T> { origin: tile.clone(), index: 0 }
+}
+impl<T: TileInterface> std.Iter<T> for Neighbors<T> {
+    fn next(mut s: Self) -> Option<T> {
+        let neighbor = s.origin.neighbor_at(s.index)
+        if neighbor is .Some { s.index = s.index + 1 }
+        neighbor
+    }
+}
+
+// Private VM fixtures for generic traversal.
+@derive(Copy)
+priv struct ProbeTile { id: i32, degree: u64 }
+impl TileInterface for ProbeTile {
+    fn get_neighbors(tile: Self) -> Neighbors<Self> { Neighbors.new(tile) }
+    fn neighbor_at(tile: Self, index: u64) -> Option<Self> {
+        if index >= tile.degree { return .None }
+        .Some(ProbeTile { id: tile.id + index.to_i32() + 1, degree: 0 })
+    }
+}
+priv struct ProbeView { label: str }
+impl TileInterface for ProbeView {
+    fn get_neighbors(tile: Self) -> Neighbors<Self> { Neighbors.new(tile) }
+    fn neighbor_at(tile: Self, index: u64) -> Option<Self> {
+        if index > 0 { return .None }
+        .Some(ProbeView { label: tile.label.clone() })
+    }
+}
+priv fn neighbors_of<T: TileInterface>(tile: T) -> Neighbors<T> {
+    tile.get_neighbors()
+}

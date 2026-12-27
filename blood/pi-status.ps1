@@ -34,7 +34,7 @@ if (!$Legacy -and (Test-Path "$pilot/tested/*/verified.json")) {
             $slot=$_.BaseName.Split('-')[-1]
             $task=Get-Content $_ -Raw
             $pane=psmux capture-pane -t "blood-pilot-$slot" -p 2>$null
-            $live=$pane | Where-Object { $_ -match "^Muse $slot \| (Translate|Repair|Coverage) " } | Select-Object -Last 1
+            $live=$pane | Where-Object { $_ -match "^Muse $slot \| (Translate|Repair|Coverage|Implement) " } | Select-Object -Last 1
             if ($live) { $task=($live -split '\|')[1].Trim() }
             [pscustomobject]@{Slot=$slot;LastAssignment=$task;VisibleTask=[bool]$live}
         }

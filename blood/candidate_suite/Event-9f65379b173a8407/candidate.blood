@@ -1,0 +1,11 @@
+// Original: core/src/com/unciv/logic/event/Event.kt
+namespace candidate
+
+pub trait Event {}
+
+// Private VM fixtures for generic event consumers.
+priv struct ProbeStarted { id: i32 }
+priv struct ProbeStopped { reason: str }
+impl Event for ProbeStarted {}
+impl Event for ProbeStopped {}
+priv fn accept_event<E: Event>(move e: E) -> E { move e }
