@@ -99,4 +99,40 @@ leaf("models/ruleset/validation/TextSimilarity.kt",
       `assert get_relative_text_distance("${a}", "${b}") == ${f(ratio)}`
     ])
   ])
+
+
+// Original: core/src/com/unciv/models/TutorialTrigger.kt
+import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+const triggers=readFileSync(join(import.meta.dir,'../../core/src/com/unciv/models/TutorialTrigger.kt'),'utf8')
+const pairs=[...triggers.matchAll(/^    (\w+)\("([^"]+)"\),?\r?$/gm)]
+if(!pairs.length||pairs.length!==triggers.split('("').length-2)throw Error('Unrecognized trigger declaration')
+leaf("models/TutorialTrigger.kt",
+ "Public enum TutorialTrigger, exact Kotlin variants. Dotted ordinal() -> i32, value() -> str, is_civilopedia() -> bool. Derive Copy and Eq.",
+ pairs.flatMap(([,name,value],i)=>[
+ 'assert TutorialTrigger.'+name+'.ordinal() == '+i,
+ 'assert TutorialTrigger.'+name+'.value() == "'+value+'"',
+ 'assert TutorialTrigger.'+name+'.is_civilopedia() == '+!value.startsWith('_')
+ ]))
+// Original: core/src/com/unciv/models/translations/TranslationEntry.kt
+leaf("models/translations/TranslationEntry.kt",
+ "Public struct TranslationEntry with public entry: str, translations: Map<str, str>. Public dotted TranslationEntry.new(entry: str) -> TranslationEntry. Keep full mutable map API via translations. Clone entry.",
+ ['let t = TranslationEntry.new("Buy [unit]")','assert t.entry == "Buy [unit]"',
+ 'assert t.translations.is_empty()', 't.translations.insert("fr", "acheter")',
+ 't.translations.insert("en", "buy")','t.translations.insert("fr", "Acheter")',
+ 'assert t.translations.len() == 2','assert t.translations.lookup_str("FR") is .None',
+ 'let .Some(v) = t.translations.lookup_str("fr") else { assert false; return }',
+ 'assert v == "Acheter"', 'assert t.entry == "Buy [unit]"',
+ 'assert TranslationEntry.new("").translations.is_empty()'])
+// Original: core/src/com/unciv/ui/screens/devconsole/DevConsoleResponse.kt
+leaf("ui/screens/devconsole/DevConsoleResponse.kt",
+ "Public DevConsoleResponse with color: ResponseColor (enum Green, Red, Gold), message: Option<str>, is_ok: bool. Dotted factories success() for OK, ok(message: str), error(message: str), hint(message: str). Clone borrowed strings.",
+ ['let plain = DevConsoleResponse.success()', 'assert plain.message is .None','assert plain.color is .Green','assert plain.is_ok',
+ ...['ok','error','hint'].flatMap((f,i)=>[
+ 'let r_'+f+' = DevConsoleResponse.'+f+'("'+(i?'note':'')+'")',
+ 'assert r_'+f+'.color is .'+['Green','Red','Gold'][i],
+ 'assert r_'+f+'.is_ok == '+(i===0),
+ 'let .Some(v_'+f+') = r_'+f+'.message else { assert false; return }',
+ 'assert v_'+f+' == "'+(i?'note':'')+'"'
+ ])])
 export const leaves=checks

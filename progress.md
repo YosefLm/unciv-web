@@ -339,3 +339,21 @@ The same skill digest was verified on both native Muse coverage requests and the
 Verified the Linux release checksum and kept the previous compiler backup. All 16 candidate rechecks passed. The integrated suite required cloning the borrowed unit name in blood/basics/timed_tests.blood. After that change 598 tests across 30 packages passed and the hybrid browser verifier passed 19 checkpoints. The candidate count is unchanged. Only two candidates have run original suites.
 
 Both Muse slots reported Code Mode enabled. Tested the installed Pi against a loopback provider in coverage and repair modes, including a real Code Mode lookup of std/os/net.blood. The new read_input docs option searches 3,925 pinned documentation and source files including native UI, HTTP and storage libraries. The cache excludes skill files. Already-running requests load the new schema on their next invocation. The compiler sandbox still requires separate integration for native packages.
+
+2026-12-27T08:16:39.311Z · Muse test coverage core/src/com/unciv/models/translations/TranslationEntry.kt — proposal only, independent reference required
+
+2026-12-27T08:19:47.679Z · Muse test coverage core/src/com/unciv/models/TutorialTrigger.kt — proposal only, independent reference required
+
+2026-12-27T08:20:38.585Z · Local watchdog restarted slot 1 from its checkpoint.
+
+2026-12-27T08:24:24.228Z · Muse 1 passed core/src/com/unciv/models/TutorialTrigger.kt - source-derived checks only. 17 passing candidates. Integration pending.
+
+2026-12-27T08:24:35.080Z · Muse 0 passed core/src/com/unciv/models/translations/TranslationEntry.kt - source-derived checks only. 18 passing candidates. Integration pending.
+
+2026-12-27T08:24:58.881Z · Muse test coverage core/src/com/unciv/ui/components/NonTransformGroup.kt — proposal only, independent reference required
+
+## 2026-12-27 • Live Muse handoffs and monitoring
+
+Both Pi processes called the pinned docs tool. Muse 1 passed TutorialTrigger (41 variants) then started DevConsoleResponse. Muse 0 passed TranslationEntry and returned to coverage. NemoChonk reviewed NonTransformGroup at 10:24:58 local time. 18 candidate files passed, including 2 with 21 original methods. The two new passes use source-derived tests only. 815 queued files still lack runnable checks. Coverage proposals alone cannot increase the count.
+
+The scheduler now takes runnable translations before proposals. The watchdog distinguishes controllers without Pi and tracks unchanged pane output without storing its contents. It requests cancellation after 12 unchanged minutes and terminates an identified Pi tree after 14 unchanged minutes if still present. This is a heuristic. All 15 workflow tests passed, including simulated inactivity and an isolated psmux restart, real Pi, failed VM assertion, repair and automatic handoff with a test provider. No live 12-minute timeout was forced.

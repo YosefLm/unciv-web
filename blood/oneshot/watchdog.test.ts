@@ -3,7 +3,7 @@ import {test,expect} from 'bun:test'
 import {join,relative} from 'node:path'
 import {existsSync,mkdtempSync,utimesSync,cpSync} from 'node:fs'
 import {question,reserve} from './escalate'
-import {decide,releaseDead,launch} from './watchdog'
+import {activityTracker,decide,releaseDead,launch} from './watchdog'
 import {read,save,root,out,models,check} from './worker'
 import {validateVectors,fixed,runMovement,fixedBody} from './coverage'
 
@@ -20,8 +20,16 @@ test('dead locks are reclaimed without stealing a live slot or treating a new lo
  expect(existsSync(join(dir,'gate-100.lock'))).toBe(true)
  const worker={name:'bun.exe',parent:1,id:2,cmd:'bun blood/oneshot/continuous.ts 0',age:70}
  const pi={name:'pi.exe',parent:2,id:3,cmd:'pi '+join(out,'native-0')+' -e oneshot\\pi.ts',age:60}
+ const observe=activityTracker()
+ const pane='progress\n1\n2\n3\n4\n5'
+ expect(observe(0,3,pane,0)).toBe(0)
+ expect(observe(0,3,pane+'spinner',721000)).toBe(721)
+ expect(observe(0,3,'new '+pane,722000)).toBe(0)
+ expect(observe(0,4,'new '+pane,1612000)).toBe(0)
+ expect(decide([worker],0)).toBe('controller only')
+ expect(decide([{...pi,name:'node.exe',age:2300}],0)).toBe('timeout')
  expect(decide([worker,pi],0)).toBe('running')
- expect(decide([worker,{...worker,cmd:'bun fixture/blood/oneshot/continuous.ts 0'}],0)).toBe('running')
+ expect(decide([worker,{...worker,cmd:'bun fixture/blood/oneshot/continuous.ts 0'}],0)).toBe('controller only')
  expect(decide([worker,worker],0)).toBe('duplicate')
  expect(decide([pi],0)).toBe('draining')
  expect(decide([pi],0,30)).toBe('timeout')
@@ -36,6 +44,9 @@ test('isolated psmux restart, actual Pi, a failed VM assertion, repair and next 
  cpSync(join(root,'blood/oneshot'),copy,{recursive:true,filter:path=>!path.endsWith('.test.ts')})
  cpSync(join(root,'blood/rules'),join(stage,'blood/rules'),{recursive:true})
  const work=join(stage,'web/build/oneshot/0e86d086')
+ const trigger='core/src/com/unciv/models/TutorialTrigger.kt'
+ save(join(stage,trigger),read(join(root,trigger)))
+ save(join(stage,'web/build/blood-docs-0.0.25.json'),{'docs/guide/testing.md':'Blood test fixture'})
  const a='buildSrc/src/main/kotlin/BuildConfig.kt'
  const b='core/src/com/unciv/Constants.kt'
  const jobs=Array.from({length:850},(_,i)=>({path:[a,b][i]??'unused'+i+'.kt',deps:i===1?[a]:[],external:[],status:i<2?'unstarted':'standalone translation',group:i,bytes:200}))

@@ -10,6 +10,11 @@ if (!$Legacy -and (Test-Path "$pilot/tested/*/verified.json")) {
         $age = [int]([DateTimeOffset]::UtcNow - [DateTimeOffset]$watch.time).TotalSeconds
         Write-Host "Local watchdog last check $age seconds ago | $($watch.states -join ', ')"
     }
+    if ($watch.idleSeconds) { Write-Host "Unchanged pane seconds by slot $($watch.idleSeconds -join ', ')" }
+    if (Test-Path "$pilot/manager/latest.json") {
+        $manager=Get-Content "$pilot/manager/latest.json" -Raw | ConvertFrom-Json
+        Write-Host "$($manager.manager) last successful response $(([DateTimeOffset]$manager.at).LocalDateTime) for $($manager.source)"
+    }
     foreach ($ledger in Get-ChildItem "$pilot/tested/*/verified.json") {
         $dir=$ledger.Directory.FullName
         $rows=@(Get-Content $ledger.FullName -Raw | ConvertFrom-Json)

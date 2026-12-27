@@ -2,7 +2,7 @@
 import {escalate} from './escalate'
 import {join} from 'node:path'
 import {existsSync,appendFileSync,readdirSync,statSync,unlinkSync,rmdirSync,mkdirSync} from 'node:fs'
-import {out,root,read,save,models} from './worker'
+import {out,root,read,save,models,digest} from './worker'
 const base=join(out,'tested',models[0])
 type Proc={id:number,parent:number,name:string,cmd:string,age:number}
 const command=(args:string[])=>Bun.spawnSync(args,{cwd:root,timeout:20000,windowsHide:true})
@@ -35,12 +35,32 @@ export function releaseDead(dir:string,live=alive){
   if(readdirSync(lock).length===0)rmdirSync(lock)
  }
 }
+// Retain only a fingerprint of the visible output. Ignore the animated status footer.
+export function activityTracker(){
+ const last=new Map<number,{pid:number,hash:string,at:number}>()
+ return (slot:number,pid:number,pane:string,now:number)=>{
+  const visible=pane.trimEnd().split(/\r?\n/).slice(0,-5).join('\n').trim()
+  if(!visible)return 0
+  const hash=digest(visible)
+  const old=last.get(slot)
+  if(!old||old.pid!==pid||old.hash!==hash){
+   last.set(slot,{pid,hash,at:now})
+   return 0
+  }
+  return Math.floor((now-old.at)/1000)
+ }
+}
+const idleFor=activityTracker()
+function piFor(rows:Proc[],slot:number){
+ const group=rows.filter(p=>['pi.exe','node.exe'].includes(p.name)&&p.cmd?.includes(join(out,'native-'+slot)+' ')&&p.cmd.includes('oneshot\\pi.ts'))
+ return group.filter(p=>!group.some(parent=>parent.id===p.parent))
+}
 export function decide(rows:Proc[],slot:number,ageLimit=2100){
  const workers=rows.filter(p=>p.name==='bun.exe'&&p.cmd?.replaceAll('\\','/').endsWith(' blood/oneshot/continuous.ts '+slot))
- const pis=rows.filter(p=>p.name==='pi.exe'&&p.cmd?.includes(join(out,'native-'+slot)+' ')&&p.cmd.includes('oneshot\\pi.ts'))
+ const pis=piFor(rows,slot)
  if(workers.length>1||pis.length>1)return 'duplicate'
  if(pis.some(p=>p.age>ageLimit))return 'timeout'
- if(workers.length)return 'running'
+ if(workers.length)return pis.length?'running':'controller only'
  if(pis.length)return 'draining'
  return 'restart'
 }
@@ -61,14 +81,19 @@ export function monitor(){
  releaseDead(join(out,'coverage'))
  const states=[]
  const reconnect:number[]=[]
+ const idleSeconds:number[]=[]
  for(const slot of [0,1]){
   const session='blood-pilot-'+slot
   let action=decide(rows,slot)
-  if(action==='timeout'){
-   const child=rows.find(p=>p.name==='pi.exe'&&p.cmd?.includes(join(out,'native-'+slot)+' ')&&p.cmd.includes('oneshot\\pi.ts'))!
+  const child=piFor(rows,slot)[0]
+  const idle=child?idleFor(slot,child.id,mux('capture-pane','-t',session,'-p').stdout.toString(),Date.now()):0
+  idleSeconds.push(idle)
+  if(action==='running'&&idle>=720)action='timeout'
+  if(action==='timeout'&&child){
+   note('slot '+slot+' Pi timeout after '+child.age+'s, unchanged output '+idle+'s. Requesting recovery.')
    if(child.cmd.includes(join(out,'native-'+slot))){
     mux('send-keys','-t',session,'Escape')
-    if(child.age>2220)command(['taskkill.exe','/PID',String(child.id),'/T','/F'])
+    if(child.age>2220||idle>=840)command(['taskkill.exe','/PID',String(child.id),'/T','/F'])
    }
   }
   if(action==='restart'){
@@ -83,7 +108,7 @@ export function monitor(){
  if(reconnect.length)command(['wt.exe','-w','new','--maximized','new-tab','--title','Muse 0 - Blood','--suppressApplicationTitle','psmux','attach-session','-t','blood-pilot-0',';','split-pane','-V','--title','Muse 1 - Blood','--suppressApplicationTitle','psmux','attach-session','-t','blood-pilot-1'])
  const ledger=join(base,'verified.json')
  const count=existsSync(ledger)?JSON.parse(read(ledger)).length:0
- const status={time:stamp(),pid:process.pid,states,count}
+ const status={time:stamp(),pid:process.pid,states,count,idleSeconds}
  save(join(out,'watchdog.json'),status)
  console.log(status.time,states.join(', '),count,'passing')
 }

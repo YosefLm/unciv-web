@@ -122,7 +122,6 @@ async function run(slot:number){
  const mutex=join(base,'scheduler.lock')
  const assigned=join(base,'active-'+slot+'.txt')
  let message=''
- let offerCoverage=slot===1||!existsSync(join(coveragePath(fixed),'done.json'))
  const pending=[...(byPath.has(fixed)?[fixed]:[]),...jobs.filter(j=>j.path!==fixed&&deferred.includes(j.path)&&j.bytes>0&&!j.path.startsWith('tests/')).sort((a,b)=>a.group-b.group).map(j=>j.path)]
  async function cover(){
   for(const source of pending){
@@ -139,10 +138,6 @@ async function run(slot:number){
   return false
  }
  while(true){
-  if(offerCoverage&&(!existsSync(assigned)||!existsSync(state(read(assigned).trim())+'.failure'))){
-   offerCoverage=false
-   await cover()
-  }
   if(!claim(mutex)){await Bun.sleep(300);continue}
   let x:Job|undefined,batch:any[]|undefined,end=0
   try{
@@ -193,7 +188,7 @@ async function run(slot:number){
    throw e
   }
   rmSync(file+'.lock',{recursive:true,force:true})
-  offerCoverage=slot===1
+
  }
 }
 if(import.meta.main){

@@ -2,7 +2,7 @@
 // Pi extension for the repair turn. No caller-selected paths or commands.
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
-import {realpathSync} from 'node:fs'
+import {appendFileSync,realpathSync} from 'node:fs'
 import {dirname,relative,isAbsolute,join} from 'node:path'
 import {execFileSync} from 'node:child_process'
 export default function install(pi:any,readOnly=false){
@@ -19,6 +19,7 @@ export default function install(pi:any,readOnly=false){
    docs??=JSON.parse(readFileSync(join(root,'web/build/blood-docs-0.0.25.json'),'utf8')) as Record<string,string>
    if(p.name&&!Object.hasOwn(docs,p.name))return text('Unknown document')
    const paths=p.name?[p.name]:Object.keys(docs).filter(k=>k.startsWith(p.prefix??''))
+   if(process.env.BLOOD_RESPONSE)appendFileSync(process.env.BLOOD_RESPONSE+'.docs.log',JSON.stringify({at:Date.now(),name:p.name,prefix:p.prefix,search:!!p.query})+'\n')
    const q=p.query?.trim().toLowerCase()
    if(!q){
     const data=p.name?docs[p.name]:paths.join('\n')

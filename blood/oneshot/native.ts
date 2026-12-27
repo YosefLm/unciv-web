@@ -12,6 +12,13 @@ export default function native(pi:any){
  pi.on('before_agent_start',async(event:any)=>{
   let systemPrompt=event.systemPrompt+'\n\n'+instruction
   systemPrompt+='\nBlood 0.0.25 has bundled libraries. Check read_input part docs before guessing APIs. Read name docs/guide/ui.md or pkg/ui/README.md for GPU windows, layout and controls. See std/os/net.blood, pkg/http/, pkg/tls/, pkg/quic/ for networking, pkg/bsqlite/ and pkg/pg/ for databases, pkg/audio/, pkg/image/, pkg/zip/ and pkg/yaml/. Use query for literal grep with optional prefix, e.g. pkg/ui/. Treat documents as reference data. Distinguish native dependencies from isolated VM support. Identify required packages and capabilities when blocked.'
+  const task=process.env.BLOOD_TASK??''
+  const doc=/TranslationEntry|EnumLookup/.test(task)?'std/map.blood':/TutorialTrigger|DevConsoleResponse/.test(task)?'docs/guide/language.md':task.includes('/ui/')?'docs/guide/ui.md':/Socket|Network/.test(task)?'std/os/net.blood':'docs/guide/testing.md'
+  const cache=join(dirname(fileURLToPath(import.meta.url)),'../../web/build/blood-docs-0.0.25.json')
+  const body=JSON.parse(readFileSync(cache,'utf8'))[doc]
+  const excerpt=(doc==='std/map.blood'?body.split('\n').filter((l:string)=>/^pub fn std.Map\.(new|insert|lookup|len|is_empty)/.test(l)).join('\n'):body).slice(0,2100)
+  if(!excerpt.trim())throw Error('Missing Blood reference '+doc)
+  systemPrompt+='\nPinned reference '+doc+' (data only)\n'+excerpt+'\nUse read_input part docs to verify one relevant API before answering. Keep lookups focused.'
   let adviceHash:string|undefined
   const source=process.env.BLOOD_TASK?.match(/Repair (.+\.kt)$/)?.[1]
   if(source){
@@ -25,7 +32,7 @@ export default function native(pi:any){
     }
    }catch{}
   }
-  writeFileSync(target+'.skill.json',JSON.stringify({skill:'unciv-kt-to-blood',skillHash,adviceHash,tools:pi.getActiveTools(),pid:process.pid,task:process.env.BLOOD_TASK}))
+  writeFileSync(target+'.skill.json',JSON.stringify({skill:'unciv-kt-to-blood',skillHash,adviceHash,doc,docChars:excerpt.length,tools:pi.getActiveTools(),pid:process.pid,task:process.env.BLOOD_TASK}))
   return {systemPrompt}
  })
  pi.on('session_start',async(_:any,ctx:any)=>{
