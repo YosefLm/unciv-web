@@ -1,4 +1,5 @@
 // Original: web/BUILDING.md
+import {repairNext} from './repair'
 import {reviewNext} from './audit'
 import {escalate} from './escalate'
 import {join} from 'node:path'
@@ -75,12 +76,16 @@ export function launch(session:string,line:string){
  const has=mux('has-session','-t',session)
  if(has.exitCode!==0){
   if(mux('new-session','-d','-s',session,'-c',root,'pwsh','-NoProfile').exitCode!==0)return false
-  Bun.sleepSync(1400)
+  Bun.sleepSync(500)
  }
+ const deadline=Date.now()+(has.exitCode===0?0:10000)
+ do{
  const pane=mux('capture-pane','-t',session,'-p').stdout.toString().trimEnd()
  const cursor=mux('list-panes','-t',session,'-F','#{pane_current_command} #{cursor_x} #{cursor_y}').stdout.toString()
- if(!atPrompt(pane,cursor))return false
- return mux('send-keys','-t',session,line,'Enter').exitCode===0
+ if(atPrompt(pane,cursor))return mux('send-keys','-t',session,line,'Enter').exitCode===0
+ if(Date.now()>=deadline)return false
+ Bun.sleepSync(300)
+ }while(true)
 }
 export function monitor(){
  const rows=inventory()
@@ -132,7 +137,7 @@ if(import.meta.main){
   unlinkSync(file);rmdirSync(lock);mkdirSync(lock)
  }
  save(join(lock,'pid'),String(process.pid))
- let consulting=false,reviewing=false
+ let consulting=false,reviewing=false,repairing=false
  try{
   while(!existsSync(join(out,'watchdog.stop'))){
    try{monitor()}catch(e){console.error(stamp(),String(e))}
@@ -140,11 +145,16 @@ if(import.meta.main){
     reviewing=true
     void reviewNext().catch(e=>console.error(stamp(),String(e))).finally(()=>{reviewing=false})
    }
+   if(!repairing){
+    repairing=true
+    void repairNext().catch(e=>console.error(stamp(),String(e))).finally(()=>{repairing=false})
+   }
    if(!consulting){
     consulting=true
     void escalate().catch(e=>console.error(String(e))).finally(()=>{consulting=false})
    }
    await Bun.sleep(30000)
   }
+  while(repairing)await Bun.sleep(500)
  }finally{unlinkSync(join(lock,'pid'));rmdirSync(lock)}
 }

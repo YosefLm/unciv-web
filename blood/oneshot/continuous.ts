@@ -221,7 +221,7 @@ async function run(slot:number){
        (existsSync(join(folder(j.path),"draft.json"))||existsSync(join(coveragePath(j.path),"done.json"))||!/^\s*(?:internal )?(?:const )?val [A-Z][A-Z_0-9]* = /m.test(read(join(out,"source",j.path))))&&
        (!existsSync(f+'.retry')||json(f+'.retry').at<=Date.now())
      })
-     x=choices.find(j=>j.path===last&&existsSync(state(j.path)+'.retry'))??choices.find(j=>existsSync(join(folder(j.path),'draft.json'))&&!existsSync(state(j.path)+'.retry'))??choices[0]
+     x=choices.find(j=>existsSync(state(j.path)+'.retry')&&json(state(j.path)+'.retry').repaired)??choices.find(j=>j.path===last&&existsSync(state(j.path)+'.retry'))??choices.find(j=>existsSync(join(folder(j.path),'draft.json'))&&!existsSync(state(j.path)+'.retry'))??choices[0]
     }
     if(x&&!claim(state(x.path)+'.lock'))x=undefined
    }
@@ -256,13 +256,13 @@ async function run(slot:number){
     refresh()
     rmSync(file+'.retry',{force:true})
     rmSync(file+'.failure',{force:true})
-    report('Muse '+slot+' passed '+x.path+' - '+(row.methods.length?row.methods.length+' original methods':'source-derived checks only')+'. '+rows.length+' passing candidates. Saved in VM regression suite. Runtime integration pending.')
+    report((row.model==='codex'?'Codex repair replayed by slot ':'Muse ')+slot+' passed '+x.path+' - '+(row.methods.length?row.methods.length+' original methods':'source-derived checks only')+'. '+rows.length+' passing candidates. Saved in VM regression suite. Runtime integration pending.')
    }finally{rmSync(mutex,{recursive:true,force:true})}
   }catch(e){
    if(!contracts[x.path]){
     const retry=file+'.retry'
     const count=1+(existsSync(retry)?json(retry).count:0)
-    save(retry,{count,at:Date.now()+(count===1?0:Math.min(count*60000,3600000)),error:String(e).slice(0,600)})
+    save(retry,{count,at:count>=3?Number.MAX_SAFE_INTEGER:Date.now()+(count===1?0:Math.min(count*60000,3600000)),error:String(e).slice(0,600)})
     report('Worker '+slot+' held '+x.path+' for repair after attempt '+count+'. '+String(e).replace(/\s+/g,' ').slice(0,150).trim())
     continue
    }

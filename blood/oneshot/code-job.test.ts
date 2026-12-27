@@ -19,3 +19,9 @@ test('reject invalid references, repeated checks and empty mutations',()=>{
 test('real UUID baseline passes and compiled boundary mutation fails',async()=>{
  await exercise(source,JSON.stringify(draft),mkdtempSync(join(out,'uuid-validation-')))
 },120000)
+
+test('quoted test domains and header names are data, declarations remain forbidden',()=>{
+ const value={...draft,test:'let host = "example.test"\nlet header = "X-Test"\n'+draft.test}
+ expect(parse(source,JSON.stringify(value)).test).toContain('example.test')
+ expect(()=>parse(source,JSON.stringify({...value,test:value.test+'\ntest "escape" {}'}))).toThrow()
+})

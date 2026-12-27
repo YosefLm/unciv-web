@@ -19,13 +19,13 @@ export function context(source:string){
  const cached=getPacket(source,kt,links)
  return {kt,links,key:cached?.key,prompt:'// Original: '+source+'\n'+instructions+'\nKotlin:\n'+kt+'\nDependency signatures:\n'+(cached?.interfaces??'')+'\nTest excerpts:\n'+(cached?.examples??'')}
 }
-export async function codex(source:string,feedback=''){
+export async function codex(source:string,feedback='',docs=''){
  if(!JSON.parse(read(join(out,'plan.json'))).some((j:any)=>j.path===source)||dedicatedSuite(source))throw Error('Not an eligible plan source')
  const dir=folder(source)
  mkdirSync(dir,{recursive:true})
  const run=mkdtempSync(join(dir,'codex-'))
  const {key,prompt}=context(source)
- const input=bloodSkill('coverage').instruction.split('Your role is test design.')[0]+instructions+'\nReturn only the requested JSON. Do not call tools.\n'+prompt.replace(instructions,'')+'\n'+feedback
+ const input=docs+bloodSkill('coverage').instruction.split('Your role is test design.')[0]+instructions+'\nReturn only the requested JSON. Do not call tools.\n'+prompt.replace(instructions,'')+'\n'+feedback
  const file=join(run,'answer.txt')
  const p=Bun.spawn(['codex.cmd','exec','--ephemeral','--sandbox','read-only','--skip-git-repo-check','--ignore-user-config','--no-subagents','--no-read-memories','--web-search','disabled','--json','-o',file,'-'],{cwd:run,stdin:new TextEncoder().encode(input),stdout:'pipe',stderr:'pipe',windowsHide:true,timeout:300000})
  const [status,stdout,err]=await Promise.all([p.exited,new Response(p.stdout).text(),new Response(p.stderr).text()])
@@ -34,5 +34,6 @@ export async function codex(source:string,feedback=''){
  const draft={source,key,answer:read(file),usage,provider:'codex'}
  save(join(dir,'draft.json'),draft)
  console.log(source,key,usage)
+ return draft
 }
 if(import.meta.main)await codex(process.argv[2])

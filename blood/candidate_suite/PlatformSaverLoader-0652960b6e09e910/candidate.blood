@@ -1,0 +1,236 @@
+// Original: core/src/com/unciv/logic/files/PlatformSaverLoader.kt
+namespace candidate
+
+/// Mirrors Kotlin PLAIN_SAVE_MIME_TYPE.
+pub const PLAIN_SAVE_MIME_TYPE: str = "application/json"
+
+/// Mirrors Kotlin ZIP_SAVE_MIME_TYPE.
+pub const ZIP_SAVE_MIME_TYPE: str = "application/gzip"
+
+/// Failure delivered to onError. Cancelled is the invisible, message-free
+/// user-cancellation exception from the Kotlin source.
+@derive(Eq)
+pub enum SaverError {
+    Cancelled,
+    Failure(str),
+}
+
+/// Ordered platform operations a host must perform. Recording them in order
+/// preserves the Kotlin contract: request first, then (for the convenience
+/// wrappers) write/read, then close via use {}, then the callback.
+@derive(Eq)
+pub enum PlatformCommand {
+    RequestSaveLocation(str, str),
+    RequestLoadLocation,
+    WriteText(str, str),
+    CloseOutputStream(str),
+    ReadText(str),
+    CloseInputStream(str),
+}
+
+/// What the platform host reports for a save-location request.
+/// Chosen(location, write_error) means a writable stream was handed over;
+/// write_error is only consumed by save_game (the primitive caller owns the
+/// stream). Silent models the Kotlin None backend, which calls neither
+/// callback and issues no request.
+@derive(Eq)
+pub enum SaveHostOutcome {
+    Chosen(str, Option<str>),
+    Error(SaverError),
+    Silent,
+}
+
+/// What the platform host reports for a load-location request.
+/// Silent models the Kotlin None backend.
+@derive(Eq)
+pub enum LoadHostOutcome {
+    Chosen(str),
+    Error(SaverError),
+    Silent,
+}
+
+/// What the platform host reports for loadGame. ReadError models a failure
+/// while reading after a location was chosen; the reader is still closed
+/// before onError, as use {} does in Kotlin.
+@derive(Eq)
+pub enum LoadGameHostOutcome {
+    Chosen(str, str),
+    ReadError(str, str),
+    Error(SaverError),
+    Silent,
+}
+
+@derive(Eq)
+pub enum SaveLocationCallback {
+    Chosen(str),
+    Error(SaverError),
+    NotCalled,
+}
+
+@derive(Eq)
+pub enum LoadLocationCallback {
+    Chosen(str),
+    Error(SaverError),
+    NotCalled,
+}
+
+@derive(Eq)
+pub enum SaveCallback {
+    Saved(str),
+    Error(SaverError),
+    NotCalled,
+}
+
+@derive(Eq)
+pub enum LoadCallback {
+    Loaded(str, str),
+    Error(SaverError),
+    NotCalled,
+}
+
+@derive(Eq)
+pub struct SaveLocationResult {
+    pub commands: Vec<PlatformCommand>,
+    pub callback: SaveLocationCallback,
+}
+
+@derive(Eq)
+pub struct LoadLocationResult {
+    pub commands: Vec<PlatformCommand>,
+    pub callback: LoadLocationCallback,
+}
+
+@derive(Eq)
+pub struct SaveGameResult {
+    pub commands: Vec<PlatformCommand>,
+    pub outcome: SaveCallback,
+}
+
+@derive(Eq)
+pub struct LoadGameResult {
+    pub commands: Vec<PlatformCommand>,
+    pub outcome: LoadCallback,
+}
+
+pub fn SaverError.is_cancelled(ex: SaverError) -> bool {
+    match ex {
+        .Cancelled => true,
+        .Failure(_) => false,
+    }
+}
+
+pub fn SaverError.is_failure(ex: SaverError) -> bool {
+    match ex {
+        .Cancelled => false,
+        .Failure(_) => true,
+    }
+}
+
+/// The only effect of isZipped in saveGame: the advertised mimeType.
+pub fn mime_type_for_save(is_zipped: bool) -> str {
+    if is_zipped { return ZIP_SAVE_MIME_TYPE.clone() }
+    PLAIN_SAVE_MIME_TYPE.clone()
+}
+
+/// Ask the platform for a save location. onError is only for failures
+/// obtaining a location and is never reported after a Chosen location;
+/// the caller owns the stream from that point.
+pub fn request_save_location(suggested_location: str, mime_type: str, host: SaveHostOutcome) -> SaveLocationResult {
+    match host {
+        .Silent => {
+            let commands: Vec<PlatformCommand> = []
+            SaveLocationResult { commands, callback: .NotCalled }
+        }
+        .Chosen(location, _) => {
+            let commands: Vec<PlatformCommand> = []
+            commands.push(PlatformCommand.RequestSaveLocation(suggested_location.clone(), mime_type.clone()))
+            SaveLocationResult { commands, callback: .Chosen(location.clone()) }
+        }
+        .Error(ex) => {
+            let commands: Vec<PlatformCommand> = []
+            commands.push(PlatformCommand.RequestSaveLocation(suggested_location.clone(), mime_type.clone()))
+            SaveLocationResult { commands, callback: .Error(ex.clone()) }
+        }
+    }
+}
+
+/// Ask the platform for a load location. Same onError contract as the
+/// save-location request; the caller owns the stream once Chosen.
+pub fn request_load_location(host: LoadHostOutcome) -> LoadLocationResult {
+    match host {
+        .Silent => {
+            let commands: Vec<PlatformCommand> = []
+            LoadLocationResult { commands, callback: .NotCalled }
+        }
+        .Chosen(location) => {
+            let commands: Vec<PlatformCommand> = []
+            commands.push(PlatformCommand.RequestLoadLocation)
+            LoadLocationResult { commands, callback: .Chosen(location.clone()) }
+        }
+        .Error(ex) => {
+            let commands: Vec<PlatformCommand> = []
+            commands.push(PlatformCommand.RequestLoadLocation)
+            LoadLocationResult { commands, callback: .Error(ex.clone()) }
+        }
+    }
+}
+
+/// Convenience wrapper around request_save_location for String data.
+/// On Chosen, the data is written and the stream closed before onSaved;
+/// a write failure still closes the stream and routes to onError.
+pub fn save_game(data: str, is_zipped: bool, suggested_location: str, host: SaveHostOutcome) -> SaveGameResult {
+    let mime_type = mime_type_for_save(is_zipped)
+    match host {
+        .Silent => {
+            let commands: Vec<PlatformCommand> = []
+            SaveGameResult { commands, outcome: .NotCalled }
+        }
+        .Error(ex) => {
+            let commands: Vec<PlatformCommand> = []
+            commands.push(PlatformCommand.RequestSaveLocation(suggested_location.clone(), mime_type.clone()))
+            SaveGameResult { commands, outcome: .Error(ex.clone()) }
+        }
+        .Chosen(location, write_error) => {
+            let commands: Vec<PlatformCommand> = []
+            commands.push(PlatformCommand.RequestSaveLocation(suggested_location.clone(), mime_type.clone()))
+            commands.push(PlatformCommand.WriteText(location.clone(), data.clone()))
+            commands.push(PlatformCommand.CloseOutputStream(location.clone()))
+            let outcome: SaveCallback = match write_error {
+                .Some(message) => .Error(SaverError.Failure(message.clone())),
+                .None => .Saved(location.clone()),
+            }
+            SaveGameResult { commands, outcome }
+        }
+    }
+}
+
+/// Convenience wrapper around request_load_location for a String. On
+/// Chosen, the stream is read fully and closed before onLoaded; a read
+/// failure still closes the stream and routes to onError.
+pub fn load_game(host: LoadGameHostOutcome) -> LoadGameResult {
+    match host {
+        .Silent => {
+            let commands: Vec<PlatformCommand> = []
+            LoadGameResult { commands, outcome: .NotCalled }
+        }
+        .Error(ex) => {
+            let commands: Vec<PlatformCommand> = []
+            commands.push(PlatformCommand.RequestLoadLocation)
+            LoadGameResult { commands, outcome: .Error(ex.clone()) }
+        }
+        .Chosen(location, content) => {
+            let commands: Vec<PlatformCommand> = []
+            commands.push(PlatformCommand.RequestLoadLocation)
+            commands.push(PlatformCommand.ReadText(location.clone()))
+            commands.push(PlatformCommand.CloseInputStream(location.clone()))
+            LoadGameResult { commands, outcome: .Loaded(content.clone(), location.clone()) }
+        }
+        .ReadError(location, message) => {
+            let commands: Vec<PlatformCommand> = []
+            commands.push(PlatformCommand.RequestLoadLocation)
+            commands.push(PlatformCommand.ReadText(location.clone()))
+            commands.push(PlatformCommand.CloseInputStream(location.clone()))
+            LoadGameResult { commands, outcome: .Error(SaverError.Failure(message.clone())) }
+        }
+    }
+}

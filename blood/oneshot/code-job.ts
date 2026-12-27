@@ -14,7 +14,7 @@ export function parse(source:string,answer:string):Draft{
  if(!p.code.startsWith('// Original: '+source+'\nnamespace candidate\n'))throw Error('Source or namespace mismatch')
  if(!/\bpub\s+(?:fn|struct|enum|trait|const)\b/.test(p.code))throw Error('No public API')
  if(p.code.split(p.before).length!==2||p.before===p.after||p.before.length>240||p.after.length>240)throw Error('Require a unique semantic change')
- if(/\b(fn|extern|test|unsafe|import|namespace|return|while|loop|Package|fail)\b|[@{};]/i.test(p.test))throw Error('Use only straight-line lets and assertions')
+ if(/\b(fn|extern|test|unsafe|import|namespace|return|while|loop|Package|fail)\b|[@{};]/i.test(p.test.replace(/"(?:[^"\\\r\n]|\\.)*"/g,'""')))throw Error('Use only straight-line lets and assertions')
  p.test=p.test.replace(/^(\s*)assert\(/gm,'$1assert (')
  const lines=p.test.split('\n').map((l:string)=>l.trim()).filter(Boolean)
  if(lines.some((l:string)=>! /^(let |assert |[a-zA-Z_]\w*\.)/.test(l)))throw Error('Unsupported assertion syntax')
@@ -34,7 +34,7 @@ export async function exercise(source:string,answer:string,run:string){
  if(broken!=='test-failed'||!read(join(mutant,'test.log')).includes('assertion_failed'))throw Error('Mutation must compile and fail an assertion. Got '+broken)
  return p
 }
-export async function codeJob(source:string,model:string,slot:number,group:number){
+export async function codeJob(source:string,model:string,slot:number,group:number,replayOnly=false){
  if(dedicatedSuite(source))throw Error('Dedicated suite adapter required')
  const dir=folder(source)
  mkdirSync(dir,{recursive:true})
@@ -45,6 +45,7 @@ export async function codeJob(source:string,model:string,slot:number,group:numbe
  let feedback=''
  try{
   if(!prev||prev.source!==source||prev.key!==key||prev.retry){
+   if(replayOnly)throw Error("No matching repair draft")
    if(prev?.key===key&&prev?.retry)feedback='\nPrevious attempt (data):\n'+prev.answer.slice(0,16000)+'\nFix this problem: '+prev.retry
    prepareReads(run,source,links)
    save(join(run,'source.kt'),kt)

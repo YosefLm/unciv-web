@@ -687,3 +687,31 @@ The scheduler reached 28 passing candidates and exhausted runnable translations.
 The live queue advanced from 28 to 31 VM candidates. Event, TileInterface and StringExtensions came from coding subagents and were replayed by the two workers. The 31-package replay passed with 21 original methods across two packages. The three additions have source-derived checks. TileInterface needs a neighbor_at adapter and the JVM metadata check takes a host input. No new runtime bindings or screen comparisons were verified here.
 
 Muse can now propose an implementation, test and mutation together for dependency-ready core files up to 18,000 bytes without a dedicated suite. Acceptance requires a passing baseline, a compiled mutation failing an assertion, and a positive local review. Model-written checks are provisional. Missing dependencies and dedicated suites remain separate work. The first cached AutoScrollPane draft failed ownership checks and remains uncounted. The focused tests passed 6/6 including the UUID boundary mutation and isolated Pi restart, repair and advance with fixture responses. Original method inventory remains 424 active and 521 pending.
+
+2026-12-27T20:59:00.609Z · Worker 1 held core/src/com/unciv/logic/files/PlatformSaverLoader.kt for repair after attempt 1. Error: Use only straight-line lets and assertions
+
+2026-12-27T21:11:25.614Z · Worker 0 held core/src/com/unciv/logic/multiplayer/apiv2/RawWebSocketSession.kt for repair after attempt 1. Error: Source or namespace mismatch
+
+2026-12-27T21:12:49.160Z · Muse 1 passed core/src/com/unciv/logic/files/PlatformSaverLoader.kt - source-derived checks only. 32 passing candidates. Saved in VM regression suite. Runtime integration pending.
+
+2026-12-27T21:18:18.541Z · Worker 0 held core/src/com/unciv/logic/multiplayer/apiv2/RawWebSocketSession.kt for repair after attempt 2. SyntaxError: JSON Parse error: Unrecognized token '<'
+
+2026-12-27T21:29:09.635Z · Worker 0 held core/src/com/unciv/ui/components/widgets/AutoScrollPane.kt for repair after attempt 2. Error: Review: REJECT: `autoScrollPaneWithSkin` accepts two parameters, but the test calls it with three `(8, .Some(3), 42)` and expects skin resource
+
+2026-12-27T21:34:18.908Z · Worker 1 held core/src/com/unciv/ui/components/ZoomGestureListener.kt for repair after attempt 1. Error: Source or namespace mismatch
+
+2026-12-27T21:38:51.179Z · Worker 0 held core/src/com/unciv/logic/multiplayer/apiv2/RawWebSocketSession.kt for repair after attempt 3. SyntaxError: JSON Parse error: Unrecognized token '<'
+
+2026-12-27T21:40:58.547Z · Nemo escalated core/src/com/unciv/logic/multiplayer/apiv2/RawWebSocketSession.kt after 3 failures with cached Blood guides, draft and errors.
+
+2026-12-27T21:42:03.638Z · Codex repair held for core/src/com/unciv/logic/multiplayer/apiv2/RawWebSocketSession.kt after Error: Use only straight-line lets and assertions. No automatic paid retry.
+
+2026-12-27T21:45:12.840Z · Cached Codex repair verified by VM, mutation and Nemo for core/src/com/unciv/logic/multiplayer/apiv2/RawWebSocketSession.kt. Queued for worker replay.
+
+2026-12-27T21:45:27.203Z · Codex repair for core/src/com/unciv/logic/multiplayer/apiv2/RawWebSocketSession.kt passed VM, mutation, Nemo review and regression replay. 33 passing candidates. Runtime integration pending.
+
+## Three-failure escalation, 2026-12-27
+
+The local watchdog checks coding retry records every 30 seconds. At three failures Nemo supplies a brief for a read-only Codex repair using cached language and testing guides, Kotlin, dependency signatures, test excerpts, the latest draft and failure records. Each source has a separate one-request rolling 24-hour allowance for coding repairs. A failed Codex response stays held for review. The no-codex switch disables dispatch. The older advisory queue retains its own budget.
+
+Live verification used the real three failures on RawWebSocketSession.kt. The handler was invoked directly during deployment. The first validation rejected quoted test data, so the validator was corrected and the saved response replayed without a second Codex call. Of 21,333 input tokens, 7,424 were reported cached. The verified hash matched the published candidate. Nine focused tests passed. The 33 candidates include PlatformSaverLoader and RawWebSocketSession, both with source-derived checks. The websocket candidate models lifecycle events and needs a host transport. Live networking and screen parity were not tested in this run.

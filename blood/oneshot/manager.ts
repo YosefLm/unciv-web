@@ -141,7 +141,7 @@ export async function advise(source:string,task:string,details:string){
  const data=read(join(out,'source',source))
  const review=task.startsWith('Review the proposed tests')
  const guide=review?instruction.split('## Before writing')[0]+instruction.slice(instruction.lastIndexOf('Your role is local manager.')):instruction
- const judging=task.startsWith('Judge the entire port')
+ const judging=task.startsWith('Judge the entire port')||task.startsWith('Escalate to Codex')
  const prompt=task+'\n'+source+'\nKotlin excerpt:\n'+(judging?data:data.slice(0,review?4300:7500))+'\nEvidence:\n'+(judging?details:review?compactEvidence(details):details.slice(0,7500))
  const path=join(folder,digest(skillHash+prompt)+'.json')
  try{

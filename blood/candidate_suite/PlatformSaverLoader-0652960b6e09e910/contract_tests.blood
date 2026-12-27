@@ -1,0 +1,56 @@
+// Original: core/src/com/unciv/logic/files/PlatformSaverLoader.kt
+namespace candidate
+test "reference behavior" {
+assert PLAIN_SAVE_MIME_TYPE == "application/json"
+assert ZIP_SAVE_MIME_TYPE == "application/gzip"
+assert mime_type_for_save(false) == "application/json"
+assert mime_type_for_save(true) == "application/gzip"
+let saved = save_game("data", false, "save1", .Chosen("save1.json", .None))
+assert saved.outcome == .Saved("save1.json")
+assert saved.commands == [PlatformCommand.RequestSaveLocation("save1", "application/json"), PlatformCommand.WriteText("save1.json", "data"), PlatformCommand.CloseOutputStream("save1.json")]
+let zipped = save_game("data", true, "save2", .Chosen("save2.gz", .None))
+assert zipped.outcome == .Saved("save2.gz")
+assert zipped.commands == [PlatformCommand.RequestSaveLocation("save2", "application/gzip"), PlatformCommand.WriteText("save2.gz", "data"), PlatformCommand.CloseOutputStream("save2.gz")]
+let write_failed = save_game("data", true, "save3", .Chosen("save3.gz", .Some("disk full")))
+assert write_failed.outcome == .Error(SaverError.Failure("disk full"))
+assert write_failed.commands == [PlatformCommand.RequestSaveLocation("save3", "application/gzip"), PlatformCommand.WriteText("save3.gz", "data"), PlatformCommand.CloseOutputStream("save3.gz")]
+let cancelled = save_game("data", false, "save4", .Error(SaverError.Cancelled))
+assert cancelled.outcome == .Error(SaverError.Cancelled)
+assert cancelled.commands.len() == 1
+assert SaverError.is_cancelled(SaverError.Cancelled) == true
+assert SaverError.is_cancelled(SaverError.Failure("denied")) == false
+assert SaverError.is_failure(SaverError.Failure("denied")) == true
+let none_save = save_game("data", false, "save5", .Silent)
+assert none_save.outcome == .NotCalled
+assert none_save.commands.len() == 0
+let empty_saved = save_game("", false, "empty", .Chosen("empty.json", .None))
+assert empty_saved.outcome == .Saved("empty.json")
+assert empty_saved.commands == [PlatformCommand.RequestSaveLocation("empty", "application/json"), PlatformCommand.WriteText("empty.json", ""), PlatformCommand.CloseOutputStream("empty.json")]
+let loaded = load_game(.Chosen("save1.json", "hello"))
+assert loaded.outcome == .Loaded("hello", "save1.json")
+assert loaded.commands == [PlatformCommand.RequestLoadLocation, PlatformCommand.ReadText("save1.json"), PlatformCommand.CloseInputStream("save1.json")]
+let empty_loaded = load_game(.Chosen("empty.json", ""))
+assert empty_loaded.outcome == .Loaded("", "empty.json")
+let read_failed = load_game(.ReadError("bad.json", "corrupt"))
+assert read_failed.outcome == .Error(SaverError.Failure("corrupt"))
+assert read_failed.commands == [PlatformCommand.RequestLoadLocation, PlatformCommand.ReadText("bad.json"), PlatformCommand.CloseInputStream("bad.json")]
+let load_cancelled = load_game(.Error(SaverError.Cancelled))
+assert load_cancelled.outcome == .Error(SaverError.Cancelled)
+assert load_cancelled.commands.len() == 1
+let none_load = load_game(.Silent)
+assert none_load.outcome == .NotCalled
+assert none_load.commands.len() == 0
+let chosen = request_save_location("suggested", "application/json", .Chosen("actual.json", .None))
+assert chosen.callback == .Chosen("actual.json")
+assert chosen.commands == [PlatformCommand.RequestSaveLocation("suggested", "application/json")]
+let req_load = request_load_location(.Chosen("file.json"))
+assert req_load.callback == .Chosen("file.json")
+assert req_load.commands == [PlatformCommand.RequestLoadLocation]
+let req_load_err = request_load_location(.Error(SaverError.Failure("denied")))
+assert req_load_err.callback == .Error(SaverError.Failure("denied"))
+let req_save_err = request_save_location("suggested", "application/gzip", .Error(SaverError.Failure("no provider")))
+assert req_save_err.callback == .Error(SaverError.Failure("no provider"))
+let req_save_silent = request_save_location("suggested", "application/json", .Silent)
+assert req_save_silent.callback == .NotCalled
+assert req_save_silent.commands.len() == 0
+}

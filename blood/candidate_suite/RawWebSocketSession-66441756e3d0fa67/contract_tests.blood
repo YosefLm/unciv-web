@@ -1,0 +1,41 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/RawWebSocketSession.kt
+namespace candidate
+test "reference behavior" {
+let request = prepare_raw_request(default_raw_request)
+assert request.method == .Get
+assert request.protocol == .Some("ws")
+assert request.host == .None && request.port == .None && request.path == .None
+assert request.raw && request.headers.len() == 0
+let changed = request.with_method(.Post)
+assert changed.method == .Post && changed.protocol == .Some("ws")
+let secure = changed.with_url(.Some("wss"), .Some("example.test"), .Some(-1), .Some("/chat"))
+assert secure.protocol == .Some("wss") && secure.port == .Some(-1)
+let headers = secure.add_header("X-Test", "one").add_header("X-Test", "two")
+assert headers.headers.len() == 2 && headers.headers[0].value == "one" && headers.headers[1].value == "two"
+let started = unciv_web_socket_raw_session(7, default_raw_request)
+assert started.phase == .Launched && !started.result_completed
+assert started.commands.len() == 2 && started.commands[0].kind == .PrepareRequest && started.commands[1].kind == .LaunchBody
+let early = session_closed_normal(started)
+assert !early.session_completed && early.commands.len() == 2
+let failed = fail_body(started, "connection refused")
+assert failed.phase == .Failed && failed.result_error == .Some("connection refused") && failed.result_value == .None
+assert failed.commands.len() == 3 && failed.commands[2].kind == .CompleteResultExceptionally
+let rejected = deliver_session(failed, 9)
+assert rejected.result_value == .None && rejected.commands.len() == 3
+let delivered = deliver_session(started, 0)
+assert delivered.result_completed && delivered.result_value == .Some(0) && !delivered.session_completed
+assert delivered.phase == .WaitingForClose && delivered.commands.len() == 5
+assert delivered.commands[2].kind == .CompleteResult && delivered.commands[3].kind == .RegisterOnClose && delivered.commands[4].kind == .AwaitSessionCompleted
+let normal = session_closed_normal(delivered)
+assert normal.phase == .FinishedNormal && normal.session_completed && normal.session_error == .None
+assert normal.commands.len() == 6 && normal.commands[5].kind == .CompleteSession
+let error = session_closed_with_error(delivered, "")
+assert error.phase == .FinishedWithCause && error.session_error == .Some("")
+assert error.result_value == .Some(0) && error.result_error == .None
+assert error.commands.len() == 7 && error.commands[5].kind == .CompleteSessionExceptionally && error.commands[6].kind == .CompleteResultExceptionally
+let repeated = session_closed_with_error(normal, "late")
+assert repeated.phase == .FinishedNormal && repeated.commands.len() == 6
+let late_failure = fail_body(delivered, "cancelled")
+assert late_failure.result_value == .Some(0) && late_failure.result_error == .None
+assert !late_failure.session_completed && late_failure.commands.len() == 6
+}
