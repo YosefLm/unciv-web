@@ -217,3 +217,35 @@ Reviewed all four pinned BuildConfig values and integrated the exact candidate d
 ## 2026-12-27 06:27 UTC worker restart
 
 The two aborted operations at 06:26:52 were intentional during restart. Both workers resumed at 06:27:31 using the last saved drafts and compiler diagnostics. MultiFilter resumed repair attempt 3 and Perlin attempt 2. Both live Pi launchers had five options. Each child process reported a skill digest matching the current unciv-kt-to-blood file. The existing verified ledger and 50-file gate were retained.
+
+2026-12-27T06:32:42.822Z · Muse 1 passed core/src/com/unciv/logic/map/mapgenerator/Perlin.kt - source-derived checks only. 3 passing candidates. Integration pending.
+
+2026-12-27T06:33:28.202Z · Muse 0 held core/src/com/unciv/logic/MultiFilter.kt after check-failed. No pass recorded.
+
+2026-12-27T06:34:06.986Z · Muse 1 passed core/src/com/unciv/logic/multiplayer/ServerFeatureSet.kt - source-derived checks only. 4 passing candidates. Integration pending.
+
+2026-12-27T06:37:09.334Z · Muse 0 passed core/src/com/unciv/logic/MultiFilter.kt - 9 original methods. 5 passing candidates. Integration pending.
+
+2026-12-27T06:37:35.897Z · Muse 1 held core/src/com/unciv/models/ruleset/tile/ResourceType.kt after check-failed. No pass recorded.
+
+2026-12-27T06:39:27.007Z · Muse 0 held core/src/com/unciv/models/ruleset/unique/UniqueFlag.kt after infrastructure-error. No pass recorded. Error: Pi exit 0 aborted Operation aborted
+
+2026-12-27T06:39:27.047Z · Muse 1 held core/src/com/unciv/models/ruleset/tile/ResourceType.kt after infrastructure-error. No pass recorded. Error: Pi exit 0 aborted Operation aborted
+
+2026-12-27T06:39:48.079Z · Local watchdog restarted slot 0 from its checkpoint.
+
+2026-12-27T06:39:48.242Z · Local watchdog restarted slot 1 from its checkpoint.
+
+2026-12-27T06:41:52.306Z · Muse 1 held core/src/com/unciv/models/ruleset/tile/ResourceType.kt after check-failed. No pass recorded.
+
+2026-12-27T06:41:55.542Z · Muse 0 held core/src/com/unciv/models/ruleset/unique/UniqueFlag.kt after check-failed. No pass recorded.
+
+2026-12-27T06:43:17.435Z · Muse 1 passed core/src/com/unciv/models/ruleset/tile/ResourceType.kt - source-derived checks only. 6 passing candidates. Integration pending.
+
+## Unattended local queue
+
+Removed the Codex 30-minute automation. The local Bun watchdog polls every 30 seconds from its own detached psmux session. It recovered both visible worker slots at 06:39:48 UTC after the deliberate deployment interruption. A separate smoke test used real Pi and Blood with fixture model responses, forced a process exit and a failed assertion, then verified repair and automatic advancement to a dependent source. Thirteen workflow tests passed.
+
+The local NemoChonk manager at localhost port 8090 provided test planning for FixedPointMovement and repair advice for ResourceType and UniqueFlag. Models cannot approve candidates. Muse writes test proposals between translations. Signed movement vectors are independently validated and checked against a mutant and the existing original suite. General proposals still need independent executable adapters. Test coverage and integration remain blockers to full autonomy.
+
+Perlin, ServerFeatureSet, MultiFilter and ResourceType passed after the original two source checks. MultiFilter passed all nine original methods. The automatic 50-file boundary is unaltered. A separately triggered early verification rechecked five candidates and all 598 integrated native tests across 30 packages passed.

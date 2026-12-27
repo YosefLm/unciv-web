@@ -1,0 +1,104 @@
+// Original: web/BUILDING.md
+import {join} from 'node:path'
+import {existsSync,appendFileSync,readdirSync,statSync,unlinkSync,rmdirSync,mkdirSync} from 'node:fs'
+import {out,root,read,save,models} from './worker'
+const base=join(out,'tested',models[0])
+type Proc={id:number,parent:number,name:string,cmd:string,age:number}
+const command=(args:string[])=>Bun.spawnSync(args,{cwd:root,timeout:20000,windowsHide:true})
+function ps(script:string){
+ const result=command(['pwsh','-NoProfile','-NonInteractive','-Command',script])
+ if(result.exitCode!==0)throw Error('Windows process query failed')
+ return result.stdout.toString().trim()
+}
+function inventory():Proc[]{
+ return JSON.parse(ps("$ErrorActionPreference='Stop'; $now=Get-Date; $rows=@(Get-CimInstance Win32_Process -Filter \"Name='bun.exe' OR Name='pi.exe' OR Name='node.exe'\" | ForEach-Object { @{id=$_.ProcessId;parent=$_.ParentProcessId;name=$_.Name;cmd=$_.CommandLine;age=[int]($now-$_.CreationDate).TotalSeconds} }); ConvertTo-Json -Compress -InputObject $rows"))
+}
+const stamp=()=>new Date().toISOString()
+function note(text:string){
+ appendFileSync(join(root,'progress.md'),'\n'+stamp()+' · Local watchdog '+text+'\n')
+}
+function alive(pid:number){
+ try{process.kill(pid,0);return true}catch(e:any){return e.code!=='ESRCH'}
+}
+export function releaseDead(dir:string,live=alive){
+ if(!existsSync(dir))return
+ for(const item of readdirSync(dir,{withFileTypes:true})){
+  if(!item.isDirectory()||!(/^(?:slot-[01]|scheduler|gate-\d+|[a-f0-9]{20}(?:\.json)?)\.lock$/).test(item.name))continue
+  const lock=join(dir,item.name),file=join(lock,'pid')
+  if(Date.now()-statSync(lock).mtimeMs<15000)continue
+  if(existsSync(file)){
+   const pid=Number(read(file))
+   if(!Number.isSafeInteger(pid)||pid<1||live(pid))continue
+   unlinkSync(file)
+  }
+  if(readdirSync(lock).length===0)rmdirSync(lock)
+ }
+}
+export function decide(rows:Proc[],slot:number,ageLimit=2100){
+ const workers=rows.filter(p=>p.name==='bun.exe'&&p.cmd?.replaceAll('\\','/').endsWith(' blood/oneshot/continuous.ts '+slot))
+ const pis=rows.filter(p=>p.name==='pi.exe'&&p.cmd?.includes(join(out,'native-'+slot)+' ')&&p.cmd.includes('oneshot\\pi.ts'))
+ if(workers.length>1||pis.length>1)return 'duplicate'
+ if(pis.some(p=>p.age>ageLimit))return 'timeout'
+ if(workers.length)return 'running'
+ if(pis.length)return 'draining'
+ return 'restart'
+}
+function mux(...args:string[]){return command(['psmux',...args])}
+export function launch(session:string,line:string){
+ const has=mux('has-session','-t',session)
+ if(has.exitCode!==0){
+  if(mux('new-session','-d','-s',session,'-c',root,'pwsh','-NoProfile').exitCode!==0)return false
+  Bun.sleepSync(1400)
+ }
+ const pane=mux('capture-pane','-t',session,'-p').stdout.toString().trimEnd()
+ if(!pane.endsWith('PS '+root+'>'))return false
+ return mux('send-keys','-t',session,line,'Enter').exitCode===0
+}
+export function monitor(){
+ const rows=inventory()
+ releaseDead(base)
+ releaseDead(join(out,'coverage'))
+ const states=[]
+ const reconnect:number[]=[]
+ for(const slot of [0,1]){
+  const session='blood-pilot-'+slot
+  let action=decide(rows,slot)
+  if(action==='timeout'){
+   const child=rows.find(p=>p.name==='pi.exe'&&p.cmd?.includes(join(out,'native-'+slot)+' ')&&p.cmd.includes('oneshot\\pi.ts'))!
+   if(child.cmd.includes(join(out,'native-'+slot))){
+    mux('send-keys','-t',session,'Escape')
+    if(child.age>2220)command(['taskkill.exe','/PID',String(child.id),'/T','/F'])
+   }
+  }
+  if(action==='restart'){
+   const missing=mux('has-session','-t',session).exitCode!==0
+   const launched=launch(session,'Clear-Host; bun blood/oneshot/continuous.ts '+slot)
+   action=launched?'restarted':'waiting for safe prompt'
+   if(launched&&missing)reconnect.push(slot)
+   if(launched)note('restarted slot '+slot+' from its checkpoint.')
+  }
+  states.push(action)
+ }
+ if(reconnect.length)command(['wt.exe','-w','new','--maximized','new-tab','--title','Muse 0 - Blood','--suppressApplicationTitle','psmux','attach-session','-t','blood-pilot-0',';','split-pane','-V','--title','Muse 1 - Blood','--suppressApplicationTitle','psmux','attach-session','-t','blood-pilot-1'])
+ const ledger=join(base,'verified.json')
+ const count=existsSync(ledger)?JSON.parse(read(ledger)).length:0
+ const status={time:stamp(),pid:process.pid,states,count}
+ save(join(out,'watchdog.json'),status)
+ console.log(status.time,states.join(', '),count,'passing')
+}
+if(import.meta.main){
+ const lock=join(out,'watchdog.lock')
+ mkdirSync(out,{recursive:true})
+ try{mkdirSync(lock)}catch{
+  const file=join(lock,'pid')
+  if(!existsSync(file)||alive(Number(read(file))))process.exit(0)
+  unlinkSync(file);rmdirSync(lock);mkdirSync(lock)
+ }
+ save(join(lock,'pid'),String(process.pid))
+ try{
+  while(!existsSync(join(out,'watchdog.stop'))){
+   try{monitor()}catch(e){console.error(stamp(),String(e))}
+   await Bun.sleep(30000)
+  }
+ }finally{unlinkSync(join(lock,'pid'));rmdirSync(lock)}
+}

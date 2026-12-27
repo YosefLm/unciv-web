@@ -3,6 +3,8 @@ import {join,basename} from 'node:path'
 import {readdirSync,existsSync,mkdirSync,rmSync,appendFileSync} from 'node:fs'
 import {models,root,out,log,read,save,translate,digest,check} from './worker'
 import {contracts,originals,register,multiSource,dedicatedSuite} from './contracts'
+import {advise} from './manager'
+import {coverageJob,coveragePath,fixed,fixedBody} from './coverage'
 import {verifyBatch} from './gate'
 type Job={path:string,group:number,status:string,deps:string[],external:string[],bytes:number}
 const json=(file:string)=>JSON.parse(read(file))
@@ -33,7 +35,9 @@ async function run(slot:number){
  const jobs=order(plan), byPath=new Map(plan.map(x=>[x.path,x]))
  register(plan)
  const base=join(out,'tested',model)
- const eligible=jobs.filter(x=>contracts[x.path]&&(!dedicatedSuite(x.path)||x.path===multiSource))
+ const approved=join(coveragePath(fixed),'approved.json')
+ if(existsSync(approved)&&json(approved).hash===digest(fixedBody()))contracts[fixed]=['Preserve all signatures of the supplied reference.',json(approved).test]
+ const eligible=jobs.filter(x=>contracts[x.path]&&(!dedicatedSuite(x.path)||x.path===multiSource||x.path===fixed))
  const deferred=jobs.filter(x=>!eligible.includes(x)).map(x=>x.path)
  save(join(base,'needs-coverage.json'),deferred)
  const passed=(file:string)=>existsSync(file)&&json(file).status==='contract-pass'
@@ -59,6 +63,12 @@ async function run(slot:number){
   const ctx=context(x)
   const prior=join(previous,basename(state(source)))
   const first=async()=>{
+   if(source===fixed){
+    const dir=join(base,'recheck',digest(source+test))
+    const code=fixedBody()
+    save(join(dir,'answer.json'),{answer:code})
+    return {status:await check(dir,code,source,test),dir,error:''}
+   }
    if(existsSync(prior)){
     const old=json(prior)
     if(old.sha256){
@@ -77,6 +87,7 @@ async function run(slot:number){
   const priorFailure=existsSync(problem)?json(problem):null
   const resume=priorFailure?.source===source&&existsSync(join(priorFailure.dir,'answer.json'))
   let row=resume?priorFailure:await first()
+  let round=priorFailure?.round??0
   for(let n=resume?priorFailure.attempt-1:0;;n++){
    let {dir,status,error}=row
    if(status==='contract-pass'){
@@ -87,13 +98,14 @@ async function run(slot:number){
     }catch(e){status='original-failed';error=String(e)}
    }
    if(row!==priorFailure){
-    save(problem,{source,dir,status,error,attempt:n+1,slot})
+    save(problem,{source,dir,status,error,attempt:n+1,slot,round})
     report('Muse '+slot+' held '+source+' after '+status+'. No pass recorded.'+(error?' '+error.slice(0,180):''))
    }
    if(n>=3||status==='blocked'||status==='needs-split'){
-    process.stdout.write('\nHeld '+source+' - '+status+'. Waiting for a corrected candidate or dependency. See '+problem+'\n')
-    while(!existsSync(problem+'.retry'))await Bun.sleep(10000)
-    rmSync(problem+'.retry')
+    round++
+    const delay=Math.min(1800,30*2**Math.min(round-1,6))
+    report('Holding '+source+' for retry in '+delay+' seconds. No advance.')
+    await Bun.sleep(delay*1000)
     n=-1
    }
    const file=join(dir,status==='test-failed'?'test.log':'check.log')
@@ -101,7 +113,8 @@ async function run(slot:number){
    const answer=join(dir,'answer.json')
    const draft=existsSync(answer)?json(answer).answer:''
    if(status==='infrastructure-error')await Bun.sleep(30000)
-   row=await translate(model,source,abi,test,join(out,'tested-drafts'),ctx+'\nFailed draft:\n'+draft+'\nProblem: '+status+' '+error+'\n'+detail+'\nRepair attempt '+(n+2),true)
+   const advice=await advise(source,'Diagnose this failed candidate and suggest the smallest faithful fix.',status+' '+error+' '+detail+'\n'+draft)
+   row=await translate(model,source,abi,test,join(out,'tested-drafts'),ctx+'\nLocal manager advisory, verify against Kotlin: '+advice+'\nFailed draft:\n'+draft+'\nProblem: '+status+' '+error+'\n'+detail+'\nRepair attempt '+(n+2)+' cycle '+round+(source===multiSource?'\nExisting project implementation for comparison. Preserve Kotlin behavior:\n'+read(join(root,'blood/filters/multi_filter.blood')):''),true)
   }
  }
 
@@ -109,7 +122,27 @@ async function run(slot:number){
  const mutex=join(base,'scheduler.lock')
  const assigned=join(base,'active-'+slot+'.txt')
  let message=''
+ let offerCoverage=slot===1||!existsSync(join(coveragePath(fixed),'done.json'))
+ const pending=[...(byPath.has(fixed)?[fixed]:[]),...jobs.filter(j=>j.path!==fixed&&deferred.includes(j.path)&&j.bytes>0&&!j.path.startsWith('tests/')).sort((a,b)=>a.group-b.group).map(j=>j.path)]
+ async function cover(){
+  for(const source of pending){
+   if(existsSync(join(coveragePath(source),'done.json')))continue
+   if(await coverageJob(source,model)){
+    if(source===fixed&&existsSync(approved)&&json(approved).hash===digest(fixedBody())){
+     contracts[fixed]=['Use existing fixed point API',json(approved).test]
+     if(!eligible.some(j=>j.path===fixed))eligible.unshift(byPath.get(fixed)!)
+     save(join(base,'needs-coverage.json'),deferred.filter(d=>d!==fixed))
+    }
+    return true
+   }
+  }
+  return false
+ }
  while(true){
+  if(offerCoverage&&(!existsSync(assigned)||!existsSync(state(read(assigned).trim())+'.failure'))){
+   offerCoverage=false
+   await cover()
+  }
   if(!claim(mutex)){await Bun.sleep(300);continue}
   let x:Job|undefined,batch:any[]|undefined,end=0
   try{
@@ -137,6 +170,7 @@ async function run(slot:number){
    continue
   }
   if(!x){
+   if(end%50!==0||end===0||existsSync(join(base,'gate-'+end+'.json')))if(await cover())continue
    const msg='Verified '+end+' files. Waiting for runnable tests, dependencies, or the batch gate.'
    if(message!==msg){process.stdout.write('\n'+msg+'\n');message=msg}
    await Bun.sleep(5000);continue
@@ -159,11 +193,15 @@ async function run(slot:number){
    throw e
   }
   rmSync(file+'.lock',{recursive:true,force:true})
+  offerCoverage=slot===1
  }
 }
 if(import.meta.main){
  const slot=Number(process.argv[2])
  if(![0,1].includes(slot))throw Error('Expected slot 0 or 1')
  process.env.BLOOD_NATIVE=String(slot)
- await run(slot)
+ const lease=join(out,'tested',models[0],'slot-'+slot+'.lock')
+ mkdirSync(join(out,'tested',models[0]),{recursive:true})
+ if(!claim(lease))throw Error('Worker slot already claimed')
+ try{await run(slot)}finally{rmSync(lease,{recursive:true,force:true})}
 }

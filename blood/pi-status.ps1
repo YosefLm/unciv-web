@@ -5,6 +5,11 @@ param([switch]$Legacy)
 $ErrorActionPreference = 'Stop'
 $pilot = Join-Path $PSScriptRoot '../web/build/oneshot/0e86d086'
 if (!$Legacy -and (Test-Path "$pilot/tested/*/verified.json")) {
+    if (Test-Path "$pilot/watchdog.json") {
+        $watch = Get-Content "$pilot/watchdog.json" -Raw | ConvertFrom-Json
+        $age = [int]([DateTimeOffset]::UtcNow - [DateTimeOffset]$watch.time).TotalSeconds
+        Write-Host "Local watchdog last check $age seconds ago | $($watch.states -join ', ')"
+    }
     foreach ($ledger in Get-ChildItem "$pilot/tested/*/verified.json") {
         $dir=$ledger.Directory.FullName
         $rows=@(Get-Content $ledger.FullName -Raw | ConvertFrom-Json)
@@ -16,8 +21,9 @@ if (!$Legacy -and (Test-Path "$pilot/tested/*/verified.json")) {
             $slot=$_.BaseName.Split('-')[-1]
             $task=Get-Content $_ -Raw
             $pane=psmux capture-pane -t "blood-pilot-$slot" -p 2>$null
-            $live=@($pane | Where-Object { $_ -match "^Muse $slot \|" -and $_.Contains($task) })
-            [pscustomobject]@{Slot=$slot;LastAssignment=$task;VisibleTask=($live.Count -gt 0);Assigned=$_.LastWriteTime}
+            $live=$pane | Where-Object { $_ -match "^Muse $slot \| (Translate|Repair|Coverage) " } | Select-Object -Last 1
+            if ($live) { $task=($live -split '\|')[1].Trim() }
+            [pscustomobject]@{Slot=$slot;LastAssignment=$task;VisibleTask=[bool]$live}
         }
     }
     return

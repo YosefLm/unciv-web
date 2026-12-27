@@ -1,5 +1,6 @@
 // Original: tests/build.gradle.kts
 import {leaves} from './leaves'
+import {fixed,runMovement} from './coverage'
 import * as constants from './constants'
 import * as multi from './multifilter'
 import {cases} from './bench'
@@ -22,6 +23,7 @@ export function register(plan:{path:string}[]){
  }
 }
 export async function originals(source:string,dir:string){
+ if(source===fixed)return runMovement(dir)
  if(source===multiSource)return (await multi.verifyOriginal(dir)).methods
  return []
 }

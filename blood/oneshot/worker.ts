@@ -26,9 +26,9 @@ export async function generate(dir:string,model:string,prompt:string,repair=fals
  save(join(dir,'input.txt'),prompt)
  if(process.env.BLOOD_NATIVE){
   const target=join(dir,'native-'+crypto.randomUUID()+'.json')
-  const task='Muse '+process.env.BLOOD_NATIVE+' | '+(repair?'Repair ':'Translate ')+(prompt.match(/Original: ([^\r\n]+)/)?.[1]??'Kotlin declarations')
+  const task='Muse '+process.env.BLOOD_NATIVE+' | '+(existsSync(join(dir,'coverage.txt'))?'Coverage ':repair?'Repair ':'Translate ')+(prompt.match(/Original: ([^\r\n]+)/)?.[1]??'Kotlin declarations')
   const args=nativeArgs(config,'unciv/'+model,task)
-  const child=Bun.spawn(args,{cwd:dir,env:{...process.env,BLOOD_TOOL:join(import.meta.dir,'toolcheck.ts'),BLOOD_RESPONSE:target,BLOOD_TASK:task},stdin:'inherit',stdout:'inherit',stderr:'inherit'})
+  const child=Bun.spawn(args,{cwd:dir,env:{...process.env,BLOOD_TOOL:join(import.meta.dir,'toolcheck.ts'),BLOOD_RESPONSE:target,BLOOD_TASK:task,BLOOD_COVERAGE:existsSync(join(dir,'coverage.txt'))?'1':''},stdin:'inherit',stdout:'inherit',stderr:'inherit'})
   let expired=false
   const timeout=setTimeout(()=>{expired=true;child.kill()},1800000)
   const exit=await child.exited
