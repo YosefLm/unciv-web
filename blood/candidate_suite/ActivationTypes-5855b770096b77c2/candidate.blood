@@ -1,0 +1,60 @@
+// Original: core/src/com/unciv/ui/components/input/ActivationTypes.kt
+namespace candidate
+
+pub enum ActivationTypes {
+    Keystroke,
+    Tap,
+    Doubletap,
+    Tripletap,
+    RightClick,
+    DoubleRightClick,
+    Longpress,
+}
+
+pub fn ActivationTypes.tap_count(value: ActivationTypes) -> i32 {
+    if value is .Tap { return 1 }
+    if value is .Doubletap { return 2 }
+    if value is .Tripletap { return 3 }
+    if value is .RightClick { return 1 }
+    if value is .DoubleRightClick { return 1 }
+    0
+}
+
+pub fn ActivationTypes.button(value: ActivationTypes) -> i32 {
+    if value is .RightClick { return 1 }
+    if value is .DoubleRightClick { return 1 }
+    0
+}
+
+pub fn ActivationTypes.is_gesture(value: ActivationTypes) -> bool {
+    if value is .Keystroke { return false }
+    true
+}
+
+pub fn ActivationTypes.is_equivalent(value: ActivationTypes, other: ActivationTypes) -> bool {
+    if value is .Tap && other is .Keystroke { return true }
+    if value is .Keystroke && other is .Tap { return true }
+    if value is .Longpress && other is .RightClick { return true }
+    if value is .RightClick && other is .Longpress { return true }
+    false
+}
+
+pub fn ActivationTypes.gestures() -> Vec<ActivationTypes> {
+    let result: Vec<ActivationTypes> = []
+    result.push(.Tap)
+    result.push(.Doubletap)
+    result.push(.Tripletap)
+    result.push(.RightClick)
+    result.push(.DoubleRightClick)
+    result.push(.Longpress)
+    result
+}
+
+pub fn ActivationTypes.equivalent_values(value: ActivationTypes) -> Vec<ActivationTypes> {
+    let result: Vec<ActivationTypes> = []
+    if value is .Keystroke { result.push(.Tap) }
+    if value is .Tap { result.push(.Keystroke) }
+    if value is .RightClick { result.push(.Longpress) }
+    if value is .Longpress { result.push(.RightClick) }
+    result
+}

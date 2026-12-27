@@ -1,0 +1,71 @@
+// Original: core/src/com/unciv/logic/MultiFilter.kt
+namespace candidate
+pub struct MultiFilter {}
+pub fn MultiFilter.is_and(input: str) -> bool {
+    input.starts_with("{") && input.ends_with("}") && input.contains("} {")
+}
+pub fn MultiFilter.is_not(input: str) -> bool {
+    input.starts_with("non-[") && input.ends_with("]")
+}
+pub fn MultiFilter.get_and_filters(input: str) -> Vec<str> {
+    if input.starts_with("{") && input.ends_with("}") && input.len() >= 2 {
+        let inner = input[1..input.len() - 1].clone()
+        let result: Vec<str> = []
+        for part in inner.split("} {") {
+            result.push(part.clone())
+        }
+        result
+    } else {
+        let result: Vec<str> = []
+        for part in input.split("} {") {
+            result.push(part.clone())
+        }
+        result
+    }
+}
+pub fn MultiFilter.get_not_filter(input: str) -> str {
+    if input.starts_with("non-[") && input.ends_with("]") && input.len() >= 6 {
+        input[5..input.len() - 1].clone()
+    } else {
+        input.clone()
+    }
+}
+pub fn MultiFilter.get_all_single_filters(input: str) -> Vec<str> {
+    if MultiFilter.is_and(input) {
+        let result: Vec<str> = []
+        for part in MultiFilter.get_and_filters(input) {
+            for single in MultiFilter.get_all_single_filters(part.clone()) {
+                result.push(single.clone())
+            }
+        }
+        result
+    } else if MultiFilter.is_not(input) {
+        MultiFilter.get_all_single_filters(MultiFilter.get_not_filter(input))
+    } else {
+        let result: Vec<str> = []
+        result.push(input.clone())
+        result
+    }
+}
+pub fn MultiFilter.evaluate(input: str, predicate: str -> bool, validating: bool) -> bool {
+    if MultiFilter.is_and(input) {
+        for part in MultiFilter.get_and_filters(input) {
+            if !MultiFilter.evaluate(part.clone(), predicate, validating) {
+                return false
+            }
+        }
+        true
+    } else if MultiFilter.is_not(input) {
+        let internal_result = MultiFilter.evaluate(MultiFilter.get_not_filter(input), predicate, validating)
+        if validating {
+            internal_result
+        } else {
+            !internal_result
+        }
+    } else {
+        predicate(input)
+    }
+}
+pub fn MultiFilter.multi_filter(input: str, predicate: str -> bool) -> bool {
+    MultiFilter.evaluate(input, predicate, false)
+}

@@ -1,0 +1,27 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/DevConsoleResponse.kt
+namespace candidate
+
+@derive(Copy, Eq)
+pub enum ResponseColor { Green, Red, Gold }
+
+pub struct DevConsoleResponse {
+    pub color: ResponseColor,
+    pub message: Option<str>,
+    pub is_ok: bool,
+}
+
+pub fn DevConsoleResponse.success() -> DevConsoleResponse {
+    DevConsoleResponse { color: .Green, message: .None, is_ok: true }
+}
+
+pub fn DevConsoleResponse.ok(message: str) -> DevConsoleResponse {
+    DevConsoleResponse { color: .Green, message: .Some(message.clone()), is_ok: true }
+}
+
+pub fn DevConsoleResponse.error(message: str) -> DevConsoleResponse {
+    DevConsoleResponse { color: .Red, message: .Some(message.clone()), is_ok: false }
+}
+
+pub fn DevConsoleResponse.hint(message: str) -> DevConsoleResponse {
+    DevConsoleResponse { color: .Gold, message: .Some(message.clone()), is_ok: false }
+}

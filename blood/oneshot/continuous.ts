@@ -6,6 +6,7 @@ import {contracts,originals,register,multiSource,dedicatedSuite} from './contrac
 import {advise} from './manager'
 import {coverageJob,coveragePath,fixed,fixedBody} from './coverage'
 import {validateProposal} from './validate'
+import {integrate} from './integrate'
 import {verifyBatch} from './gate'
 type Job={path:string,group:number,status:string,deps:string[],external:string[],bytes:number}
 const json=(file:string)=>JSON.parse(read(file))
@@ -131,6 +132,7 @@ async function run(slot:number){
  const mutex=join(base,'scheduler.lock')
  const assigned=join(base,'active-'+slot+'.txt')
  let message=''
+ let lastAudit=0
  const pending=[...(byPath.has(fixed)?[fixed]:[]),...jobs.filter(j=>j.path!==fixed&&deferred.includes(j.path)&&j.bytes>0&&!j.path.startsWith('tests/')).sort((a,b)=>a.group-b.group).map(j=>j.path)]
  async function cover(){
   for(const source of pending){
@@ -153,6 +155,25 @@ async function run(slot:number){
   return false
  }
  while(true){
+  const auditFile=join(out,'proposal-audit.json')
+  if(existsSync(auditFile)){
+   const audit=json(auditFile)
+   if(Date.parse(audit.at)>lastAudit){
+    lastAudit=Date.parse(audit.at)
+    let changed=false
+    for(const entry of audit.rows){
+     if(entry.state!=='runnable contract'||!byPath.has(entry.source)||!deferred.includes(entry.source))continue
+     if(await unlock(entry.source)){
+      eligible.push(byPath.get(entry.source)!)
+      changed=true
+     }
+    }
+    if(changed){
+     eligible.sort((a,b)=>a.group-b.group)
+     save(join(base,'needs-coverage.json'),deferred.filter(d=>!eligible.some(j=>j.path===d)))
+    }
+   }
+  }
   if(!claim(mutex)){await Bun.sleep(300);continue}
   let x:Job|undefined,batch:any[]|undefined,end=0
   try{
@@ -189,6 +210,7 @@ async function run(slot:number){
   const file=state(x.path)
   try{
    const row=await attempt(x)
+   await integrate(row)
    while(!claim(mutex))await Bun.sleep(250)
    try{
     const rows=existsSync(ledger)?json(ledger):[]
@@ -196,7 +218,7 @@ async function run(slot:number){
     save(ledger,rows)
     save(file,row)
     rmSync(file+'.failure',{force:true})
-    report('Muse '+slot+' passed '+x.path+' - '+(row.methods.length?row.methods.length+' original methods':'source-derived checks only')+'. '+rows.length+' passing candidates. Integration pending.')
+    report('Muse '+slot+' passed '+x.path+' - '+(row.methods.length?row.methods.length+' original methods':'source-derived checks only')+'. '+rows.length+' passing candidates. Saved in VM regression suite. Runtime integration pending.')
    }finally{rmSync(mutex,{recursive:true,force:true})}
   }catch(e){
    report('Muse '+slot+' paused on '+x.path+' - '+String(e).slice(0,240))

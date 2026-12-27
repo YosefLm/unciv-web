@@ -1,0 +1,100 @@
+// Original: core/src/com/unciv/ui/components/input/ActivationTypes.kt
+namespace candidate
+test "reference behavior" {
+let gestures: Vec<ActivationTypes> = ActivationTypes.gestures()
+assert gestures.len() == 6
+assert ActivationTypes.Keystroke.tap_count() == 0
+assert ActivationTypes.Keystroke.button() == 0
+assert ActivationTypes.Keystroke.is_gesture() == false
+assert ActivationTypes.Keystroke.is_equivalent(.Keystroke) == false
+assert ActivationTypes.Keystroke.is_equivalent(.Tap) == true
+assert ActivationTypes.Keystroke.is_equivalent(.Doubletap) == false
+assert ActivationTypes.Keystroke.is_equivalent(.Tripletap) == false
+assert ActivationTypes.Keystroke.is_equivalent(.RightClick) == false
+assert ActivationTypes.Keystroke.is_equivalent(.DoubleRightClick) == false
+assert ActivationTypes.Keystroke.is_equivalent(.Longpress) == false
+let eq0: Vec<ActivationTypes> = ActivationTypes.equivalent_values(.Keystroke)
+assert eq0.len() == 1
+assert eq0[0] is .Tap
+assert ActivationTypes.Tap.tap_count() == 1
+assert ActivationTypes.Tap.button() == 0
+assert ActivationTypes.Tap.is_gesture() == true
+assert gestures[0] is .Tap
+assert ActivationTypes.Tap.is_equivalent(.Keystroke) == true
+assert ActivationTypes.Tap.is_equivalent(.Tap) == false
+assert ActivationTypes.Tap.is_equivalent(.Doubletap) == false
+assert ActivationTypes.Tap.is_equivalent(.Tripletap) == false
+assert ActivationTypes.Tap.is_equivalent(.RightClick) == false
+assert ActivationTypes.Tap.is_equivalent(.DoubleRightClick) == false
+assert ActivationTypes.Tap.is_equivalent(.Longpress) == false
+let eq1: Vec<ActivationTypes> = ActivationTypes.equivalent_values(.Tap)
+assert eq1.len() == 1
+assert eq1[0] is .Keystroke
+assert ActivationTypes.Doubletap.tap_count() == 2
+assert ActivationTypes.Doubletap.button() == 0
+assert ActivationTypes.Doubletap.is_gesture() == true
+assert gestures[1] is .Doubletap
+assert ActivationTypes.Doubletap.is_equivalent(.Keystroke) == false
+assert ActivationTypes.Doubletap.is_equivalent(.Tap) == false
+assert ActivationTypes.Doubletap.is_equivalent(.Doubletap) == false
+assert ActivationTypes.Doubletap.is_equivalent(.Tripletap) == false
+assert ActivationTypes.Doubletap.is_equivalent(.RightClick) == false
+assert ActivationTypes.Doubletap.is_equivalent(.DoubleRightClick) == false
+assert ActivationTypes.Doubletap.is_equivalent(.Longpress) == false
+let eq2: Vec<ActivationTypes> = ActivationTypes.equivalent_values(.Doubletap)
+assert eq2.len() == 0
+assert ActivationTypes.Tripletap.tap_count() == 3
+assert ActivationTypes.Tripletap.button() == 0
+assert ActivationTypes.Tripletap.is_gesture() == true
+assert gestures[2] is .Tripletap
+assert ActivationTypes.Tripletap.is_equivalent(.Keystroke) == false
+assert ActivationTypes.Tripletap.is_equivalent(.Tap) == false
+assert ActivationTypes.Tripletap.is_equivalent(.Doubletap) == false
+assert ActivationTypes.Tripletap.is_equivalent(.Tripletap) == false
+assert ActivationTypes.Tripletap.is_equivalent(.RightClick) == false
+assert ActivationTypes.Tripletap.is_equivalent(.DoubleRightClick) == false
+assert ActivationTypes.Tripletap.is_equivalent(.Longpress) == false
+let eq3: Vec<ActivationTypes> = ActivationTypes.equivalent_values(.Tripletap)
+assert eq3.len() == 0
+assert ActivationTypes.RightClick.tap_count() == 1
+assert ActivationTypes.RightClick.button() == 1
+assert ActivationTypes.RightClick.is_gesture() == true
+assert gestures[3] is .RightClick
+assert ActivationTypes.RightClick.is_equivalent(.Keystroke) == false
+assert ActivationTypes.RightClick.is_equivalent(.Tap) == false
+assert ActivationTypes.RightClick.is_equivalent(.Doubletap) == false
+assert ActivationTypes.RightClick.is_equivalent(.Tripletap) == false
+assert ActivationTypes.RightClick.is_equivalent(.RightClick) == false
+assert ActivationTypes.RightClick.is_equivalent(.DoubleRightClick) == false
+assert ActivationTypes.RightClick.is_equivalent(.Longpress) == true
+let eq4: Vec<ActivationTypes> = ActivationTypes.equivalent_values(.RightClick)
+assert eq4.len() == 1
+assert eq4[0] is .Longpress
+assert ActivationTypes.DoubleRightClick.tap_count() == 1
+assert ActivationTypes.DoubleRightClick.button() == 1
+assert ActivationTypes.DoubleRightClick.is_gesture() == true
+assert gestures[4] is .DoubleRightClick
+assert ActivationTypes.DoubleRightClick.is_equivalent(.Keystroke) == false
+assert ActivationTypes.DoubleRightClick.is_equivalent(.Tap) == false
+assert ActivationTypes.DoubleRightClick.is_equivalent(.Doubletap) == false
+assert ActivationTypes.DoubleRightClick.is_equivalent(.Tripletap) == false
+assert ActivationTypes.DoubleRightClick.is_equivalent(.RightClick) == false
+assert ActivationTypes.DoubleRightClick.is_equivalent(.DoubleRightClick) == false
+assert ActivationTypes.DoubleRightClick.is_equivalent(.Longpress) == false
+let eq5: Vec<ActivationTypes> = ActivationTypes.equivalent_values(.DoubleRightClick)
+assert eq5.len() == 0
+assert ActivationTypes.Longpress.tap_count() == 0
+assert ActivationTypes.Longpress.button() == 0
+assert ActivationTypes.Longpress.is_gesture() == true
+assert gestures[5] is .Longpress
+assert ActivationTypes.Longpress.is_equivalent(.Keystroke) == false
+assert ActivationTypes.Longpress.is_equivalent(.Tap) == false
+assert ActivationTypes.Longpress.is_equivalent(.Doubletap) == false
+assert ActivationTypes.Longpress.is_equivalent(.Tripletap) == false
+assert ActivationTypes.Longpress.is_equivalent(.RightClick) == true
+assert ActivationTypes.Longpress.is_equivalent(.DoubleRightClick) == false
+assert ActivationTypes.Longpress.is_equivalent(.Longpress) == false
+let eq6: Vec<ActivationTypes> = ActivationTypes.equivalent_values(.Longpress)
+assert eq6.len() == 1
+assert eq6[0] is .RightClick
+}

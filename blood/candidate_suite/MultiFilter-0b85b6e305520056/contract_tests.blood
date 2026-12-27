@@ -1,0 +1,38 @@
+// Original: core/src/com/unciv/logic/MultiFilter.kt
+namespace candidate
+test "reference behavior" {
+
+// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#testSplitTerms
+assert MultiFilter.multi_filter("{A} {B}", { t => t == "A" || t == "B" })
+assert !MultiFilter.multi_filter("{A} {B}", { t => t == "A" })
+assert !MultiFilter.multi_filter("{A} {B}", { t => t == "B" })
+// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#testNotTerm
+assert MultiFilter.multi_filter("non-[B]", { t => t == "A" })
+assert !MultiFilter.multi_filter("non-[A]", { t => t == "A" })
+// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#testSplitNotTerm
+assert MultiFilter.multi_filter("{non-[A]} {non-[B]}", { t => t == "C" })
+assert !MultiFilter.multi_filter("{non-[A]} {non-[B]}", { t => t == "A" })
+// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#testParameterTypeSplits
+assert MultiFilter.evaluate("{Wounded} {Barbarian}", { t => t == "Wounded" || t == "Barbarian" }, true)
+assert !MultiFilter.evaluate("{Wounded} {NONEXISTANTFILTER}", { t => t == "Wounded" || t == "Barbarian" }, true)
+// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#testParameterNonFilters
+assert MultiFilter.evaluate("non-[Wounded]", { t => t == "Wounded" }, true)
+assert MultiFilter.evaluate("{non-[Wounded]} {Barbarian}", { t => t == "Wounded" || t == "Barbarian" }, true)
+// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#testParameterTypeSplitsWorkWithMultipleLevels
+assert MultiFilter.evaluate("{Wounded} {Melee} {Land}", { t => t == "Wounded" || t == "Melee" || t == "Land" }, true)
+// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#test a complete Unique with a complex multi-filter is parsed and validated correctly
+assert MultiFilter.get_all_single_filters("non-[{non-[Resisting]} {non-[Razing]} {non-[Coastal]}]") == ["Resisting","Razing","Coastal"]
+// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#test cityFilter combining two non-filters
+let both = "{non-[Puppeted]} {non-[Razing]}"
+assert MultiFilter.multi_filter(both, { t => false })
+assert !MultiFilter.multi_filter(both, { t => t == "Razing" })
+assert !MultiFilter.multi_filter(both, { t => t == "Puppeted" })
+assert !MultiFilter.multi_filter(both, { t => t == "Razing" || t == "Puppeted" })
+// KotlinTest: tests/src/com/unciv/logic/MultiFilterTests.kt#test cityFilter negating a combined filter
+let neither = "non-[{Puppeted} {Resisting}]"
+assert MultiFilter.multi_filter(neither, { t => false })
+assert MultiFilter.multi_filter(neither, { t => t == "Puppeted" })
+assert MultiFilter.multi_filter(neither, { t => t == "Resisting" })
+assert !MultiFilter.multi_filter(neither, { t => t == "Puppeted" || t == "Resisting" })
+
+}

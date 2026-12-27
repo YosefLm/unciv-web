@@ -1,0 +1,150 @@
+// Original: core/src/com/unciv/models/translations/CompletionPercentage.kt
+namespace candidate
+
+pub struct CompletionPercentage {
+    tenths: i32,
+}
+
+pub const ZERO: CompletionPercentage = CompletionPercentage { tenths: 0 }
+pub const COMPLETE: CompletionPercentage = CompletionPercentage { tenths: 1000 }
+
+fn parse_i32_opt(text: str) -> Option<i32> {
+    if text.len() == 0 {
+        return .None
+    }
+    let sign: i64 = 1
+    let start: u64 = 0
+    let first = text[0..1].clone()
+    if first == "-" {
+        sign = -1
+        start = 1
+    } else if first == "+" {
+        start = 1
+    }
+    if start >= text.len() {
+        return .None
+    }
+    let value: i64 = 0
+    let idx: u64 = start
+    while idx < text.len() {
+        let ch = text[idx..idx + 1].clone()
+        let digit: i64 = -1
+        if ch == "0" {
+            digit = 0
+        } else if ch == "1" {
+            digit = 1
+        } else if ch == "2" {
+            digit = 2
+        } else if ch == "3" {
+            digit = 3
+        } else if ch == "4" {
+            digit = 4
+        } else if ch == "5" {
+            digit = 5
+        } else if ch == "6" {
+            digit = 6
+        } else if ch == "7" {
+            digit = 7
+        } else if ch == "8" {
+            digit = 8
+        } else if ch == "9" {
+            digit = 9
+        } else {
+            return .None
+        }
+        value = value * 10 + digit
+        if value > 2147483648 {
+            return .None
+        }
+        idx += 1
+    }
+    let signed = sign * value
+    if signed < -2147483648 || signed > 2147483647 {
+        return .None
+    }
+    .Some(signed.to_i32())
+}
+
+pub fn CompletionPercentage.of(translated: i32, total: i32) -> CompletionPercentage {
+    if total <= 0 || translated >= total {
+        return COMPLETE
+    }
+    if translated <= 0 {
+        return ZERO
+    }
+    CompletionPercentage { tenths: (translated.to_i64() * 1000 / total.to_i64()).to_i32() }
+}
+
+pub fn CompletionPercentage.parse(text: str) -> Option<CompletionPercentage> {
+    let trimmed = text.trim()
+    let parts: Vec<str> = []
+    for part in trimmed.split(".") {
+        parts.push(part.clone())
+    }
+    if parts.len() == 0 {
+        return .None
+    }
+    let whole_text = parts[0].clone()
+    let .Some(whole) = parse_i32_opt(whole_text) else { return .None }
+    let fraction: i32 = if parts.len() == 1 {
+        0
+    } else {
+        let frac = parts[1].clone()
+        if frac.len() == 0 {
+            return .None
+        }
+        let first = frac[0..1].clone()
+        let .Some(digit) = parse_i32_opt(first) else { return .None }
+        digit
+    }
+    if whole < 0 || whole > 100 || fraction < 0 {
+        return .None
+    }
+    let tenths = whole * 10 + fraction
+    if tenths > 1000 {
+        return .None
+    }
+    .Some(CompletionPercentage { tenths: tenths })
+}
+
+pub fn CompletionPercentage.whole(r#self: CompletionPercentage) -> i32 {
+    r#self.tenths / 10
+}
+
+pub fn CompletionPercentage.file(r#self: CompletionPercentage) -> str {
+    let whole = r#self.tenths / 10
+    let frac = r#self.tenths % 10
+    let whole_text = std.text.show(whole)
+    let frac_text = std.text.show(frac)
+    "${whole_text}.${frac_text}"
+}
+
+pub fn CompletionPercentage.display(r#self: CompletionPercentage) -> str {
+    if r#self.tenths >= 990 && r#self.tenths < 1000 {
+        let whole = r#self.tenths / 10
+        let frac = r#self.tenths % 10
+        let whole_text = std.text.show(whole)
+        let frac_text = std.text.show(frac)
+        "${whole_text}.${frac_text}"
+    } else {
+        std.text.show(r#self.tenths / 10)
+    }
+}
+
+pub fn CompletionPercentage.to_string(r#self: CompletionPercentage) -> str {
+    let whole = r#self.tenths / 10
+    let frac = r#self.tenths % 10
+    let whole_text = std.text.show(whole)
+    let frac_text = std.text.show(frac)
+    "${whole_text}.${frac_text}"
+}
+
+pub fn CompletionPercentage.compare_to(r#self: CompletionPercentage, other: CompletionPercentage) -> i32 {
+    if r#self.tenths < other.tenths {
+        -1
+    } else if r#self.tenths > other.tenths {
+        1
+    } else {
+        0
+    }
+}

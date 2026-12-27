@@ -1,0 +1,10 @@
+// Original: core/src/com/unciv/ui/audio/MusicMood.kt
+namespace candidate
+test "reference behavior" {
+assert THEME == "Theme" && PEACE == "Peace" && WAR == "War"
+assert DEFEAT == "Defeat" && MENU == "Menu" && AMBIENT == "Ambient"
+assert GOLDEN == "Golden" && WONDER == "Wonder" && RESEARCHED == "Researched" && VICTORY == "Victory"
+assert peace_or_war(true) == WAR && peace_or_war(false) == PEACE
+let themes: [str; 2] = THEME_OR_PEACE
+assert themes[0] == THEME && themes[1] == PEACE
+}

@@ -1,0 +1,10 @@
+// Original: core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
+namespace candidate
+test "reference behavior" {
+assert FixedPointMovement.from_int(0).bits == 0
+assert FixedPointMovement.from_int(1).bits == 30
+assert FixedPointMovement.from_int(-1).bits == -30
+assert FixedPointMovement.from_int(17).bits == 510
+assert FixedPointMovement.from_int(18).bits == 540
+assert FixedPointMovement.from_int(-499).bits == -14970
+}

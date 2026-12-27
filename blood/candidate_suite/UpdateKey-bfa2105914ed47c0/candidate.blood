@@ -1,0 +1,24 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/UpdateKey.kt
+namespace candidate
+
+@overflow(wrap)
+pub fn mix_int(seed: i64, value: i32) -> i64 {
+    seed * 31 + value.to_i64()
+}
+
+@overflow(wrap)
+pub fn mix_bool(seed: i64, value: bool) -> i64 {
+    if value {
+        mix_int(seed, 1)
+    } else {
+        mix_int(seed, 0)
+    }
+}
+
+@overflow(wrap)
+pub fn mix_hash(seed: i64, hash: Option<i32>) -> i64 {
+    match hash {
+        .Some(value) => mix_int(seed, value),
+        .None => mix_int(seed, 0),
+    }
+}

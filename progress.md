@@ -379,3 +379,117 @@ The scheduler now takes runnable translations before proposals. The watchdog dis
 Muse passed DevConsoleResponse and Conf. For Conf, the scheduler took the previously reviewed proposal, verified eight values against the pinned Kotlin declarations, required a reference pass and a mutant failure, then scheduled Muse translation. The candidate passed and Muse advanced. Automatic validation currently handles the recognized constants subset and the earlier movement adapter. Other proposals remain pending. During deployment two interrupted coverage requests required manual worker relaunch. The revised watchdog checks the active PowerShell cursor row and passed simulated stale-screen and isolated restart tests.
 
 Added four referenced packages and their source-derived tests to blood/test.sh. The early verification run workflow20/verify-gu0g2R passed all 20 isolated candidates, 602 native tests in 34 packages and 19 hybrid browser checkpoints. The four additions have no runtime wiring yet. The 50-file gate remains enabled. The 16 workflow tests passed with 109 assertions. Only two candidates ran original suites (21 methods). 814 files in the queue still lack executable coverage. The entire port is not autonomous.
+
+2026-12-27T08:41:40.788Z · Muse test coverage core/src/com/unciv/utils/CollectionExtensions.kt — proposal only, independent reference required
+
+2026-12-27T08:50:07.310Z · Muse test coverage core/src/com/unciv/ui/images/ImageWithCustomSize.kt — proposal only, independent reference required
+
+2026-12-27T08:59:39.154Z · Muse test coverage core/src/com/unciv/utils/Log.kt — proposal only, independent reference required
+
+2026-12-27T09:08:56.867Z · Muse test coverage core/src/com/unciv/utils/EnumLookup.kt — proposal only, independent reference required
+
+2026-12-27T09:13:41.252Z · Muse test coverage desktop/src/com/unciv/app/desktop/AwtClipboard.kt — proposal only, independent reference required
+
+2026-12-27T09:18:53.067Z · Local manager unavailable for desktop/src/com/unciv/app/desktop/UiElementDocsWriter.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T09:18:53.093Z · Muse test coverage desktop/src/com/unciv/app/desktop/UiElementDocsWriter.kt — proposal only, independent reference required
+
+2026-12-27T09:21:49.890Z · Muse test coverage server/src/com/unciv/app/server/UncivServer.kt — proposal only, independent reference required
+
+2026-12-27T09:26:41.067Z · Muse test coverage web/src/main/kotlin/com/unciv/app/web/FetchHttpClientEngine.kt — proposal only, independent reference required
+
+2026-12-27T09:29:07.805Z · Muse test coverage web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt — proposal only, independent reference required
+
+2026-12-27T09:29:39.042Z · Local manager unavailable for core/src/com/unciv/utils/StringExtensions.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T09:29:39.046Z · Muse test coverage core/src/com/unciv/utils/StringExtensions.kt — proposal only, independent reference required
+
+2026-12-27T09:35:50.364Z · Local manager unavailable for web/validation/http-fetch-engine/src/main/kotlin/validation/Main.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T09:35:50.384Z · Muse test coverage web/validation/http-fetch-engine/src/main/kotlin/validation/Main.kt — proposal only, independent reference required
+
+2026-12-27T09:36:02.655Z · Local manager unavailable for android/src/com/unciv/app/AndroidLogBackend.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T09:36:02.675Z · Muse test coverage android/src/com/unciv/app/AndroidLogBackend.kt — proposal only, independent reference required
+
+2026-12-27T09:39:14.174Z · Muse test coverage android/src/com/unciv/app/AndroidSaverLoader.kt — proposal only, independent reference required
+
+2026-12-27T09:40:03.939Z · Muse test coverage core/src/com/unciv/logic/event/EventBus.kt — proposal only, independent reference required
+
+2026-12-27T09:43:56.033Z · Muse test coverage core/src/com/unciv/logic/multiplayer/apiv2/AuthHelper.kt — proposal only, independent reference required
+
+2026-12-27T10:02:15.445Z · Muse test coverage core/src/com/unciv/logic/map/BFS.kt — proposal only, independent reference required
+
+2026-12-27T10:10:30.026Z · Local manager unavailable for core/src/com/unciv/models/skins/SkinConfig.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T10:10:30.048Z · Muse test coverage core/src/com/unciv/models/skins/SkinConfig.kt — proposal only, independent reference required
+
+2026-12-27T10:15:57.560Z · Local manager unavailable for core/src/com/unciv/ui/screens/basescreen/FontLodBiasBatch.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T10:15:57.576Z · Muse test coverage core/src/com/unciv/ui/screens/basescreen/FontLodBiasBatch.kt — proposal only, independent reference required
+
+2026-12-27T10:28:21.483Z · Local manager unavailable for core/src/com/unciv/utils/Randomness.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T10:28:21.500Z · Muse test coverage core/src/com/unciv/utils/Randomness.kt — proposal only, independent reference required
+
+2026-12-27T10:34:36.028Z · Local manager unavailable for desktop/src/com/unciv/app/desktop/DiscordUpdater.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T10:34:36.050Z · Muse test coverage desktop/src/com/unciv/app/desktop/DiscordUpdater.kt — proposal only, independent reference required
+
+2026-12-27T10:37:32.520Z · Local manager unavailable for core/src/com/unciv/utils/LongPriorityQueue.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T10:37:32.551Z · Muse test coverage core/src/com/unciv/utils/LongPriorityQueue.kt — proposal only, independent reference required
+
+2026-12-27T10:38:53.060Z · Muse test coverage desktop/src/com/unciv/app/desktop/SystemUtils.kt — proposal only, independent reference required
+
+2026-12-27T10:43:03.652Z · Local manager unavailable for desktop/src/com/unciv/app/desktop/UncivWindowListener.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T10:43:03.669Z · Muse test coverage desktop/src/com/unciv/app/desktop/UncivWindowListener.kt — proposal only, independent reference required
+
+2026-12-27T10:43:52.064Z · Local manager unavailable for web/validation/desktop-network-contract/src/main/kotlin/com/unciv/logic/multiplayer/apiv2/Main.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T10:43:52.083Z · Muse test coverage web/validation/desktop-network-contract/src/main/kotlin/com/unciv/logic/multiplayer/apiv2/Main.kt — proposal only, independent reference required
+
+2026-12-27T10:51:13.446Z · Local manager unavailable for desktop/src/com/unciv/app/desktop/DesktopLogBackend.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T10:51:13.466Z · Muse test coverage desktop/src/com/unciv/app/desktop/DesktopLogBackend.kt — proposal only, independent reference required
+
+2026-12-27T10:51:50.214Z · Local manager unavailable for core/src/com/unciv/models/ModConstants.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T10:51:50.245Z · Muse test coverage core/src/com/unciv/models/ModConstants.kt — proposal only, independent reference required
+
+2026-12-27T11:03:41.590Z · Local manager unavailable for core/src/com/unciv/UncivGame.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T11:03:41.604Z · Muse test coverage core/src/com/unciv/UncivGame.kt — proposal only, independent reference required
+
+2026-12-27T11:04:14.308Z · Muse test coverage core/src/com/unciv/GUI.kt — proposal only, independent reference required
+
+2026-12-27T11:16:50.009Z · Local manager unavailable for core/src/com/unciv/json/LastSeenImprovement.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T11:16:50.036Z · Muse test coverage core/src/com/unciv/json/LastSeenImprovement.kt — proposal only, independent reference required
+
+2026-12-27T11:19:02.401Z · Local manager unavailable for core/src/com/unciv/json/DurationSerializer.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T11:19:02.417Z · Muse test coverage core/src/com/unciv/json/DurationSerializer.kt — proposal only, independent reference required
+
+2026-12-27T11:26:38.728Z · Local watchdog restarted slot 0 from its checkpoint.
+
+2026-12-27T11:26:39.138Z · Local watchdog restarted slot 1 from its checkpoint.
+
+2026-12-27T11:27:45.929Z · Local manager unavailable for core/src/com/unciv/json/DurationSerializer.kt Error: Manager stop reason length. Continuing with deterministic tests.
+
+2026-12-27T11:42:49.505Z · Muse 0 passed core/src/com/unciv/models/ImmutableColor.kt - source-derived checks only. 21 passing candidates. Saved in VM regression suite. Runtime integration pending.
+
+2026-12-27T11:43:26.149Z · Local watchdog restarted slot 0 from its checkpoint.
+
+2026-12-27T11:45:13.342Z · Muse 1 passed core/src/com/unciv/ui/components/NonTransformGroup.kt - source-derived checks only. 22 passing candidates. Saved in VM regression suite. Runtime integration pending.
+
+2026-12-27T11:45:39.282Z · Local watchdog restarted slot 1 from its checkpoint.
+
+## 2026-12-27 • Recovered review queue and two live handoffs
+
+The manager previously cut off live generation at 180 seconds. Two replay attempts also ran out of output tokens. The new streaming manager uses an inactivity timeout, compact review input, low reasoning on Nemo only, an 8192-token ceiling, a cross-process queue and bounded retry. DurationSerializer now returned in 15.3 seconds. The watchdog retried missing reviews, and all 46 previous proposals have a manager response. That is an advisory review count, not an executable validation count.
+
+Both live translators passed a real candidate and moved on. ImmutableColor checked value copies and rejected mutation. NonTransformGroup checked the child-draw command against Kotlin observations. Both are renderer-independent adapters. I restarted each controller to load the updated manager between assignments. The watchdog relaunched them in their existing terminal panes. The VM suite now persists and replays 22 candidates with original references, including two with 21 original JUnit methods. The remaining 20 have source-derived checks only. 29 workflow tests passed with 152 assertions.
+
+At 13:46 local the original 46 proposals included 5 passing candidates, 6 runnable contracts awaiting candidates, 29 blocked proposals, 4 lacking an independent reference and 2 requiring original suites. Eight of the 814 previously missing contracts were added. 806 still lack executable contracts. The two new adapters do not replace Kotlin in the live renderer.

@@ -1,0 +1,39 @@
+// Original: core/src/com/unciv/models/ruleset/validation/TextSimilarity.kt
+namespace candidate
+test "reference behavior" {
+assert get_text_distance("", "") == 0
+let nan = get_relative_text_distance("", "")
+assert nan != nan
+assert get_text_distance("", "xyz") == 1
+assert get_relative_text_distance("", "xyz") == 0.6666666666666666
+assert get_text_distance("abc", "") == 1
+assert get_relative_text_distance("abc", "") == 0.6666666666666666
+assert get_text_distance("abc", "abc") == 0
+assert get_relative_text_distance("abc", "abc") == 0.0
+assert get_text_distance("ABC", "abc") == 3
+assert get_relative_text_distance("ABC", "abc") == 1.0
+assert get_text_distance("apple", "ample") == 2
+assert get_relative_text_distance("apple", "ample") == 0.2
+assert get_text_distance("on [] tiles", "in [] tiles") == 14
+assert get_relative_text_distance("on [] tiles", "in [] tiles") == 0.09090909090909091
+assert get_text_distance("ab", "ba") == 1
+assert get_relative_text_distance("ab", "ba") == 0.5
+assert get_text_distance("abc", "bac") == 2
+assert get_relative_text_distance("abc", "bac") == 0.3333333333333333
+assert get_text_distance("bac", "abc") == 2
+assert get_relative_text_distance("bac", "abc") == 0.3333333333333333
+assert get_text_distance("aaac", "aca") == 2
+assert get_relative_text_distance("aaac", "aca") == 0.5714285714285714
+assert get_text_distance("abc", "aXbc") == 1
+assert get_relative_text_distance("abc", "aXbc") == 0.2857142857142857
+assert get_text_distance("aXbc", "abc") == 1
+assert get_relative_text_distance("aXbc", "abc") == 0.2857142857142857
+assert get_text_distance("aba", "ba") == 2
+assert get_relative_text_distance("aba", "ba") == 0.0
+assert get_text_distance("ba", "aba") == 1
+assert get_relative_text_distance("ba", "aba") == 0.0
+assert get_text_distance("Été", "été") == 1
+assert get_relative_text_distance("Été", "été") == 0.3333333333333333
+assert get_text_distance("😀", "") == 1
+assert get_relative_text_distance("😀", "") == 1.0
+}

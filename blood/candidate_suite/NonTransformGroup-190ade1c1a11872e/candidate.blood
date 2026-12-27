@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/components/NonTransformGroup.kt
+namespace candidate
+
+@derive(Copy, Eq)
+pub struct NonTransformGroup {
+    pub is_transform: bool
+}
+
+@derive(Copy, Eq)
+pub struct DrawChildren {
+    pub batch: i32
+    pub parent_alpha: f32
+}
+
+pub fn NonTransformGroup.new() -> NonTransformGroup {
+    NonTransformGroup { is_transform: false }
+}
+
+pub fn NonTransformGroup.draw(group: NonTransformGroup, batch: i32, parent_alpha: f32) -> DrawChildren {
+    DrawChildren { batch: batch, parent_alpha: parent_alpha }
+}

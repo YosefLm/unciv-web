@@ -1,0 +1,56 @@
+// Original: core/src/com/unciv/ui/audio/MusicTrackChooserFlags.kt
+namespace candidate
+
+pub enum MusicTrackChooserFlags {
+    PrefixMustMatch,
+    SuffixMustMatch,
+    SlowFade,
+    PlaySingle,
+    PlayDefaultFile,
+}
+
+pub fn MusicTrackChooserFlags.ordinal(value: MusicTrackChooserFlags) -> i32 {
+    if value is .PrefixMustMatch { return 0 }
+    if value is .SuffixMustMatch { return 1 }
+    if value is .SlowFade { return 2 }
+    if value is .PlaySingle { return 3 }
+    return 4
+}
+
+pub fn MusicTrackChooserFlags.default_flags() -> Vec<MusicTrackChooserFlags> {
+    let result: Vec<MusicTrackChooserFlags> = []
+    result.push(.SuffixMustMatch)
+    result
+}
+
+pub fn MusicTrackChooserFlags.set_play_default() -> Vec<MusicTrackChooserFlags> {
+    let result: Vec<MusicTrackChooserFlags> = []
+    result.push(.PlaySingle)
+    result.push(.PlayDefaultFile)
+    result
+}
+
+pub fn MusicTrackChooserFlags.set_select_nation() -> Vec<MusicTrackChooserFlags> {
+    let result: Vec<MusicTrackChooserFlags> = []
+    result.push(.PrefixMustMatch)
+    result
+}
+
+pub fn MusicTrackChooserFlags.set_specific() -> Vec<MusicTrackChooserFlags> {
+    let result: Vec<MusicTrackChooserFlags> = []
+    result.push(.PrefixMustMatch)
+    result.push(.SuffixMustMatch)
+    result
+}
+
+pub fn MusicTrackChooserFlags.set_next_turn() -> Vec<MusicTrackChooserFlags> {
+    let result: Vec<MusicTrackChooserFlags> = []
+    result.push(.PrefixMustMatch)
+    result.push(.SlowFade)
+    result
+}
+
+pub fn MusicTrackChooserFlags.none() -> Vec<MusicTrackChooserFlags> {
+    let result: Vec<MusicTrackChooserFlags> = []
+    result
+}

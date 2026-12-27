@@ -1,0 +1,37 @@
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueFlag.kt
+namespace candidate
+
+pub enum UniqueFlag {
+    HiddenToUsers,
+    NoConditionals,
+    AcceptsSpeedModifier,
+    AcceptsGameProgressModifier
+}
+
+pub fn UniqueFlag.ordinal(p: UniqueFlag) -> i32 {
+    match p {
+        .HiddenToUsers => 0,
+        .NoConditionals => 1,
+        .AcceptsSpeedModifier => 2,
+        .AcceptsGameProgressModifier => 3
+    }
+}
+
+pub fn UniqueFlag.set_of_hidden_to_users() -> Vec<UniqueFlag> {
+    let result: Vec<UniqueFlag> = []
+    result.push(.HiddenToUsers)
+    result
+}
+
+pub fn UniqueFlag.set_of_no_conditionals() -> Vec<UniqueFlag> {
+    let result: Vec<UniqueFlag> = []
+    result.push(.NoConditionals)
+    result
+}
+
+pub fn UniqueFlag.set_of_hidden_no_conditionals() -> Vec<UniqueFlag> {
+    let result: Vec<UniqueFlag> = []
+    result.push(.HiddenToUsers)
+    result.push(.NoConditionals)
+    result
+}

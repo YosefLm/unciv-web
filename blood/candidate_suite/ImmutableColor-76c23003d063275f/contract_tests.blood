@@ -1,0 +1,36 @@
+// Original: core/src/com/unciv/models/ImmutableColor.kt
+namespace candidate
+test "reference behavior" {
+let source = Color { r: 0.25, g: 0.5, b: 0.75, a: 1.0 }
+let c = ImmutableColor.new(source)
+source.g = 0.0
+let other = c.cpy()
+assert other.r == 0.25 && other.g == 0.5 && other.b == 0.75 && other.a == 1.0
+other.r = 0.0
+assert c.cpy().r == 0.25
+let expected = "ImmutableColor cannot be modified - use .cpy() first to create a mutable copy"
+let err_set_color = try { let _ = c.set_color(.Some(other))?; "accepted" } catch { UnsupportedOperationException { message } => message }
+assert err_set_color == expected
+let err_set_rgba = try { let _ = c.set_rgba(0.0, 0.25, 0.5, 0.75)?; "accepted" } catch { UnsupportedOperationException { message } => message }
+assert err_set_rgba == expected
+let err_set_packed = try { let _ = c.set_packed(-1)?; "accepted" } catch { UnsupportedOperationException { message } => message }
+assert err_set_packed == expected
+let err_add = try { let _ = c.add(.None)?; "accepted" } catch { UnsupportedOperationException { message } => message }
+assert err_add == expected
+let err_mul_color = try { let _ = c.mul_color(.Some(other))?; "accepted" } catch { UnsupportedOperationException { message } => message }
+assert err_mul_color == expected
+let err_mul_rgba = try { let _ = c.mul_rgba(0.0, 0.25, 0.5, 0.75)?; "accepted" } catch { UnsupportedOperationException { message } => message }
+assert err_mul_rgba == expected
+let err_mul_scalar = try { let _ = c.mul_scalar(1.0)?; "accepted" } catch { UnsupportedOperationException { message } => message }
+assert err_mul_scalar == expected
+let err_sub = try { let _ = c.sub(.Some(other))?; "accepted" } catch { UnsupportedOperationException { message } => message }
+assert err_sub == expected
+let err_premultiply_alpha = try { let _ = c.premultiply_alpha()?; "accepted" } catch { UnsupportedOperationException { message } => message }
+assert err_premultiply_alpha == expected
+let err_lerp_color = try { let _ = c.lerp_color(.None, 0.0)?; "accepted" } catch { UnsupportedOperationException { message } => message }
+assert err_lerp_color == expected
+let err_lerp_rgba = try { let _ = c.lerp_rgba(0.0, 0.25, 0.5, 0.75, 1.0)?; "accepted" } catch { UnsupportedOperationException { message } => message }
+assert err_lerp_rgba == expected
+let final_copy = c.cpy()
+assert final_copy.r == 0.25 && final_copy.g == 0.5 && final_copy.b == 0.75 && final_copy.a == 1.0
+}

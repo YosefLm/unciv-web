@@ -15,6 +15,11 @@ if (!$Legacy -and (Test-Path "$pilot/tested/*/verified.json")) {
         $manager=Get-Content "$pilot/manager/latest.json" -Raw | ConvertFrom-Json
         Write-Host "$($manager.manager) last successful response $(([DateTimeOffset]$manager.at).LocalDateTime) for $($manager.source)"
     }
+    if (Test-Path "$pilot/proposal-audit.json") {
+        $audit=Get-Content "$pilot/proposal-audit.json" -Raw | ConvertFrom-Json
+        $pending=@($audit.rows | Where-Object { !$_.reviewed }).Count
+        Write-Host "Proposal audit $($audit.rows.Count) assessed, $pending awaiting Nemo review"
+    }
     foreach ($ledger in Get-ChildItem "$pilot/tested/*/verified.json") {
         $dir=$ledger.Directory.FullName
         $rows=@(Get-Content $ledger.FullName -Raw | ConvertFrom-Json)

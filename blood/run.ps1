@@ -31,6 +31,7 @@ try {
     Invoke-UncivBuildStep node @('--test', 'blood/wasm.test.mjs')
     Invoke-UncivBuildStep node @('blood/stage.mjs')
     if ($Verify) {
+        Invoke-UncivBuildStep bun @('blood/oneshot/integrate.ts')
         Invoke-UncivBuildStep npm.cmd @('install', '--prefix', 'web/build/validation/blood',
             '--ignore-scripts', '--no-audit', '--no-fund', 'playwright@1.55.1', 'pngjs@7.0.0')
         Invoke-UncivBuildStep node @('--test', 'blood/parity/run.test.cjs')

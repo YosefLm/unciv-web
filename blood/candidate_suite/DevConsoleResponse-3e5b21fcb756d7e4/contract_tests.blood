@@ -1,0 +1,23 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/DevConsoleResponse.kt
+namespace candidate
+test "reference behavior" {
+let plain = DevConsoleResponse.success()
+assert plain.message is .None
+assert plain.color is .Green
+assert plain.is_ok
+let r_ok = DevConsoleResponse.ok("")
+assert r_ok.color is .Green
+assert r_ok.is_ok == true
+let .Some(v_ok) = r_ok.message else { assert false; return }
+assert v_ok == ""
+let r_error = DevConsoleResponse.error("note")
+assert r_error.color is .Red
+assert r_error.is_ok == false
+let .Some(v_error) = r_error.message else { assert false; return }
+assert v_error == "note"
+let r_hint = DevConsoleResponse.hint("note")
+assert r_hint.color is .Gold
+assert r_hint.is_ok == false
+let .Some(v_hint) = r_hint.message else { assert false; return }
+assert v_hint == "note"
+}

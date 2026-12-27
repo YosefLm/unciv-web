@@ -1,0 +1,8 @@
+// Original: buildSrc/src/main/kotlin/BuildConfig.kt
+namespace candidate
+test "reference behavior" {
+assert APP_NAME == "Unciv"
+assert APP_CODE_NUMBER == 1293
+assert APP_VERSION == "5.0.8"
+assert IDENTIFIER == "com.unciv.app"
+}

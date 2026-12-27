@@ -1,7 +1,7 @@
 // Original: tests/build.gradle.kts
 import {test,expect} from 'bun:test'
 import {join,relative} from 'node:path'
-import {existsSync,mkdtempSync,utimesSync,cpSync} from 'node:fs'
+import {existsSync,mkdtempSync,utimesSync,cpSync,readdirSync} from 'node:fs'
 import {question,reserve} from './escalate'
 import {atPrompt,activityTracker,decide,releaseDead,launch} from './watchdog'
 import {read,save,root,out,models,check} from './worker'
@@ -94,6 +94,7 @@ test('isolated psmux restart, actual Pi, a failed VM assertion, repair and next 
    await Bun.sleep(1000)
   }
   expect(calls).toEqual([a,a,b,c,c])
+  expect(readdirSync(join(stage,'blood/candidate_suite')).filter(f=>!f.startsWith('.')).length).toBe(3)
   expect(JSON.parse(read(ledger)).map((r:any)=>r.status)).toEqual(['contract-pass','contract-pass','contract-pass'])
   expect(read(join(stage,'progress.md'))).toContain('Validated proposal and rejected mutant')
   expect(JSON.parse(read(join(work,'tested',models[0],'needs-coverage.json')))).toEqual([])

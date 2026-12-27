@@ -1,0 +1,29 @@
+// Original: core/src/com/unciv/ui/audio/MusicTrackChooserFlags.kt
+namespace candidate
+test "reference behavior" {
+let s_default_flags: Vec<MusicTrackChooserFlags> = MusicTrackChooserFlags.default_flags()
+assert s_default_flags.len() == 1
+assert s_default_flags[0] is .SuffixMustMatch
+let s_set_play_default: Vec<MusicTrackChooserFlags> = MusicTrackChooserFlags.set_play_default()
+assert s_set_play_default.len() == 2
+assert s_set_play_default[0] is .PlaySingle
+assert s_set_play_default[1] is .PlayDefaultFile
+let s_set_select_nation: Vec<MusicTrackChooserFlags> = MusicTrackChooserFlags.set_select_nation()
+assert s_set_select_nation.len() == 1
+assert s_set_select_nation[0] is .PrefixMustMatch
+let s_set_specific: Vec<MusicTrackChooserFlags> = MusicTrackChooserFlags.set_specific()
+assert s_set_specific.len() == 2
+assert s_set_specific[0] is .PrefixMustMatch
+assert s_set_specific[1] is .SuffixMustMatch
+let s_set_next_turn: Vec<MusicTrackChooserFlags> = MusicTrackChooserFlags.set_next_turn()
+assert s_set_next_turn.len() == 2
+assert s_set_next_turn[0] is .PrefixMustMatch
+assert s_set_next_turn[1] is .SlowFade
+let s_none: Vec<MusicTrackChooserFlags> = MusicTrackChooserFlags.none()
+assert s_none.len() == 0
+assert MusicTrackChooserFlags.PrefixMustMatch.ordinal() == 0
+assert MusicTrackChooserFlags.SuffixMustMatch.ordinal() == 1
+assert MusicTrackChooserFlags.SlowFade.ordinal() == 2
+assert MusicTrackChooserFlags.PlaySingle.ordinal() == 3
+assert MusicTrackChooserFlags.PlayDefaultFile.ordinal() == 4
+}

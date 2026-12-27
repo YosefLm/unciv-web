@@ -1,4 +1,7 @@
 // Original: tests/build.gradle.kts
+import {ui} from './ui'
+import {platform} from './platform'
+import {extra} from './extra'
 import {leaves} from './leaves'
 import {fixed,runMovement} from './coverage'
 import * as constants from './constants'
@@ -10,7 +13,7 @@ export const multiSource='core/src/com/unciv/logic/MultiFilter.kt'
 export const configSource='buildSrc/src/main/kotlin/BuildConfig.kt'
 export const constSource='core/src/com/unciv/Constants.kt'
 export const contracts:Record<string,[string,string]>={
- ...leaves,
+ ...leaves, ...ui, ...extra, ...platform,
  [configSource]:['Public APP_NAME, APP_CODE_NUMBER, APP_VERSION and IDENTIFIER constants.',
  constants.pinnedAssertions('build_config_tests.blood')],
  [constSource]:[constants.abi,constants.test],

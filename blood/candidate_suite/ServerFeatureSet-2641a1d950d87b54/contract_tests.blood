@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/logic/multiplayer/ServerFeatureSet.kt
+namespace candidate
+test "reference behavior" {
+let d = ServerFeatureSet {}
+let auth: i32 = d.auth_version
+let chat: i32 = d.chat_version
+assert auth == 0 && chat == 0
+let s = ServerFeatureSet { chat_version: 4 }
+assert s.auth_version == 0 && s.chat_version == 4
+let a = ServerFeatureSet { auth_version: -7 }
+assert a.auth_version == -7 && a.chat_version == 0
+let b = ServerFeatureSet { auth_version: 2147483647, chat_version: -2147483648 }
+assert b.auth_version == 2147483647 && b.chat_version == -2147483648
+}

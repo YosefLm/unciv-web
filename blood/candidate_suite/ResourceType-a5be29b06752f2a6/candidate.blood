@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/models/ruleset/tile/ResourceType.kt
+namespace candidate
+
+@derive(std.Eq)
+pub enum ResourceType {
+    Luxury,
+    Strategic,
+    Bonus,
+}
+
+pub fn ResourceType.color(resource: ResourceType) -> str {
+    if resource == ResourceType.Luxury { return "#ffd800" }
+    if resource == ResourceType.Strategic { return "#c14d00" }
+    "#a8c3c9"
+}
+
+pub fn ResourceType.get_color(resource: ResourceType) -> [u8; 4] {
+    if resource == ResourceType.Luxury { return [255, 216, 0, 255] }
+    if resource == ResourceType.Strategic { return [193, 77, 0, 255] }
+    [168, 195, 201, 255]
+}

@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueFlag.kt
+namespace candidate
+test "reference behavior" {
+let s_set_of_hidden_to_users: Vec<UniqueFlag> = UniqueFlag.set_of_hidden_to_users()
+assert s_set_of_hidden_to_users.len() == 1
+assert s_set_of_hidden_to_users[0] is .HiddenToUsers
+let s_set_of_no_conditionals: Vec<UniqueFlag> = UniqueFlag.set_of_no_conditionals()
+assert s_set_of_no_conditionals.len() == 1
+assert s_set_of_no_conditionals[0] is .NoConditionals
+let s_set_of_hidden_no_conditionals: Vec<UniqueFlag> = UniqueFlag.set_of_hidden_no_conditionals()
+assert s_set_of_hidden_no_conditionals.len() == 2
+assert s_set_of_hidden_no_conditionals[0] is .HiddenToUsers
+assert s_set_of_hidden_no_conditionals[1] is .NoConditionals
+assert UniqueFlag.HiddenToUsers.ordinal() == 0
+assert UniqueFlag.NoConditionals.ordinal() == 1
+assert UniqueFlag.AcceptsSpeedModifier.ordinal() == 2
+assert UniqueFlag.AcceptsGameProgressModifier.ordinal() == 3
+}

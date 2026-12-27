@@ -1,0 +1,7 @@
+// Original: core/src/com/unciv/logic/multiplayer/ServerFeatureSet.kt
+namespace candidate
+
+pub struct ServerFeatureSet {
+    pub auth_version: i32 = 0
+    pub chat_version: i32 = 0
+}

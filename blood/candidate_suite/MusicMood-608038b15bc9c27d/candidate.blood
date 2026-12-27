@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/audio/MusicMood.kt
+namespace candidate
+
+pub const THEME: str = "Theme"
+pub const PEACE: str = "Peace"
+pub const WAR: str = "War"
+pub const DEFEAT: str = "Defeat"
+pub const MENU: str = "Menu"
+pub const AMBIENT: str = "Ambient"
+pub const GOLDEN: str = "Golden"
+pub const WONDER: str = "Wonder"
+pub const RESEARCHED: str = "Researched"
+pub const VICTORY: str = "Victory"
+
+pub const THEME_OR_PEACE: [str; 2] = [THEME, PEACE]
+
+pub fn peace_or_war(at_war: bool) -> str {
+    if at_war { WAR } else { PEACE }
+}

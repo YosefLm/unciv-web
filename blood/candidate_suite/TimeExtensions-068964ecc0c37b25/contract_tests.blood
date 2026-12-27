@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/components/extensions/TimeExtensions.kt
+namespace candidate
+test "reference behavior" {
+assert duration_is_larger_than(0, 0, 0, 0) == false
+assert duration_is_larger_than(-1, 999999999, 0, 0) == false
+assert duration_is_larger_than(0, 0, -1, 999999999) == true
+assert duration_is_larger_than(-4, 7, -4, 8) == false
+assert duration_is_larger_than(-2, 900, -2, 899) == true
+assert duration_is_larger_than(1, 8, 1, 8) == false
+assert duration_is_larger_than(-1234567890123, 0, 1234567890123, 1) == false
+assert duration_is_larger_than(1234567890123, 0, -1234567890123, 1) == true
+assert instant_is_larger_than(0, 0, 0, 0) == false
+assert instant_is_larger_than(-1, 999999999, 0, 0) == false
+assert instant_is_larger_than(0, 0, -1, 999999999) == true
+assert instant_is_larger_than(-4, 7, -4, 8) == false
+assert instant_is_larger_than(-2, 900, -2, 899) == true
+assert instant_is_larger_than(1, 8, 1, 8) == false
+assert instant_is_larger_than(-1234567890123, 0, 1234567890123, 1) == false
+assert instant_is_larger_than(1234567890123, 0, -1234567890123, 1) == true
+}

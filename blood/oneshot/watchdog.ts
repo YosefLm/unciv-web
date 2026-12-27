@@ -1,4 +1,5 @@
 // Original: web/BUILDING.md
+import {reviewNext} from './audit'
 import {escalate} from './escalate'
 import {join} from 'node:path'
 import {existsSync,appendFileSync,readdirSync,statSync,unlinkSync,rmdirSync,mkdirSync} from 'node:fs'
@@ -127,10 +128,14 @@ if(import.meta.main){
   unlinkSync(file);rmdirSync(lock);mkdirSync(lock)
  }
  save(join(lock,'pid'),String(process.pid))
- let consulting=false
+ let consulting=false,reviewing=false
  try{
   while(!existsSync(join(out,'watchdog.stop'))){
    try{monitor()}catch(e){console.error(stamp(),String(e))}
+   if(!reviewing){
+    reviewing=true
+    void reviewNext().catch(e=>console.error(stamp(),String(e))).finally(()=>{reviewing=false})
+   }
    if(!consulting){
     consulting=true
     void escalate().catch(e=>console.error(String(e))).finally(()=>{consulting=false})

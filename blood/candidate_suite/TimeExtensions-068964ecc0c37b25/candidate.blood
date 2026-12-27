@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/components/extensions/TimeExtensions.kt
+namespace candidate
+
+pub fn duration_is_larger_than(seconds: i64, nanos: i32, other_seconds: i64, other_nanos: i32) -> bool {
+    if seconds != other_seconds {
+        return seconds > other_seconds
+    }
+    nanos > other_nanos
+}
+
+pub fn instant_is_larger_than(seconds: i64, nanos: i32, other_seconds: i64, other_nanos: i32) -> bool {
+    if seconds != other_seconds {
+        return seconds > other_seconds
+    }
+    nanos > other_nanos
+}
