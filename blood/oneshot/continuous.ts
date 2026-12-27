@@ -85,7 +85,7 @@ async function run(slot:number){
    }
    const problem=join(base,basename(state(source))+'.failure')
    save(problem,{source,dir,status,error,attempt:n+1,slot})
-   report('Muse '+slot+' held '+source+' after '+status+'. No pass recorded. '+error.slice(0,180))
+   report('Muse '+slot+' held '+source+' after '+status+'. No pass recorded.'+(error?' '+error.slice(0,180):''))
    if(n>=3||status==='blocked'||status==='needs-split'){
     process.stdout.write('\nHeld '+source+' - '+status+'. Waiting for a corrected candidate or dependency. See '+problem+'\n')
     while(!existsSync(problem+'.retry'))await Bun.sleep(10000)

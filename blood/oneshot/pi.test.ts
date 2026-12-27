@@ -3,21 +3,40 @@ import {test,expect} from 'bun:test'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {mkdtempSync,rmSync} from 'node:fs'
-import {save} from './worker'
+import {nativeArgs,check,out,read,save,skillPath,digest} from './worker'
 test('installed Pi exposes exactly three scoped repair tools to a loopback provider',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'blood-pi-'))
- let names:string[]=[]
+ let names:string[]=[],sent=''
  const server=Bun.serve({hostname:'127.0.0.1',port:0,async fetch(req){
   const body:any=await req.json()
+  sent=JSON.stringify(body.messages)
   names=(body.tools??[]).map((t:any)=>t.function.name).sort()
   const chunk={id:'fixture',object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta:{role:'assistant',content:'OK'},finish_reason:'stop'}]}
   return new Response('data: '+JSON.stringify(chunk)+'\n\ndata: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}})
  }})
  try{
  save(join(dir,'models.json'),{providers:{mock:{baseUrl:'http://127.0.0.1:'+server.port+'/v1',api:'openai-completions',apiKey:'fixture',models:[{id:'fixture',name:'fixture',contextWindow:32768,maxTokens:8192}]}}})
- const proc=Bun.spawn(['pi','--agent-dir',dir,'--no-builtin-tools','-e',join(import.meta.dir,'tools.ts'),'--tools','read_input,blood_check,blood_test','--no-extensions','--no-context-files','--no-skills','--no-session','--provider','mock','--model','fixture','-p','Reply OK'],{cwd:dir,stdin:'ignore',stdout:'pipe',stderr:'pipe',timeout:20000})
+ save(join(dir,'task.json'),{source:'Example.kt',test:''})
+ save(join(dir,'input.txt'),'// Original: Example.kt')
+ const response=join(dir,'result.json')
+ const proc=Bun.spawn([...nativeArgs(dir,'mock/fixture','Translate Example.kt').slice(0,-2),'-p','@input.txt','Translate Example.kt'],{cwd:dir,env:{...process.env,BLOOD_RESPONSE:response},stdin:'ignore',stdout:'pipe',stderr:'pipe',timeout:20000})
  const [status,err]=await Promise.all([proc.exited,new Response(proc.stderr).text()])
  expect(status,err).toBe(0)
+ expect(sent).toContain('pub fn wrapped_sum')
+ expect(sent).toContain('Original: Example.kt')
+ expect(JSON.parse(read(response)).skillHash).toBe(digest(read(skillPath)))
  expect(names).toEqual(['blood_check','blood_test','read_input'])
  }finally{server.stop(true);rmSync(dir,{recursive:true,force:true})}
 },30000)
+
+test('the Blood examples in the Pi skill compile and run',async()=>{
+ const code=read(skillPath).split('```blood')[1].split('```')[0]
+ const dir=mkdtempSync(join(out,'skill-test-'))
+ const status=await check(dir,code,'core/src/com/unciv/logic/MultiFilter.kt',[
+  'let values = terms("A} {B")','assert values.len() == 2',
+  'assert accepts("A", { x => x == "A" })',
+  'let .Some(v) = first_value(values) else { assert false; return }',
+  'assert v == "A"', 'assert wrapped_sum(9, -3) == 6'
+ ].join('\n'))
+ expect(status).toBe('contract-pass')
+},90000)

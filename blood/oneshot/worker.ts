@@ -13,21 +13,21 @@ export function save(p:string,v:any){
  renameSync(tmp,p)
 }
 export const digest=(s:string)=>new Bun.CryptoHasher('sha256').update(s).digest('hex')
+export const skillPath=join(import.meta.dir,'skills/unciv-kt-to-blood/SKILL.md')
 const system=read(join(import.meta.dir,'handoff.md')).trim()
 const stamp=()=>new Date().toLocaleTimeString()
 export const log=(...args:any[])=>{if(!process.env.BLOOD_NATIVE)console.log(stamp(),...args)}
+export function nativeArgs(config:string,model:string,task:string){
+ return ['pi','--agent-dir',config,'--model',model,'--no-session','--no-builtin-tools','-e',join(import.meta.dir,'pi.ts'),'@input.txt',task]
+}
 export async function generate(dir:string,model:string,prompt:string,repair=false){
- const assisted=repair||!!process.env.BLOOD_NATIVE&&existsSync(join(dir,'task.json'))
- const tools=assisted?['--no-builtin-tools','-e',join(import.meta.dir,'tools.ts'),'--tools','read_input,blood_check,blood_test']:['--no-tools']
- const instructions=assisted?system.replace('No tools.', 'This is a real Blood compiler and VM. Read the assigned tests with read_input part tests. Run blood_test on your implementation before returning. Use compiler feedback to fix failures, up to 3 checks. Do not speculate about scoring or invent APIs. Example callback syntax: pub fn apply(input: str, predicate: str -> bool) -> bool { predicate(input) }'):system
  const config=process.env.BLOOD_NATIVE?join(out,'native-'+process.env.BLOOD_NATIVE):join(dir,'config')
  save(join(config,'models.json'),{providers:{unciv:{baseUrl:'http://10.1.0.9:4000/v1',api:'openai-completions',apiKey:'local',models:[{id:model,name:model,contextWindow:model===models[0]?1048576:32768,maxTokens:model===models[0]?32768:8192,compat:{supportsDeveloperRole:false,supportsStore:false}}]}}})
  save(join(dir,'input.txt'),prompt)
  if(process.env.BLOOD_NATIVE){
   const target=join(dir,'native-'+crypto.randomUUID()+'.json')
   const task='Muse '+process.env.BLOOD_NATIVE+' | '+(repair?'Repair ':'Translate ')+(prompt.match(/Original: ([^\r\n]+)/)?.[1]??'Kotlin declarations')
-  save(join(dir,'instructions.txt'),instructions)
-  const args=['pi','--agent-dir',config,...tools,'--no-extensions','-e',join(import.meta.dir,'native.ts'),'--no-context-files','--no-skills','--no-session','--no-prompt-templates','--no-themes','--provider','unciv','--model',model,'--name',task,'--system-prompt',join(dir,'instructions.txt'),'@input.txt',task]
+  const args=nativeArgs(config,'unciv/'+model,task)
   const child=Bun.spawn(args,{cwd:dir,env:{...process.env,BLOOD_TOOL:join(import.meta.dir,'toolcheck.ts'),BLOOD_RESPONSE:target,BLOOD_TASK:task},stdin:'inherit',stdout:'inherit',stderr:'inherit'})
   let expired=false
   const timeout=setTimeout(()=>{expired=true;child.kill()},1800000)
@@ -37,9 +37,11 @@ export async function generate(dir:string,model:string,prompt:string,repair=fals
   if(!existsSync(target))throw Error('Native Pi closed without response, exit '+exit)
   const response=JSON.parse(read(target))
   if(response.reason!=='stop'||!response.answer.trim())throw Error('Pi exit '+exit+' '+response.reason+' '+(response.error??'').slice(0,180))
-  return {answer:response.answer,usage:response.usage}
+  return {answer:response.answer,usage:response.usage,skillHash:response.skillHash}
  }
- const proc=Bun.spawn(['pi','--agent-dir',config,...tools,'--no-extensions','--no-context-files','--no-skills','--no-session','--no-prompt-templates','--no-themes','--provider','unciv','--model',model,'--mode','json','--system-prompt',instructions,'-p','@input.txt','Translate this file.'],{cwd:dir,env:{...process.env,BLOOD_TOOL:join(import.meta.dir,'toolcheck.ts')},stdout:'pipe',stderr:'pipe',stdin:'ignore'})
+ const tools=repair?['--no-builtin-tools','-e',join(import.meta.dir,'tools.ts')]:['--no-tools']
+ const instructions=repair?system.replace('No tools.', 'This is a real Blood compiler and VM. Read the assigned tests with read_input part tests. Run blood_test on your implementation before returning. Use compiler feedback to fix failures, up to 3 checks. Do not speculate about scoring or invent APIs. Example callback syntax: pub fn apply(input: str, predicate: str -> bool) -> bool { predicate(input) }'):system
+ const proc=Bun.spawn(['pi','--agent-dir',config,...tools,'--no-session','--model','unciv/'+model,'--mode','json','--system-prompt',instructions,'-p','@input.txt','Translate this file.'],{cwd:dir,env:{...process.env,BLOOD_TOOL:join(import.meta.dir,'toolcheck.ts')},stdout:'pipe',stderr:'pipe',stdin:'ignore'})
  const err=new Response(proc.stderr).text()
  let answer='',reason='',usage:any={},buffer='',chars=0,fail=''
  const start=Date.now()
@@ -99,7 +101,7 @@ export async function translate(model:string,source:string,abi:string,test:strin
  const bundle=visible?['Required behavioral checks:',test,...links.map(f=>'--- '+f+'\n'+read(join(f.startsWith('blood/')?root:join(out,'source'),f)))].join('\n'):''
  const evidence=visible?'\nUse read_input part tests for complete checks and linked suites. '+links.length+' linked files. Behavioral checks and test excerpts (read further pages as needed):\n'+bundle.slice(0,20000)+'\n':''
  const prompt='// Original: '+source+'\nnamespace candidate\nABI: '+abi+evidence+'\n'+context+'\nKotlin input:\n'+kt
- const id=digest(JSON.stringify([model,system,prompt,repair,visible?'tested-v2-'+digest(bundle):'pi-default-v1']))
+ const id=digest(JSON.stringify([model,system,prompt,repair,visible?'tested-v3-'+digest(read(skillPath)+bundle):'pi-default-v1']))
  const dir=join(base,model,source.slice(0,-3),id.slice(0,12))
  const result=join(dir,'result.json')
  const raw=join(dir,'answer.json')

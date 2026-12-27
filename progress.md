@@ -193,3 +193,11 @@ The previous assessment queue is retired. Its AndroidImagePacker result failed t
 Of 834 outstanding sources, 15 currently have runnable candidate checks and 819 await coverage or integration adapters. The PSI manifest finds possible test inputs for 316 of all 850 files. This does not count as execution. The MultiFilter adapter ran nine original methods and two regressions against the existing implementation with fixed asset data. A negation mutant failed three tests. This validates the adapter independently of the new translation. Nine workflow tests passed with 46 assertions.
 
 The new scheduler counts passing candidates only. A failed file stays with its worker for repair. Every 50 passes trigger a fresh candidate recheck and full integrated verification. At least 35 additional eligible sources are needed to reach that checkpoint. Run pwsh -File blood/pi-status.ps1 for the live breakdown. The 30-minute check should prioritize adding candidate adapters as well as fixing failures.
+
+2026-12-27T06:12:52.040Z · Muse 0 held core/src/com/unciv/logic/MultiFilter.kt after check-failed. No pass recorded.
+
+2026-12-27T06:19:48.696Z · Muse 1 held core/src/com/unciv/logic/map/mapgenerator/Perlin.kt after check-failed. No pass recorded.
+
+## Pi translation skill
+
+Added blood/oneshot/skills/unciv-kt-to-blood/SKILL.md. The native launcher now uses five options. The Pi extension supplies the skill directly to the model and records its digest. The installed Pi client sent the body and exactly three scoped tools to a loopback provider. The examples passed a Blood VM test. The live Perlin repair loaded the skill. Existing Bun processes retain their original command arguments until relaunched. Do not interrupt an active translation just to refresh its flags.
