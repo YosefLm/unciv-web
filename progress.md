@@ -167,3 +167,9 @@ The pinned PSI inventory includes 850 sources in 228 groups. 13 nonempty unrevie
 Four planner tests and four Bun tests passed, including actual Pi tool discovery against a loopback fixture and real WSL compiler and VM checks. The reference audit verified 391 files. 16 standalone translations, 166 partial, 105 test only, 5 dependency references and 558 unstarted. Of 945 original test methods, 424 are in active packages and 521 pending. The hybrid browser build remains necessary.
 
 Verification of 9c1bb6d3 passed with 596 native tests across 30 packages. Chrome 159.0.8154.113 reproduced the reference run and matched all 19 hybrid checkpoints in PNG bytes and decoded pixels. Local captures are in web/build/validation/blood/parity-a8ifl75e. This covers the integrated hybrid build only. Isolated Pi drafts are excluded.
+
+## Continuous Muse translation
+
+Muse won 9/10 versus Qwen 4/10. Both slots use Muse with default reasoning. The previous pilot stopped at the output limit on TutorialTrigger.kt in slot 0 and at its review boundary in slot 1. The new queue assesses the remaining 834 sources, in dependency group order. It records drafts separately from reviewed translations. Every 50 assessments and the final partial batch trigger candidate checks and integrated verification. A local Codex heartbeat checks progress every 30 minutes.
+
+2026-12-27T05:49:05.789Z · Blood worker 1 assessed buildSrc/src/main/kotlin/BuildConfig.kt — typechecked (draft only, dependency group 1).

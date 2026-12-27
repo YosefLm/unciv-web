@@ -16,7 +16,7 @@ export const digest=(s:string)=>new Bun.CryptoHasher('sha256').update(s).digest(
 const system=read(join(import.meta.dir,'handoff.md')).trim()
 const stamp=()=>new Date().toLocaleTimeString()
 export const log=(...args:any[])=>console.log(stamp(),...args)
-async function generate(dir:string,model:string,prompt:string,repair=false){
+export async function generate(dir:string,model:string,prompt:string,repair=false){
  const tools=repair?['--no-builtin-tools','-e',join(import.meta.dir,'tools.ts'),'--tools','read_input,blood_check,blood_test']:['--no-tools']
  const instructions=repair?system.replace('No tools.', 'Use read_input for the assigned source or interfaces and blood_check or blood_test for feedback. Max 3 check calls.'):system
  const config=join(dir,'config')
@@ -97,7 +97,7 @@ export async function translate(model:string,source:string,abi:string,test:strin
    log('Received',response.answer.length,'characters. Checking isolated package...')
    status=await check(dir,response.answer.replace(/\r\n/g,'\n'),source,test)
   }
- }catch(e){error=String(e);status='infrastructure-error';log(error)}
+ }catch(e){error=String(e);status=error.includes('Pi exit 0 length')?'needs-split':'infrastructure-error';log(error)}
  const row={source,model,status,usage,error,seconds:Math.round((Date.now()-start)/1000),id,dir}
  save(result,row);log(status,row.seconds+'s',JSON.stringify(usage).slice(0,110))
  return row

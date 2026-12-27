@@ -1,10 +1,10 @@
 # Original: web/BUILDING.md
-param([switch]$AfterLive)
+param([switch]$Pilot)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 Push-Location $root
 try {
- if (!$AfterLive) {
+ if ($Pilot) {
     python blood/check_sources.py --index --require-all
     if ($LASTEXITCODE) { throw 'Source audit failed' }
     python -B blood/oneshot/plan.py
@@ -20,7 +20,7 @@ try {
     psmux new-session -d -s $name -c $root pwsh -NoProfile
     if ($LASTEXITCODE) { throw "Unable to create $name" }
     $command="bun blood/oneshot/pipeline.ts $slot"
-    if ($AfterLive) { $command+=' --after-live' }
+    if (!$Pilot) { $command="bun blood/oneshot/continuous.ts $slot" }
     psmux send-keys -t $name $command Enter
     wt.exe -w new new-tab --title $name psmux attach-session -t $name
  }

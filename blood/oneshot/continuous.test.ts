@@ -1,0 +1,17 @@
+// Original: tests/build.gradle.kts
+import {test,expect} from 'bun:test'
+import {choose,order} from './continuous'
+import {models} from './worker'
+test('require comparable scores before selecting both workers',()=>{
+ const rows=(n:number)=>Array.from({length:10},(_,i)=>({source:String(i),status:i<n?'contract-pass':'check-failed'}))
+ expect(choose([rows(9),rows(4)]).model).toBe(models[0])
+ expect(()=>choose([rows(9),rows(9)])).toThrow()
+ expect(()=>choose([rows(9),rows(4).slice(1)])).toThrow()
+})
+test('order dependency groups and reject missing sources',()=>{
+ const a={path:'A',group:1,deps:['B'],external:[],bytes:10,status:'unstarted'}
+ const b={...a,path:'B',group:0,deps:[]}
+ expect(order([a,b])).toEqual([b,a])
+ expect(()=>order([a])).toThrow()
+ expect(()=>order([a,{...b,group:2}])).toThrow()
+})
