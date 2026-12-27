@@ -13,12 +13,20 @@ export function save(p:string,v:any){
  renameSync(tmp,p)
 }
 export const digest=(s:string)=>new Bun.CryptoHasher('sha256').update(s).digest('hex')
-export const skillPath=join(import.meta.dir,'skills/unciv-kt-to-blood/SKILL.md')
+import {skillPath} from './skill'
+export {skillPath}
 const system=read(join(import.meta.dir,'handoff.md')).trim()
 const stamp=()=>new Date().toLocaleTimeString()
 export const log=(...args:any[])=>{if(!process.env.BLOOD_NATIVE)console.log(stamp(),...args)}
 export function nativeArgs(config:string,model:string,task:string){
  return ['pi','--agent-dir',config,'--model',model,'--no-session','--no-builtin-tools','-e',join(import.meta.dir,'pi.ts'),'@input.txt',task]
+}
+export function prepareReads(dir:string,source:string,links:string[]){
+ const plan=JSON.parse(read(join(out,'plan.json')))
+ const deps:string[]=plan.find((x:any)=>x.path===source)?.deps??[]
+ const examples=['blood/filters/multi_filter.blood','blood/movement/fixed_point.blood','blood/rules/constants.blood']
+ const files=[...new Set([source,...links,...deps,...examples])].filter(f=>existsSync(join(f.startsWith('blood/')?root:join(out,'source'),f)))
+ save(join(dir,'readable.json'),Object.fromEntries(files.map(f=>[f,join(f.startsWith('blood/')?root:join(out,'source'),f)])))
 }
 export async function generate(dir:string,model:string,prompt:string,repair=false){
  const config=process.env.BLOOD_NATIVE?join(out,'native-'+process.env.BLOOD_NATIVE):join(dir,'config')
@@ -110,6 +118,7 @@ export async function translate(model:string,source:string,abi:string,test:strin
  try{
   if(Buffer.byteLength(prompt)>(visible&&model===models[0]?240000:14500))status='needs-split'
   else{
+   if(visible)prepareReads(dir,source,links)
    save(join(dir,'source.kt'),kt)
    save(join(dir,'interfaces.txt'),abi+'\n'+context.split('Failed draft:')[0])
    save(join(dir,'tests.txt'),bundle)

@@ -267,3 +267,61 @@ The early verification passed 19 hybrid browser checkpoints. The local watchdog 
 
 ## Escalation drill
 The live watchdog chose LOCAL via Nemo for a synthetic ownership error. A separate forced drill using the same escalation handler and shared budget requested a second opinion explicitly. Nemo formulated the question, Codex CLI answered, and the SHA-256 of that advice matched the Pi repair prompt receipt. Muse repaired the fixture and the real Blood VM passed one test with two assertions. One Codex call was used. This confirms transport and repair, not spontaneous selection of ASK_CODEX. No fixture counts toward port progress.
+
+2026-12-27T07:00:14.882Z · Muse 0 held core/src/com/unciv/models/ruleset/validation/TextSimilarity.kt after check-failed. No pass recorded.
+
+2026-12-27T07:00:16.459Z · Muse 1 held core/src/com/unciv/models/translations/CompletionPercentage.kt after check-failed. No pass recorded.
+
+2026-12-27T07:02:09.189Z · Local manager unavailable for core/src/com/unciv/models/ruleset/validation/TextSimilarity.kt Error: Incomplete review. Continuing with deterministic tests.
+
+2026-12-27T07:02:09.632Z · Local manager unavailable for core/src/com/unciv/models/translations/CompletionPercentage.kt Error: Incomplete review. Continuing with deterministic tests.
+
+2026-12-27T07:13:59.720Z · Muse 0 passed core/src/com/unciv/models/ruleset/validation/TextSimilarity.kt - source-derived checks only. 9 passing candidates. Integration pending.
+
+2026-12-27T07:15:17.888Z · Muse 0 passed core/src/com/unciv/ui/audio/MusicMood.kt - source-derived checks only. 10 passing candidates. Integration pending.
+
+2026-12-27T07:16:14.582Z · Muse 1 held core/src/com/unciv/models/translations/CompletionPercentage.kt after check-failed. No pass recorded.
+
+2026-12-27T07:19:14.586Z · Local manager unavailable for core/src/com/unciv/models/translations/CompletionPercentage.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T07:20:40.985Z · Muse 0 held core/src/com/unciv/ui/audio/MusicTrackChooserFlags.kt after check-failed. No pass recorded.
+
+2026-12-27T07:22:58.318Z · Muse 0 passed core/src/com/unciv/ui/audio/MusicTrackChooserFlags.kt - source-derived checks only. 11 passing candidates. Integration pending.
+
+2026-12-27T07:24:04.830Z · Muse 0 passed core/src/com/unciv/ui/components/extensions/TimeExtensions.kt - source-derived checks only. 12 passing candidates. Integration pending.
+
+2026-12-27T07:26:20.192Z · Muse 1 held core/src/com/unciv/models/translations/CompletionPercentage.kt after check-failed. No pass recorded.
+
+2026-12-27T07:27:20.713Z · Muse 0 passed core/src/com/unciv/ui/components/fonts/FontMetricsCommon.kt - source-derived checks only. 13 passing candidates. Integration pending.
+
+2026-12-27T07:27:41.001Z · Nemo requested a bounded Codex review for core/src/com/unciv/models/translations/CompletionPercentage.kt.
+
+2026-12-27T07:28:02.370Z · Codex returned read-only repair guidance for core/src/com/unciv/models/translations/CompletionPercentage.kt. Tests remain required.
+
+2026-12-27T07:29:20.210Z · Local manager unavailable for core/src/com/unciv/models/translations/CompletionPercentage.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T07:35:35.491Z · Muse 0 held core/src/com/unciv/ui/components/input/ActivationTypes.kt after check-failed. No pass recorded.
+
+2026-12-27T07:38:35.498Z · Local manager unavailable for core/src/com/unciv/ui/components/input/ActivationTypes.kt TimeoutError: The operation timed out.. Continuing with deterministic tests.
+
+2026-12-27T07:38:40.099Z · Muse 1 held core/src/com/unciv/models/translations/CompletionPercentage.kt after check-failed. No pass recorded.
+
+2026-12-27T07:38:40.100Z · Holding core/src/com/unciv/models/translations/CompletionPercentage.kt for retry in 30 seconds. No advance.
+
+2026-12-27T07:43:07.872Z · Muse 0 passed core/src/com/unciv/ui/components/input/ActivationTypes.kt - source-derived checks only. 14 passing candidates. Integration pending.
+
+2026-12-27T07:44:55.017Z · Muse 0 passed core/src/com/unciv/ui/components/tilegroups/UpdateKey.kt - source-derived checks only. 15 passing candidates. Integration pending.
+
+2026-12-27T07:46:39.281Z · Muse 1 passed core/src/com/unciv/models/translations/CompletionPercentage.kt - source-derived checks only. 16 passing candidates. Integration pending.
+
+2026-12-27T07:47:59.044Z · Muse test coverage core/src/com/unciv/logic/event/Event.kt — proposal only, independent reference required
+
+2026-12-27T07:50:04.859Z · Muse test coverage core/src/com/unciv/logic/map/tile/TileInterface.kt — proposal only, independent reference required
+
+2026-12-27T07:53:02.963Z · Local watchdog restarted slot 0 from its checkpoint.
+
+2026-12-27T07:53:03.111Z · Local watchdog restarted slot 1 from its checkpoint.
+
+## Shared Blood guidance and scoped reads
+
+The same skill digest was verified on both native Muse coverage requests and the local Nemo manager. The expanded syntax examples compiled and passed the Blood VM, including UTF-16, option parsing, ownership and enum behavior. Nemo returned the correct parsing and character iteration APIs on live probes. Coverage now receives read_input for the source, linked tests, declared Kotlin dependencies and three project Blood examples. Translation and repair also retain compiler and VM tools. Three focused workflow tests passed with 29 assertions. During deployment two unfinished coverage requests were restarted from their assigned inputs. Existing verified candidates are preserved.

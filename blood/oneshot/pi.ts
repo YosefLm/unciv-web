@@ -5,5 +5,6 @@ import {existsSync} from 'node:fs'
 
 export default function translation(pi:any){
  native(pi)
- if(existsSync('task.json'))tools(pi)
+ if(existsSync('coverage.txt'))tools(pi,true)
+ else if(existsSync('task.json'))tools(pi)
 }

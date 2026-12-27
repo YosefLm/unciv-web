@@ -36,13 +36,21 @@ test('installed Pi exposes exactly three scoped repair tools to a loopback provi
 },30000)
 
 test('the Blood examples in the Pi skill compile and run',async()=>{
- const code=read(skillPath).split('```blood')[1].split('```')[0]
+ const code=read(skillPath).split('```blood').slice(1).map(x=>x.split('```')[0]).join('\n')
  const dir=mkdtempSync(join(out,'skill-test-'))
  const status=await check(dir,code,'core/src/com/unciv/logic/MultiFilter.kt',[
   'let values = terms("A} {B")','assert values.len() == 2',
   'assert accepts("A", { x => x == "A" })',
   'let .Some(v) = first_value(values) else { assert false; return }',
-  'assert v == "A"', 'assert wrapped_sum(9, -3) == 6'
+  'assert v == "A"', 'assert wrapped_sum(9, -3) == 6',
+  'let .Some(n) = integer_prefix(" 42.9 ") else { assert false; return }',
+  'assert n == 42','assert integer_prefix("invalid") is .None',
+  'assert starts_digit("9a")','assert !starts_digit("")','assert !starts_digit("A")',
+  'let units = utf16_units("A\u{1F600}")','assert units.len() == 3',
+  'assert units[0] == 65 && units[1] == 55357 && units[2] == 56832',
+  'let parts = inner_terms("{ab} {cd}")','assert parts.len() == 2',
+  'assert parts[0] == "ab" && parts[1] == "cd"',
+  'assert Mode.Active.active()','assert !Mode.Idle.active()'
  ].join('\n'))
  expect(status).toBe('contract-pass')
 },90000)

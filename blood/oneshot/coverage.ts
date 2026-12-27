@@ -2,7 +2,7 @@
 import {advise} from './manager'
 import {join,basename} from 'node:path'
 import {existsSync,mkdirSync,rmSync,appendFileSync} from 'node:fs'
-import {out,root,read,save,digest,generate,check} from './worker'
+import {out,root,read,save,digest,generate,check,prepareReads} from './worker'
 export const fixed='core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt'
 const folder=join(out,'coverage')
 const rules=join(root,'blood/movement')
@@ -37,9 +37,15 @@ export async function propose(source:string,model:string,request=generate){
  const guidance=source===fixed?await advise(fixed,'Prioritize cases for Muse to test on signed integer movement conversion. Include important edge cases.','Known ABI FixedPointMovement.from_int(value: i32).bits'):''
  const prompt='// Original: '+source+'\n'+goal+'\nManager guidance within these constraints: '+guidance+'\n'+kt+'\nLinked tests:\n'+refs
  if(Buffer.byteLength(prompt)>240000)throw Error('Source needs decomposition')
+ prepareReads(dir,source,tests)
+ save(join(dir,'source.kt'),kt)
+ save(join(dir,'tests.txt'),refs)
+ save(join(dir,'interfaces.txt'),goal)
  save(join(dir,'coverage.txt'),goal)
- const response=await request(dir,model,prompt)
- save(join(dir,'proposal.json'),response)
+ const saved=join(dir,'proposal.json')
+ const previous=existsSync(saved)?JSON.parse(read(saved)):null
+ const response=previous?.promptHash===digest(prompt)?previous:await request(dir,model,prompt)
+ save(saved,{...response,promptHash:digest(prompt)})
  const review=await advise(source,'Review the proposed tests against Kotlin. Flag incorrect expectations, missing cases and the most useful next test.',response.answer)
  if(review)save(join(dir,'manager-review.txt'),review)
  if(source===fixed){
