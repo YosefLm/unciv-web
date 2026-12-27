@@ -1,7 +1,7 @@
 // Original: web/BUILDING.md
 import {test,expect} from 'bun:test'
 import {warmer} from './warm'
-import {shared,systemTail} from './prefix'
+import {shared,systemTail,modelPrefix,museDocs} from './prefix'
 import {bloodSkill} from './skill'
 test('one warm-up per server generation, including reconnect and concurrent ticks',async()=>{
  const calls:string[]=[]
@@ -25,4 +25,21 @@ test('shared prefix keeps roles and file-specific instructions outside static ma
  for(const word of ['docs/guide/testing.md','docs/guide/language.md','blood/filters/multi_filter.blood','blood/movement/fixed_point.blood','## Kotlin and Blood conversions'])expect(prefix).toContain(word)
  for(const role of ['manager','coverage','translate'] as const)expect(systemTail(bloodSkill(role).instruction)).not.toContain('## Kotlin and Blood conversions')
  expect(prefix).not.toContain('Your role is local manager.')
+})
+
+test('only full-size Muse gets the selected documentation; guides are not duplicated',()=>{
+ const id='muse-glimmer-1.5-30b'
+ expect(modelPrefix('NemoChonk-Nano-95B-A7B-Preview',1048576,'full')===shared()).toBe(true)
+ expect(modelPrefix(id,32768,'full')===shared()).toBe(true)
+ const full=modelPrefix(id,1048576,'full'),focus=museDocs('focused')
+ expect(full.length).toBeGreaterThan(900000)
+ expect(focus.length).toBeLessThan(full.length/2)
+ for(const p of [full,focus]){
+  expect(p.startsWith(shared(true))).toBe(true)
+  expect(p.split('\ndocs/guide/language.md\n').length).toBe(2)
+  expect(p.includes('\npkg/ui/README.md\n')).toBe(true)
+  expect(p.includes('\npkg/http/README.md\n')).toBe(true)
+ }
+ expect(full.includes('\npkg/arrow/README.md\n')).toBe(true)
+ expect(focus.includes('\npkg/arrow/README.md\n')).toBe(false)
 })

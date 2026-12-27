@@ -731,3 +731,15 @@ The watchdog sends a one-token request per model when it first observes readines
 Loom recorded zero reuse for 5,057 tokens. With the expanded reference set it reused 5,632 of 6,230 tokens and processed 598. The paired one-token request took 475 ms after 3,694 ms cold. Muse reused 4,096 of 5,701 tokens on the initial paired probe. Cache residency varies with the workload. Twelve Pi, manager and cache tests passed. Both live controllers were preserved. New Pi sessions load the updated prefix, and existing long-running controller code reloads at its next restart.
 
 Final watchdog warm-up with the Pi tool definitions reported 6,144 of 7,274 cached on Muse and 5,632 of 6,230 on Nemo. These figures describe the warm-up requests only.
+
+2026-12-27T22:16:46.564Z · Worker 0 held core/src/com/unciv/ui/components/widgets/ScalingTableWrapper.kt for repair after attempt 1. Error: Pi request timed out after 30 minutes
+
+2026-12-27T22:18:25.407Z · Worker 1 held core/src/com/unciv/utils/CollectionExtensions.kt for repair after attempt 1. Error: Pi request timed out after 30 minutes
+
+## Muse documentation minification, 2026-12-28
+
+Measured the unmodified 147-document prompt at roughly 280K tokens using the local Nemo tokenizer. The final minified full prompt measured 255,717 and the focused selection 96,126 with that same tokenizer. They are estimates for Muse. The live trials ran in sequence with two active Pi workers. The unminified full trial and the initial minified focused trial each stopped after ten minutes without a completed response. There is no measured cache hit rate for either. Both existing translation jobs also timed out and both workers recovered with new assignments.
+
+Kept the small Muse profile active. The compact control completed with 7,084 Muse input tokens, 32 output tokens, zero cached and 58.97 seconds elapsed. Markdown page reads are minified. Literal searches still operate on the original files. Full and focused profiles can be benchmarked with bun blood/oneshot/doc-bench.ts and its --focused option. Nemo's prompt is unchanged. Fifteen tests passed, including source-content and fenced-example checks for every document.
+
+The watchdog warm-up using the identical compact prefix hash reported 4,096 cached of 7,066 input tokens.

@@ -1,5 +1,6 @@
 // Original: web/BUILDING.md
 // Pi extension for the repair turn. No caller-selected paths or commands.
+import {compactMarkdown} from './minify'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {appendFileSync,realpathSync} from 'node:fs'
@@ -22,7 +23,7 @@ export default function install(pi:any,readOnly=false){
    if(process.env.BLOOD_RESPONSE)appendFileSync(process.env.BLOOD_RESPONSE+'.docs.log',JSON.stringify({at:Date.now(),name:p.name,prefix:p.prefix,search:!!p.query})+'\n')
    const q=p.query?.trim().toLowerCase()
    if(!q){
-    const data=p.name?docs[p.name]:paths.join('\n')
+    const data=p.name?(p.name.endsWith('.md')?compactMarkdown(docs[p.name]):docs[p.name]):paths.join('\n')
     return text('Page '+page+' of '+Math.ceil(data.length/4500)+'\n'+data.slice(page*4500,page*4500+4500))
    }
    let count=0
