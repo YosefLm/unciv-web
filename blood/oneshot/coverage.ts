@@ -2,7 +2,7 @@
 import {advise} from './manager'
 import {join,basename} from 'node:path'
 import {existsSync,mkdirSync,rmSync,appendFileSync} from 'node:fs'
-import {out,root,read,save,digest,generate,check,prepareReads} from './worker'
+import {out,root,read,save,digest,generate,check,prepareReads,getPacket} from './worker'
 export const fixed='core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt'
 const folder=join(out,'coverage')
 const rules=join(root,'blood/movement')
@@ -35,13 +35,15 @@ export async function propose(source:string,model:string,request=generate){
  const refs=tests.slice(0,8).map(t=>t+'\n'+read(join(t.startsWith('blood/')?root:join(out,'source'),t)).slice(0,8000)).join('\n')
  const goal=source===fixed?'Return only a JSON array of 6 distinct [integerMovement, expectedRawBits] pairs for from_int. Include positive and negative integers in [-499,499].': 'Return only JSON with keys abi, assertions, references. For top-level constant-only files give abi as an array of {name,type,value}, using i64 milliseconds for durations, and assertions as strings with one direct equality per name. Supply Blood VM assertions for the Kotlin behavior and name the exact original methods used. No implementation. If unsupported explain the missing dependency in a JSON blocked field.'
  const guidance=source===fixed?await advise(fixed,'Prioritize cases for Muse to test on signed integer movement conversion. Include important edge cases.','Known ABI FixedPointMovement.from_int(value: i32).bits'):''
- const prompt='// Original: '+source+'\n'+goal+'\nManager guidance within these constraints: '+guidance+'\n'+kt+'\nLinked tests:\n'+refs
+ const cachedInput=getPacket(source,kt,tests)
+ const prompt='// Original: '+source+'\n'+goal+'\nManager guidance within these constraints: '+guidance+'\n'+(cachedInput?.code??kt)+'\n'+(cachedInput?.interfaces??'')+'\nLinked tests:\n'+(cachedInput?.examples??refs)
  if(Buffer.byteLength(prompt)>240000)throw Error('Source needs decomposition')
  prepareReads(dir,source,tests)
  save(join(dir,'source.kt'),kt)
  save(join(dir,'tests.txt'),refs)
  save(join(dir,'interfaces.txt'),goal)
  save(join(dir,'coverage.txt'),goal)
+ if(cachedInput)save(join(dir,'packet.json'),{packetKey:cachedInput.key})
  const saved=join(dir,'proposal.json')
  const previous=existsSync(saved)?JSON.parse(read(saved)):null
  const response=previous?.promptHash===digest(prompt)?previous:await request(dir,model,prompt)

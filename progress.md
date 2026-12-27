@@ -523,3 +523,11 @@ Built an ignored local SQLite index of 5,227 files. Rebuilt the 850 per-source p
 ## 2026-12-27 • Timeout recovery at 26 candidates
 
 Four new VM regression packages passed after the 22-candidate hybrid run. Removed an orphaned Pi child, stopped sending Escape to unrelated newer requests, and added replay of matching successful tool output after interrupted sessions. ImageWithCustomSize passed the current checks again before publication. I refreshed the PowerShell pane manually to restart its slot. Both slots are running. Six scheduler and recovery tests passed. The 26 candidates include 24 checked only against source-derived behavior and two with 21 original methods. Full application integration remains pending.
+
+2026-12-27T13:31:42.878Z · Local watchdog restarted slot 0 from its checkpoint.
+
+2026-12-27T13:31:43.132Z · Local watchdog restarted slot 1 from its checkpoint.
+
+## 2026-12-27 • Verified packet consumption
+
+Connected the warmed manifest to translation, repair and coverage. Each worker checks source, dependency, test, skill and packet hashes before using cached content. The full runnable contract stays in the prompt. Live inputs for EnumLookup and SkinConfig matched their packet keys, source text, available dependency signatures and test assertions after both controllers restarted. The restart interrupted the previous requests. Local packet reuse is verified, provider-side token discounts are unmeasured.

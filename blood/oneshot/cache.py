@@ -74,7 +74,11 @@ def packet(conn,name):
         tmp=path.with_suffix('.'+str(os.getpid())+'.tmp')
         tmp.write_bytes(expected.encode('utf8'))
         tmp.replace(path)
-    return dict(hit=hit,path=str(path),key=key,dependencies=len(job['deps']),links=len(links))
+    offset=len((fixed+'\n'+parts[0]+'\n').encode())
+    dep_offset=offset+len(parts[1].encode())
+    tests_offset=len((fixed+'\n'+'\n'.join(parts[:2+2*len(job['deps'])])).encode())
+    return dict(source=name,sha=digest(expected),offsets=[offset,dep_offset,tests_offset],
+                hashes={k:fetch(k,'hash') for k in [name]+job['deps']+links},hit=hit,path=str(path),key=key,dependencies=len(job['deps']),links=len(links))
 if __name__=='__main__':
     cmd=sys.argv[1]
     if cmd=='build':build_index()
@@ -83,6 +87,10 @@ if __name__=='__main__':
         if cmd=='packet':print(json.dumps(packet(conn,sys.argv[2])))
         elif cmd=='warm':
             packets=[packet(conn,k) for k in inputs()[0]]
+            manifest={p['source']:{k:p[k] for k in ('key','sha','offsets','hashes')} for p in packets}
+            tmp=cache/('manifest.'+str(os.getpid())+'.tmp')
+            tmp.write_text(json.dumps(dict(skill=digest(load(root/'blood/oneshot/skills/unciv-kt-to-blood/SKILL.md')),files=manifest)),'utf8')
+            tmp.replace(cache/'manifest.json')
             print(len(packets),'packets;',sum(p['hit'] for p in packets),'cache hits')
         elif cmd=='ref':
             row=conn.execute('SELECT body FROM files WHERE name=?',('ref/'+sys.argv[2],)).fetchone()

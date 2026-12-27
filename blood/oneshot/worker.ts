@@ -1,6 +1,7 @@
 // Original: web/BUILDING.md
 import {join,resolve,dirname} from 'node:path'
 import {mkdirSync,writeFileSync,readFileSync,renameSync,existsSync,readdirSync} from 'node:fs'
+import {packet} from './packet'
 import {cases} from './bench'
 export const root=resolve(import.meta.dir,'../..')
 export const out=join(root,'web/build/oneshot/0e86d086')
@@ -20,6 +21,10 @@ const stamp=()=>new Date().toLocaleTimeString()
 export const log=(...args:any[])=>{if(!process.env.BLOOD_NATIVE)console.log(stamp(),...args)}
 export function nativeArgs(config:string,model:string,task:string){
  return ['pi','--agent-dir',config,'--model',model,'--no-session','--no-builtin-tools','-e',join(import.meta.dir,'pi.ts'),'@input.txt',task]
+}
+export function getPacket(source:string,kt:string,links:string[]){
+ const deps=JSON.parse(read(join(out,'plan.json'))).find((j:any)=>j.path===source)?.deps??[]
+ return packet(root,source,kt,deps,links)
 }
 export function prepareReads(dir:string,source:string,links:string[]){
  const plan=JSON.parse(read(join(out,'plan.json')))
@@ -109,8 +114,10 @@ export async function translate(model:string,source:string,abi:string,test:strin
  const visible=!!process.env.BLOOD_NATIVE
  const links:string[]=visible?JSON.parse(read(join(out,'test-inputs.json')))[source]??[]:[]
  const bundle=visible?['Required behavioral checks:',test,...links.map(f=>'--- '+f+'\n'+read(join(f.startsWith('blood/')?root:join(out,'source'),f)))].join('\n'):''
- const evidence=visible?'\nUse read_input part tests for complete checks and linked suites. '+links.length+' linked files. Behavioral checks and test excerpts (read further pages as needed):\n'+bundle.slice(0,20000)+'\n':''
- const prompt='// Original: '+source+'\nnamespace candidate\nABI: '+abi+evidence+'\n'+context+'\nKotlin input:\n'+kt
+ const cachedInput=visible?getPacket(source,kt,links):undefined
+ const excerpt=cachedInput?test+'\n'+cachedInput.examples:bundle.slice(0,20000)
+ const evidence=visible?'\nUse read_input part tests for complete checks and linked suites. '+links.length+' linked files. Behavioral checks and test excerpts (read further pages as needed):\n' +excerpt+'\n':''
+ const prompt='// Original: '+source+'\nnamespace candidate\nABI: '+abi+evidence+'\n'+(cachedInput?.interfaces??'')+'\nKotlin input:\n'+(cachedInput?.code??kt)+'\n'+context
  const id=digest(JSON.stringify([model,system,prompt,repair,visible?'tested-v3-'+digest(read(skillPath)+bundle):'pi-default-v1']))
  const dir=join(base,model,source.slice(0,-3),id.slice(0,12))
  const result=join(dir,'result.json')
@@ -124,7 +131,7 @@ export async function translate(model:string,source:string,abi:string,test:strin
    save(join(dir,'source.kt'),kt)
    save(join(dir,'interfaces.txt'),abi+'\n'+context.split('Failed draft:')[0])
    save(join(dir,'tests.txt'),bundle)
-   save(join(dir,'task.json'),{source,test,links})
+   save(join(dir,'task.json'),{source,test,links,packetKey:cachedInput?.key})
    const cached=existsSync(raw) && !JSON.parse(read(raw)).legacy
    if(cached)log('Rechecking cached response')
    const response=cached?JSON.parse(read(raw)):await generate(dir,model,prompt,repair)
