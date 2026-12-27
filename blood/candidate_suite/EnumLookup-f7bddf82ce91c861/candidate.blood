@@ -1,0 +1,40 @@
+// Original: core/src/com/unciv/utils/EnumLookup.kt
+namespace candidate
+
+pub struct EnumLookup<E> {
+    pub values_as_map: std.Map<str, E>,
+    pub ordered_keys: Vec<str>,
+}
+
+pub fn EnumLookup.new<E: std.Clone>(values: Vec<E>, key: E -> str) -> EnumLookup<E> {
+    let map: std.Map<str, E> = std.Map.new<str, E>()
+    let ordered_keys: Vec<str> = []
+    for value in values {
+        let k = key(value.clone())
+        if !map.contains_str(k.clone()) {
+            ordered_keys.push(k.clone())
+        }
+        map.insert(k, value.clone())
+    }
+    EnumLookup<E> { values_as_map: map, ordered_keys: ordered_keys }
+}
+
+pub fn EnumLookup.new_default(values: Vec<str>) -> EnumLookup<str> {
+    EnumLookup.new(values, { s => s.clone() })
+}
+
+pub fn EnumLookup.safe_value_of<E: std.Clone>(lookup: EnumLookup<E>, name: str) -> Option<E> {
+    lookup.values_as_map.lookup_str(name)
+}
+
+pub fn EnumLookup.is_valid<E>(lookup: EnumLookup<E>, name: str) -> bool {
+    lookup.values_as_map.contains_str(name)
+}
+
+pub fn EnumLookup.names<E>(lookup: EnumLookup<E>) -> Vec<str> {
+    let result: Vec<str> = []
+    for k in lookup.ordered_keys {
+        result.push(k.clone())
+    }
+    result
+}

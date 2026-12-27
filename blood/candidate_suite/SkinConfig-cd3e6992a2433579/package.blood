@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/skins/SkinConfig.kt
+Package { name: "candidate", caps: [] }

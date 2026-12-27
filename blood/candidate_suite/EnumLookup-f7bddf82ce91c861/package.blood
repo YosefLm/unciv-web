@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/utils/EnumLookup.kt
+Package { name: "candidate", caps: [] }

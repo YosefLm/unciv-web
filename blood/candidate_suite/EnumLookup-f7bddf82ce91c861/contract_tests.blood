@@ -1,0 +1,37 @@
+// Original: core/src/com/unciv/utils/EnumLookup.kt
+namespace candidate
+test "reference behavior" {
+let values: Vec<str> = ["War", "Peace", "Gold", "war"]
+let original = EnumLookup.new_default(values)
+values.push("Trade")
+let .Some(w) = original.safe_value_of("War") else { assert false; return }
+assert w == "War"
+assert original.is_valid("war")
+assert original.safe_value_of("WAR") is .None
+assert !original.is_valid(" War")
+assert !original.is_valid("Trade")
+let names = original.names()
+assert names.len() == 4
+assert names[0] == "War"
+assert names[1] == "Peace"
+assert names[2] == "Gold"
+assert names[3] == "war"
+let ids: Vec<i32> = [3, 5, 4, 7, 8]
+let aliases = EnumLookup.new(ids, { i => if i == 5 { "other" } else if i == 4 { "" } else { "same" } })
+let keys = aliases.names()
+assert keys.len() == 3
+assert keys[0] == "same"
+assert keys[1] == "other"
+assert keys[2] == ""
+assert aliases.is_valid("")
+assert aliases.safe_value_of("Same") is .None
+let .Some(last) = aliases.safe_value_of("same") else { assert false; return }
+assert last == 8
+let .Some(blank) = aliases.safe_value_of("") else { assert false; return }
+assert blank == 4
+let none: Vec<str> = []
+let empty = EnumLookup.new_default(none)
+assert empty.names().len() == 0
+assert empty.safe_value_of("") is .None
+assert !empty.is_valid("")
+}

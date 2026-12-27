@@ -1,0 +1,76 @@
+// Original: core/src/com/unciv/models/skins/SkinConfig.kt
+namespace candidate
+
+pub struct SkinElement {
+    pub image: Option<str>,
+    pub tint: Option<u32>,
+    pub alpha: Option<f32>,
+    pub foreground_color: Option<u32>,
+    pub icon_color: Option<u32>,
+}
+
+pub fn SkinElement.empty() -> SkinElement {
+    SkinElement {
+        image: .None,
+        tint: .None,
+        alpha: .None,
+        foreground_color: .None,
+        icon_color: .None,
+    }
+}
+
+priv fn copy_element(e: SkinElement) -> SkinElement {
+    SkinElement {
+        image: e.image.clone(),
+        tint: e.tint,
+        alpha: e.alpha,
+        foreground_color: e.foreground_color,
+        icon_color: e.icon_color,
+    }
+}
+
+pub struct SkinConfig {
+    pub base_color: u32,
+    pub clear_color: u32,
+    pub default_variant_tint: Option<u32>,
+    pub fallback_skin: Option<str>,
+    pub skin_variants: Map<str, SkinElement>,
+}
+
+pub fn SkinConfig.new(capacity: u64) -> SkinConfig {
+    SkinConfig {
+        base_color: 0x004085bf,
+        clear_color: 0x000033ff,
+        default_variant_tint: .None,
+        fallback_skin: .Some("Minimal"),
+        skin_variants: Map.with_capacity<str, SkinElement>(capacity),
+    }
+}
+
+pub fn SkinConfig.defaults() -> SkinConfig {
+    SkinConfig.new(16)
+}
+
+pub fn SkinConfig.duplicate(cfg: SkinConfig) -> SkinConfig {
+    let result: SkinConfig = SkinConfig.new(cfg.skin_variants.len())
+    result.base_color = cfg.base_color
+    result.clear_color = cfg.clear_color
+    result.default_variant_tint = cfg.default_variant_tint
+    result.fallback_skin = cfg.fallback_skin.clone()
+    for (key, value) in cfg.skin_variants.entries() {
+        result.skin_variants.insert(key.clone(), copy_element(value))
+    }
+    result
+}
+
+pub fn SkinConfig.merged(cfg: SkinConfig, other: SkinConfig) -> SkinConfig {
+    let result: SkinConfig = cfg.duplicate()
+    result.base_color = other.base_color
+    result.clear_color = other.clear_color
+    result.default_variant_tint = other.default_variant_tint
+    result.fallback_skin = other.fallback_skin.clone()
+    for (key, value) in other.skin_variants.entries() {
+        result.skin_variants.insert(key.clone(), copy_element(value))
+    }
+    result
+}

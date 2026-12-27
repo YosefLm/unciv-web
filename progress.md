@@ -531,3 +531,29 @@ Four new VM regression packages passed after the 22-candidate hybrid run. Remove
 ## 2026-12-27 • Verified packet consumption
 
 Connected the warmed manifest to translation, repair and coverage. Each worker checks source, dependency, test, skill and packet hashes before using cached content. The full runnable contract stays in the prompt. Live inputs for EnumLookup and SkinConfig matched their packet keys, source text, available dependency signatures and test assertions after both controllers restarted. The restart interrupted the previous requests. Local packet reuse is verified, provider-side token discounts are unmeasured.
+
+2026-12-27T13:46:20.083Z · Muse 0 held core/src/com/unciv/utils/EnumLookup.kt after needs-split. No pass recorded. Error: Pi exit 0 length
+
+2026-12-27T13:46:20.083Z · Holding core/src/com/unciv/utils/EnumLookup.kt for retry in 30 seconds. No advance.
+
+2026-12-27T14:01:45.078Z · Muse 1 held core/src/com/unciv/models/skins/SkinConfig.kt after infrastructure-error. No pass recorded. Error: Pi request timed out after 30 minutes
+
+2026-12-27T14:16:34.750Z · Muse 1 passed core/src/com/unciv/models/skins/SkinConfig.kt - source-derived checks only. 27 passing candidates. Saved in VM regression suite. Runtime integration pending.
+
+2026-12-27T14:17:52.409Z · Muse 0 held core/src/com/unciv/utils/EnumLookup.kt after infrastructure-error. No pass recorded. Error: Pi request timed out after 30 minutes
+
+2026-12-27T14:22:58.292Z · Muse test coverage core/src/com/unciv/json/UncivJson.kt — proposal only, independent reference required
+
+2026-12-27T14:28:41.264Z · Muse 0 held core/src/com/unciv/utils/EnumLookup.kt after check-failed. No pass recorded.
+
+2026-12-27T14:28:48.786Z · Muse test coverage core/src/com/unciv/logic/AlternatingStateManager.kt — proposal only, independent reference required
+
+2026-12-27T14:32:36.802Z · Muse test coverage core/src/com/unciv/logic/BackwardCompatibility.kt — proposal only, independent reference required
+
+2026-12-27T14:40:08.000Z · Muse 0 held core/src/com/unciv/utils/EnumLookup.kt after check-failed. No pass recorded.
+
+2026-12-27T14:45:16.294Z · Muse 0 held core/src/com/unciv/utils/EnumLookup.kt after check-failed. No pass recorded.
+
+2026-12-27T14:45:16.295Z · Holding core/src/com/unciv/utils/EnumLookup.kt for retry in 60 seconds. No advance.
+
+2026-12-27T14:48:43.173Z · Muse 0 passed core/src/com/unciv/utils/EnumLookup.kt - source-derived checks only. 28 passing candidates. Saved in VM regression suite. Runtime integration pending.
