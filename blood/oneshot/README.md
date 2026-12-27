@@ -28,3 +28,7 @@ Local NemoChonk on localhost:8090 supplies repair advice and reviews test propos
 MultiFilter runs its linked suite. FixedPointMovement requires signed conversion vectors checked against base 30, the existing reference, an arithmetic mutant and all 12 original methods plus two regressions. Other model proposals require independent adapters. Source-derived contracts, passing original methods and reviewed integrations are separate counts. Cyclic dependencies still need integration work. After 50 passing files, fresh candidate checks and full hybrid verification must pass before the next batch.
 
 Run bun test ./blood/oneshot/ to exercise the watchdog, real Pi against a loopback fixture, failed and successful VM checks and transfer to a dependent file. The isolated test uses its own temporary psmux session and ledger.
+
+## Optional Codex escalation
+
+When repeated failures persist, the watchdog asks the local manager if it needs outside help. Only an explicit ASK_CODEX decision can spend the rolling budget of two Codex CLI requests per 24 hours and one per source. An ephemeral read-only CLI session receives a limited diagnostic and candidate excerpt. The response is advisory for the next repair. It cannot approve code or change the acceptance gate. Create web/build/oneshot/0e86d086/no-codex to disable these requests without stopping local work.

@@ -249,3 +249,10 @@ Removed the Codex 30-minute automation. The local Bun watchdog polls every 30 se
 The local NemoChonk manager at localhost port 8090 provided test planning for FixedPointMovement and repair advice for ResourceType and UniqueFlag. Models cannot approve candidates. Muse writes test proposals between translations. Signed movement vectors are independently validated and checked against a mutant and the existing original suite. General proposals still need independent executable adapters. Test coverage and integration remain blockers to full autonomy.
 
 Perlin, ServerFeatureSet, MultiFilter and ResourceType passed after the original two source checks. MultiFilter passed all nine original methods. The automatic 50-file boundary is unaltered. A separately triggered early verification rechecked five candidates and all 598 integrated native tests across 30 packages passed.
+
+2026-12-27T06:45:42.644Z · Muse 0 passed core/src/com/unciv/models/ruleset/unique/UniqueFlag.kt - source-derived checks only. 7 passing candidates. Integration pending.
+
+2026-12-27T06:48:27.669Z · Local manager unavailable for core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt Error: Incomplete review. Continuing with deterministic tests.
+
+2026-12-27T06:48:31.019Z · Muse test coverage core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt — validated against scale 30, reference, mutant and 12 original methods
+The early verification passed 19 hybrid browser checkpoints. The local watchdog now permits manager-requested read-only Codex advice after repeated failures, capped at two calls per rolling day and one per source. Routine Codex polling is off.

@@ -1,4 +1,5 @@
 // Original: web/BUILDING.md
+import {escalate} from './escalate'
 import {join} from 'node:path'
 import {existsSync,appendFileSync,readdirSync,statSync,unlinkSync,rmdirSync,mkdirSync} from 'node:fs'
 import {out,root,read,save,models} from './worker'
@@ -95,9 +96,14 @@ if(import.meta.main){
   unlinkSync(file);rmdirSync(lock);mkdirSync(lock)
  }
  save(join(lock,'pid'),String(process.pid))
+ let consulting=false
  try{
   while(!existsSync(join(out,'watchdog.stop'))){
    try{monitor()}catch(e){console.error(stamp(),String(e))}
+   if(!consulting){
+    consulting=true
+    void escalate().catch(e=>console.error(String(e))).finally(()=>{consulting=false})
+   }
    await Bun.sleep(30000)
   }
  }finally{unlinkSync(join(lock,'pid'));rmdirSync(lock)}

@@ -2,6 +2,7 @@
 import {test,expect} from 'bun:test'
 import {join,relative} from 'node:path'
 import {existsSync,mkdtempSync,utimesSync,cpSync} from 'node:fs'
+import {question,reserve} from './escalate'
 import {decide,releaseDead,launch} from './watchdog'
 import {read,save,root,out,models,check} from './worker'
 import {validateVectors,fixed,runMovement,fixedBody} from './coverage'
@@ -86,3 +87,15 @@ test('movement vectors must detect an arithmetic mutation and match all original
  expect((await runMovement(dir)).length).toBe(12)
  expect(await check(join(dir,'changed'),body.replace('value * BASE','value + BASE'),fixed,test)).toBe('test-failed')
 },180000)
+
+test('escalation requires a clear manager request and a rolling budget',()=>{
+ const dir=mkdtempSync(join(out,'budget-test-'))
+ expect(question('LOCAL')).toBe('')
+ expect(question('ASK_CODEX: Who owns this slice?')).toBe('Who owns this slice?')
+ expect(question('ASK_CODEX: malformed\nsecond line')).toBe('')
+ expect(reserve(dir,'A',1000)).toBe(true)
+ expect(reserve(dir,'A',1100)).toBe(false)
+ expect(reserve(dir,'B',1200)).toBe(true)
+ expect(reserve(dir,'C',1300)).toBe(false)
+ expect(reserve(dir,'C',86401001)).toBe(true)
+})
