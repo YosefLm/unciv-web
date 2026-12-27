@@ -1,4 +1,5 @@
 // Original: web/BUILDING.md
+import {shared,systemTail,hashPrefix} from './prefix'
 import {bloodSkill} from './skill'
 import {join} from 'node:path'
 import {appendFileSync,existsSync,mkdirSync,statSync,unlinkSync,rmdirSync} from 'node:fs'
@@ -140,10 +141,10 @@ export async function advise(source:string,task:string,details:string){
  const {instruction,skillHash}=bloodSkill("manager")
  const data=read(join(out,'source',source))
  const review=task.startsWith('Review the proposed tests')
- const guide=review?instruction.split('## Before writing')[0]+instruction.slice(instruction.lastIndexOf('Your role is local manager.')):instruction
+ const guide=shared()+'\n\n'+systemTail(review?instruction.split('## Before writing')[0]+instruction.slice(instruction.lastIndexOf('Your role is local manager.')):instruction)
  const judging=task.startsWith('Judge the entire port')||task.startsWith('Escalate to Codex')
  const prompt=task+'\n'+source+'\nKotlin excerpt:\n'+(judging?data:data.slice(0,review?4300:7500))+'\nEvidence:\n'+(judging?details:review?compactEvidence(details):details.slice(0,7500))
- const path=join(folder,digest(skillHash+prompt)+'.json')
+ const path=join(folder,digest(hashPrefix()+skillHash+prompt)+'.json')
  try{
   const cached=()=>JSON.parse(read(path)).advice as string
   if(existsSync(path))return cached()
@@ -154,7 +155,7 @@ export async function advise(source:string,task:string,details:string){
    report(0,0,1)
    try{
     const {advice,...metrics}=await reviewStream(prompt,guide,{heartbeat:report})
-    const record={manager,skillHash,task,source,at:new Date().toISOString(),...metrics}
+    const record={manager,prefixHash:hashPrefix(),skillHash,task,source,at:new Date().toISOString(),...metrics}
     save(path,{...record,advice})
     save(join(folder,'latest.json'),{...record,path})
     return advice

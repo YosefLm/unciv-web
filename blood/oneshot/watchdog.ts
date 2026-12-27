@@ -1,4 +1,5 @@
 // Original: web/BUILDING.md
+import {online} from './warm'
 import {repairNext} from './repair'
 import {reviewNext} from './audit'
 import {escalate} from './escalate'
@@ -14,7 +15,7 @@ function ps(script:string){
  return result.stdout.toString().trim()
 }
 function inventory():Proc[]{
- return JSON.parse(ps("$ErrorActionPreference='Stop'; $now=Get-Date; $rows=@(Get-CimInstance Win32_Process -Filter \"Name='bun.exe' OR Name='pi.exe' OR Name='node.exe'\" | ForEach-Object { @{id=$_.ProcessId;parent=$_.ParentProcessId;name=$_.Name;cmd=$_.CommandLine;age=[int]($now-$_.CreationDate).TotalSeconds} }); ConvertTo-Json -Compress -InputObject $rows"))
+ return JSON.parse(ps("$ErrorActionPreference='Stop'; $now=Get-Date; $rows=@(Get-CimInstance Win32_Process -Filter \"Name='bun.exe' OR Name='pi.exe' OR Name='node.exe' OR Name='loom-serve.exe'\" | ForEach-Object { @{id=$_.ProcessId;parent=$_.ParentProcessId;name=$_.Name;cmd=$_.CommandLine;age=[int]($now-$_.CreationDate).TotalSeconds} }); ConvertTo-Json -Compress -InputObject $rows"))
 }
 const stamp=()=>new Date().toISOString()
 function note(text:string){
@@ -89,6 +90,10 @@ export function launch(session:string,line:string){
 }
 export function monitor(){
  const rows=inventory()
+ if(import.meta.main){
+  void online('muse').catch(e=>console.error('Muse warm-up',String(e)))
+  void online('nemo',rows.find(r=>r.name==='loom-serve.exe')?.id).catch(e=>console.error('Nemo warm-up',String(e)))
+ }
  releaseDead(base)
  releaseDead(join(out,'coverage'))
  const states=[]

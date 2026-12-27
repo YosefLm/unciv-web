@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/widgets/AutoScrollPane.kt
+Package { name: "candidate", caps: [] }

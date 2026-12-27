@@ -715,3 +715,19 @@ Muse can now propose an implementation, test and mutation together for dependenc
 The local watchdog checks coding retry records every 30 seconds. At three failures Nemo supplies a brief for a read-only Codex repair using cached language and testing guides, Kotlin, dependency signatures, test excerpts, the latest draft and failure records. Each source has a separate one-request rolling 24-hour allowance for coding repairs. A failed Codex response stays held for review. The no-codex switch disables dispatch. The older advisory queue retains its own budget.
 
 Live verification used the real three failures on RawWebSocketSession.kt. The handler was invoked directly during deployment. The first validation rejected quoted test data, so the validator was corrected and the saved response replayed without a second Codex call. Of 21,333 input tokens, 7,424 were reported cached. The verified hash matched the published candidate. Nine focused tests passed. The 33 candidates include PlatformSaverLoader and RawWebSocketSession, both with source-derived checks. The websocket candidate models lifecycle events and needs a host transport. Live networking and screen parity were not tested in this run.
+
+2026-12-27T21:46:44.935Z · Worker 0 held core/src/com/unciv/ui/components/widgets/AutoScrollPane.kt for repair after attempt 3. Error: check-failed [access] rejected moved_read_param: cannot move out of read parameter `styleName`; parameter 5 is a read borrow; its value is move
+
+2026-12-27T21:47:03.377Z · Nemo escalated core/src/com/unciv/ui/components/widgets/AutoScrollPane.kt after 3 failures with cached Blood guides, draft and errors.
+
+2026-12-27T21:48:23.585Z · Worker 1 held core/src/com/unciv/ui/components/ZoomGestureListener.kt for repair after attempt 2. Error: Use only straight-line lets and assertions
+
+2026-12-27T21:49:45.260Z · Codex repair for core/src/com/unciv/ui/components/widgets/AutoScrollPane.kt passed VM, mutation, Nemo review and regression replay. 34 passing candidates. Runtime integration pending.
+
+## Local prompt warm-up, 2026-12-27
+
+The watchdog sends a one-token request per model when it first observes readiness, after observed downtime or after a detected process change. It uses the same stable prefix as new Pi requests and Nemo reviews. The prefix contains the language and testing guides, selected standard library signatures, two tested examples and translation rules. Remaining docs are available on demand. No generation keepalives. Startup is asynchronous and a fast remote restart between probes can go undetected.
+
+Loom recorded zero reuse for 5,057 tokens. With the expanded reference set it reused 5,632 of 6,230 tokens and processed 598. The paired one-token request took 475 ms after 3,694 ms cold. Muse reused 4,096 of 5,701 tokens on the initial paired probe. Cache residency varies with the workload. Twelve Pi, manager and cache tests passed. Both live controllers were preserved. New Pi sessions load the updated prefix, and existing long-running controller code reloads at its next restart.
+
+Final watchdog warm-up with the Pi tool definitions reported 6,144 of 7,274 cached on Muse and 5,632 of 6,230 on Nemo. These figures describe the warm-up requests only.

@@ -3,6 +3,7 @@ import {test,expect} from 'bun:test'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {mkdtempSync,rmSync} from 'node:fs'
+import {shared} from './prefix'
 import {nativeArgs,check,out,read,save,skillPath,digest} from './worker'
 for(const coverage of [false,true])test('installed Pi runs Code Mode with scoped '+(coverage?'coverage':'repair')+' tools',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'blood-pi-'))
@@ -31,6 +32,7 @@ for(const coverage of [false,true])test('installed Pi runs Code Mode with scoped
  const [status,err]=await Promise.all([proc.exited,new Response(proc.stderr).text()])
  expect(status,err).toBe(0)
 
+ expect(JSON.parse(sent)[0].content.startsWith(shared())).toBe(true)
  expect(JSON.parse(sent).some((m:any)=>m.role==='tool'&&JSON.stringify(m.content).includes('std/os/net.blood:'))).toBe(true)
  expect(sent).toContain('pub fn wrapped_sum')
  expect(sent).toContain('Original: Example.kt')

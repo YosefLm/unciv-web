@@ -1,0 +1,112 @@
+// Original: core/src/com/unciv/ui/components/widgets/AutoScrollPane.kt
+namespace candidate
+
+@derive(Copy, Eq)
+pub enum PaneCommandKind {
+    CreateDefaultStyle,
+    GetDefaultStyle,
+    GetNamedStyle,
+    ConstructPane,
+    SetScrollingDisabled,
+    AddMouseOverListener,
+    RemoveMouseOverListener,
+    SetScrollFocus
+}
+
+pub struct PaneCommand {
+    kind: PaneCommandKind,
+    pane: i32,
+    actor: Option<i32>,
+    resource: Option<i32>,
+    styleName: Option<str>,
+    x: bool,
+    y: bool
+}
+
+pub struct AutoScrollPane {
+    id: i32,
+    savedFocus: Option<i32>,
+    disabledX: bool,
+    disabledY: bool,
+    listener: bool,
+    commands: Vec<PaneCommand>
+}
+
+fn make_command(kind: PaneCommandKind, pane: i32, actor: Option<i32>, resource: Option<i32>, styleName: Option<str>, x: bool, y: bool) -> PaneCommand {
+    PaneCommand { kind: kind, pane: pane, actor: actor, resource: resource, styleName: styleName.clone(), x: x, y: y }
+}
+
+fn retain_saved(saved: Option<i32>, current: Option<i32>) -> Option<i32> {
+    let .Some(v) = saved else { return current }
+    .Some(v)
+}
+
+fn owns_focus(id: i32, current: Option<i32>) -> bool {
+    let .Some(actor) = current else { return false }
+    actor == id
+}
+
+pub fn autoScrollPane(id: i32, widget: Option<i32>) -> AutoScrollPane {
+    let commands: Vec<PaneCommand> = []
+    commands.push(make_command(.CreateDefaultStyle, id, .None, .None, .None, false, false))
+    commands.push(make_command(.ConstructPane, id, widget, .None, .None, false, false))
+    commands.push(make_command(.AddMouseOverListener, id, .None, .None, .None, false, false))
+    AutoScrollPane { id: id, savedFocus: .None, disabledX: false, disabledY: false, listener: true, commands: commands }
+}
+
+pub fn autoScrollPaneWithStyle(id: i32, widget: Option<i32>, style: i32) -> AutoScrollPane {
+    let commands: Vec<PaneCommand> = []
+    commands.push(make_command(.ConstructPane, id, widget, .Some(style), .None, false, false))
+    commands.push(make_command(.AddMouseOverListener, id, .None, .None, .None, false, false))
+    AutoScrollPane { id: id, savedFocus: .None, disabledX: false, disabledY: false, listener: true, commands: commands }
+}
+
+pub fn autoScrollPaneWithSkin(id: i32, widget: Option<i32>, skin: i32) -> AutoScrollPane {
+    let commands: Vec<PaneCommand> = []
+    commands.push(make_command(.GetDefaultStyle, id, .None, .Some(skin), .None, false, false))
+    commands.push(make_command(.ConstructPane, id, widget, .None, .None, false, false))
+    commands.push(make_command(.AddMouseOverListener, id, .None, .None, .None, false, false))
+    AutoScrollPane { id: id, savedFocus: .None, disabledX: false, disabledY: false, listener: true, commands: commands }
+}
+
+pub fn autoScrollPaneWithNamedStyle(id: i32, widget: Option<i32>, skin: i32, styleName: str) -> AutoScrollPane {
+    let commands: Vec<PaneCommand> = []
+    commands.push(make_command(.GetNamedStyle, id, .None, .Some(skin), .Some(styleName.clone()), false, false))
+    commands.push(make_command(.ConstructPane, id, widget, .None, .None, false, false))
+    commands.push(make_command(.AddMouseOverListener, id, .None, .None, .None, false, false))
+    AutoScrollPane { id: id, savedFocus: .None, disabledX: false, disabledY: false, listener: true, commands: commands }
+}
+
+pub fn setScrollingDisabled(pane: AutoScrollPane, x: bool, y: bool) -> AutoScrollPane {
+    let commands: Vec<PaneCommand> = []
+    commands.push(make_command(.SetScrollingDisabled, pane.id, .None, .None, .None, x, y))
+    let enabled = !(x && y)
+    if enabled && !pane.listener {
+        commands.push(make_command(.AddMouseOverListener, pane.id, .None, .None, .None, false, false))
+    }
+    if !enabled && pane.listener {
+        commands.push(make_command(.RemoveMouseOverListener, pane.id, .None, .None, .None, false, false))
+    }
+    AutoScrollPane { id: pane.id, savedFocus: pane.savedFocus, disabledX: x, disabledY: y, listener: enabled, commands: commands }
+}
+
+pub fn enter(pane: AutoScrollPane, hasStage: bool, scrollFocus: Option<i32>, fromDescendant: bool) -> AutoScrollPane {
+    let commands: Vec<PaneCommand> = []
+    if !pane.listener || !hasStage || fromDescendant {
+        return AutoScrollPane { id: pane.id, savedFocus: pane.savedFocus, disabledX: pane.disabledX, disabledY: pane.disabledY, listener: pane.listener, commands: commands }
+    }
+    let nextSaved = retain_saved(pane.savedFocus, scrollFocus)
+    commands.push(make_command(.SetScrollFocus, pane.id, .Some(pane.id), .None, .None, false, false))
+    AutoScrollPane { id: pane.id, savedFocus: nextSaved, disabledX: pane.disabledX, disabledY: pane.disabledY, listener: pane.listener, commands: commands }
+}
+
+pub fn exit(pane: AutoScrollPane, hasStage: bool, scrollFocus: Option<i32>, toDescendant: bool) -> AutoScrollPane {
+    let commands: Vec<PaneCommand> = []
+    if !pane.listener || !hasStage || toDescendant {
+        return AutoScrollPane { id: pane.id, savedFocus: pane.savedFocus, disabledX: pane.disabledX, disabledY: pane.disabledY, listener: pane.listener, commands: commands }
+    }
+    if owns_focus(pane.id, scrollFocus) {
+        commands.push(make_command(.SetScrollFocus, pane.id, pane.savedFocus, .None, .None, false, false))
+    }
+    AutoScrollPane { id: pane.id, savedFocus: .None, disabledX: pane.disabledX, disabledY: pane.disabledY, listener: pane.listener, commands: commands }
+}
