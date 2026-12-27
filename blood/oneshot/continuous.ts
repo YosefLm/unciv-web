@@ -73,6 +73,27 @@ async function run(slot:number){
   const ctx=context(x)
   const prior=join(previous,basename(state(source)))
   const first=async()=>{
+   const drafts=join(out,'tested-drafts',model,source.slice(0,-3))
+   if(existsSync(drafts))for(const id of readdirSync(drafts)){
+    if(!/^[0-9a-f]{12}$/.test(id))continue
+    const draft=join(drafts,id)
+    if(!existsSync(join(draft,'task.json')))continue
+    const original=json(join(draft,'task.json'))
+    if(original.source!==source||original.test!==test)continue
+    for(const n of [3,2,1]){
+     const tool=join(draft,'attempt-'+n)
+     const logFile=join(tool,'test.log')
+     const file=join(tool,'pkg/candidate.blood')
+     if(!existsSync(logFile)||!existsSync(file)||!read(logFile).includes('executed=1 passed=1 failed=0 skipped=0 refused=0'))continue
+     const code=read(file)
+     if(!code.startsWith('// Original: '+source+'\n'))continue
+     const dir=join(base,'recheck',digest(source+test+code))
+     const status=await check(dir,code,source,test)
+     if(status!=='contract-pass')continue
+     save(join(dir,'answer.json'),{answer:code,recoveredFrom:tool})
+     return {status,dir,error:''}
+    }
+   }
    if(source===fixed){
     const dir=join(base,'recheck',digest(source+test))
     const code=fixedBody()

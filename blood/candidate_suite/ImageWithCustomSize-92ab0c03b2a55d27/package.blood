@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/images/ImageWithCustomSize.kt
+Package { name: "candidate", caps: [] }

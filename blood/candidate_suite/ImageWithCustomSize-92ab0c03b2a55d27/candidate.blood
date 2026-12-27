@@ -1,0 +1,40 @@
+// Original: core/src/com/unciv/ui/images/ImageWithCustomSize.kt
+namespace candidate
+
+pub struct ImageWithCustomSize {
+    pub width: f32,
+    pub height: f32,
+    pub has_drawable: bool,
+    pub min_width: f32,
+    pub min_height: f32,
+}
+
+pub fn ImageWithCustomSize.new(width: f32, height: f32, has_drawable: bool, min_width: f32, min_height: f32) -> ImageWithCustomSize {
+    ImageWithCustomSize {
+        width: width,
+        height: height,
+        has_drawable: has_drawable,
+        min_width: min_width,
+        min_height: min_height,
+    }
+}
+
+pub fn ImageWithCustomSize.pref_width(img: ImageWithCustomSize) -> f32 {
+    if img.width > 0.0 {
+        img.width
+    } else if img.has_drawable {
+        img.min_width
+    } else {
+        0.0
+    }
+}
+
+pub fn ImageWithCustomSize.pref_height(img: ImageWithCustomSize) -> f32 {
+    if img.height > 0.0 {
+        img.height
+    } else if img.has_drawable {
+        img.min_height
+    } else {
+        0.0
+    }
+}

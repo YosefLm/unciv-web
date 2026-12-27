@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/input/ClickableCircle.kt
+Package { name: "candidate", caps: [] }

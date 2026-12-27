@@ -499,3 +499,27 @@ At 13:46 local the original 46 proposals included 5 passing candidates, 6 runnab
 The full hybrid verification completed with 602 native tests, 22 saved candidate packages and 19 browser checkpoints. Subsequently added a renderer-neutral scene package. All 9 new tests passed separately with both the VM and default test engine. The package includes partial ports for zoom math, table scaling, focus changes and other UI operations. They are not connected to the live renderer or added to the candidate count.
 
 Built an ignored local SQLite index of 5,227 files. Rebuilt the 850 per-source packets with stable LF bytes and verified 850 warm hits. The Pi startup documentation reader can now use indexed references with a JSON fallback. This is local disk caching only. No paid Codex batch or unsafe unattended shell launched.
+
+2026-12-27T11:59:20.460Z · Muse 0 passed core/src/com/unciv/ui/components/fonts/MipmappedFontTexture.kt - source-derived checks only. 23 passing candidates. Saved in VM regression suite. Runtime integration pending.
+
+2026-12-27T11:59:24.873Z · Muse 1 passed core/src/com/unciv/ui/components/input/ClickableCircle.kt - source-derived checks only. 24 passing candidates. Saved in VM regression suite. Runtime integration pending.
+
+2026-12-27T12:06:59.441Z · Muse 0 passed core/src/com/unciv/ui/images/ClippingImage.kt - source-derived checks only. 25 passing candidates. Saved in VM regression suite. Runtime integration pending.
+
+2026-12-27T12:29:24.950Z · Muse 1 held core/src/com/unciv/ui/images/ImageWithCustomSize.kt after infrastructure-error. No pass recorded. Error: Pi request timed out after 30 minutes
+
+2026-12-27T12:36:59.525Z · Muse 0 held core/src/com/unciv/utils/EnumLookup.kt after infrastructure-error. No pass recorded. Error: Pi request timed out after 30 minutes
+
+2026-12-27T13:00:24.890Z · Muse 1 held core/src/com/unciv/ui/images/ImageWithCustomSize.kt after infrastructure-error. No pass recorded. Error: Pi request timed out after 30 minutes
+
+2026-12-27T13:07:54.381Z · Muse 0 held core/src/com/unciv/utils/EnumLookup.kt after infrastructure-error. No pass recorded. Error: Pi request timed out after 30 minutes
+
+2026-12-27T13:25:26.708Z · Muse 0 held core/src/com/unciv/utils/EnumLookup.kt after infrastructure-error. No pass recorded. Error: Pi exit 0 aborted Operation aborted
+
+2026-12-27T13:25:43.511Z · Local watchdog slot 0 Pi timeout after 2867s, unchanged output 0s. Requesting recovery.
+
+2026-12-27T13:27:12.705Z · Muse 1 passed core/src/com/unciv/ui/images/ImageWithCustomSize.kt - source-derived checks only. 26 passing candidates. Saved in VM regression suite. Runtime integration pending.
+
+## 2026-12-27 • Timeout recovery at 26 candidates
+
+Four new VM regression packages passed after the 22-candidate hybrid run. Removed an orphaned Pi child, stopped sending Escape to unrelated newer requests, and added replay of matching successful tool output after interrupted sessions. ImageWithCustomSize passed the current checks again before publication. I refreshed the PowerShell pane manually to restart its slot. Both slots are running. Six scheduler and recovery tests passed. The 26 candidates include 24 checked only against source-derived behavior and two with 21 original methods. Full application integration remains pending.

@@ -38,7 +38,9 @@ export async function generate(dir:string,model:string,prompt:string,repair=fals
   const args=nativeArgs(config,'unciv/'+model,task)
   const child=Bun.spawn(args,{cwd:dir,env:{...process.env,BLOOD_TOOL:join(import.meta.dir,'toolcheck.ts'),BLOOD_RESPONSE:target,BLOOD_TASK:task,BLOOD_COVERAGE:existsSync(join(dir,'coverage.txt'))?'1':''},stdin:'inherit',stdout:'inherit',stderr:'inherit'})
   let expired=false
-  const timeout=setTimeout(()=>{expired=true;child.kill()},1800000)
+  const timeout=setTimeout(()=>{expired=true
+   if(process.platform==='win32')Bun.spawnSync(['taskkill.exe','/PID',String(child.pid),'/T','/F'],{windowsHide:true,timeout:10000})
+   else child.kill()},1800000)
   const exit=await child.exited
   clearTimeout(timeout)
   if(expired)throw Error('Pi request timed out after 30 minutes')

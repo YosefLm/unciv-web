@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/images/ClippingImage.kt
+namespace candidate
+
+pub enum ClipCommand {
+    Flush,
+    Begin(f32, f32, f32, f32),
+    Draw(f32),
+    End,
+}
+
+pub fn clip_draw(parent_width: f32, parent_height: f32, parent_alpha: f32, clip_succeeds: bool) -> Vec<ClipCommand> {
+    let cmds: Vec<ClipCommand> = []
+    cmds.push(.Flush)
+    cmds.push(.Begin(0.0, 0.0, parent_width, parent_height))
+    if clip_succeeds {
+        cmds.push(.Draw(parent_alpha))
+        cmds.push(.Flush)
+        cmds.push(.End)
+    }
+    cmds
+}

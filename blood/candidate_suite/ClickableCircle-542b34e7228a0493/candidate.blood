@@ -1,0 +1,54 @@
+// Original: core/src/com/unciv/ui/components/input/ClickableCircle.kt
+namespace candidate
+
+@derive(Copy)
+pub struct ClickableCircle { pub is_transform: bool, pub touchable: bool, pub x: f32, pub y: f32, pub width: f32, pub height: f32, pub debug: bool, pub has_stage: bool, pub center_x: f32, pub center_y: f32, pub max_dst2: f32 }
+
+@derive(Copy)
+pub struct DebugBounds { pub circle_x: f32, pub circle_y: f32, pub circle_radius: f32, pub rect_x: f32, pub rect_y: f32, pub rect_width: f32, pub rect_height: f32, pub rect_alpha: f32 }
+
+pub fn ClickableCircle.new(size: f32) -> ClickableCircle {
+    let base = ClickableCircle { is_transform: false, touchable: true, x: 0.0, y: 0.0, width: size, height: size, debug: false, has_stage: false, center_x: 0.0, center_y: 0.0, max_dst2: 0.0 }
+    ClickableCircle.size_changed(base)
+}
+
+pub fn ClickableCircle.size_changed(c: ClickableCircle) -> ClickableCircle {
+    let center_x = c.width / 2.0
+    let center_y = c.height / 2.0
+    let size = if c.height >= c.width { c.height } else { c.width }
+    let max_dst2 = size * size / 4.0
+    ClickableCircle { is_transform: c.is_transform, touchable: c.touchable, x: c.x, y: c.y, width: c.width, height: c.height, debug: c.debug, has_stage: c.has_stage, center_x: center_x, center_y: center_y, max_dst2: max_dst2 }
+}
+
+pub fn ClickableCircle.resized(c: ClickableCircle, width: f32, height: f32) -> ClickableCircle {
+    let updated = ClickableCircle { is_transform: c.is_transform, touchable: c.touchable, x: c.x, y: c.y, width: width, height: height, debug: c.debug, has_stage: c.has_stage, center_x: c.center_x, center_y: c.center_y, max_dst2: c.max_dst2 }
+    ClickableCircle.size_changed(updated)
+}
+
+pub fn ClickableCircle.set_size(c: ClickableCircle, width: f32, height: f32) -> ClickableCircle {
+    c.resized(width, height)
+}
+
+pub fn ClickableCircle.hit(c: ClickableCircle, x: f32, y: f32, touchable: bool) -> bool {
+    let dx = x - c.center_x
+    let dy = y - c.center_y
+    let dst2 = dx * dx + dy * dy
+    dst2 < c.max_dst2
+}
+
+pub fn ClickableCircle.draw(c: ClickableCircle, parent_alpha: f32) -> () {
+}
+
+pub fn ClickableCircle.draw_debug_bounds(c: ClickableCircle, has_shapes: bool) -> Option<DebugBounds> {
+    if !c.debug || !has_shapes || !c.has_stage { return .None }
+    .Some(DebugBounds { circle_x: c.x + c.width * 0.5, circle_y: c.y + c.height * 0.5, circle_radius: c.width * 0.5, rect_x: c.x, rect_y: c.y, rect_width: c.width, rect_height: c.height, rect_alpha: 0.33 })
+}
+
+pub fn ClickableCircle.debug_bounds(c: ClickableCircle, has_shapes: bool) -> Option<DebugBounds> {
+    c.draw_debug_bounds(has_shapes)
+}
+
+pub fn ClickableCircle.debug_bounds_guarded(c: ClickableCircle, debug: bool, has_shapes: bool, has_stage: bool) -> Option<DebugBounds> {
+    if !debug || !has_shapes || !has_stage { return .None }
+    .Some(DebugBounds { circle_x: c.x + c.width * 0.5, circle_y: c.y + c.height * 0.5, circle_radius: c.width * 0.5, rect_x: c.x, rect_y: c.y, rect_width: c.width, rect_height: c.height, rect_alpha: 0.33 })
+}

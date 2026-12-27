@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/images/ClippingImage.kt
+namespace candidate
+test "reference behavior" {
+let off = clip_draw(40.0,30.0,0.25,false)
+assert off.len() == 2
+assert off[0] is .Flush
+assert off[1] is .Begin(_,_,_,_)
+let on = clip_draw(52.5,10.0,0.75,true)
+assert on.len() == 5
+assert on[0] is .Flush
+let .Begin(x,y,w,h) = on[1] else { assert false; return }
+assert x == 0.0 && y == 0.0 && w == 52.5 && h == 10.0
+let .Draw(alpha) = on[2] else { assert false; return }
+assert alpha == 0.75
+assert on[3] is .Flush
+assert on[4] is .End
+}

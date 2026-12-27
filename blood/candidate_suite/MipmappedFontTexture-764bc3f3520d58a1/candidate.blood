@@ -1,0 +1,74 @@
+// Original: core/src/com/unciv/ui/components/fonts/MipmappedFontTexture.kt
+namespace candidate
+
+@derive(Eq)
+pub enum FontOp {
+    Invalidate,
+    Bind(i32),
+    Upload(i32, i32, i32),
+    Generate,
+    Load(i32),
+    DisposeTexture,
+    DisposePixmap,
+}
+
+pub struct MipmappedFontTexture {
+    dirty: bool,
+    disposed: bool,
+}
+
+pub fn MipmappedFontTexture.new() -> MipmappedFontTexture {
+    MipmappedFontTexture { dirty: false, disposed: false }
+}
+
+pub fn MipmappedFontTexture.upload_glyph(mut t: MipmappedFontTexture, pixmap_handle: i32, x: i32, y: i32) -> Vec<FontOp> {
+    let ops: Vec<FontOp> = []
+    ops.push(.Invalidate)
+    ops.push(.Bind(-1))
+    ops.push(.Upload(pixmap_handle, x, y))
+    t.dirty = true
+    ops
+}
+
+pub fn MipmappedFontTexture.bind(mut t: MipmappedFontTexture, unit: i32) -> Vec<FontOp> {
+    let ops: Vec<FontOp> = []
+    ops.push(.Invalidate)
+    ops.push(.Bind(unit))
+    if t.dirty {
+        ops.push(.Generate)
+        t.dirty = false
+    }
+    ops
+}
+
+pub fn MipmappedFontTexture.prepare_for_draw(mut t: MipmappedFontTexture, unit: i32) -> Vec<FontOp> {
+    if !t.dirty {
+        let ops: Vec<FontOp> = []
+        return ops
+    }
+    let ops: Vec<FontOp> = []
+    ops.push(.Invalidate)
+    ops.push(.Bind(unit))
+    ops.push(.Generate)
+    t.dirty = false
+    ops
+}
+
+pub fn MipmappedFontTexture.load(mut t: MipmappedFontTexture, data_handle: i32) -> Vec<FontOp> {
+    t.dirty = false
+    let ops: Vec<FontOp> = []
+    ops.push(.Load(data_handle))
+    ops
+}
+
+pub fn MipmappedFontTexture.dispose(mut t: MipmappedFontTexture) -> Vec<FontOp> {
+    if t.disposed {
+        let ops: Vec<FontOp> = []
+        return ops
+    }
+    t.disposed = true
+    let ops: Vec<FontOp> = []
+    ops.push(.DisposeTexture)
+    ops.push(.DisposePixmap)
+    ops
+}

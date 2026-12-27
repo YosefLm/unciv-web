@@ -91,16 +91,20 @@ export function monitor(){
  const idleSeconds:number[]=[]
  for(const slot of [0,1]){
   const session='blood-pilot-'+slot
-  let action=decide(rows,slot)
-  const child=piFor(rows,slot)[0]
+  const roots=piFor(rows,slot)
+  const stale=roots.filter(p=>p.name==='node.exe'&&!rows.some(r=>r.id===p.parent)&&p.age>1800)
+  for(const p of stale)command(['taskkill.exe','/PID',String(p.id),'/T','/F'])
+  const current=rows.filter(r=>!stale.includes(r))
+  let action=decide(current,slot)
+  const child=piFor(current,slot)[0]
   const idle=child?idleFor(slot,child.id,mux('capture-pane','-t',session,'-p').stdout.toString(),Date.now()):0
   idleSeconds.push(idle)
   if(action==='running'&&idle>=720)action='timeout'
   if(action==='timeout'&&child){
    note('slot '+slot+' Pi timeout after '+child.age+'s, unchanged output '+idle+'s. Requesting recovery.')
    if(child.cmd.includes(join(out,'native-'+slot))){
-    mux('send-keys','-t',session,'Escape')
-    if(child.age>2220||idle>=840)command(['taskkill.exe','/PID',String(child.id),'/T','/F'])
+    // Signal only the timed-out process tree. Escape can abort a newer request.
+    command(['taskkill.exe','/PID',String(child.id),'/T','/F'])
    }
   }
   if(action==='restart'){
