@@ -22,6 +22,7 @@ try {
     $command="bun blood/oneshot/pipeline.ts $slot"
     if (!$Pilot) { $command="bun blood/oneshot/continuous.ts $slot" }
     psmux send-keys -t $name $command Enter
-    wt.exe -w new new-tab --title $name psmux attach-session -t $name
+
  }
+ wt.exe -w new --maximized new-tab --title "Muse 0 - Blood" --suppressApplicationTitle psmux attach-session -t blood-pilot-0 ';' split-pane -V --title "Muse 1 - Blood" --suppressApplicationTitle psmux attach-session -t blood-pilot-1
 } finally { Pop-Location }

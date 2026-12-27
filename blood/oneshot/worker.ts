@@ -15,13 +15,27 @@ export function save(p:string,v:any){
 export const digest=(s:string)=>new Bun.CryptoHasher('sha256').update(s).digest('hex')
 const system=read(join(import.meta.dir,'handoff.md')).trim()
 const stamp=()=>new Date().toLocaleTimeString()
-export const log=(...args:any[])=>console.log(stamp(),...args)
+export const log=(...args:any[])=>{if(!process.env.BLOOD_NATIVE)console.log(stamp(),...args)}
 export async function generate(dir:string,model:string,prompt:string,repair=false){
  const tools=repair?['--no-builtin-tools','-e',join(import.meta.dir,'tools.ts'),'--tools','read_input,blood_check,blood_test']:['--no-tools']
  const instructions=repair?system.replace('No tools.', 'Use read_input for the assigned source or interfaces and blood_check or blood_test for feedback. Max 3 check calls.'):system
- const config=join(dir,'config')
+ const config=process.env.BLOOD_NATIVE?join(out,'native-'+process.env.BLOOD_NATIVE):join(dir,'config')
  save(join(config,'models.json'),{providers:{unciv:{baseUrl:'http://10.1.0.9:4000/v1',api:'openai-completions',apiKey:'local',models:[{id:model,name:model,contextWindow:32768,maxTokens:8192,compat:{supportsDeveloperRole:false,supportsStore:false}}]}}})
  save(join(dir,'input.txt'),prompt)
+ if(process.env.BLOOD_NATIVE){
+  const target=join(dir,'native-'+crypto.randomUUID()+'.json')
+  const task='Muse '+process.env.BLOOD_NATIVE+' | '+(repair?'Repair ':'Translate ')+(prompt.match(/Original: ([^\r\n]+)/)?.[1]??'Kotlin declarations')
+  save(join(dir,'instructions.txt'),instructions)
+  const args=['pi','--agent-dir',config,...tools,'--no-extensions','-e',join(import.meta.dir,'native.ts'),'--no-context-files','--no-skills','--no-session','--no-prompt-templates','--no-themes','--provider','unciv','--model',model,'--name',task,'--system-prompt',join(dir,'instructions.txt'),'@input.txt',task]
+  const child=Bun.spawn(args,{cwd:dir,env:{...process.env,BLOOD_TOOL:join(import.meta.dir,'toolcheck.ts'),BLOOD_RESPONSE:target,BLOOD_TASK:task},stdin:'inherit',stdout:'inherit',stderr:'inherit'})
+  const timeout=setTimeout(()=>child.kill(),900000)
+  const exit=await child.exited
+  clearTimeout(timeout)
+  if(!existsSync(target))throw Error('Native Pi closed without response, exit '+exit)
+  const response=JSON.parse(read(target))
+  if(response.reason!=='stop'||!response.answer.trim())throw Error('Pi exit '+exit+' '+response.reason+' '+(response.error??'').slice(0,180))
+  return {answer:response.answer,usage:response.usage}
+ }
  const proc=Bun.spawn(['pi','--agent-dir',config,...tools,'--no-extensions','--no-context-files','--no-skills','--no-session','--no-prompt-templates','--no-themes','--provider','unciv','--model',model,'--mode','json','--system-prompt',instructions,'-p','@input.txt','Translate this file.'],{cwd:dir,env:{...process.env,BLOOD_TOOL:join(import.meta.dir,'toolcheck.ts')},stdout:'pipe',stderr:'pipe',stdin:'ignore'})
  const err=new Response(proc.stderr).text()
  let answer='',reason='',usage:any={},buffer='',chars=0,fail=''

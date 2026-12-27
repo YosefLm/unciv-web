@@ -117,4 +117,9 @@ async function run(slot:number){
  }
  log('Queue assessed, review unresolved drafts and integration separately.')
 }
-if(import.meta.main)await run(Number(process.argv[2]))
+if(import.meta.main){
+ const slot=Number(process.argv[2])
+ if(![0,1].includes(slot))throw Error('Expected slot 0 or 1')
+ process.env.BLOOD_NATIVE=String(slot)
+ await run(slot)
+}

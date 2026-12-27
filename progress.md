@@ -173,3 +173,5 @@ Verification of 9c1bb6d3 passed with 596 native tests across 30 packages. Chrome
 Muse won 9/10 versus Qwen 4/10. Both slots use Muse with default reasoning. The previous pilot stopped at the output limit on TutorialTrigger.kt in slot 0 and at its review boundary in slot 1. The new queue assesses the remaining 834 sources, in dependency group order. It records drafts separately from reviewed translations. Every 50 assessments and the final partial batch trigger candidate checks and integrated verification. A local Codex heartbeat checks progress every 30 minutes.
 
 2026-12-27T05:49:05.789Z · Blood worker 1 assessed buildSrc/src/main/kotlin/BuildConfig.kt — typechecked (draft only, dependency group 1).
+
+Both continuous slots now launch native interactive Pi in a split Windows Terminal via psmux. The previous AndroidImagePacker request timed out and the Constants repair was restarted from the cached draft during handoff. Both native sessions showed their respective translation and repair tasks. The same queue and verification gates remain in place.
