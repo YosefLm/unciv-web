@@ -31,6 +31,9 @@ test('Pi repair tools scope inputs and enforce a shared budget across real Blood
         expect(await call('read_input',{part:'files'})).toContain('Examples.kt')
         expect(await call('read_input',{part:'file',name:'Examples.kt'})).toContain('fun value')
         expect(await call('read_input',{part:'file',name:'../task.json'})).toBe('File not assigned')
+        expect(await call('read_input',{part:'docs',name:'../skills/SKILL.md'})).toBe('Unknown document')
+        expect(await call('read_input',{part:'docs',prefix:'pkg/ui/',query:'window'})).toContain('pkg/ui/')
+        expect(await call('read_input',{part:'docs',name:'std/os/net.blood',query:'fn'})).toContain('std/os/net.blood:')
         const limited:string[]=[]
         install({registerTool(t:any){limited.push(t.name)}},true)
         expect(limited).toEqual(['read_input'])
@@ -38,7 +41,7 @@ test('Pi repair tools scope inputs and enforce a shared budget across real Blood
         expect(await call('read_input',{part:'tests',page:1})).toContain('end-marker')
         expect([...tools.keys()].sort()).toEqual(['blood_check','blood_test','read_input'])
         for (const tool of tools.values()) expect(tool.parameters.additionalProperties).toBe(false)
-        expect(tools.get('read_input').parameters.properties.part.enum).toEqual(['source','interfaces','tests','files','file'])
+        expect(tools.get('read_input').parameters.properties.part.enum).toEqual(['source','interfaces','tests','files','file','docs'])
         expect(await call('read_input',{part:'source',path:'task.json'})).toBe('fun value() = 17')
         expect(await call('read_input',{part:'interfaces'})).toBe('pub fn value() -> i32')
         expect(await call('read_input',{part:'./task.json'})).not.toContain('assert')

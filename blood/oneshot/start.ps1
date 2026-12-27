@@ -4,6 +4,10 @@ $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 Push-Location $root
 try {
+ if (!(Test-Path -LiteralPath 'web/build/blood-docs-0.0.25.json')) {
+    python -B blood/oneshot/docs.py
+    if ($LASTEXITCODE) { throw 'Blood documentation indexing failed' }
+ }
  if ($Pilot) {
     python blood/check_sources.py --index --require-all
     if ($LASTEXITCODE) { throw 'Source audit failed' }

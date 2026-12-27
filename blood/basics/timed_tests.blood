@@ -29,7 +29,7 @@ priv fn timed_game() -> TimedGame needs { std.sys.Fs } fails { std.sys.IoError, 
 priv fn TimedGame.attack_modifiers(game: TimedGame) -> i32 {
     assert game.attacker.owner != game.defender.owner
     let unit = game.attacker.unit
-    game.civ.strength(MatchState { attacking: true, unit: unit.name, military: unit.strength > 0 || unit.rangedStrength > 0 })
+    game.civ.strength(MatchState { attacking: true, unit: unit.name.clone(), military: unit.strength > 0 || unit.rangedStrength > 0 })
 }
 
 // KotlinTest: tests/src/com/unciv/uniques/TimedUniquesTests.kt#testConditionalTimedUniqueIsTriggerable

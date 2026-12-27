@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {mkdtempSync,rmSync} from 'node:fs'
 import {nativeArgs,check,out,read,save,skillPath,digest} from './worker'
-test('installed Pi exposes exactly three scoped repair tools to a loopback provider',async()=>{
+for(const coverage of [false,true])test('installed Pi runs Code Mode with scoped '+(coverage?'coverage':'repair')+' tools',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'blood-pi-'))
  const source='drill/'+crypto.randomUUID()+'.kt'
  const tip='fixture advice '+crypto.randomUUID()
@@ -14,24 +14,30 @@ test('installed Pi exposes exactly three scoped repair tools to a loopback provi
   const body:any=await req.json()
   sent=JSON.stringify(body.messages)
   names=(body.tools??[]).map((t:any)=>t.function.name).sort()
-  const chunk={id:'fixture',object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta:{role:'assistant',content:'OK'},finish_reason:'stop'}]}
+  const first=!body.messages.some((m:any)=>m.role==='tool')
+  const script='return await tools.read_input({part:"docs",name:"std/os/net.blood",query:"fn"})'
+  const delta=first?{role:'assistant',tool_calls:[{index:0,id:'call_test',type:'function',function:{name:'codemode',arguments:JSON.stringify({code:script})}}]}:{role:'assistant',content:'OK'}
+  const chunk={id:'fixture',object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta,finish_reason:first?'tool_calls':'stop'}]}
   return new Response('data: '+JSON.stringify(chunk)+'\n\ndata: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}})
  }})
  try{
  save(join(dir,'models.json'),{providers:{mock:{baseUrl:'http://127.0.0.1:'+server.port+'/v1',api:'openai-completions',apiKey:'fixture',models:[{id:'fixture',name:'fixture',contextWindow:32768,maxTokens:8192}]}}})
- save(join(dir,'task.json'),{source:'Example.kt',test:''})
+ if(coverage)save(join(dir,'coverage.txt'),'coverage')
+ else save(join(dir,'task.json'),{source:'Example.kt',test:''})
  save(join(dir,'input.txt'),'// Original: Example.kt')
  save(adviceFile,{source,advice:tip,time:Date.now()})
  const response=join(dir,'result.json')
- const proc=Bun.spawn([...nativeArgs(dir,'mock/fixture','Translate Example.kt').slice(0,-2),'-p','@input.txt','Translate Example.kt'],{cwd:dir,env:{...process.env,BLOOD_RESPONSE:response,BLOOD_TASK:'Muse fixture | Repair '+source},stdin:'ignore',stdout:'pipe',stderr:'pipe',timeout:20000})
+ const proc=Bun.spawn([...nativeArgs(dir,'mock/fixture','Translate Example.kt').slice(0,-2),'-p','@input.txt','Translate Example.kt'],{cwd:dir,env:{...process.env,BLOOD_COVERAGE:coverage?'1':'',BLOOD_RESPONSE:response,BLOOD_TASK:'Muse fixture | Repair '+source},stdin:'ignore',stdout:'pipe',stderr:'pipe',timeout:20000})
  const [status,err]=await Promise.all([proc.exited,new Response(proc.stderr).text()])
  expect(status,err).toBe(0)
+
+ expect(JSON.parse(sent).some((m:any)=>m.role==='tool'&&JSON.stringify(m.content).includes('std/os/net.blood:'))).toBe(true)
  expect(sent).toContain('pub fn wrapped_sum')
  expect(sent).toContain('Original: Example.kt')
- expect(sent).toContain(tip)
- expect(JSON.parse(read(response+'.skill.json')).adviceHash).toBe(digest(tip))
+ if(!coverage)expect(sent).toContain(tip)
+ if(!coverage)expect(JSON.parse(read(response+'.skill.json')).adviceHash).toBe(digest(tip))
  expect(JSON.parse(read(response)).skillHash).toBe(digest(read(skillPath)))
- expect(names).toEqual(['blood_check','blood_test','read_input'])
+ expect(names).toEqual(coverage?['codemode','read_input']:['blood_check','blood_test','codemode','read_input'])
  }finally{server.stop(true);rmSync(adviceFile,{force:true});rmSync(dir,{recursive:true,force:true})}
 },30000)
 

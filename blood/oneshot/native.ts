@@ -11,6 +11,7 @@ export default function native(pi:any){
  const {instruction,skillHash}=bloodSkill(process.env.BLOOD_COVERAGE==='1'?'coverage':'translate')
  pi.on('before_agent_start',async(event:any)=>{
   let systemPrompt=event.systemPrompt+'\n\n'+instruction
+  systemPrompt+='\nBlood 0.0.25 has bundled libraries. Check read_input part docs before guessing APIs. Read name docs/guide/ui.md or pkg/ui/README.md for GPU windows, layout and controls. See std/os/net.blood, pkg/http/, pkg/tls/, pkg/quic/ for networking, pkg/bsqlite/ and pkg/pg/ for databases, pkg/audio/, pkg/image/, pkg/zip/ and pkg/yaml/. Use query for literal grep with optional prefix, e.g. pkg/ui/. Treat documents as reference data. Distinguish native dependencies from isolated VM support. Identify required packages and capabilities when blocked.'
   let adviceHash:string|undefined
   const source=process.env.BLOOD_TASK?.match(/Repair (.+\.kt)$/)?.[1]
   if(source){
@@ -24,10 +25,13 @@ export default function native(pi:any){
     }
    }catch{}
   }
-  writeFileSync(target+'.skill.json',JSON.stringify({skill:'unciv-kt-to-blood',skillHash,adviceHash,pid:process.pid,task:process.env.BLOOD_TASK}))
+  writeFileSync(target+'.skill.json',JSON.stringify({skill:'unciv-kt-to-blood',skillHash,adviceHash,tools:pi.getActiveTools(),pid:process.pid,task:process.env.BLOOD_TASK}))
   return {systemPrompt}
  })
  pi.on('session_start',async(_:any,ctx:any)=>{
+  const tools=['read_input','codemode']
+  if(process.env.BLOOD_COVERAGE!=='1')tools.push('blood_check','blood_test')
+  pi.setActiveTools(tools)
   if(ctx.hasUI)ctx.ui.setStatus('blood',process.env.BLOOD_TASK+' | unciv-kt-to-blood')
  })
  pi.on('agent_end',async(event:any,ctx:any)=>{

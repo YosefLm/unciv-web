@@ -325,3 +325,17 @@ The live watchdog chose LOCAL via Nemo for a synthetic ownership error. A separa
 ## Shared Blood guidance and scoped reads
 
 The same skill digest was verified on both native Muse coverage requests and the local Nemo manager. The expanded syntax examples compiled and passed the Blood VM, including UTF-16, option parsing, ownership and enum behavior. Nemo returned the correct parsing and character iteration APIs on live probes. Coverage now receives read_input for the source, linked tests, declared Kotlin dependencies and three project Blood examples. Translation and repair also retain compiler and VM tools. Three focused workflow tests passed with 29 assertions. During deployment two unfinished coverage requests were restarted from their assigned inputs. Existing verified candidates are preserved.
+
+2026-12-27T08:00:50.396Z · Muse test coverage core/src/com/unciv/logic/files/PlatformSaverLoader.kt — proposal only, independent reference required
+
+2026-12-27T08:00:52.247Z · Muse test coverage core/src/com/unciv/logic/multiplayer/apiv2/Conf.kt — proposal only, independent reference required
+
+2026-12-27T08:04:11.996Z · Muse test coverage core/src/com/unciv/logic/multiplayer/apiv2/RawWebSocketSession.kt — proposal only, independent reference required
+
+2026-12-27T08:04:23.386Z · Muse test coverage core/src/com/unciv/models/ImmutableColor.kt — proposal only, independent reference required
+
+## 2026-12-27 • Blood 0.0.25 and Pi documentation access
+
+Verified the Linux release checksum and kept the previous compiler backup. All 16 candidate rechecks passed. The integrated suite required cloning the borrowed unit name in blood/basics/timed_tests.blood. After that change 598 tests across 30 packages passed and the hybrid browser verifier passed 19 checkpoints. The candidate count is unchanged. Only two candidates have run original suites.
+
+Both Muse slots reported Code Mode enabled. Tested the installed Pi against a loopback provider in coverage and repair modes, including a real Code Mode lookup of std/os/net.blood. The new read_input docs option searches 3,925 pinned documentation and source files including native UI, HTTP and storage libraries. The cache excludes skill files. Already-running requests load the new schema on their next invocation. The compiler sandbox still requires separate integration for native packages.

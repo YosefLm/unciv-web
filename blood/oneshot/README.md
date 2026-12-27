@@ -32,3 +32,7 @@ Run bun test ./blood/oneshot/ to exercise the watchdog, real Pi against a loopba
 ## Optional Codex escalation
 
 When repeated failures persist, the watchdog asks the local manager if it needs outside help. Only an explicit ASK_CODEX decision can spend the rolling budget of two Codex CLI requests per 24 hours and one per source. An ephemeral read-only CLI session receives a limited diagnostic and candidate excerpt. The response is advisory for the next repair. It cannot approve code or change the acceptance gate. Create web/build/oneshot/0e86d086/no-codex to disable these requests without stopping local work.
+
+## Local Blood reference
+
+Run `python blood/oneshot/docs.py` before the first test run. The launcher builds this cache if missing. It indexes the pinned 0.0.25 repository under web/build. No archive paths are extracted. Both Pi roles can use `read_input` with `{"part":"docs","query":"window","prefix":"pkg/ui/"}` or `{"part":"docs","name":"std/os/net.blood","page":0}`. Search is literal and case insensitive. Use Code Mode to filter several lookups. Neither role has built-in filesystem or shell tools. Coverage has only Code Mode and read_input. Translation also has blood_check and blood_test. Native libraries still need separate integration and capability checks.

@@ -1,6 +1,6 @@
 ---
 name: unciv-kt-to-blood
-description: Translate or repair a pinned Unciv Kotlin source file for Blood 0.0.23 in Pi, preserving the supplied ABI, JVM semantics, source references and behavior under the Blood VM.
+description: Translate or repair a pinned Unciv Kotlin source file for Blood 0.0.25 in Pi, preserving the supplied ABI, JVM semantics, source references and behavior under the Blood VM.
 ---
 <!-- Original: core/src/com/unciv/logic/MultiFilter.kt -->
 <!-- Original: tests/src/com/unciv/logic/MultiFilterTests.kt -->
@@ -17,7 +17,7 @@ Read the supplied tests and ABI. When provided with the Pi translation tools, us
 
 Preserve case-sensitive game keys, defaults, iteration order, negative inputs, nulls, exception behavior and evaluation order. Keep recursive negations and validation mode distinct. Keep simulation arithmetic in the original precision. Kotlin Float maps to f32 and Double to f64. Kotlin string offsets count UTF-16 units. Check non-ASCII cases before using byte slices. For missing platform support such as libGDX texture packing, return BLOCKED with the exact missing API instead of a fake implementation.
 
-## Blood 0.0.23 examples
+## Blood 0.0.25 examples
 
 Use dotted paths, typed empty vectors and ordinary let bindings. Rust syntax such as Vec::new(), let mut, impl Fn and turbofish fails here. Use an explicit clone for owned string copies. The following examples compile in the candidate package.
 
@@ -49,7 +49,7 @@ Use wrapping arithmetic only for JVM operations that wrap. Preserve the width of
 
 ## Kotlin and Blood conversions
 
-| Kotlin | Blood 0.0.23 | Check |
+| Kotlin | Blood 0.0.25 | Check |
 |---|---|---|
 | Int, Long | `i32`, `i64` | Widen before multiplying only where Kotlin widens. |
 | String?, null | `Option<str>`, `.None` | Distinguish empty text, absent text and invalid input. |
