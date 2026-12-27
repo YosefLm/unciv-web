@@ -1,0 +1,27 @@
+# Original: web/BUILDING.md
+param([switch]$AfterLive)
+$ErrorActionPreference='Stop'
+$root=(Resolve-Path "$PSScriptRoot/../..").Path
+Push-Location $root
+try {
+ if (!$AfterLive) {
+    python blood/check_sources.py --index --require-all
+    if ($LASTEXITCODE) { throw 'Source audit failed' }
+    python -B blood/oneshot/plan.py
+    if ($LASTEXITCODE) { throw 'Dependency plan failed' }
+ }
+ foreach ($slot in 0,1) {
+    $name="blood-pilot-$slot"
+    psmux has-session -t $name 2>$null
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "Already exists. Inspect using psmux attach-session -t $name"
+        continue
+    }
+    psmux new-session -d -s $name -c $root pwsh -NoProfile
+    if ($LASTEXITCODE) { throw "Unable to create $name" }
+    $command="bun blood/oneshot/pipeline.ts $slot"
+    if ($AfterLive) { $command+=' --after-live' }
+    psmux send-keys -t $name $command Enter
+    wt.exe -w new new-tab --title $name psmux attach-session -t $name
+ }
+} finally { Pop-Location }

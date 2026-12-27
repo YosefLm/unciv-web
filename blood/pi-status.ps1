@@ -1,8 +1,30 @@
 # Original: web/BUILDING.md
 # Inspect only the two Unciv workers. Never print the contents of model messages.
 [CmdletBinding()]
-param()
+param([switch]$Legacy)
 $ErrorActionPreference = 'Stop'
+$pilot = Join-Path $PSScriptRoot '../web/build/oneshot/0e86d086'
+if (!$Legacy -and (Test-Path "$pilot/bench")) {
+    foreach ($summary in Get-ChildItem "$pilot/bench/*/summary.json") {
+        $rows = @(Get-Content -LiteralPath $summary.FullName -Raw | ConvertFrom-Json)
+        [pscustomobject]@{
+            Model = $summary.Directory.Name
+            Assessed = $rows.Count
+            Passed = @($rows | Where-Object status -eq 'contract-pass').Count
+            Latest = $summary.LastWriteTime
+        }
+    }
+    foreach ($result in Get-ChildItem "$pilot/pilot/slot-*.json" -ErrorAction SilentlyContinue) {
+        $rows = @(Get-Content -LiteralPath $result.FullName -Raw | ConvertFrom-Json)
+        [pscustomobject]@{
+            Model = $result.BaseName
+            Assessed = $rows.Count
+            Passed = @($rows | Where-Object final -eq 'contract-pass').Count
+            Latest = $result.LastWriteTime
+        }
+    }
+    return
+}
 $root = Join-Path (Split-Path -Parent $PSScriptRoot) 'web/build/pi-blood'
 $sessions = @(psmux list-sessions 2>$null)
 foreach ($slot in 'a','b') {

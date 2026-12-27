@@ -157,3 +157,11 @@ The initial browser integration preceded the Kotlin test migration. The team wro
 Both local Pi workers contributed code using muse-glimmer-1.5-30b. Trade names and terrain settings passed package tests. RoadStatus still relies on the caller for ruleset lookup. For subsequent small assignments use ./blood/pi-worker.ps1 -Slot a -Source core/path/to/File.kt with a real tracked path, or slot b. Review generated drafts before integrating them. The reusable launcher passed its configuration check. The two jobs ran separately through psmux.
 
 All nine rebuilt browser modules matched the bytes embedded in the previously tested hybrid app. Standalone packages still need browser integration.
+
+## Pi and Bun translation pilot
+
+The blood branch now has two visible psmux workers for Muse Glimmer and Qwen. Both inherit model reasoning defaults. The final comparison rejects three legacy cached answers and rechecks cached drafts against strengthened contracts. First drafts use no tools. Muse repair can read assigned inputs and make up to three isolated Blood compiler or VM calls. See blood/oneshot/README.md.
+
+The pinned PSI inventory includes 850 sources in 228 groups. 13 nonempty unreviewed or partial files passed the initial independent-file filter. The first batch is capped at 50 and ends for review. Dependency estimates may miss Kotlin implicit receivers. No draft unlocks dependencies or counts as a reviewed translation. The largest group spans 613 files and requires further work.
+
+Four planner tests and four Bun tests passed, including actual Pi tool discovery against a loopback fixture and real WSL compiler and VM checks. The reference audit verified 391 files. 16 standalone translations, 166 partial, 105 test only, 5 dependency references and 558 unstarted. Of 945 original test methods, 424 are in active packages and 521 pending. The hybrid browser build remains necessary.
