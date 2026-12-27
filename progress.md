@@ -201,3 +201,11 @@ The new scheduler counts passing candidates only. A failed file stays with its w
 ## Pi translation skill
 
 Added blood/oneshot/skills/unciv-kt-to-blood/SKILL.md. The native launcher now uses five options. The Pi extension supplies the skill directly to the model and records its digest. The installed Pi client sent the body and exactly three scoped tools to a loopback provider. The examples passed a Blood VM test. The live Perlin repair loaded the skill. Existing Bun processes retain their original command arguments until relaunched. Do not interrupt an active translation just to refresh its flags.
+
+2026-12-27T06:21:56.749Z · Muse 0 held core/src/com/unciv/logic/MultiFilter.kt after check-failed. No pass recorded.
+
+## 2026-12-27 06:22 UTC progress check
+
+Both native Muse sessions loaded the project skill and are repairing their assigned sources. MultiFilter logged its second failed compile at 06:21:56 UTC and started repair at 06:21:57. Perlin started repair at 06:19:49. Both hit obsolete let mut syntax. Isolated diagnostic retries also identified substring ownership and unsigned array index errors. Neither has passed yet. The batch ledger remains at 2 of 50 passing candidates, both source-derived, with no new original JUnit passes.
+
+Reviewed all four pinned BuildConfig values and integrated the exact candidate declarations into the rules namespace. All 13 native rules tests passed, including new source-derived tests covering four BuildConfig and 86 Constants assertions. Constants remains partial because its collection representation and consumer behavior still require validation. Reviewed standalone sources increased from 16 to 17 of 850, leaving 833. Active original methods remain 424 of 945. The previous 19 hybrid screen matches do not establish standalone parity. No new browser run was triggered at this checkpoint.

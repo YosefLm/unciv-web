@@ -1,0 +1,6 @@
+// Original: buildSrc/src/main/kotlin/BuildConfig.kt
+namespace rules
+pub const APP_NAME: str = "Unciv"
+pub const APP_CODE_NUMBER: i32 = 1293
+pub const APP_VERSION: str = "5.0.8"
+pub const IDENTIFIER: str = "com.unciv.app"

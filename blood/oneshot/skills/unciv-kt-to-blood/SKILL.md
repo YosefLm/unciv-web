@@ -41,6 +41,8 @@ pub fn wrapped_sum(seed: i64, value: i32) -> i64 {
 }
 ```
 
+Array and vector indices use \`u64\`. If an index is an \`i32\`, check the Kotlin bounds or apply its wrap rule before calling \`.to_u64()\`. Slices are views. To store a substring in a \`Vec<str>\`, use \`parts.push(input[start..end].clone())\` so the vector owns it.
+
 Use wrapping arithmetic only for JVM operations that wrap. Preserve the width of intermediate expressions. A Kotlin object can use a public empty struct and dotted methods when required by its ABI. A callback literal looks like `{ t => t == "A" }`.
 
 ## Validate the candidate

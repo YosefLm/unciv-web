@@ -11,7 +11,7 @@ export const constSource='core/src/com/unciv/Constants.kt'
 export const contracts:Record<string,[string,string]>={
  ...leaves,
  [configSource]:['Public APP_NAME, APP_CODE_NUMBER, APP_VERSION and IDENTIFIER constants.',
- 'assert APP_NAME == "Unciv"\nassert APP_CODE_NUMBER == 1293\nassert APP_VERSION == "5.0.8"\nassert IDENTIFIER == "com.unciv.app"'],
+ constants.pinnedAssertions('build_config_tests.blood')],
  [constSource]:[constants.abi,constants.test],
  [multiSource]:[multi.abi,multi.test],
 }

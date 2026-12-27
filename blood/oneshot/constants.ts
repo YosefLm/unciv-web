@@ -2,91 +2,13 @@
 // Expectations come from the pinned Kotlin declarations, independent of any candidate.
 // These are source-value checks. Consumers such as CityFounder have separate JUnit fixtures.
 export const abi = 'Public UPPER_SNAKE_CASE constants. ALL and VEGETATION use [str; 2] in Kotlin order. STRING_SPLIT_CHARACTER is a single-codepoint str. Float values use f32.'
-export const test = String.raw`
-assert SETTLER == "Settler"
-assert ERA_SPECIFIC_UNIT == "Era Starting Unit"
-assert LOWERCASE_ALL == "all"
-assert UPPERCASE_ALL == "All"
-assert ALL[0] == "All"
-assert ALL[1] == "all"
-assert NO_ID == -1
-assert ENGLISH == "English"
-assert IMPASSABLE == "Impassable"
-assert OCEAN == "Ocean"
-assert COAST == "Coast"
-assert COASTAL == "Coastal"
-assert RIVER == "River"
-assert MOUNTAIN == "Mountain"
-assert HILL == "Hill"
-assert PLAINS == "Plains"
-assert DESERT == "Desert"
-assert GRASSLAND == "Grassland"
-assert TUNDRA == "Tundra"
-assert SNOW == "Snow"
-assert FOREST == "Forest"
-assert JUNGLE == "Jungle"
-assert ICE == "Ice"
-assert VEGETATION[0] == "Forest"
-assert VEGETATION[1] == "Jungle"
-assert FRESH_WATER == "Fresh water"
-assert FRESH_WATER_FILTER == "Fresh Water"
-assert BARBARIAN_ENCAMPMENT == "Barbarian encampment"
-assert CITY_CENTER == "City center"
-assert ALL_ROAD == "All Road"
-assert PEACE_TREATY == "Peace Treaty"
-assert RESEARCH_AGREEMENT == "Research Agreement"
-assert DEFENSIVE_PACT == "Defensive Pact"
-assert OPEN_BORDERS == "Open Borders"
-assert ACCEPT_EMBASSY == "Accept Embassy"
-assert GOLD_PER_TURN == "Gold per turn"
-assert FLAT_GOLD == "Gold"
-assert CITY_STATES == "City-States"
-assert TRADABLE == "Tradable"
-assert RANDOM == "Random"
-assert UNKNOWN_NATION_NAME == "???"
-assert UNKNOWN_CITY_NAME == "???"
-assert FORT == "Fort"
-assert FUTURE_TECH == "Future Tech"
-assert NO_RELIGION_NAME == "The religion of TheLegend27"
-assert SPY_HIDEOUT == "Spy Hideout"
-assert NEUTRAL_VICTORY_TYPE == "Neutral"
-assert CANCEL_IMPROVEMENT_ORDER == "Cancel improvement order"
-assert TUTORIAL_POPUP_NAME_PREFIX == "Tutorial: "
-assert THIS_UNIT == "This Unit"
-assert TARGET_UNIT == "Target Unit"
-assert OK == "OK"
-assert CLOSE == "Close"
-assert CANCEL == "Cancel"
-assert YES == "Yes"
-assert NO == "No"
-assert LOADING == "Loading..."
-assert WORKING == "Working..."
-assert BARBARIANS == "Barbarians"
-assert SPECTATOR == "Spectator"
-assert HUMAN_PLAYER == "Human player"
-assert AI_PLAYER == "AI player"
-assert EMBARKED == "Embarked"
-assert WOUNDED == "Wounded"
-assert REMOVE == "Remove "
-assert REPAIR == "Repair"
-assert CONNECT_ROAD_ACTION == "Connect road"
-assert UNIQUE_OR_DELIMITER == "\" OR \""
-assert STRING_SPLIT_CHARACTER == "\u{241F}"
-assert SIMULATION_CIV1 == "SimulationCiv1"
-assert SIMULATION_CIV2 == "SimulationCiv2"
-assert DROPBOX_MULTIPLAYER_SERVER == "Dropbox"
-assert UNCIV_XYZ_SERVER == "https://uncivserver.xyz"
-assert DEFAULT_TILESET == "HexaRealm"
-assert DEFAULT_FALLBACK_TILESET == "FantasyHex"
-assert DEFAULT_UNITSET == "AbsoluteUnits"
-assert DEFAULT_SKIN == "Minimal"
-assert DEFAULT_FALLBACK_SKIN == "Minimal"
-assert MINIMUM_MOVEMENT_EPSILON == 0.05
-assert AI_PREFER_INQUISITOR_OVER_MISSIONARY_PRESSURE_DIFFERENCE == 3000.0
-assert DEFAULT_FONT_SIZE == 18
-assert HEADING_FONT_SIZE == 24
-assert SMALLER_HEADING_FONT_SIZE == 20
-assert UNCIV_REPO_URL == "https://github.com/yairm210/Unciv/"
-assert WIKI_URL == "https://yairm210.github.io/Unciv/"
-assert DEFAULT_HALF_TAP_SQUARE_SIZE == 20.0
-`.trim()
+import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+
+export function pinnedAssertions(file:string){
+ const block=readFileSync(join(import.meta.dir,'../rules',file),'utf8')
+ const assertions=block.split(/\r?\n/).map(line=>line.trim()).filter(line=>line.startsWith('assert '))
+ if(!assertions.length)throw Error('Missing source assertions in '+file)
+ return assertions.join('\n')
+}
+export const test=pinnedAssertions('constant_values_tests.blood')
