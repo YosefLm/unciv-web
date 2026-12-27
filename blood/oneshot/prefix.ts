@@ -29,7 +29,7 @@ export function systemTail(instruction:string){
  return instruction.startsWith(skill)?instruction.slice(skill.length):instruction
 }
 
-export type Profile='small'|'focused'|'full'
+export type Profile='small'|'42k'|'focused'|'full'
 const built=new Map<Profile,string>()
 export function museDocs(profile:Profile='full'){
  if(profile==='small')return shared(true)
@@ -38,9 +38,11 @@ export function museDocs(profile:Profile='full'){
  const files=Object.keys(docs).filter(k=>/^(docs|pkg|std)\/.+\.md$/.test(k)).sort()
  if(files.length!==147||files.some(k=>!docs[k].trim()))throw Error('Incomplete Blood 0.0.25 documentation')
  const packages=/^pkg\/(audio|bitmap|bsqlite|color|config|gpu|graph|http|image|log|xml|shader|cache|csv|tar|math|noise|regex|semver|svg|time|tls|ui|yaml|zip)\/README.md$/
- const extra=files.filter(k=>!['docs/guide/language.md','docs/guide/testing.md'].includes(k)&&(profile==='full'||!k.startsWith('pkg/')||packages.test(k)))
+ const extra=files.filter(k=>!['docs/guide/language.md','docs/guide/testing.md'].includes(k)&&(profile==='42k'
+  ? k.startsWith('docs/guide/')||['docs/features/ownership-spec.md','pkg/ui/README.md','pkg/http/README.md','pkg/math/README.md'].includes(k)
+  : profile==='full'||!k.startsWith('pkg/')||packages.test(k)))
  const sections=extra.map(k=>k+'\n'+compactMarkdown(docs[k]))
- if(profile==='focused'){
+ if(profile==='focused'||profile==='42k'){
   for(const name of 'vec iter text math json time map path uuid sort rand option'.split(' ')){
    const path='std/'+name+'.blood'
    const api=docs[path].split(/\r?\n/).filter((line:string)=>/^pub fn .*?\)/.test(line)).map((line:string)=>line.split('{')[0].trimEnd())

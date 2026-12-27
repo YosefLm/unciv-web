@@ -749,3 +749,5 @@ The watchdog warm-up using the identical compact prefix hash reported 4,096 cach
 ## Muse comparison resumed, 2026-12-28
 
 Removed the benchmark client cutoff. The persistent blood-doc-comparison psmux session runs the full minified prompt twice, the focused prompt twice and the compact control, recording each outcome. The oMLX scheduler on dev1 measured 275,545 input tokens for the earlier unminified request and 95,689 for the earlier focused request. Both requests were aborted by the client. The current minified full probe was admitted with 251,405 tokens including 4,096 reused. The server initially reported approximately 151 tokens per second during prefill while two worker requests were decoding. These are ongoing measurements.
+
+2026-12-27T22:33:11.029Z · Muse 42K fallback armed for 2026-12-27T23:32:30.000Z unless the full repeat reuses at least half of its input tokens.

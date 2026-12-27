@@ -9,14 +9,15 @@ const split=process.argv.includes('--focused')
 const results:any[]=[]
 const small=process.argv.includes('--small')
 const compare=process.argv.includes('--compare')
-const modes=compare?['cold','repeat','focused','focused-repeat','small']:small?['small']:split?['focused','focused-repeat']:['cold','repeat','small']
+const fallback=process.argv.includes('--42k')
+const modes=fallback?['42k','42k-repeat']:compare?['cold','repeat','focused','focused-repeat','small']:small?['small']:split?['focused','focused-repeat']:['cold','repeat','small']
 const report=(msg:string)=>{
  console.log(msg)
- if(compare)appendFileSync(join(root,'progress.md'),'\n'+new Date().toISOString()+' · Muse benchmark '+msg+'\n')
+ if(compare||fallback)appendFileSync(join(root,'progress.md'),'\n'+new Date().toISOString()+' · Muse benchmark '+msg+'\n')
 }
 for(const mode of modes){
  try{
- const prefix=mode==='small'?museDocs('small'):museDocs(mode.startsWith('focused')?'focused':'full')
+ const prefix=fallback?museDocs('42k'):mode==='small'?museDocs('small'):museDocs(mode.startsWith('focused')?'focused':'full')
  const body=JSON.stringify({model:models[0],tools:museTools(),stream:true,stream_options:{include_usage:true},max_tokens:32,messages:[{role:'system',content:prefix+'\n\nYou are testing response speed. Do not call tools.'},{role:'user',content:'Count from 1 to 100, one number per line. Trial '+mode}]})
  const start=Date.now()
  report(mode+' started, '+prefix.length+' prefix characters.')
@@ -49,5 +50,5 @@ for(const mode of modes){
   report(mode+' failed. '+String(e).slice(0,160))
   process.exitCode=1
  }
- save(join(out,compare?'muse-compare.json':small?'muse-small-bench.json':split?'muse-focused-bench.json':'muse-doc-bench.json'),results)
+ save(join(out,fallback?'muse-42k-bench.json':compare?'muse-compare.json':small?'muse-small-bench.json':split?'muse-focused-bench.json':'muse-doc-bench.json'),results)
 }

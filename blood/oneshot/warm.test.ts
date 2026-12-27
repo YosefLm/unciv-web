@@ -43,3 +43,16 @@ test('only full-size Muse gets the selected documentation; guides are not duplic
  expect(full.includes('\npkg/arrow/README.md\n')).toBe(true)
  expect(focus.includes('\npkg/arrow/README.md\n')).toBe(false)
 })
+
+import {reused} from './doc-fallback'
+test('fallback requires a successful repeat of the same full prefix with substantial reuse',()=>{
+ const good={mode:'repeat',hash:'full',input:251405,cached:249856,output:32}
+ expect(reused([good],'full')).toBe(true)
+ for(const patch of [{mode:'cold'},{mode:'focused-repeat'},{hash:'old'},{output:0},{cached:4096},{error:'failure'}])
+  expect(reused([{...good,...patch}],'full')).toBe(false)
+ expect(reused([],'full')).toBe(false)
+ const core=museDocs('42k')
+ expect(core.includes('pkg/http/README.md')).toBe(true)
+ expect(core.includes('pkg/ui/README.md')).toBe(true)
+ expect(core.length).toBeLessThan(museDocs('focused').length)
+})
