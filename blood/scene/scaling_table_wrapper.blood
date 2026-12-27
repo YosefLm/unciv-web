@@ -1,0 +1,26 @@
+// Original: core/src/com/unciv/ui/components/widgets/ScalingTableWrapper.kt
+namespace scene
+
+pub struct ScalingTableWrapper { minimum:f32, pub scale:f32, pub transform:bool }
+pub struct AxisLayout { pub minimum:f32, pub preferred:f32, pub maximum:f32, pub inner:f32 }
+pub fn ScalingTableWrapper.new(minimum:f32) -> ScalingTableWrapper {
+    .{minimum:minimum, scale:1.0, transform:false}
+}
+pub fn ScalingTableWrapper.reset_scale(mut t:ScalingTableWrapper) {
+    t.scale=1.0
+    t.transform=false
+}
+pub fn ScalingTableWrapper.set_scale(mut t:ScalingTableWrapper, scale:f32) {
+    t.scale=scale
+    t.transform=true
+}
+// The same clamp is used on either axis. A larger container does not reset a previous scale.
+pub fn ScalingTableWrapper.fit(mut t:ScalingTableWrapper, available:f32, preferred:f32) {
+    let ratio=available/preferred
+    let lower=if ratio < t.minimum { t.minimum } else { ratio }
+    if lower >= 1.0 { return }
+    t.set_scale(lower)
+}
+pub fn ScalingTableWrapper.layout_axis(t:ScalingTableWrapper, min_size:f32, pref:f32, extent:f32) -> AxisLayout {
+    .{minimum:min_size*t.scale,preferred:pref*t.scale,maximum:pref,inner:extent/t.scale}
+}

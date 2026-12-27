@@ -493,3 +493,9 @@ The manager previously cut off live generation at 180 seconds. Two replay attemp
 Both live translators passed a real candidate and moved on. ImmutableColor checked value copies and rejected mutation. NonTransformGroup checked the child-draw command against Kotlin observations. Both are renderer-independent adapters. I restarted each controller to load the updated manager between assignments. The watchdog relaunched them in their existing terminal panes. The VM suite now persists and replays 22 candidates with original references, including two with 21 original JUnit methods. The remaining 20 have source-derived checks only. 29 workflow tests passed with 152 assertions.
 
 At 13:46 local the original 46 proposals included 5 passing candidates, 6 runnable contracts awaiting candidates, 29 blocked proposals, 4 lacking an independent reference and 2 requiring original suites. Eight of the 814 previously missing contracts were added. 806 still lack executable contracts. The two new adapters do not replace Kotlin in the live renderer.
+
+## 2026-12-27 • Cache and scene code
+
+The full hybrid verification completed with 602 native tests, 22 saved candidate packages and 19 browser checkpoints. Subsequently added a renderer-neutral scene package. All 9 new tests passed separately with both the VM and default test engine. The package includes partial ports for zoom math, table scaling, focus changes and other UI operations. They are not connected to the live renderer or added to the candidate count.
+
+Built an ignored local SQLite index of 5,227 files. Rebuilt the 850 per-source packets with stable LF bytes and verified 850 warm hits. The Pi startup documentation reader can now use indexed references with a JSON fallback. This is local disk caching only. No paid Codex batch or unsafe unattended shell launched.

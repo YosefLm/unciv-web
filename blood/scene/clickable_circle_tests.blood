@@ -1,0 +1,73 @@
+// Original: core/src/com/unciv/ui/components/input/ClickableCircle.kt
+namespace scene
+
+test "ClickableCircle Kotlin behavior" {
+    let circle = ClickableCircle.new(10.0)
+    assert circle.touchable
+    assert !circle.is_transform
+    assert circle.hit(5.0,5.0,true)
+    assert circle.resized(10.0, 10.0).hit(0.0, 0.0, true) == false
+    assert circle.resized(10.0, 10.0).hit(0.0, 0.0, false) == false
+    assert circle.resized(10.0, 10.0).hit(5.0, 5.0, true) == true
+    assert circle.resized(10.0, 10.0).hit(5.0, 5.0, false) == true
+    assert circle.resized(10.0, 10.0).hit(10.0, 5.0, true) == false
+    assert circle.resized(10.0, 10.0).hit(10.0, 5.0, false) == false
+    assert circle.resized(10.0, 10.0).hit(9.99, 5.0, true) == true
+    assert circle.resized(10.0, 10.0).hit(9.99, 5.0, false) == true
+    assert circle.resized(10.0, 10.0).hit(1.0, 2.0, true) == false
+    assert circle.resized(10.0, 10.0).hit(1.0, 2.0, false) == false
+    assert circle.resized(10.0, 10.0).hit(5.0, 0.0, true) == false
+    assert circle.resized(10.0, 10.0).hit(5.0, 0.0, false) == false
+    assert circle.resized(10.0, 10.0).hit(5.0, 10.0, true) == false
+    assert circle.resized(10.0, 10.0).hit(5.0, 10.0, false) == false
+    assert circle.resized(10.0, 10.0).hit(1.0, 5.0, true) == true
+    assert circle.resized(10.0, 10.0).hit(1.0, 5.0, false) == true
+    assert circle.resized(20.0, 4.0).hit(0.0, 0.0, true) == false
+    assert circle.resized(20.0, 4.0).hit(0.0, 0.0, false) == false
+    assert circle.resized(20.0, 4.0).hit(5.0, 5.0, true) == true
+    assert circle.resized(20.0, 4.0).hit(5.0, 5.0, false) == true
+    assert circle.resized(20.0, 4.0).hit(10.0, 5.0, true) == true
+    assert circle.resized(20.0, 4.0).hit(10.0, 5.0, false) == true
+    assert circle.resized(20.0, 4.0).hit(9.99, 5.0, true) == true
+    assert circle.resized(20.0, 4.0).hit(9.99, 5.0, false) == true
+    assert circle.resized(20.0, 4.0).hit(1.0, 2.0, true) == true
+    assert circle.resized(20.0, 4.0).hit(1.0, 2.0, false) == true
+    assert circle.resized(20.0, 4.0).hit(5.0, 0.0, true) == true
+    assert circle.resized(20.0, 4.0).hit(5.0, 0.0, false) == true
+    assert circle.resized(20.0, 4.0).hit(5.0, 10.0, true) == true
+    assert circle.resized(20.0, 4.0).hit(5.0, 10.0, false) == true
+    assert circle.resized(20.0, 4.0).hit(1.0, 5.0, true) == true
+    assert circle.resized(20.0, 4.0).hit(1.0, 5.0, false) == true
+    assert circle.resized(0.0, 0.0).hit(0.0, 0.0, true) == false
+    assert circle.resized(0.0, 0.0).hit(0.0, 0.0, false) == false
+    assert circle.resized(0.0, 0.0).hit(5.0, 5.0, true) == false
+    assert circle.resized(0.0, 0.0).hit(5.0, 5.0, false) == false
+    assert circle.resized(0.0, 0.0).hit(10.0, 5.0, true) == false
+    assert circle.resized(0.0, 0.0).hit(10.0, 5.0, false) == false
+    assert circle.resized(0.0, 0.0).hit(9.99, 5.0, true) == false
+    assert circle.resized(0.0, 0.0).hit(9.99, 5.0, false) == false
+    assert circle.resized(0.0, 0.0).hit(1.0, 2.0, true) == false
+    assert circle.resized(0.0, 0.0).hit(1.0, 2.0, false) == false
+    assert circle.resized(0.0, 0.0).hit(5.0, 0.0, true) == false
+    assert circle.resized(0.0, 0.0).hit(5.0, 0.0, false) == false
+    assert circle.resized(0.0, 0.0).hit(5.0, 10.0, true) == false
+    assert circle.resized(0.0, 0.0).hit(5.0, 10.0, false) == false
+    assert circle.resized(0.0, 0.0).hit(1.0, 5.0, true) == false
+    assert circle.resized(0.0, 0.0).hit(1.0, 5.0, false) == false
+    assert circle.resized(2.0, 10.0).hit(0.0, 0.0, true) == false
+    assert circle.resized(2.0, 10.0).hit(0.0, 0.0, false) == false
+    assert circle.resized(2.0, 10.0).hit(5.0, 5.0, true) == true
+    assert circle.resized(2.0, 10.0).hit(5.0, 5.0, false) == true
+    assert circle.resized(2.0, 10.0).hit(10.0, 5.0, true) == false
+    assert circle.resized(2.0, 10.0).hit(10.0, 5.0, false) == false
+    assert circle.resized(2.0, 10.0).hit(9.99, 5.0, true) == false
+    assert circle.resized(2.0, 10.0).hit(9.99, 5.0, false) == false
+    assert circle.resized(2.0, 10.0).hit(1.0, 2.0, true) == true
+    assert circle.resized(2.0, 10.0).hit(1.0, 2.0, false) == true
+    assert circle.resized(2.0, 10.0).hit(5.0, 0.0, true) == false
+    assert circle.resized(2.0, 10.0).hit(5.0, 0.0, false) == false
+    assert circle.resized(2.0, 10.0).hit(5.0, 10.0, true) == false
+    assert circle.resized(2.0, 10.0).hit(5.0, 10.0, false) == false
+    assert circle.resized(2.0, 10.0).hit(1.0, 5.0, true) == true
+    assert circle.resized(2.0, 10.0).hit(1.0, 5.0, false) == true
+}

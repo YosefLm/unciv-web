@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/components/widgets/AutoScrollPane.kt
+namespace scene
+test "nested hover restores the previous focus without stealing new focus" {
+    let outer = AutoScrollPane.new(2)
+    let inner = AutoScrollPane.new(3)
+    assert outer.enter(1,false,false) == 1
+    assert outer.enter(1,true,false) == 2
+    assert outer.exit(2,true,true) == 2
+    assert inner.enter(2,true,false) == 3
+    assert inner.exit(3,true,false) == 2
+    assert outer.exit(2,true,false) == 1
+    assert outer.enter(4,true,false) == 2
+    assert outer.exit(5,true,false) == 5
+    outer.disable_scrolling(true,true)
+    assert outer.enter(5,true,false) == 5
+    outer.disable_scrolling(false,true)
+    assert outer.enter(0,true,false) == 2
+    assert outer.exit(2,true,false) == 0
+}

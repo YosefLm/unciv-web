@@ -1,0 +1,30 @@
+// Original: core/src/com/unciv/ui/components/NonTransformGroup.kt
+namespace scene
+
+test "NonTransformGroup Kotlin behavior" {
+    let group = NonTransformGroup.new()
+    assert group.is_transform == false
+    let cmd0: DrawChildren = group.draw(37, 0.0)
+    assert cmd0.batch == 37
+    assert cmd0.parent_alpha == 0.0
+    assert group.is_transform == false
+    let cmd1: DrawChildren = group.draw(0, 0.0)
+    assert cmd1.batch == 0
+    assert cmd1.parent_alpha == 0.0
+    assert group.is_transform == false
+    let cmd2: DrawChildren = group.draw(37, 0.25)
+    assert cmd2.batch == 37
+    assert cmd2.parent_alpha == 0.25
+    assert group.is_transform == false
+    let cmd3: DrawChildren = group.draw(0, 0.25)
+    assert cmd3.batch == 0
+    assert cmd3.parent_alpha == 0.25
+    assert group.is_transform == false
+    let cmd4: DrawChildren = group.draw(37, 1.0)
+    assert cmd4.batch == 37
+    assert cmd4.parent_alpha == 1.0
+    assert group.is_transform == false
+    let cmd5: DrawChildren = group.draw(0, 1.0)
+    assert cmd5.batch == 0
+    assert cmd5.parent_alpha == 1.0
+}

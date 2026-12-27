@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/components/widgets/ScalingTableWrapper.kt
+namespace scene
+test "scaled dimensions retain the unscaled maximum" {
+    let table=ScalingTableWrapper.new(0.5)
+    assert !table.transform
+    table.fit(75.0,100.0)
+    let axis=table.layout_axis(20.0,100.0,60.0)
+    assert axis.minimum==15.0 && axis.preferred==75.0
+    assert axis.maximum==100.0 && axis.inner==80.0
+    table.fit(300.0,100.0)
+    assert table.scale==0.75
+    table.fit(5.0,100.0)
+    assert table.scale==0.5 && table.transform
+    table.reset_scale()
+    assert table.scale==1.0 && !table.transform
+}

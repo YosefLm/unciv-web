@@ -1,0 +1,31 @@
+// Original: core/src/com/unciv/ui/components/fonts/MipmappedFontTexture.kt
+namespace scene
+
+test "MipmappedFontTexture Kotlin behavior" {
+    let t = MipmappedFontTexture.new()
+    assert !t.dirty && !t.disposed
+    assert t.prepare_for_draw(2).is_empty()
+    let first = t.upload_glyph(12,3,8)
+    assert first.len() == 3 && first[0] is .Invalidate
+    let .Bind(default_unit) = first[1] else { assert false; return }
+    assert default_unit == -1
+    let .Upload(p,x,y) = first[2] else { assert false; return }
+    assert p == 12 && x == 3 && y == 8
+    assert t.dirty
+    assert t.upload_glyph(13,4,7).len() == 3
+    let ops = t.prepare_for_draw(3)
+    assert ops.len() == 3 && ops[0] is .Invalidate && ops[2] is .Generate
+    let .Bind(u) = ops[1] else { assert false; return }
+    assert u == 3
+    assert !t.dirty
+    assert t.prepare_for_draw(3).is_empty()
+    assert t.bind(1).len() == 2
+    assert t.upload_glyph(14,1,1).len() == 3
+    let load_ops = t.load(42)
+    assert load_ops.len() == 1 && load_ops[0] is .Load(_)
+    assert !t.dirty
+    let close = t.dispose()
+    assert close.len() == 2 && close[0] is .DisposeTexture && close[1] is .DisposePixmap
+    assert t.disposed
+    assert t.dispose().is_empty()
+}

@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/ui/components/input/ClickableCircle.kt
+namespace scene
+
+pub struct ClickableCircle { pub touchable: bool, pub is_transform: bool, w:f32,h:f32 }
+pub fn ClickableCircle.new(s:f32) -> ClickableCircle { ClickableCircle {touchable:true,is_transform:false,w:s,h:s} }
+pub fn ClickableCircle.resized(c:ClickableCircle,w:f32,h:f32) -> ClickableCircle { ClickableCircle {touchable:true,is_transform:false,w:w,h:h} }
+pub fn ClickableCircle.hit(c:ClickableCircle,x:f32,y:f32,t:bool) -> bool {
+ let dx=x-c.w*0.5
+ let dy=y-c.h*0.5
+ let r=if c.w>c.h { c.w } else { c.h }
+ dx*dx+dy*dy < r*r*0.25
+}

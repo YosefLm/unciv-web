@@ -1,0 +1,23 @@
+// Original: core/src/com/unciv/ui/components/widgets/AutoScrollPane.kt
+namespace scene
+
+// Host actor handles use zero for a null focus.
+pub struct AutoScrollPane { actor:i32, saved:i32, pub listening:bool }
+
+pub fn AutoScrollPane.new(actor:i32) -> AutoScrollPane {
+    .{actor:actor, saved:0, listening:true}
+}
+pub fn AutoScrollPane.disable_scrolling(mut p:AutoScrollPane, x:bool, y:bool) {
+    p.listening = !(x && y)
+}
+pub fn AutoScrollPane.enter(mut p:AutoScrollPane, focus:i32, attached:bool, from_child:bool) -> i32 {
+    if !p.listening || !attached || from_child { return focus }
+    if p.saved == 0 { p.saved = focus }
+    p.actor
+}
+pub fn AutoScrollPane.exit(mut p:AutoScrollPane, focus:i32, attached:bool, to_child:bool) -> i32 {
+    if !p.listening || !attached || to_child { return focus }
+    let next = if focus == p.actor { p.saved } else { focus }
+    p.saved = 0
+    next
+}

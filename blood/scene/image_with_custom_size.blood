@@ -1,0 +1,11 @@
+// Original: core/src/com/unciv/ui/images/ImageWithCustomSize.kt
+namespace scene
+
+pub struct ImageWithCustomSize { w:f32, h:f32 }
+pub fn ImageWithCustomSize.new(w:f32,h:f32,p:bool,m:f32,n:f32) -> ImageWithCustomSize {
+ let x = if w > 0.0 { w } else if p { m } else { 0.0 }
+ let y = if h > 0.0 { h } else if p { n } else { 0.0 }
+ ImageWithCustomSize { w:x, h:y }
+}
+pub fn ImageWithCustomSize.pref_width(t: ImageWithCustomSize) -> f32 { t.w }
+pub fn ImageWithCustomSize.pref_height(t: ImageWithCustomSize) -> f32 { t.h }

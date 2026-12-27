@@ -1,0 +1,28 @@
+// Original: core/src/com/unciv/ui/components/fonts/MipmappedFontTexture.kt
+namespace scene
+
+@derive(Copy)
+pub enum FontOp { Invalidate, Bind(i32), Upload(i32,i32,i32), Generate, Load(i32), DisposeTexture, DisposePixmap }
+pub struct MipmappedFontTexture {pub dirty:bool,pub disposed:bool}
+pub fn MipmappedFontTexture.new() -> MipmappedFontTexture { .{dirty:false, disposed:false} }
+pub fn MipmappedFontTexture.upload_glyph(mut t:MipmappedFontTexture,p:i32,x:i32,y:i32) -> Vec<FontOp> {
+ t.dirty=true
+ [.Invalidate,.Bind(-1),.Upload(p,x,y)]
+}
+pub fn MipmappedFontTexture.bind(mut t:MipmappedFontTexture,u:i32) -> Vec<FontOp> {
+ if t.dirty { t.dirty=false; return [.Invalidate,.Bind(u),.Generate] }
+ [.Invalidate,.Bind(u)]
+}
+pub fn MipmappedFontTexture.prepare_for_draw(mut t:MipmappedFontTexture,u:i32) -> Vec<FontOp> {
+ if t.dirty { return t.bind(u) }
+ []
+}
+pub fn MipmappedFontTexture.load(mut t:MipmappedFontTexture,d:i32) -> Vec<FontOp> {
+ t.dirty=false
+ [.Load(d)]
+}
+pub fn MipmappedFontTexture.dispose(mut t:MipmappedFontTexture) -> Vec<FontOp> {
+ if t.disposed { return [] }
+ t.disposed=true
+ [.DisposeTexture,.DisposePixmap]
+}

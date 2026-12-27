@@ -1,0 +1,40 @@
+// Original: core/src/com/unciv/models/skins/SkinConfig.kt
+namespace scene
+
+test "SkinConfig Kotlin behavior" {
+    let original = SkinConfig.defaults()
+    assert original.base_color == 0x004085bf
+    assert original.clear_color == 0x000033ff
+    assert original.default_variant_tint is .None
+    let .Some(fallback) = original.fallback_skin else { assert false; return }
+    assert fallback == "Minimal"
+    assert original.skin_variants.is_empty()
+    let e = SkinElement.empty()
+    assert e.image is .None && e.tint is .None && e.alpha is .None
+    assert e.foreground_color is .None && e.icon_color is .None
+    original.skin_variants.insert("kept", SkinElement.empty())
+    original.skin_variants.insert("change", SkinElement.empty())
+    let copy = original.duplicate()
+    original.skin_variants.clear()
+    assert copy.skin_variants.len() == 2
+    let other = SkinConfig.new(3)
+    other.base_color = 3
+    other.clear_color = 9
+    other.fallback_skin = .None
+    other.default_variant_tint = .Some(7)
+    let replacement = SkinElement.empty()
+    replacement.alpha = .Some(0.25)
+    other.skin_variants.insert("change", replacement)
+    other.skin_variants.insert("new", SkinElement.empty())
+    let merged = copy.merged(other)
+    assert merged.base_color == 3 && merged.clear_color == 9
+    assert merged.fallback_skin is .None
+    let .Some(color) = merged.default_variant_tint else { assert false; return }
+    assert color == 7
+    assert merged.skin_variants.len() == 3
+    let .Some(item) = merged.skin_variants.lookup_str("change") else { assert false; return }
+    let .Some(a) = item.alpha else { assert false; return }
+    assert a == 0.25
+    assert copy.skin_variants.len() == 2
+    assert copy.base_color == 0x004085bf
+}

@@ -1,0 +1,77 @@
+// Original: core/src/com/unciv/ui/images/ImageWithCustomSize.kt
+namespace scene
+
+test "ImageWithCustomSize Kotlin behavior" {
+    let img0 = ImageWithCustomSize.new(-3.0, 0.0, true, 17.5, 8.25)
+    assert img0.pref_width() == 17.5
+    assert img0.pref_height() == 8.25
+    let img1 = ImageWithCustomSize.new(-3.0, 4.0, true, 17.5, 8.25)
+    assert img1.pref_width() == 17.5
+    assert img1.pref_height() == 4.0
+    let img2 = ImageWithCustomSize.new(-3.0, -2.0, true, 17.5, 8.25)
+    assert img2.pref_width() == 17.5
+    assert img2.pref_height() == 8.25
+    let img3 = ImageWithCustomSize.new(0.0, 0.0, true, 17.5, 8.25)
+    assert img3.pref_width() == 17.5
+    assert img3.pref_height() == 8.25
+    let img4 = ImageWithCustomSize.new(0.0, 4.0, true, 17.5, 8.25)
+    assert img4.pref_width() == 17.5
+    assert img4.pref_height() == 4.0
+    let img5 = ImageWithCustomSize.new(0.0, -2.0, true, 17.5, 8.25)
+    assert img5.pref_width() == 17.5
+    assert img5.pref_height() == 8.25
+    let img6 = ImageWithCustomSize.new(2.5, 0.0, true, 17.5, 8.25)
+    assert img6.pref_width() == 2.5
+    assert img6.pref_height() == 8.25
+    let img7 = ImageWithCustomSize.new(2.5, 4.0, true, 17.5, 8.25)
+    assert img7.pref_width() == 2.5
+    assert img7.pref_height() == 4.0
+    let img8 = ImageWithCustomSize.new(2.5, -2.0, true, 17.5, 8.25)
+    assert img8.pref_width() == 2.5
+    assert img8.pref_height() == 8.25
+    let img9 = ImageWithCustomSize.new(53.0, 0.0, true, 17.5, 8.25)
+    assert img9.pref_width() == 53.0
+    assert img9.pref_height() == 8.25
+    let img10 = ImageWithCustomSize.new(53.0, 4.0, true, 17.5, 8.25)
+    assert img10.pref_width() == 53.0
+    assert img10.pref_height() == 4.0
+    let img11 = ImageWithCustomSize.new(53.0, -2.0, true, 17.5, 8.25)
+    assert img11.pref_width() == 53.0
+    assert img11.pref_height() == 8.25
+    let img12 = ImageWithCustomSize.new(-3.0, 0.0, false, 17.5, 8.25)
+    assert img12.pref_width() == 0.0
+    assert img12.pref_height() == 0.0
+    let img13 = ImageWithCustomSize.new(-3.0, 4.0, false, 17.5, 8.25)
+    assert img13.pref_width() == 0.0
+    assert img13.pref_height() == 4.0
+    let img14 = ImageWithCustomSize.new(-3.0, -2.0, false, 17.5, 8.25)
+    assert img14.pref_width() == 0.0
+    assert img14.pref_height() == 0.0
+    let img15 = ImageWithCustomSize.new(0.0, 0.0, false, 17.5, 8.25)
+    assert img15.pref_width() == 0.0
+    assert img15.pref_height() == 0.0
+    let img16 = ImageWithCustomSize.new(0.0, 4.0, false, 17.5, 8.25)
+    assert img16.pref_width() == 0.0
+    assert img16.pref_height() == 4.0
+    let img17 = ImageWithCustomSize.new(0.0, -2.0, false, 17.5, 8.25)
+    assert img17.pref_width() == 0.0
+    assert img17.pref_height() == 0.0
+    let img18 = ImageWithCustomSize.new(2.5, 0.0, false, 17.5, 8.25)
+    assert img18.pref_width() == 2.5
+    assert img18.pref_height() == 0.0
+    let img19 = ImageWithCustomSize.new(2.5, 4.0, false, 17.5, 8.25)
+    assert img19.pref_width() == 2.5
+    assert img19.pref_height() == 4.0
+    let img20 = ImageWithCustomSize.new(2.5, -2.0, false, 17.5, 8.25)
+    assert img20.pref_width() == 2.5
+    assert img20.pref_height() == 0.0
+    let img21 = ImageWithCustomSize.new(53.0, 0.0, false, 17.5, 8.25)
+    assert img21.pref_width() == 53.0
+    assert img21.pref_height() == 0.0
+    let img22 = ImageWithCustomSize.new(53.0, 4.0, false, 17.5, 8.25)
+    assert img22.pref_width() == 53.0
+    assert img22.pref_height() == 4.0
+    let img23 = ImageWithCustomSize.new(53.0, -2.0, false, 17.5, 8.25)
+    assert img23.pref_width() == 53.0
+    assert img23.pref_height() == 0.0
+}

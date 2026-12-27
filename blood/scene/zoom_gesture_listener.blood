@@ -1,0 +1,35 @@
+// Original: core/src/com/unciv/ui/components/ZoomGestureListener.kt
+namespace scene
+
+@derive(Copy)
+pub struct Point { pub x: f32, pub y: f32 }
+@derive(Copy)
+pub struct Fingers { pub a: Point, pub b: Point }
+pub struct ZoomGestureListener { previous: Option<Fingers> }
+pub struct Pinch { pub translation: Point, pub scale: f32 }
+
+pub fn ZoomGestureListener.new() -> ZoomGestureListener { .{previous:.None} }
+
+priv fn Fingers.focus(p:Fingers) -> Point {
+    .{x:(p.a.x+p.b.x)*0.5, y:(p.a.y+p.b.y)*0.5}
+}
+priv fn Fingers.distance(p:Fingers) -> f32 {
+    let x=p.a.x-p.b.x
+    let y=p.a.y-p.b.y
+    (x*x+y*y).sqrt()
+}
+
+pub fn ZoomGestureListener.pinch(mut s:ZoomGestureListener, initial:Fingers, current:Fingers, stage:Point) -> Pinch {
+    let last=s.previous ?? initial
+    let focus=current.focus()
+    let before=last.focus()
+    let scale=current.distance()/last.distance()
+    s.previous=.Some(current)
+    let dx=(stage.x/2.0-focus.x)*(scale-1.0)
+    let dy=(stage.y/2.0-focus.y)*(scale-1.0)
+    Pinch { translation:Point { x:focus.x-before.x+dx, y:focus.y-before.y+dy }, scale:scale }
+}
+
+pub fn ZoomGestureListener.pinch_stop(mut s:ZoomGestureListener) {
+    s.previous=.None
+}

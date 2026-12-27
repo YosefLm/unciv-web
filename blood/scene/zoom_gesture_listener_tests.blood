@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/components/ZoomGestureListener.kt
+namespace scene
+
+test "zoom uses previous fingers and resets at pinch end" {
+    let z=ZoomGestureListener.new()
+    let a=Fingers {a:Point{x:0.0,y:0.0},b:Point{x:10.0,y:0.0}}
+    let b=Fingers {a:Point{x:0.0,y:4.0},b:Point{x:20.0,y:4.0}}
+    let stage=Point{x:100.0,y:80.0}
+    let first=z.pinch(a,b,stage)
+    assert first.scale==2.0 && first.translation.x==45.0 && first.translation.y==40.0
+    let same=z.pinch(a,b,stage)
+    assert same.scale==1.0 && same.translation.x==0.0 && same.translation.y==0.0
+    z.pinch_stop()
+    assert z.pinch(a,b,stage).scale==2.0
+}

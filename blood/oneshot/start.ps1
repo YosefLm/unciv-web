@@ -17,6 +17,10 @@ try {
  if (!$Pilot) {
     python -B blood/oneshot/test_inputs.py
     if ($LASTEXITCODE) { throw 'Test manifest failed' }
+    python -B blood/oneshot/cache.py build
+    if ($LASTEXITCODE) { throw 'Blood index refresh failed' }
+    python -B blood/oneshot/cache.py warm
+    if ($LASTEXITCODE) { throw 'Source packet cache failed' }
  }
  foreach ($slot in 0,1) {
     $name="blood-pilot-$slot"
