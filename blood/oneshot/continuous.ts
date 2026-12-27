@@ -73,8 +73,11 @@ async function run(slot:number){
    }
    return translate(model,source,abi,test,join(out,'tested-drafts'),ctx)
   }
-  let row=await first()
-  for(let n=0;;n++){
+  const problem=state(source)+'.failure'
+  const priorFailure=existsSync(problem)?json(problem):null
+  const resume=priorFailure?.source===source&&existsSync(join(priorFailure.dir,'answer.json'))
+  let row=resume?priorFailure:await first()
+  for(let n=resume?priorFailure.attempt-1:0;;n++){
    let {dir,status,error}=row
    if(status==='contract-pass'){
     try{
@@ -83,9 +86,10 @@ async function run(slot:number){
      return {source,model,slot,status,sha256,dir,test,group:x.group,methods}
     }catch(e){status='original-failed';error=String(e)}
    }
-   const problem=join(base,basename(state(source))+'.failure')
-   save(problem,{source,dir,status,error,attempt:n+1,slot})
-   report('Muse '+slot+' held '+source+' after '+status+'. No pass recorded.'+(error?' '+error.slice(0,180):''))
+   if(row!==priorFailure){
+    save(problem,{source,dir,status,error,attempt:n+1,slot})
+    report('Muse '+slot+' held '+source+' after '+status+'. No pass recorded.'+(error?' '+error.slice(0,180):''))
+   }
    if(n>=3||status==='blocked'||status==='needs-split'){
     process.stdout.write('\nHeld '+source+' - '+status+'. Waiting for a corrected candidate or dependency. See '+problem+'\n')
     while(!existsSync(problem+'.retry'))await Bun.sleep(10000)
@@ -116,7 +120,9 @@ async function run(slot:number){
    if(end&&end%50===0&&!existsSync(join(base,'gate-'+end+'.json'))){
     if(claim(join(base,'gate-'+end+'.lock')))batch=rows.slice(-50)
    }else if(end+active<nextGate){
-    x=eligible.find(j=>!passed(state(j.path))&&ready(j)&&!existsSync(state(j.path)+'.lock'))
+    const available=eligible.filter(j=>!passed(state(j.path))&&ready(j)&&!existsSync(state(j.path)+'.lock'))
+    const last=existsSync(assigned)?read(assigned).trim():''
+    x=available.find(j=>j.path===last&&existsSync(state(j.path)+'.failure'))??available[0]
     if(x&&!claim(state(x.path)+'.lock'))x=undefined
    }
   }finally{rmSync(mutex,{recursive:true,force:true})}

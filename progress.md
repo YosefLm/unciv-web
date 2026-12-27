@@ -209,3 +209,11 @@ Added blood/oneshot/skills/unciv-kt-to-blood/SKILL.md. The native launcher now u
 Both native Muse sessions loaded the project skill and are repairing their assigned sources. MultiFilter logged its second failed compile at 06:21:56 UTC and started repair at 06:21:57. Perlin started repair at 06:19:49. Both hit obsolete let mut syntax. Isolated diagnostic retries also identified substring ownership and unsigned array index errors. Neither has passed yet. The batch ledger remains at 2 of 50 passing candidates, both source-derived, with no new original JUnit passes.
 
 Reviewed all four pinned BuildConfig values and integrated the exact candidate declarations into the rules namespace. All 13 native rules tests passed, including new source-derived tests covering four BuildConfig and 86 Constants assertions. Constants remains partial because its collection representation and consumer behavior still require validation. Reviewed standalone sources increased from 16 to 17 of 850, leaving 833. Active original methods remain 424 of 945. The previous 19 hybrid screen matches do not establish standalone parity. No new browser run was triggered at this checkpoint.
+
+2026-12-27T06:26:52.578Z · Muse 0 held core/src/com/unciv/logic/MultiFilter.kt after infrastructure-error. No pass recorded. Error: Pi exit 0 aborted Operation aborted
+
+2026-12-27T06:26:52.620Z · Muse 1 held core/src/com/unciv/logic/map/mapgenerator/Perlin.kt after infrastructure-error. No pass recorded. Error: Pi exit 0 aborted Operation aborted
+
+## 2026-12-27 06:27 UTC worker restart
+
+The two aborted operations at 06:26:52 were intentional during restart. Both workers resumed at 06:27:31 using the last saved drafts and compiler diagnostics. MultiFilter resumed repair attempt 3 and Perlin attempt 2. Both live Pi launchers had five options. Each child process reported a skill digest matching the current unciv-kt-to-blood file. The existing verified ledger and 50-file gate were retained.

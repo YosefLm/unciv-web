@@ -12,7 +12,7 @@ export default function native(pi:any){
  const body=skill.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/,'').trim()
  pi.on('before_agent_start',async(event:any)=>{
   const systemPrompt=event.systemPrompt+'\n\n'+body
-  writeFileSync(target+'.skill.json',JSON.stringify({skill:'unciv-kt-to-blood',skillHash}))
+  writeFileSync(target+'.skill.json',JSON.stringify({skill:'unciv-kt-to-blood',skillHash,pid:process.pid,task:process.env.BLOOD_TASK}))
   return {systemPrompt}
  })
  pi.on('session_start',async(_:any,ctx:any)=>{
