@@ -6,6 +6,9 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {nativeArgs,check,out,read,save,skillPath,digest} from './worker'
 test('installed Pi exposes exactly three scoped repair tools to a loopback provider',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'blood-pi-'))
+ const source='drill/'+crypto.randomUUID()+'.kt'
+ const tip='fixture advice '+crypto.randomUUID()
+ const adviceFile=join(out,'escalations',digest(source)+'.advice.json')
  let names:string[]=[],sent=''
  const server=Bun.serve({hostname:'127.0.0.1',port:0,async fetch(req){
   const body:any=await req.json()
@@ -18,15 +21,18 @@ test('installed Pi exposes exactly three scoped repair tools to a loopback provi
  save(join(dir,'models.json'),{providers:{mock:{baseUrl:'http://127.0.0.1:'+server.port+'/v1',api:'openai-completions',apiKey:'fixture',models:[{id:'fixture',name:'fixture',contextWindow:32768,maxTokens:8192}]}}})
  save(join(dir,'task.json'),{source:'Example.kt',test:''})
  save(join(dir,'input.txt'),'// Original: Example.kt')
+ save(adviceFile,{source,advice:tip,time:Date.now()})
  const response=join(dir,'result.json')
- const proc=Bun.spawn([...nativeArgs(dir,'mock/fixture','Translate Example.kt').slice(0,-2),'-p','@input.txt','Translate Example.kt'],{cwd:dir,env:{...process.env,BLOOD_RESPONSE:response},stdin:'ignore',stdout:'pipe',stderr:'pipe',timeout:20000})
+ const proc=Bun.spawn([...nativeArgs(dir,'mock/fixture','Translate Example.kt').slice(0,-2),'-p','@input.txt','Translate Example.kt'],{cwd:dir,env:{...process.env,BLOOD_RESPONSE:response,BLOOD_TASK:'Muse fixture | Repair '+source},stdin:'ignore',stdout:'pipe',stderr:'pipe',timeout:20000})
  const [status,err]=await Promise.all([proc.exited,new Response(proc.stderr).text()])
  expect(status,err).toBe(0)
  expect(sent).toContain('pub fn wrapped_sum')
  expect(sent).toContain('Original: Example.kt')
+ expect(sent).toContain(tip)
+ expect(JSON.parse(read(response+'.skill.json')).adviceHash).toBe(digest(tip))
  expect(JSON.parse(read(response)).skillHash).toBe(digest(read(skillPath)))
  expect(names).toEqual(['blood_check','blood_test','read_input'])
- }finally{server.stop(true);rmSync(dir,{recursive:true,force:true})}
+ }finally{server.stop(true);rmSync(adviceFile,{force:true});rmSync(dir,{recursive:true,force:true})}
 },30000)
 
 test('the Blood examples in the Pi skill compile and run',async()=>{

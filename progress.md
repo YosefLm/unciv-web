@@ -256,3 +256,14 @@ Perlin, ServerFeatureSet, MultiFilter and ResourceType passed after the original
 
 2026-12-27T06:48:31.019Z · Muse test coverage core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt — validated against scale 30, reference, mutant and 12 original methods
 The early verification passed 19 hybrid browser checkpoints. The local watchdog now permits manager-requested read-only Codex advice after repeated failures, capped at two calls per rolling day and one per source. Routine Codex polling is off.
+
+2026-12-27T06:48:33.630Z · Muse 1 passed core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt - 12 original methods. 8 passing candidates. Integration pending.
+
+2026-12-27T06:52:11.790Z · Muse test coverage buildSrc/src/main/kotlin/AndroidImagePacker.kt — proposal only, independent reference required
+
+2026-12-27T06:57:33.638Z · Nemo requested a bounded Codex review for drill/SecondOpinion.kt.
+
+2026-12-27T06:57:45.286Z · Codex returned read-only repair guidance for drill/SecondOpinion.kt. Tests remain required.
+
+## Escalation drill
+The live watchdog chose LOCAL via Nemo for a synthetic ownership error. A separate forced drill using the same escalation handler and shared budget requested a second opinion explicitly. Nemo formulated the question, Codex CLI answered, and the SHA-256 of that advice matched the Pi repair prompt receipt. Muse repaired the fixture and the real Blood VM passed one test with two assertions. One Codex call was used. This confirms transport and repair, not spontaneous selection of ASK_CODEX. No fixture counts toward port progress.
