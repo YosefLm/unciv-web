@@ -3,7 +3,7 @@ import {join} from 'node:path'
 import {existsSync} from 'node:fs'
 import {out,read,save,models,digest} from './worker'
 import {advise} from './manager'
-import {coveragePath,fixed} from './coverage'
+import {coveragePath,fixed,retryState} from './coverage'
 import {contracts,register,dedicatedSuite} from './contracts'
 import {validateProposal} from './validate'
 
@@ -23,10 +23,15 @@ export async function audit(){
  const plan=json(join(out,'plan.json'))
  register(plan)
  const verified=new Set(json(join(out,'tested',models[0],'verified.json')).map((r:any)=>r.source))
- const rows=[]
+ const rows=[],retries=[]
  for(const {path:source,deps} of plan){
   const dir=coveragePath(source)
-  if(!existsSync(join(dir,'done.json'))||source===fixed)continue
+  const retryStatus=retryState(dir,source)
+  if(retryStatus!=='done'){
+   if(retryStatus!=='new')retries.push({source,state:retryStatus})
+   continue
+  }
+  if(source===fixed)continue
   const reviewed=existsSync(join(dir,'manager-review.txt'))
   let state='missing proposal',hash=''
   try{
@@ -44,7 +49,7 @@ export async function audit(){
  }
  const counts:Record<string,number>={}
  for(const r of rows)counts[r.state]=(counts[r.state]??0)+1
- save(report,{at:new Date().toISOString(),counts,rows})
+ save(report,{at:new Date().toISOString(),counts,rows,retries})
  return {counts,rows}
 }
 export async function reviewNext(){

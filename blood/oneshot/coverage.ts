@@ -1,7 +1,7 @@
 // Original: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt
 import {advise} from './manager'
 import {join,basename} from 'node:path'
-import {existsSync,mkdirSync,rmSync,appendFileSync} from 'node:fs'
+import {existsSync,mkdirSync,rmSync,appendFileSync,renameSync,statSync} from 'node:fs'
 import {out,root,read,save,digest,generate,check,prepareReads,getPacket} from './worker'
 export const fixed='core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt'
 const folder=join(out,'coverage')
@@ -61,16 +61,43 @@ export async function propose(source:string,model:string,request=generate){
  }
  return 'proposal only, independent reference required'
 }
+export function retryState(dir:string,source:string,now=Date.now()){
+ const done=join(dir,'done.json'),retry=join(dir,'retry.json')
+ if(existsSync(done)){
+  const item=JSON.parse(read(done))
+  if(!String(item.status).startsWith('held '))return 'done'
+  if(item.source!==source||existsSync(dir+'.lock'))return 'busy'
+  // Older controllers wrote a completion marker even on transport errors.
+  const at=statSync(done).mtimeMs
+  const attempt=existsSync(retry)?JSON.parse(read(retry)).attempt+1:1
+  save(retry,{...item,attempt,next:at+Math.min(3600000,60000*2**Math.min(6,attempt-1))})
+  renameSync(done,join(dir,'failed-'+at+'.json'))
+ }
+ if(!existsSync(retry))return 'new'
+ const item=JSON.parse(read(retry))
+ if(item.attempt>=4||!/(timed? ?out|aborted|closed without response|HTTP 5|fetch failed)/i.test(item.status))return 'held'
+ return item.next<=now?'ready':'backoff'
+}
 export async function coverageJob(source:string,model:string){
  const dir=coveragePath(source)
  mkdirSync(folder,{recursive:true})
- if(existsSync(join(dir,'done.json')))return false
+ if(!['new','ready'].includes(retryState(dir,source)))return false
  try{mkdirSync(dir+'.lock')}catch(e:any){if(e.code==='EEXIST')return false;throw e}
- save(join(dir+'.lock','pid'),String(process.pid))
- let status=''
- try{status=await propose(source,model)}catch(e){status='held '+String(e).slice(0,220)}
- save(join(dir,'done.json'),{source,status})
- appendFileSync(join(root,'progress.md'),'\n'+new Date().toISOString()+' · Muse test coverage '+source+' — '+status+'\n')
- rmSync(dir+'.lock',{recursive:true,force:true})
- return true
+ try{
+  save(join(dir+'.lock','pid'),String(process.pid))
+  if(existsSync(join(dir,'done.json')))return false
+  const retry=join(dir,'retry.json')
+  let status
+  try{
+   status=await propose(source,model)
+   save(join(dir,'done.json'),{source,status})
+   rmSync(retry,{force:true})
+  }catch(e){
+   const attempt=existsSync(retry)?JSON.parse(read(retry)).attempt+1:1
+   status='held '+String(e).slice(0,220)
+   save(retry,{source,status,attempt,next:Date.now()+Math.min(3600000,60000*2**Math.min(6,attempt-1))})
+  }
+  appendFileSync(join(root,'progress.md'),'\n'+new Date().toISOString()+' · Muse test coverage '+source+' — '+status+'\n')
+  return true
+ }finally{rmSync(dir+'.lock',{recursive:true,force:true})}
 }

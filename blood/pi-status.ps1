@@ -18,6 +18,9 @@ if (!$Legacy -and (Test-Path "$pilot/tested/*/verified.json")) {
     if (Test-Path "$pilot/proposal-audit.json") {
         $audit=Get-Content "$pilot/proposal-audit.json" -Raw | ConvertFrom-Json
         $pending=@($audit.rows | Where-Object { !$_.reviewed }).Count
+        $ready=@($audit.rows | Where-Object { $_.state -eq 'runnable contract' -and !$_.waiting.Count }).Count
+        $retry=@($audit.retries | Where-Object { $_ }).Count
+        Write-Host "Audited proposals ready for translation $ready | failed coverage requests $retry"
         Write-Host "Proposal audit $($audit.rows.Count) assessed, $pending awaiting Nemo review"
     }
     foreach ($ledger in Get-ChildItem "$pilot/tested/*/verified.json") {

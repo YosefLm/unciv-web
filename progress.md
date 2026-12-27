@@ -557,3 +557,113 @@ Connected the warmed manifest to translation, repair and coverage. Each worker c
 2026-12-27T14:45:16.295Z · Holding core/src/com/unciv/utils/EnumLookup.kt for retry in 60 seconds. No advance.
 
 2026-12-27T14:48:43.173Z · Muse 0 passed core/src/com/unciv/utils/EnumLookup.kt - source-derived checks only. 28 passing candidates. Saved in VM regression suite. Runtime integration pending.
+
+2026-12-27T15:02:39.150Z · Muse test coverage core/src/com/unciv/logic/GameInfo.kt — held Error: Pi request timed out after 30 minutes
+
+2026-12-27T15:09:11.486Z · Muse test coverage core/src/com/unciv/logic/GameStarter.kt — proposal only, independent reference required
+
+2026-12-27T15:21:24.834Z · Muse test coverage core/src/com/unciv/logic/HolidayDates.kt — proposal only, independent reference required
+
+2026-12-27T15:30:57.154Z · Muse test coverage core/src/com/unciv/logic/UncivExceptions.kt — proposal only, independent reference required
+
+2026-12-27T15:33:11.150Z · Muse test coverage core/src/com/unciv/logic/IdChecker.kt — proposal only, independent reference required
+
+2026-12-27T15:51:12.796Z · Muse test coverage core/src/com/unciv/logic/UncivKtor.kt — held Error: Pi exit 0 error Request timed out.: This operation was aborted (20)
+
+2026-12-27T15:53:26.755Z · Muse test coverage core/src/com/unciv/logic/Versioning.kt — held Error: Pi exit 0 error Request timed out.: This operation was aborted (20)
+
+2026-12-27T16:08:13.631Z · Muse test coverage core/src/com/unciv/logic/automation/Automation.kt — proposal only, independent reference required
+
+2026-12-27T16:09:04.673Z · Muse test coverage core/src/com/unciv/logic/automation/Timers.kt — proposal only, independent reference required
+
+2026-12-27T16:13:15.588Z · Muse test coverage core/src/com/unciv/logic/automation/city/ConstructionAutomation.kt — proposal only, independent reference required
+
+2026-12-27T16:18:20.422Z · Muse test coverage core/src/com/unciv/logic/automation/civilization/BarbarianAutomation.kt — proposal only, independent reference required
+
+2026-12-27T16:30:25.948Z · Muse test coverage core/src/com/unciv/logic/automation/civilization/AutomationCache.kt — proposal only, independent reference required
+
+2026-12-27T16:36:24.173Z · Muse test coverage core/src/com/unciv/logic/automation/civilization/BarbarianEncampment.kt — proposal only, independent reference required
+
+2026-12-27T16:37:05.085Z · Muse test coverage core/src/com/unciv/logic/automation/civilization/BarbarianManager.kt — proposal only, independent reference required
+
+2026-12-27T16:41:53.817Z · Muse test coverage core/src/com/unciv/logic/automation/civilization/DeclareWarTargetAutomation.kt — proposal only, independent reference required
+
+2026-12-27T16:42:45.984Z · Muse test coverage core/src/com/unciv/logic/automation/civilization/DeclareWarPlanEvaluator.kt — proposal only, independent reference required
+
+2026-12-27T16:49:44.754Z · Muse test coverage core/src/com/unciv/logic/automation/civilization/MotivationToAttackAutomation.kt — proposal only, independent reference required
+
+2026-12-27T16:53:05.656Z · Muse test coverage core/src/com/unciv/logic/automation/civilization/DiplomacyAutomation.kt — proposal only, independent reference required
+
+2026-12-27T16:59:14.462Z · Muse test coverage core/src/com/unciv/logic/automation/civilization/ReligionAutomation.kt — proposal only, independent reference required
+
+2026-12-27T17:18:12.968Z · Muse test coverage core/src/com/unciv/logic/automation/civilization/NextTurnAutomation.kt — proposal only, independent reference required
+
+2026-12-27T17:22:03.035Z · Muse test coverage core/src/com/unciv/logic/automation/civilization/ThreatManager.kt — proposal only, independent reference required
+
+2026-12-27T17:28:50.960Z · Muse test coverage core/src/com/unciv/logic/automation/civilization/TradeAutomation.kt — proposal only, independent reference required
+
+2026-12-27T17:29:28.081Z · Muse test coverage core/src/com/unciv/logic/automation/civilization/UseGoldAutomation.kt — proposal only, independent reference required
+
+2026-12-27T17:33:45.595Z · Muse test coverage core/src/com/unciv/logic/automation/unit/AirUnitAutomation.kt — proposal only, independent reference required
+
+2026-12-27T17:36:07.285Z · Muse test coverage core/src/com/unciv/logic/automation/unit/BattleHelper.kt — proposal only, independent reference required
+
+2026-12-27T17:39:00.843Z · Muse test coverage core/src/com/unciv/logic/automation/unit/CityLocationTileRanker.kt — proposal only, independent reference required
+
+2026-12-27T17:41:20.052Z · Muse test coverage core/src/com/unciv/logic/automation/unit/CivilianUnitAutomation.kt — proposal only, independent reference required
+
+2026-12-27T17:44:21.899Z · Muse test coverage core/src/com/unciv/logic/automation/unit/EspionageAutomation.kt — proposal only, independent reference required
+
+2026-12-27T17:48:22.346Z · Muse test coverage core/src/com/unciv/logic/automation/unit/HeadTowardsEnemyCityAutomation.kt — proposal only, independent reference required
+
+2026-12-27T17:49:19.886Z · Muse test coverage core/src/com/unciv/logic/automation/unit/ReligiousUnitAutomation.kt — proposal only, independent reference required
+
+2026-12-27T17:53:25.260Z · Muse test coverage core/src/com/unciv/logic/automation/unit/RoadBetweenCitiesAutomation.kt — proposal only, independent reference required
+
+2026-12-27T18:00:34.624Z · Muse test coverage core/src/com/unciv/logic/automation/unit/SpecificUnitAutomation.kt — proposal only, independent reference required
+
+2026-12-27T18:10:20.980Z · Muse test coverage core/src/com/unciv/logic/automation/unit/RoadToAutomation.kt — proposal only, independent reference required
+
+2026-12-27T18:15:36.139Z · Muse test coverage core/src/com/unciv/logic/automation/unit/UnitAutomation.kt — proposal only, independent reference required
+
+2026-12-27T18:22:41.546Z · Muse test coverage core/src/com/unciv/logic/battle/AirInterception.kt — proposal only, independent reference required
+
+2026-12-27T18:32:19.866Z · Muse test coverage core/src/com/unciv/logic/automation/unit/WorkerAutomation.kt — proposal only, independent reference required
+
+2026-12-27T18:44:41.116Z · Muse test coverage core/src/com/unciv/logic/battle/AttackableTile.kt — proposal only, independent reference required
+
+2026-12-27T19:01:06.233Z · Muse test coverage core/src/com/unciv/logic/battle/Battle.kt — proposal only, independent reference required
+
+2026-12-27T19:06:49.858Z · Muse test coverage core/src/com/unciv/logic/battle/BattleUnitCapture.kt — proposal only, independent reference required
+
+2026-12-27T19:08:43.374Z · Muse test coverage core/src/com/unciv/logic/battle/BattleDamage.kt — proposal only, independent reference required
+
+2026-12-27T19:14:16.779Z · Muse test coverage core/src/com/unciv/logic/battle/GreatGeneralImplementation.kt — proposal only, independent reference required
+
+2026-12-27T19:24:48.183Z · Muse test coverage core/src/com/unciv/logic/battle/CityCombatant.kt — proposal only, independent reference required
+
+2026-12-27T19:26:40.380Z · Muse test coverage core/src/com/unciv/logic/battle/ICombatant.kt — proposal only, independent reference required
+
+2026-12-27T19:40:20.461Z · Muse test coverage core/src/com/unciv/logic/battle/Nuke.kt — proposal only, independent reference required
+
+2026-12-27T19:41:35.266Z · Muse test coverage core/src/com/unciv/logic/battle/MapUnitCombatant.kt — proposal only, independent reference required
+
+2026-12-27T19:54:04.499Z · Muse test coverage core/src/com/unciv/logic/battle/TargetHelper.kt — proposal only, independent reference required
+
+2026-12-27T20:05:11.991Z · Muse test coverage core/src/com/unciv/logic/city/City.kt — proposal only, independent reference required
+
+2026-12-27T20:12:57.408Z · Muse test coverage core/src/com/unciv/logic/city/CityConstructions.kt — proposal only, independent reference required
+
+2026-12-27T20:17:01.221Z · Muse test coverage core/src/com/unciv/logic/city/CityResources.kt — proposal only, independent reference required
+
+2026-12-27T20:18:36.896Z · Muse test coverage core/src/com/unciv/logic/city/CityFocus.kt — proposal only, independent reference required
+
+2026-12-27T20:25:21.153Z · Muse test coverage core/src/com/unciv/logic/city/GreatPersonPointsBreakdown.kt — proposal only, independent reference required
+
+2026-12-27T20:25:52.679Z · Muse test coverage core/src/com/unciv/logic/city/CityStats.kt — proposal only, independent reference required
+
+2026-12-27T20:35:17.784Z · Muse test coverage core/src/com/unciv/logic/city/managers/CityEspionageManager.kt — proposal only, independent reference required
+
+## 2026-12-27 • Queue diagnosis
+
+The scheduler reached 28 passing candidates and exhausted runnable translations. The live audit reports 99 proposals, zero ready for translation and three transport failures requeued separately (GameInfo, UncivKtor and Versioning). Nemo review is advisory. The new watchdog migrates legacy timeout markers. The controller patch records retry state, backs off, and holds after four failed attempts. Current in-flight jobs were left intact, so controller-side retry limits take effect on restart. Three focused tests passed, including migration and retry limits.

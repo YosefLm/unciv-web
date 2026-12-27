@@ -157,7 +157,7 @@ async function run(slot:number){
  const pending=[...(byPath.has(fixed)?[fixed]:[]),...jobs.filter(j=>j.path!==fixed&&deferred.includes(j.path)&&j.bytes>0&&!j.path.startsWith('tests/')).sort((a,b)=>a.group-b.group).map(j=>j.path)]
  async function cover(){
   for(const source of pending){
-   if(existsSync(join(coveragePath(source),'done.json')))continue
+   if(existsSync(coveragePath(source)+'.lock'))continue
    if(await coverageJob(source,model)){
     if(await unlock(source)){
      eligible.push(byPath.get(source)!)
