@@ -743,3 +743,9 @@ Measured the unmodified 147-document prompt at roughly 280K tokens using the loc
 Kept the small Muse profile active. The compact control completed with 7,084 Muse input tokens, 32 output tokens, zero cached and 58.97 seconds elapsed. Markdown page reads are minified. Literal searches still operate on the original files. Full and focused profiles can be benchmarked with bun blood/oneshot/doc-bench.ts and its --focused option. Nemo's prompt is unchanged. Fifteen tests passed, including source-content and fenced-example checks for every document.
 
 The watchdog warm-up using the identical compact prefix hash reported 4,096 cached of 7,066 input tokens.
+
+2026-12-27T22:28:44.069Z · Muse benchmark cold started, 971160 prefix characters.
+
+## Muse comparison resumed, 2026-12-28
+
+Removed the benchmark client cutoff. The persistent blood-doc-comparison psmux session runs the full minified prompt twice, the focused prompt twice and the compact control, recording each outcome. The oMLX scheduler on dev1 measured 275,545 input tokens for the earlier unminified request and 95,689 for the earlier focused request. Both requests were aborted by the client. The current minified full probe was admitted with 251,405 tokens including 4,096 reused. The server initially reported approximately 151 tokens per second during prefill while two worker requests were decoding. These are ongoing measurements.
