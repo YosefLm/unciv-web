@@ -1,4 +1,5 @@
 // Original: web/BUILDING.md
+import {originals} from './contracts'
 import {join} from 'node:path'
 import {appendFileSync, mkdirSync, mkdtempSync} from 'node:fs'
 import {check, digest, log, read, root, save} from './worker'
@@ -18,7 +19,8 @@ export async function verifyBatch(rows:Row[],dest:string){
  mkdirSync(dest,{recursive:true})
  const run=mkdtempSync(join(dest,'verify-'))
  const report=join(run,'report.json')
- const passed=rows.filter(x=>x.status==='contract-pass'||x.status==='typechecked')
+ if(rows.some(x=>x.status!=='contract-pass'||!x.test.trim()))throw Error('Untested batch member')
+ const passed=rows
  const results:{source:string,status:string,sha256:string|null}[]=[]
  const snapshot=(state:string)=>save(report,{state,assessed:rows.length,eligible:passed.length,results})
  log('Verification',run,passed.length,'eligible drafts of',rows.length)
@@ -30,6 +32,7 @@ export async function verifyBatch(rows:Row[],dest:string){
    const status=await check(isolated,candidate(row),row.source,row.test)
    if(status!==row.status)throw Error(row.source+' changed from '+row.status+' to '+status)
    if(digest(read(join(isolated,'pkg','candidate.blood')))!==row.sha256)throw Error('Compiler input changed for '+row.source)
+   await originals(row.source,isolated)
    results.push({source:row.source,status,sha256:row.sha256})
    snapshot('checking')
   }

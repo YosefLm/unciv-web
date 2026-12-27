@@ -17,10 +17,11 @@ const system=read(join(import.meta.dir,'handoff.md')).trim()
 const stamp=()=>new Date().toLocaleTimeString()
 export const log=(...args:any[])=>{if(!process.env.BLOOD_NATIVE)console.log(stamp(),...args)}
 export async function generate(dir:string,model:string,prompt:string,repair=false){
- const tools=repair?['--no-builtin-tools','-e',join(import.meta.dir,'tools.ts'),'--tools','read_input,blood_check,blood_test']:['--no-tools']
- const instructions=repair?system.replace('No tools.', 'Use read_input for the assigned source or interfaces and blood_check or blood_test for feedback. Max 3 check calls.'):system
+ const assisted=repair||!!process.env.BLOOD_NATIVE&&existsSync(join(dir,'task.json'))
+ const tools=assisted?['--no-builtin-tools','-e',join(import.meta.dir,'tools.ts'),'--tools','read_input,blood_check,blood_test']:['--no-tools']
+ const instructions=assisted?system.replace('No tools.', 'This is a real Blood compiler and VM. Read the assigned tests with read_input part tests. Run blood_test on your implementation before returning. Use compiler feedback to fix failures, up to 3 checks. Do not speculate about scoring or invent APIs. Example callback syntax: pub fn apply(input: str, predicate: str -> bool) -> bool { predicate(input) }'):system
  const config=process.env.BLOOD_NATIVE?join(out,'native-'+process.env.BLOOD_NATIVE):join(dir,'config')
- save(join(config,'models.json'),{providers:{unciv:{baseUrl:'http://10.1.0.9:4000/v1',api:'openai-completions',apiKey:'local',models:[{id:model,name:model,contextWindow:32768,maxTokens:8192,compat:{supportsDeveloperRole:false,supportsStore:false}}]}}})
+ save(join(config,'models.json'),{providers:{unciv:{baseUrl:'http://10.1.0.9:4000/v1',api:'openai-completions',apiKey:'local',models:[{id:model,name:model,contextWindow:model===models[0]?1048576:32768,maxTokens:model===models[0]?32768:8192,compat:{supportsDeveloperRole:false,supportsStore:false}}]}}})
  save(join(dir,'input.txt'),prompt)
  if(process.env.BLOOD_NATIVE){
   const target=join(dir,'native-'+crypto.randomUUID()+'.json')
@@ -28,9 +29,11 @@ export async function generate(dir:string,model:string,prompt:string,repair=fals
   save(join(dir,'instructions.txt'),instructions)
   const args=['pi','--agent-dir',config,...tools,'--no-extensions','-e',join(import.meta.dir,'native.ts'),'--no-context-files','--no-skills','--no-session','--no-prompt-templates','--no-themes','--provider','unciv','--model',model,'--name',task,'--system-prompt',join(dir,'instructions.txt'),'@input.txt',task]
   const child=Bun.spawn(args,{cwd:dir,env:{...process.env,BLOOD_TOOL:join(import.meta.dir,'toolcheck.ts'),BLOOD_RESPONSE:target,BLOOD_TASK:task},stdin:'inherit',stdout:'inherit',stderr:'inherit'})
-  const timeout=setTimeout(()=>child.kill(),900000)
+  let expired=false
+  const timeout=setTimeout(()=>{expired=true;child.kill()},1800000)
   const exit=await child.exited
   clearTimeout(timeout)
+  if(expired)throw Error('Pi request timed out after 30 minutes')
   if(!existsSync(target))throw Error('Native Pi closed without response, exit '+exit)
   const response=JSON.parse(read(target))
   if(response.reason!=='stop'||!response.answer.trim())throw Error('Pi exit '+exit+' '+response.reason+' '+(response.error??'').slice(0,180))
@@ -65,7 +68,7 @@ export async function generate(dir:string,model:string,prompt:string,repair=fals
 export async function check(dir:string,body:string,source:string,test:string){
  let code=body.replace(/\r\n/g,'\n').trim().replace(/^```(?:blood)?\s*/,'').replace(/\s*```$/,'')
  const ref='// Original: '+source
- if(!code||/^BLOCKED/i.test(code))return 'blocked'
+ if(!code||/^\s*BLOCKED\b/im.test(code))return 'blocked'
  if(!/^namespace /m.test(code))code='namespace candidate\n'+code
  if(!/^\/\/ Original:/m.test(code))code=ref+'\n'+code
  if((code.match(/^namespace /gm)||[]).length!==1|| (code.match(/^\/\/ Original:/gm)||[]).length!==1)return 'invalid-reference'
@@ -84,26 +87,31 @@ export async function check(dir:string,body:string,source:string,test:string){
   save(join(dir,action+'.log'),a+b)
   if(status===124||status===137)throw Error('Compiler timeout')
   if(status!==0 || (action==='test' && !/executed=1 passed=1 failed=0 skipped=0 refused=0/.test(a+b))){
-    if(!test)log((a+b).slice(0,280));return action+'-failed'
+    log((a+b).slice(0,500));return action+'-failed'
   }
  }
  return test?'contract-pass':'typechecked'
 }
 export async function translate(model:string,source:string,abi:string,test:string,base:string,context='',repair=false){
  const kt=read(join(out,'source',source))
- const prompt='// Original: '+source+'\nnamespace candidate\nABI: '+abi+'\n'+context+'\nKotlin input:\n'+kt
- const id=digest(JSON.stringify([model,system,prompt,repair,'pi-default-v1']))
+ const visible=!!process.env.BLOOD_NATIVE
+ const links:string[]=visible?JSON.parse(read(join(out,'test-inputs.json')))[source]??[]:[]
+ const bundle=visible?['Required behavioral checks:',test,...links.map(f=>'--- '+f+'\n'+read(join(f.startsWith('blood/')?root:join(out,'source'),f)))].join('\n'):''
+ const evidence=visible?'\nUse read_input part tests for complete checks and linked suites. '+links.length+' linked files. Behavioral checks and test excerpts (read further pages as needed):\n'+bundle.slice(0,20000)+'\n':''
+ const prompt='// Original: '+source+'\nnamespace candidate\nABI: '+abi+evidence+'\n'+context+'\nKotlin input:\n'+kt
+ const id=digest(JSON.stringify([model,system,prompt,repair,visible?'tested-v2-'+digest(bundle):'pi-default-v1']))
  const dir=join(base,model,source.slice(0,-3),id.slice(0,12))
  const result=join(dir,'result.json')
  const raw=join(dir,'answer.json')
  const start=Date.now()
  let status='',usage={},error=''
  try{
-  if(Buffer.byteLength(prompt)>14500)status='needs-split'
+  if(Buffer.byteLength(prompt)>(visible&&model===models[0]?240000:14500))status='needs-split'
   else{
    save(join(dir,'source.kt'),kt)
    save(join(dir,'interfaces.txt'),abi+'\n'+context.split('Failed draft:')[0])
-   save(join(dir,'task.json'),{source,test})
+   save(join(dir,'tests.txt'),bundle)
+   save(join(dir,'task.json'),{source,test,links})
    const cached=existsSync(raw) && !JSON.parse(read(raw)).legacy
    if(cached)log('Rechecking cached response')
    const response=cached?JSON.parse(read(raw)):await generate(dir,model,prompt,repair)

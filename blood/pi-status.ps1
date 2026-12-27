@@ -4,6 +4,24 @@
 param([switch]$Legacy)
 $ErrorActionPreference = 'Stop'
 $pilot = Join-Path $PSScriptRoot '../web/build/oneshot/0e86d086'
+if (!$Legacy -and (Test-Path "$pilot/tested/*/verified.json")) {
+    foreach ($ledger in Get-ChildItem "$pilot/tested/*/verified.json") {
+        $dir=$ledger.Directory.FullName
+        $rows=@(Get-Content $ledger.FullName -Raw | ConvertFrom-Json)
+        $original=@($rows | Where-Object { $_.methods.Count -gt 0 })
+        $methods=@($original | ForEach-Object { $_.methods } | Sort-Object -Unique)
+        $missing=@(Get-Content "$dir/needs-coverage.json" -Raw | ConvertFrom-Json)
+        Write-Host "Passing candidates $($rows.Count) | original-test files $($original.Count) | original methods $($methods.Count) | source checks only $($rows.Count-$original.Count) | awaiting coverage $($missing.Count)"
+        Get-ChildItem "$dir/active-*.txt" | ForEach-Object {
+            $slot=$_.BaseName.Split('-')[-1]
+            $task=Get-Content $_ -Raw
+            $pane=psmux capture-pane -t "blood-pilot-$slot" -p 2>$null
+            $live=@($pane | Where-Object { $_ -match "^Muse $slot \|" -and $_.Contains($task) })
+            [pscustomobject]@{Slot=$slot;LastAssignment=$task;VisibleTask=($live.Count -gt 0);Assigned=$_.LastWriteTime}
+        }
+    }
+    return
+}
 if (!$Legacy -and (Test-Path "$pilot/bench")) {
     foreach ($summary in Get-ChildItem "$pilot/bench/*/summary.json") {
         $rows = @(Get-Content -LiteralPath $summary.FullName -Raw | ConvertFrom-Json)

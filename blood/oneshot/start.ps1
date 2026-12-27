@@ -10,6 +10,10 @@ try {
     python -B blood/oneshot/plan.py
     if ($LASTEXITCODE) { throw 'Dependency plan failed' }
  }
+ if (!$Pilot) {
+    python -B blood/oneshot/test_inputs.py
+    if ($LASTEXITCODE) { throw 'Test manifest failed' }
+ }
  foreach ($slot in 0,1) {
     $name="blood-pilot-$slot"
     psmux has-session -t $name 2>$null

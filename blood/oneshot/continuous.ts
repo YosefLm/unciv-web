@@ -1,8 +1,8 @@
 // Original: web/BUILDING.md
 import {join,basename} from 'node:path'
-import {existsSync,mkdirSync,rmSync,appendFileSync} from 'node:fs'
+import {readdirSync,existsSync,mkdirSync,rmSync,appendFileSync} from 'node:fs'
 import {models,root,out,log,read,save,translate,digest,check} from './worker'
-import {cases} from './bench'
+import {contracts,originals,register,multiSource,dedicatedSuite} from './contracts'
 import {verifyBatch} from './gate'
 type Job={path:string,group:number,status:string,deps:string[],external:string[],bytes:number}
 const json=(file:string)=>JSON.parse(read(file))
@@ -31,11 +31,17 @@ async function run(slot:number){
  const plan:Job[]=json(join(out,'plan.json'))
  if(plan.length!==850)throw Error('Incomplete plan')
  const jobs=order(plan), byPath=new Map(plan.map(x=>[x.path,x]))
- const base=join(out,'continuous',digest(JSON.stringify([model,plan])).slice(0,12))
+ register(plan)
+ const base=join(out,'tested',model)
+ const eligible=jobs.filter(x=>contracts[x.path]&&(!dedicatedSuite(x.path)||x.path===multiSource))
+ const deferred=jobs.filter(x=>!eligible.includes(x)).map(x=>x.path)
+ save(join(base,'needs-coverage.json'),deferred)
+ const passed=(file:string)=>existsSync(file)&&json(file).status==='contract-pass'
+ const previous=join(out,'continuous',digest(JSON.stringify([model,plan])).slice(0,12))
  mkdirSync(base,{recursive:true})
  const state=(s:string)=>join(base,digest(s).slice(0,20)+'.json')
  log('Worker',slot,model,'benchmark',counts,'queue',jobs.length,base)
- const ready=(x:Job)=>x.deps.every(d=>byPath.get(d)!.status==='standalone translation'||byPath.get(d)!.group===x.group||existsSync(state(d)))
+ const ready=(x:Job)=>x.deps.every(d=>byPath.get(d)!.status==='standalone translation'||passed(state(d)))
  function context(x:Job){
   const lines=x.deps.map(d=>{
    const row=existsSync(state(d))?json(state(d)):null
@@ -48,74 +54,106 @@ async function run(slot:number){
  }
  async function attempt(x:Job){
   const source=x.path
-  const match=scores[models.indexOf(model)].find(r=>r.source===source)
-  const [abi,test]=match?cases[basename(source,'.kt')]:['Preserve all public declarations and semantics. Use the source type names and snake_case functions.','']
+  const [abi,test]=contracts[source]
+  if(!test.trim())throw Error('Missing behavioral test')
   const ctx=context(x)
-  const first=()=>translate(model,source,abi,test,join(out,match?'bench':'pilot'),ctx)
+  const prior=join(previous,basename(state(source)))
+  const first=async()=>{
+   if(existsSync(prior)){
+    const old=json(prior)
+    if(old.sha256){
+     const code=read(join(old.dir,'pkg/candidate.blood'))
+     const dir=join(base,'recheck',digest(source+test))
+     if(digest(code)===old.sha256){
+      const status=await check(dir,code,source,test)
+      save(join(dir,'answer.json'),{answer:code})
+      return {status,dir,error:''}
+     }
+    }
+   }
+   return translate(model,source,abi,test,join(out,'tested-drafts'),ctx)
+  }
   let row=await first()
-  for(let retry=1;row.status==='infrastructure-error'&&retry<=2;retry++){
-   await Bun.sleep(retry*15000);row=await first()
+  for(let n=0;;n++){
+   let {dir,status,error}=row
+   if(status==='contract-pass'){
+    try{
+     const methods=await originals(source,dir)
+     const sha256=digest(read(join(dir,'pkg/candidate.blood')))
+     return {source,model,slot,status,sha256,dir,test,group:x.group,methods}
+    }catch(e){status='original-failed';error=String(e)}
+   }
+   const problem=join(base,basename(state(source))+'.failure')
+   save(problem,{source,dir,status,error,attempt:n+1,slot})
+   report('Muse '+slot+' held '+source+' after '+status+'. No pass recorded. '+error.slice(0,180))
+   if(n>=3||status==='blocked'||status==='needs-split'){
+    process.stdout.write('\nHeld '+source+' - '+status+'. Waiting for a corrected candidate or dependency. See '+problem+'\n')
+    while(!existsSync(problem+'.retry'))await Bun.sleep(10000)
+    rmSync(problem+'.retry')
+    n=-1
+   }
+   const file=join(dir,status==='test-failed'?'test.log':'check.log')
+   const detail=existsSync(file)?read(file).slice(0,1800):''
+   const answer=join(dir,'answer.json')
+   const draft=existsSync(answer)?json(answer).answer:''
+   if(status==='infrastructure-error')await Bun.sleep(30000)
+   row=await translate(model,source,abi,test,join(out,'tested-drafts'),ctx+'\nFailed draft:\n'+draft+'\nProblem: '+status+' '+error+'\n'+detail+'\nRepair attempt '+(n+2),true)
   }
-  if(['invalid-reference','check-failed','test-failed','manual-review'].includes(row.status)){
-   const draft=json(join(row.dir,'answer.json')).answer
-   const file=join(row.dir,'check.log')
-   const detail=!test&&row.status==='check-failed'&&existsSync(file)?read(file).slice(0,900):''
-   const repair=ctx+'\nFailed draft:\n'+draft+'\nProblem: '+row.status+'\n'+detail
-   if(Buffer.byteLength(repair)+x.bytes<13800)row=await translate(model,source,abi,test,join(out,'pilot'),repair,true)
-  }
-  let {dir,status,error}=row
-  if(status==='needs-split'){
-   dir=join(row.dir,'split')
-   try{
-    const {splitDraft}=await import('./split')
-    const body=await splitDraft(model,source,read(join(out,'source',source)),abi+'\n'+ctx,dir)
-    status=await check(dir,body,source,test)
-    error=status==='blocked'?body.slice(0,180):''
-   }catch(e){error=String(e);log('Split deferred',error.slice(0,200))}
-  }
-  const sha256=['contract-pass','typechecked'].includes(status)?digest(read(join(dir,'pkg/candidate.blood'))):null
-  return {source,model,slot,status,error,sha256,dir,test,group:x.group}
  }
 
- for(let start=0;start<jobs.length;start+=50){
-  const batch=jobs.slice(start,start+50),end=start+batch.length
-  const gate=join(base,'gate-'+end)
-  let waiting=0
-  while(!existsSync(gate+'.json')){
-   let worked=false
-   for(const x of batch){
-    const file=state(x.path)
-    if(existsSync(file)||!ready(x)||!claim(file+'.lock'))continue
-    try{
-     if(existsSync(file))continue
-     log('Worker',slot,model,'batch',start+1,'-',end,'group',x.group,x.path)
-     save(join(base,'active-'+slot+'.txt'),x.path)
-     const row=await attempt(x)
-     save(file,row)
-     const done=batch.filter(y=>existsSync(state(y.path))).length
-     log('Assessed',start+done,'/',jobs.length,row.status)
-     report('Blood worker '+slot+' assessed '+x.path+' — '+row.status+' (draft only, dependency group '+x.group+').')
-     worked=true
-    }catch(e){log('Retrying after worker error',String(e).slice(0,200));await Bun.sleep(30000)}
-    finally{rmSync(file+'.lock',{recursive:true,force:true})}
-    break
+ const ledger=join(base,'verified.json')
+ const mutex=join(base,'scheduler.lock')
+ const assigned=join(base,'active-'+slot+'.txt')
+ let message=''
+ while(true){
+  if(!claim(mutex)){await Bun.sleep(300);continue}
+  let x:Job|undefined,batch:any[]|undefined,end=0
+  try{
+   const rows=existsSync(ledger)?json(ledger):[]
+   const active=eligible.filter(j=>existsSync(state(j.path)+'.lock')).length
+   end=rows.length
+   const nextGate=(Math.floor(end/50)+1)*50
+   if(end&&end%50===0&&!existsSync(join(base,'gate-'+end+'.json'))){
+    if(claim(join(base,'gate-'+end+'.lock')))batch=rows.slice(-50)
+   }else if(end+active<nextGate){
+    x=eligible.find(j=>!passed(state(j.path))&&ready(j)&&!existsSync(state(j.path)+'.lock'))
+    if(x&&!claim(state(x.path)+'.lock'))x=undefined
    }
-   if(worked)continue
-   if(batch.every(x=>existsSync(state(x.path)))&&claim(gate+'.lock')){
-    try{
-     if(existsSync(gate+'.json'))break
-     const rows=batch.map(x=>json(state(x.path)))
-     await verifyBatch(rows,gate)
-     const pass=rows.filter(r=>r.status==='contract-pass').length
-     const typed=rows.filter(r=>r.status==='typechecked').length
-     const msg='Batch '+(start+1)+'–'+end+' rechecked. '+pass+' fixture passes, '+typed+' type checks only, '+(rows.length-pass-typed)+' unresolved. Integrated hybrid verification passed. No automatic promotion.'
-     report(msg);log(msg);save(gate+'.json',{rows,msg})
-    }catch(e){log('Gate failed, retry in five minutes',String(e));report('Verification failed at '+end+'. Inspect '+basename(gate)+' before advancing.');await Bun.sleep(300000)}
-    finally{rmSync(gate+'.lock',{recursive:true,force:true})}
-   }else{if(waiting++%15===0)log('Waiting for dependencies or verification',end);await Bun.sleep(2000)}
+  }finally{rmSync(mutex,{recursive:true,force:true})}
+  if(batch){
+   const gate=join(base,'gate-'+end)
+   try{
+    await verifyBatch(batch,gate)
+    save(gate+'.json',{end,at:new Date().toISOString()})
+    report('Rechecked 50 passing files at '+end+'. Integrated tests and hybrid browser comparison passed.')
+   }catch(e){report('Verification failed at '+end+'. '+String(e).slice(0,300));await Bun.sleep(300000)}
+   finally{rmSync(gate+'.lock',{recursive:true,force:true})}
+   continue
   }
+  if(!x){
+   const msg='Verified '+end+' files. Waiting for runnable tests, dependencies, or the batch gate.'
+   if(message!==msg){process.stdout.write('\n'+msg+'\n');message=msg}
+   await Bun.sleep(5000);continue
+  }
+  save(assigned,x.path)
+  const file=state(x.path)
+  try{
+   const row=await attempt(x)
+   while(!claim(mutex))await Bun.sleep(250)
+   try{
+    const rows=existsSync(ledger)?json(ledger):[]
+    if(!rows.some((r:any)=>r.source===row.source))rows.push(row)
+    save(ledger,rows)
+    save(file,row)
+    rmSync(file+'.failure',{force:true})
+    report('Muse '+slot+' passed '+x.path+' - '+(row.methods.length?row.methods.length+' original methods':'source-derived checks only')+'. '+rows.length+' passing candidates. Integration pending.')
+   }finally{rmSync(mutex,{recursive:true,force:true})}
+  }catch(e){
+   report('Muse '+slot+' paused on '+x.path+' - '+String(e).slice(0,240))
+   throw e
+  }
+  rmSync(file+'.lock',{recursive:true,force:true})
  }
- log('Queue assessed, review unresolved drafts and integration separately.')
 }
 if(import.meta.main){
  const slot=Number(process.argv[2])

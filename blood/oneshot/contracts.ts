@@ -1,0 +1,32 @@
+// Original: tests/build.gradle.kts
+import {leaves} from './leaves'
+import * as constants from './constants'
+import * as multi from './multifilter'
+import {cases} from './bench'
+import {join,basename} from 'node:path'
+import {read,out} from './worker'
+export const multiSource='core/src/com/unciv/logic/MultiFilter.kt'
+export const configSource='buildSrc/src/main/kotlin/BuildConfig.kt'
+export const constSource='core/src/com/unciv/Constants.kt'
+export const contracts:Record<string,[string,string]>={
+ ...leaves,
+ [configSource]:['Public APP_NAME, APP_CODE_NUMBER, APP_VERSION and IDENTIFIER constants.',
+ 'assert APP_NAME == "Unciv"\nassert APP_CODE_NUMBER == 1293\nassert APP_VERSION == "5.0.8"\nassert IDENTIFIER == "com.unciv.app"'],
+ [constSource]:[constants.abi,constants.test],
+ [multiSource]:[multi.abi,multi.test],
+}
+export function register(plan:{path:string}[]){
+ for(const x of plan){
+  const key=basename(x.path,'.kt')
+  if(x.path.startsWith('core/')&&Object.hasOwn(cases,key))contracts[x.path]=cases[key]
+ }
+}
+export async function originals(source:string,dir:string){
+ if(source===multiSource)return (await multi.verifyOriginal(dir)).methods
+ return []
+}
+export function dedicatedSuite(source:string){
+ const links:string[]=JSON.parse(read(join(out,'test-inputs.json')))[source]??[]
+ const key=basename(source,'.kt')
+ return links.some(f=>[key+'Test.kt',key+'Tests.kt'].includes(basename(f)))
+}

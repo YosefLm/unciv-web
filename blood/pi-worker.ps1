@@ -38,7 +38,7 @@ New-Item -ItemType Directory -Path $config -Force | Out-Null
     baseUrl = $url
     api = 'openai-completions'
     apiKey = 'local'
-    models = @(@{id=$model; name=$model; contextWindow=32768; maxTokens=8192
+    models = @(@{id=$model; name=$model; contextWindow=1048576; maxTokens=32768
         compat=@{ supportsDeveloperRole=$false; supportsStore=$false }})
 } } } | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $config 'models.json') -Encoding utf8
 $example = Get-Content (Join-Path $root 'blood/rules/neighbor_direction.blood') -Raw

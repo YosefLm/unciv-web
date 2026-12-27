@@ -175,3 +175,21 @@ Muse won 9/10 versus Qwen 4/10. Both slots use Muse with default reasoning. The 
 2026-12-27T05:49:05.789Z · Blood worker 1 assessed buildSrc/src/main/kotlin/BuildConfig.kt — typechecked (draft only, dependency group 1).
 
 Both continuous slots now launch native interactive Pi in a split Windows Terminal via psmux. The previous AndroidImagePacker request timed out and the Constants repair was restarted from the cached draft during handoff. Both native sessions showed their respective translation and repair tasks. The same queue and verification gates remain in place.
+
+2026-12-27T06:00:53.630Z · Blood worker 1 assessed core/src/com/unciv/Constants.kt — typechecked (draft only, dependency group 2).
+
+2026-12-27T06:07:10.181Z · Blood worker 0 assessed buildSrc/src/main/kotlin/AndroidImagePacker.kt — check-failed (draft only, dependency group 0).
+
+2026-12-27T06:07:43.728Z · Muse 0 passed buildSrc/src/main/kotlin/BuildConfig.kt - source-derived checks only. 1 passing candidates. Integration pending.
+
+2026-12-27T06:07:46.155Z · Muse 0 passed core/src/com/unciv/Constants.kt - source-derived checks only. 2 passing candidates. Integration pending.
+
+## Candidate behavioral checks and Muse context
+
+The earlier 32,768-token context came from our Pi configuration. Both native panes now show 1.0M, matching the endpoint's 1,048,576-token context. No evidence of context compaction was seen. Output and wall-clock limits are separate. The worker now gives Muse tests and compiler tools on the first request.
+
+The previous assessment queue is retired. Its AndroidImagePacker result failed to compile. Pure packer decision checks are partial and excluded from passes until filesystem and libGDX behavior can be verified. Two previously typechecked files passed the new VM assertions, BuildConfig and Constants. These are source-derived checks. No consumer JUnit tests are claimed for Constants.
+
+Of 834 outstanding sources, 15 currently have runnable candidate checks and 819 await coverage or integration adapters. The PSI manifest finds possible test inputs for 316 of all 850 files. This does not count as execution. The MultiFilter adapter ran nine original methods and two regressions against the existing implementation with fixed asset data. A negation mutant failed three tests. This validates the adapter independently of the new translation. Nine workflow tests passed with 46 assertions.
+
+The new scheduler counts passing candidates only. A failed file stays with its worker for repair. Every 50 passes trigger a fresh candidate recheck and full integrated verification. At least 35 additional eligible sources are needed to reach that checkpoint. Run pwsh -File blood/pi-status.ps1 for the live breakdown. The 30-minute check should prioritize adding candidate adapters as well as fixing failures.
