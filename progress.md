@@ -357,3 +357,25 @@ Both Muse slots reported Code Mode enabled. Tested the installed Pi against a lo
 Both Pi processes called the pinned docs tool. Muse 1 passed TutorialTrigger (41 variants) then started DevConsoleResponse. Muse 0 passed TranslationEntry and returned to coverage. NemoChonk reviewed NonTransformGroup at 10:24:58 local time. 18 candidate files passed, including 2 with 21 original methods. The two new passes use source-derived tests only. 815 queued files still lack runnable checks. Coverage proposals alone cannot increase the count.
 
 The scheduler now takes runnable translations before proposals. The watchdog distinguishes controllers without Pi and tracks unchanged pane output without storing its contents. It requests cancellation after 12 unchanged minutes and terminates an identified Pi tree after 14 unchanged minutes if still present. This is a heuristic. All 15 workflow tests passed, including simulated inactivity and an isolated psmux restart, real Pi, failed VM assertion, repair and automatic handoff with a test provider. No live 12-minute timeout was forced.
+
+2026-12-27T08:25:45.419Z · Muse 1 passed core/src/com/unciv/ui/screens/devconsole/DevConsoleResponse.kt - source-derived checks only. 19 passing candidates. Integration pending.
+
+2026-12-27T08:28:01.661Z · Muse test coverage core/src/com/unciv/ui/components/ZoomGestureListener.kt — proposal only, independent reference required
+
+2026-12-27T08:28:16.407Z · Muse test coverage core/src/com/unciv/ui/components/fonts/MipmappedFontTexture.kt — proposal only, independent reference required
+
+2026-12-27T08:30:14.733Z · Muse 0 passed core/src/com/unciv/logic/multiplayer/apiv2/Conf.kt - source-derived checks only. 20 passing candidates. Integration pending.
+
+2026-12-27T08:33:05.719Z · Muse test coverage core/src/com/unciv/ui/components/input/ClickableCircle.kt — proposal only, independent reference required
+
+2026-12-27T08:33:31.535Z · Muse test coverage core/src/com/unciv/ui/components/widgets/AutoScrollPane.kt — proposal only, independent reference required
+
+2026-12-27T08:36:06.783Z · Muse test coverage core/src/com/unciv/ui/components/widgets/ScalingTableWrapper.kt — proposal only, independent reference required
+
+2026-12-27T08:36:18.824Z · Muse test coverage core/src/com/unciv/ui/images/ClippingImage.kt — proposal only, independent reference required
+
+## 2026-12-27 • End-to-end verification at 20 candidates
+
+Muse passed DevConsoleResponse and Conf. For Conf, the scheduler took the previously reviewed proposal, verified eight values against the pinned Kotlin declarations, required a reference pass and a mutant failure, then scheduled Muse translation. The candidate passed and Muse advanced. Automatic validation currently handles the recognized constants subset and the earlier movement adapter. Other proposals remain pending. During deployment two interrupted coverage requests required manual worker relaunch. The revised watchdog checks the active PowerShell cursor row and passed simulated stale-screen and isolated restart tests.
+
+Added four referenced packages and their source-derived tests to blood/test.sh. The early verification run workflow20/verify-gu0g2R passed all 20 isolated candidates, 602 native tests in 34 packages and 19 hybrid browser checkpoints. The four additions have no runtime wiring yet. The 50-file gate remains enabled. The 16 workflow tests passed with 109 assertions. Only two candidates ran original suites (21 methods). 814 files in the queue still lack executable coverage. The entire port is not autonomous.

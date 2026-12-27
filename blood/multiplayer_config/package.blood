@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/Conf.kt
+Package { name: "multiplayer_config", caps: [] }

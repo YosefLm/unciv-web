@@ -1,0 +1,6 @@
+// Original: core/src/com/unciv/models/translations/TranslationEntry.kt
+namespace translation_entry
+pub struct TranslationEntry { pub entry: str, pub translations: std.Map<str, str> }
+pub fn TranslationEntry.new(entry: str) -> TranslationEntry {
+    .{ entry: entry.clone(), translations: std.Map.new<str, str>() }
+}

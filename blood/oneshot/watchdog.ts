@@ -65,6 +65,11 @@ export function decide(rows:Proc[],slot:number,ageLimit=2100){
  return 'restart'
 }
 function mux(...args:string[]){return command(['psmux',...args])}
+export function atPrompt(pane:string,cursor:string){
+ const pos=/^pwsh (\d+) (\d+)$/.exec(cursor.trim())
+ const prompt='PS '+root+'>'
+ return !!pos&&Number(pos[1])===prompt.length+1&&pane.split(/\r?\n/)[Number(pos[2])]?.trimEnd()===prompt
+}
 export function launch(session:string,line:string){
  const has=mux('has-session','-t',session)
  if(has.exitCode!==0){
@@ -72,7 +77,8 @@ export function launch(session:string,line:string){
   Bun.sleepSync(1400)
  }
  const pane=mux('capture-pane','-t',session,'-p').stdout.toString().trimEnd()
- if(!pane.endsWith('PS '+root+'>'))return false
+ const cursor=mux('list-panes','-t',session,'-F','#{pane_current_command} #{cursor_x} #{cursor_y}').stdout.toString()
+ if(!atPrompt(pane,cursor))return false
  return mux('send-keys','-t',session,line,'Enter').exitCode===0
 }
 export function monitor(){

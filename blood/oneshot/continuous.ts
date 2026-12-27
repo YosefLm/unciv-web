@@ -5,6 +5,7 @@ import {models,root,out,log,read,save,translate,digest,check} from './worker'
 import {contracts,originals,register,multiSource,dedicatedSuite} from './contracts'
 import {advise} from './manager'
 import {coverageJob,coveragePath,fixed,fixedBody} from './coverage'
+import {validateProposal} from './validate'
 import {verifyBatch} from './gate'
 type Job={path:string,group:number,status:string,deps:string[],external:string[],bytes:number}
 const json=(file:string)=>JSON.parse(read(file))
@@ -37,6 +38,14 @@ async function run(slot:number){
  const base=join(out,'tested',model)
  const approved=join(coveragePath(fixed),'approved.json')
  if(existsSync(approved)&&json(approved).hash===digest(fixedBody()))contracts[fixed]=['Preserve all signatures of the supplied reference.',json(approved).test]
+ async function unlock(source:string){
+  if(contracts[source]||!existsSync(join(coveragePath(source),'done.json'))||dedicatedSuite(source))return false
+  const pair=await validateProposal(source)
+  if(!pair)return false
+  contracts[source]=pair
+  return true
+ }
+ for(const j of jobs)await unlock(j.path)
  const eligible=jobs.filter(x=>contracts[x.path]&&(!dedicatedSuite(x.path)||x.path===multiSource||x.path===fixed))
  const deferred=jobs.filter(x=>!eligible.includes(x)).map(x=>x.path)
  save(join(base,'needs-coverage.json'),deferred)
@@ -127,6 +136,12 @@ async function run(slot:number){
   for(const source of pending){
    if(existsSync(join(coveragePath(source),'done.json')))continue
    if(await coverageJob(source,model)){
+    if(await unlock(source)){
+     eligible.push(byPath.get(source)!)
+     eligible.sort((a,b)=>a.group-b.group)
+     save(join(base,'needs-coverage.json'),deferred.filter(d=>!eligible.some(j=>j.path===d)))
+     report('Validated proposal and rejected mutant for '+source+'. Translation queued.')
+    }
     if(source===fixed&&existsSync(approved)&&json(approved).hash===digest(fixedBody())){
      contracts[fixed]=['Use existing fixed point API',json(approved).test]
      if(!eligible.some(j=>j.path===fixed))eligible.unshift(byPath.get(fixed)!)

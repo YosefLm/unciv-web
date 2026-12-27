@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/Conf.kt
+namespace multiplayer_config
+
+test "Kotlin Conf behavior" {
+    assert SESSION_COOKIE_NAME == "id"
+    assert DEFAULT_LOBBY_MAX_PLAYERS == 32
+    assert DEFAULT_WEBSOCKET_PING_FREQUENCY == 15000
+    assert DEFAULT_SESSION_TIMEOUT == 900000
+    assert DEFAULT_CACHE_EXPIRY == 1800000
+    assert DEFAULT_REQUEST_TIMEOUT == 10000
+    assert DEFAULT_CONNECT_TIMEOUT == 5000
+    assert DEFAULT_WEBSOCKET_PING_TIMEOUT == 10000
+}

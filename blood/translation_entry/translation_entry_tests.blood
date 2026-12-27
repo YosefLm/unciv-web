@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/models/translations/TranslationEntry.kt
+namespace translation_entry
+
+test "Kotlin TranslationEntry behavior" {
+    let t = TranslationEntry.new("Buy [unit]")
+    assert t.entry == "Buy [unit]"
+    assert t.translations.is_empty()
+    t.translations.insert("fr", "acheter")
+    t.translations.insert("en", "buy")
+    t.translations.insert("fr", "Acheter")
+    assert t.translations.len() == 2
+    assert t.translations.lookup_str("FR") is .None
+    let .Some(v) = t.translations.lookup_str("fr") else { assert false; return }
+    assert v == "Acheter"
+    assert t.entry == "Buy [unit]"
+    assert TranslationEntry.new("").translations.is_empty()
+}

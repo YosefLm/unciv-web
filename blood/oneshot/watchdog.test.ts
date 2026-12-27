@@ -3,7 +3,7 @@ import {test,expect} from 'bun:test'
 import {join,relative} from 'node:path'
 import {existsSync,mkdtempSync,utimesSync,cpSync} from 'node:fs'
 import {question,reserve} from './escalate'
-import {activityTracker,decide,releaseDead,launch} from './watchdog'
+import {atPrompt,activityTracker,decide,releaseDead,launch} from './watchdog'
 import {read,save,root,out,models,check} from './worker'
 import {validateVectors,fixed,runMovement,fixedBody} from './coverage'
 
@@ -20,6 +20,12 @@ test('dead locks are reclaimed without stealing a live slot or treating a new lo
  expect(existsSync(join(dir,'gate-100.lock'))).toBe(true)
  const worker={name:'bun.exe',parent:1,id:2,cmd:'bun blood/oneshot/continuous.ts 0',age:70}
  const pi={name:'pi.exe',parent:2,id:3,cmd:'pi '+join(out,'native-0')+' -e oneshot\\pi.ts',age:60}
+ const prompt='PS '+root+'>'
+ const stale='old\n'+prompt+' \nold screen'
+ expect(atPrompt(stale,'pwsh '+(prompt.length+1)+' 1')).toBe(true)
+ expect(atPrompt(stale,'pwsh '+(prompt.length+1)+' 2')).toBe(false)
+ expect(atPrompt(stale,'node '+(prompt.length+1)+' 1')).toBe(false)
+ expect(atPrompt(stale,'pwsh 0 1')).toBe(false)
  const observe=activityTracker()
  const pane='progress\n1\n2\n3\n4\n5'
  expect(observe(0,3,pane,0)).toBe(0)
@@ -49,18 +55,24 @@ test('isolated psmux restart, actual Pi, a failed VM assertion, repair and next 
  save(join(stage,'web/build/blood-docs-0.0.25.json'),{'docs/guide/testing.md':'Blood test fixture'})
  const a='buildSrc/src/main/kotlin/BuildConfig.kt'
  const b='core/src/com/unciv/Constants.kt'
- const jobs=Array.from({length:850},(_,i)=>({path:[a,b][i]??'unused'+i+'.kt',deps:i===1?[a]:[],external:[],status:i<2?'unstarted':'standalone translation',group:i,bytes:200}))
+ const c='core/src/com/unciv/logic/multiplayer/apiv2/Conf.kt'
+ const reference=read(join(root,'blood/multiplayer_config/multiplayer_config.blood')).replace('namespace multiplayer_config','namespace candidate')
+ const abi=Array.from(reference.matchAll(/pub const (\w+): (\w+) = (.*?);/g),m=>({name:m[1],type:m[2],value:JSON.parse(m[3])}))
+ expect(abi.length).toBe(8)
+ const proposal=JSON.stringify({abi,assertions:abi.map(x=>'assert '+x.name+' == '+JSON.stringify(x.value))})
+ const jobs=Array.from({length:850},(_,i)=>({path:[a,b,c][i]??'unused'+i+'.kt',deps:i===1?[a]:[],external:[],status:i<3?'unstarted':'standalone translation',group:i,bytes:200}))
  save(join(work,'plan.json'),jobs)
  save(join(work,'test-inputs.json'),{})
- for(const source of [a,b])save(join(work,'source',source),read(join(out,'source',source)))
+ for(const source of [a,b,c])save(join(work,'source',source),read(join(out,'source',source)))
  save(join(work,'seed/answer.json'),{})
  for(const m of models)save(join(work,'bench',m,'summary.json'),jobs.slice(0,10).map(x=>({source:x.path,dir:join(work,'seed'),status:m===models[0]?'contract-pass':'check-failed'})))
  const calls:string[]=[]
  const server=Bun.serve({hostname:'127.0.0.1',port:0,async fetch(req){
   const prompt=JSON.stringify((await req.json() as any).messages)
-  const source=prompt.includes(a)?a:b
+  const source=prompt.includes(c)?c:prompt.includes(a)?a:b
   calls.push(source)
   let answer=read(join(root,'blood/rules',source===a?'build_config.blood':'constants.blood')).replace('namespace rules','namespace candidate')
+  if(source===c)answer=prompt.includes('Return only JSON with keys abi')?proposal:reference
   if(calls.length===1)answer=answer.replace('1293','1294')
   const chunk={id:'x',object:'chat.completion.chunk',created:1,model:models[0],choices:[{index:0,delta:{role:'assistant',content:answer},finish_reason:'stop'}]}
   return new Response('data: '+JSON.stringify(chunk)+'\n\ndata: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}})
@@ -78,11 +90,13 @@ test('isolated psmux restart, actual Pi, a failed VM assertion, repair and next 
   await Bun.sleep(2500)
   expect(launch(session,'bun '+relative(root,join(copy,'continuous.ts'))+' 0')).toBe(true)
   for(let i=0;i<140;i++){
-   if(existsSync(ledger)&&JSON.parse(read(ledger)).length===2)break
+   if(existsSync(ledger)&&JSON.parse(read(ledger)).length===3)break
    await Bun.sleep(1000)
   }
-  expect(calls).toEqual([a,a,b])
-  expect(JSON.parse(read(ledger)).map((r:any)=>r.status)).toEqual(['contract-pass','contract-pass'])
+  expect(calls).toEqual([a,a,b,c,c])
+  expect(JSON.parse(read(ledger)).map((r:any)=>r.status)).toEqual(['contract-pass','contract-pass','contract-pass'])
+  expect(read(join(stage,'progress.md'))).toContain('Validated proposal and rejected mutant')
+  expect(JSON.parse(read(join(work,'tested',models[0],'needs-coverage.json')))).toEqual([])
   expect(read(join(stage,'progress.md'))).toContain('test-failed')
  }finally{
   mux('kill-session','-t',session)

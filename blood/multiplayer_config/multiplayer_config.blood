@@ -1,0 +1,11 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/Conf.kt
+namespace multiplayer_config
+
+pub const SESSION_COOKIE_NAME: str = "id";
+pub const DEFAULT_LOBBY_MAX_PLAYERS: i32 = 32;
+pub const DEFAULT_WEBSOCKET_PING_FREQUENCY: i64 = 15000;
+pub const DEFAULT_SESSION_TIMEOUT: i64 = 900000;
+pub const DEFAULT_CACHE_EXPIRY: i64 = 1800000;
+pub const DEFAULT_REQUEST_TIMEOUT: i64 = 10000;
+pub const DEFAULT_CONNECT_TIMEOUT: i64 = 5000;
+pub const DEFAULT_WEBSOCKET_PING_TIMEOUT: i64 = 10000;

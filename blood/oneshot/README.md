@@ -36,3 +36,9 @@ When repeated failures persist, the watchdog asks the local manager if it needs 
 ## Local Blood reference
 
 Run `python blood/oneshot/docs.py` before the first test run. The launcher builds this cache if missing. It indexes the pinned 0.0.25 repository under web/build. No archive paths are extracted. Both Pi roles can use `read_input` with `{"part":"docs","query":"window","prefix":"pkg/ui/"}` or `{"part":"docs","name":"std/os/net.blood","page":0}`. Search is literal and case insensitive. Use Code Mode to filter several lookups. Neither role has built-in filesystem or shell tools. Coverage has only Code Mode and read_input. Translation also has blood_check and blood_test. Native libraries still need separate integration and capability checks.
+
+## Proposal validation and end-to-end tests
+
+A coverage proposal is eligible for automatic translation only when an independent adapter supports the full declaration set and the file has no unhandled dedicated suite. For constant-only Kotlin files, validate.ts reads the pinned declarations and independently converts duration units. It requires a matching typed proposal and every direct equality. It generates its own Blood checks and runs them on a reference and a deliberate mutation. Model-provided code is never executed as a test. A surviving mutation keeps that file out of the translation queue.
+
+Run `bun test ./blood/oneshot/` to exercise the isolated psmux test. It uses installed Pi and Blood, a local fixture provider and a simulated manager. It tests restart, failure, repair, dependent translation, proposal validation and automatic scheduling. The regular build separately runs the checked-in packages. The browser suite exercises only code wired into the hybrid application. Passing candidates in web/build still need review and application integration.

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/TutorialTrigger.kt
+Package { name: "tutorial_trigger", caps: [] }
