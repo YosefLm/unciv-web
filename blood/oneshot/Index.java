@@ -191,6 +191,91 @@ class Index {
         }
     }
 
+    // Original: core/src/com/unciv/Constants.kt
+    // Keep the literal spelling. The emitter owns target type and suffix conversion.
+    static String literalKind(KtProperty p) {
+        var expr = p.getInitializer();
+        if (expr == null || p.isVar() || p.hasDelegate() || !p.getAccessors().isEmpty()
+                || p.getReceiverTypeReference() != null) return "ConstantExpression";
+        String text = expr.getText();
+        String type = p.getTypeReference() == null ? "" : p.getTypeReference().getText();
+        String inferred = "";
+        if (expr instanceof KtStringTemplateExpression && text.matches("\"[ -~]*\"")
+                && text.substring(1,text.length()-1).chars().noneMatch(c -> c=='$' || c=='\\' || c=='"'))
+            inferred = "String";
+        if (expr instanceof KtConstantExpression) {
+            if (text.matches("true|false")) inferred = "Boolean";
+            else if (text.matches("(0|[1-9][0-9]{0,18})L?")) {
+                try {
+                    long n = Long.parseLong(text.replace("L",""));
+                    inferred = n > Integer.MAX_VALUE || text.endsWith("L") || type.equals("Long") ? "Long" : "Int";
+                } catch (NumberFormatException ex) { return "ConstantExpression"; }
+            } else if (text.matches("[0-9]+(\\.[0-9]+)?[fF]") && Float.isFinite(Float.parseFloat(text))) inferred = "Float";
+            else if (text.matches("[0-9]+\\.[0-9]+") && Double.isFinite(Double.parseDouble(text))) inferred = "Double";
+        }
+        return !inferred.isEmpty() && (type.isEmpty() || type.equals(inferred)) ? inferred : "ConstantExpression";
+    }
+
+    static boolean safeName(String name) {
+        return name != null && name.matches("[A-Za-z][A-Za-z0-9_]*");
+    }
+
+    // Only expose closed enum tags. Constructor arguments, inheritance, methods,
+    // companion objects and overridden entries require independent lowering.
+    static String enumTags(KtClass k) {
+        if (k.getPrimaryConstructor() != null || !k.getSuperTypeListEntries().isEmpty()
+                || !k.getTypeParameters().isEmpty()) return "";
+        var tags = new LinkedHashSet<String>();
+        for (var member : k.getDeclarations()) {
+            if (!(member instanceof KtEnumEntry e) || !safeName(e.getName())
+                    || !e.getSuperTypeListEntries().isEmpty() || e.getBody() != null
+                    || !e.getAnnotationEntries().isEmpty() || !tags.add(e.getName())) return "";
+        }
+        return String.join(",",tags);
+    }
+
+    static void converter(String path, List<KtDeclaration> declarations, PrintWriter out) {
+        for (var d : declarations) {
+            String name = d.getName();
+            String kind = d.getClass().getSimpleName().replaceFirst("^Kt", "");
+            String payload = "";
+            if (d instanceof KtProperty p && p.hasModifier(KtTokens.CONST_KEYWORD)) {
+                kind = literalKind(p);
+                if (!kind.equals("ConstantExpression")) payload = p.getInitializer().getText();
+            } else if (d instanceof KtEnumEntry) {
+                kind = "EnumEntry";
+            } else if (d instanceof KtClass k && k.isEnum()) {
+                payload = enumTags(k);
+                kind = payload.isEmpty() ? "EnumBehavior" : "Enum";
+            } else if (d instanceof KtClass k) {
+                kind = k.isInterface() ? "Interface" : k.isData() ? "DataClass" : "Class";
+            } else if (d instanceof KtNamedFunction f) {
+                kind = !f.hasBody() ? "FunctionAbstract" : f.hasBlockBody() ? "FunctionBlock" : "FunctionExpression";
+            }
+            if (!safeName(name)) {
+                if (name != null) kind = "UnsafeIdentifier";
+                name = "";
+                payload = "";
+            }
+            int line = 1 + d.getContainingFile().getViewProvider().getDocument().getLineNumber(d.getTextOffset());
+            out.println(String.join("\t", path, Integer.toString(line), kind, name, payload));
+            if (d instanceof KtClassOrObject k && !kind.equals("Enum"))
+                converter(path, k.getDeclarations(), out);
+        }
+    }
+
+    static void converter(KtPsiFactory factory, Path root, String name, PrintWriter out) throws IOException {
+        Path path = root.resolve(name).normalize();
+        if (!path.startsWith(root) || !name.endsWith(".kt") || name.contains("\t"))
+            throw new IllegalArgumentException("Invalid Kotlin path");
+        String body = Files.readString(path).replace("\r\n","\n");
+        var src = factory.createFile(path.getFileName().toString(), body.startsWith("\uFEFF") ? body.substring(1) : body);
+        if (org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil.findChildOfType(src,
+                org.jetbrains.kotlin.com.intellij.psi.PsiErrorElement.class) != null)
+            throw new IllegalArgumentException("Kotlin parse error in " + name);
+        converter(root.relativize(path).toString().replace('\\','/'), src.getDeclarations(), out);
+    }
+
     public static void main(String[] args) throws Exception {
         var disposable = Disposer.newDisposable();
         try (var out = new PrintWriter(System.out, false, StandardCharsets.UTF_8)) {
@@ -206,6 +291,10 @@ class Index {
                 generateHash(factory, root, out);
             } else if (args.length > 1 && args[1].equals("--generate-hex")) {
                 generateHex(factory, root, out);
+            } else if (args.length > 1 && args[1].equals("--converter")) {
+                var reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+                for (String name; (name = reader.readLine()) != null;)
+                    converter(factory, root, name, out);
             } else if (args.length > 1 && args[1].equals("--stdin")) {
                 var reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
                 for (String name; (name = reader.readLine()) != null;)

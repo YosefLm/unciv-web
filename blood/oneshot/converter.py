@@ -1,0 +1,112 @@
+# Original: core/src/com/unciv/Constants.kt
+# Original: settings.gradle.kts
+"""Measure PSI lowering separately from full file or runtime parity."""
+from collections import Counter, defaultdict
+import re, json, subprocess, time, zipfile, io
+from plan import BASE, OUT, ROOT, run_index, write_atomic
+
+from lowering import RULES
+
+WORK = OUT / 'converter'
+
+def scan():
+    src = WORK / 'source'
+    plan = json.loads((OUT / 'plan.json').read_text())
+    paths = [j['path'] for j in sorted(plan, key=lambda j:(j['group'], j['path']))]
+    data = subprocess.check_output(['git','archive','--format=zip',BASE,'--','*.kt'], cwd=ROOT)
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        if set(paths) != {f.filename for f in archive.infolist() if not f.is_dir()} or len(paths)!=850:
+            raise ValueError('Pinned inventory mismatch')
+        archive.extractall(src)
+    rows = defaultdict(list)
+    for row in run_index(src,paths,'--converter').splitlines():
+        path,line,kind,name,value = row.split('\t')
+        rows[path].append((int(line),kind,name,value))
+    return paths,rows
+
+def blockers(paths,rows,rules):
+    groups = defaultdict(list)
+    for path in paths:
+        if not path.startswith('core/src/'): continue
+        lines = (WORK/'source'/path).read_text(encoding='utf-8-sig').splitlines()
+        for line,kind,name,_ in rows[path]:
+            if kind in rules or not name: continue
+            shape = (kind,lines[line-1].strip().split(' ',1)[0][:30])
+            groups[shape].append(dict(path=path,kind=kind,line=line,source='\n'.join(lines[line-1:line+15])))
+    jobs = [entries[0] for entries in sorted(groups.values(),key=len,reverse=True) if len(entries)>1]
+    write_atomic(WORK/'blockers.json',json.dumps(jobs,indent=2))
+
+def constant(template,kind,name,value):
+    if kind in ('Long','Float'): value=value.rstrip('LfF')
+    if kind=='Float' and '.' not in value: value+='.0'
+    return template.replace('$name',name).replace('$value',value),value
+
+def rule_constants():
+    source='core/src/com/unciv/Constants.kt'
+    rules=RULES
+    lines=[]
+    for row in run_index(ROOT,[source],'--converter').splitlines():
+        _,_,kind,name,value=row.split('\t')
+        if kind not in rules or kind=='Enum': continue
+        key=re.sub('([a-z0-9])([A-Z])',r'\1_\2',name).upper()
+        lines.append(constant(rules[kind],kind,key,value)[0])
+    if len(lines)!=79 or len(set(lines))!=79:
+        raise ValueError('Unexpected Constants.kt literal surface')
+    return '\n'.join(lines)
+
+def emit(paths,rows,rules):
+    code = ['namespace converted']
+    hits = Counter()
+    missed = Counter()
+    for i,path in enumerate(paths):
+        for j,(line,kind,name,value) in enumerate(rows[path]):
+            if kind not in rules:
+                missed[kind]+=1
+                continue
+            hits[path]+=1
+            key = f'K{i}_{j}_{name}'
+            template = rules[kind].replace('$name',key)
+            code.append(f'// Original: {path}\n// Kotlin line {line}')
+            if kind=='Enum':
+                tags=value.split(',')
+                code.extend(['@derive(std.Eq)',template.replace('$entries',value),f'test "check_{key}" {{'])
+                for index,tag in enumerate(tags):
+                    code.append(f' let item{index}: {key} = .{tag}\n assert item{index} == .{tag}')
+                    if index: code.append(f' assert item{index} != .{tags[index-1]}')
+                code.append('}')
+            else:
+                declaration,value=constant(template,kind,key,value)
+                code.extend([declaration,f'test "check_{key}" {{ assert {key} == {value} }}'])
+    return '\n'.join(code)+'\n',dict(inputs=len(paths),emitted=sum(hits.values()),touched=len(hits),
+        blockers=missed.most_common(),perFile={p:hits[p] for p in paths})
+
+def benchmark():
+    start=time.monotonic()
+    paths,rows=scan()
+    rules=RULES
+    blockers(paths,rows,rules)
+    print('PSI scan seconds',round(time.monotonic()-start,2),flush=True)
+    for selection in ([p for p in paths if p.startswith('core/src/')][:100],paths):
+        package=WORK/str(len(selection))
+        package.mkdir(exist_ok=True)
+        code,report=emit(selection,rows,rules)
+        write_atomic(package/'package.blood','// Original: settings.gradle.kts\nPackage { name: "converted", caps: [] }\n')
+        write_atomic(package/'converted.blood',code)
+        report['passed']=False
+        write_atomic(package/'report.json',json.dumps(report,indent=2))
+        print({k:v for k,v in report.items() if k not in ('perFile','passed')},flush=True)
+        if not report['emitted']: raise ValueError('No generated declarations')
+        for engine in ('vm','native'):
+            cmd=['wsl','-d','Ubuntu-24.04','--','env','BLOOD_NO_VERDICT_CACHE=1','BLOOD_CC=clang-18','/opt/unciv-tools/blood','test']
+            if engine=='vm': cmd+=['--engine','vm']
+            result=subprocess.run(cmd,cwd=package,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+            (package/(engine+'.log')).write_bytes(result.stdout)
+            result.check_returncode()
+            if f"executed={report['emitted']} passed={report['emitted']} failed=0 skipped=0 refused=0".encode() not in result.stdout:
+                raise RuntimeError('Incomplete converter tests')
+            print(engine,result.stdout.decode().strip()[-130:],flush=True)
+        report['passed']=True
+        write_atomic(package/'report.json',json.dumps(report,indent=2))
+
+if __name__=='__main__':
+    benchmark()

@@ -83,6 +83,11 @@ test('isolated psmux restart, actual Pi, a failed VM assertion, repair and next 
  expect(mockWorker).toContain('http://127.0.0.1:'+server.port+'/v1')
  expect(mockWorker).not.toContain('127.0.0.1:8090')
  save(worker,mockWorker)
+ // Exercise the legacy ledger only inside the isolated mock. Production starts the converter.
+ const controller=join(copy,'continuous.ts')
+ const legacy=read(controller).replace(/try\{await \(await import\("\.\/converter-worker"\).*?\}finally/, 'try{await run(slot)}finally')
+ expect(legacy).toContain('try{await run(slot)}finally')
+ save(controller,legacy)
  const config=join(work,'native-0')
  const bin=join(out,'native-0/bin')
  if(existsSync(bin))cpSync(bin,join(config,'bin'),{recursive:true})

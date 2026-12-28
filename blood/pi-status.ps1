@@ -42,11 +42,11 @@ if (!$Legacy -and (Test-Path "$pilot/tested/*/verified.json")) {
         $methods=@($original | ForEach-Object { $_.methods } | Sort-Object -Unique)
         $missing=@(Get-Content "$dir/needs-coverage.json" -Raw | ConvertFrom-Json)
         Write-Host "Standalone candidate checks $($rows.Count) of $sourceCount Kotlin files (runtime integration unverified) | $($original.Count) files with $($methods.Count) original methods in ledger | source checks only $($rows.Count-$original.Count) | awaiting coverage $($missing.Count)"
-        Get-ChildItem "$dir/active-*.txt" | ForEach-Object {
-            $slot=$_.BaseName.Split('-')[-1]
-            $task=Get-Content $_ -Raw
+        foreach ($slot in 0,1) {
+            $state="$pilot/converter/slot-$slot/state.json"
+            $task=if(Test-Path $state){(Get-Content $state -Raw | ConvertFrom-Json).task}else{'No converter state'}
             $pane=psmux capture-pane -t "blood-pilot-$slot" -p 2>$null
-            $live=$pane | Where-Object { $_ -match "^(?:NemoChonk|Muse) $slot \| (Translate|Repair|Coverage|Implement) " } | Select-Object -Last 1
+            $live=$pane | Where-Object { $_ -match "^(?:NemoChonk|Muse) $slot \| (Converter|Translate|Repair|Coverage|Implement) " } | Select-Object -Last 1
             if ($live) { $task=($live -split '\|')[1].Trim() }
             [pscustomobject]@{Slot=$slot;LastAssignment=$task;VisibleTask=[bool]$live}
         }

@@ -35,7 +35,7 @@ function claim(dir:string){
  save(join(dir,'pid'),String(process.pid))
  return true
 }
-const report=(line:string)=>appendFileSync(join(root,'progress.md'),'\n'+new Date().toISOString()+' · '+line+'\n')
+const report=(line:string)=>appendFileSync(join(root,'progress.md'),'\n'+new Date().toISOString()+' ֲ· '+line+'\n')
 // Only acknowledge a restart for this process between completed jobs.
 export function consumeReload(base:string,slot:number,pid:number){
  const request=join(base,'slot-'+slot+'.reload')
@@ -294,5 +294,5 @@ if(import.meta.main){
  const lease=join(out,'tested',models[0],'slot-'+slot+'.lock')
  mkdirSync(join(out,'tested',models[0]),{recursive:true})
  if(!claim(lease))throw Error('Worker slot already claimed')
- try{await run(slot)}finally{rmSync(lease,{recursive:true,force:true})}
+ try{await (await import("./converter-worker")).runConverter(slot,()=>consumeReload(join(out,"tested",models[0]),slot,process.pid))}finally{rmSync(lease,{recursive:true,force:true})}
 }

@@ -1229,3 +1229,32 @@ Full verification exited 0. The run covered 38 stored VM packages plus three sta
 Dec 28 2026 19:42 UTC. Restored LF in build.sh after WSL rejected CRLF. Full verification web/build/hour21fullb.log exited 0 with 650 native checks and 19 byte and pixel identical hybrid screens. 454 active and 491 pending of 945 mapped methods including 14 ignored. VM replay passed 45 candidates and 42 distinct original methods including 21 via standalone adapters. Both remote NemoChonk Pi slots visible on coverage. Independent suite probes passed 28 assertions.
 - Generated Int.withHash from typed Kotlin PSI and routed hybrid calls to identifiers Wasm. parity-gec8xi3s recorded 7085 calls. Multiplier mutation failed and unsupported xor was refused. Kotlin callers and vararg loop remain. Five generated methods, four reaching the browser.
 - Activated the remaining mixed texture test. All 17 scene checks passed and LFU and shader mutations failed. This verifies commands only. Actual GL execution and the standalone game remain open.
+
+2026-12-28T19:50:06.383Z · nemochonk-mtp test coverage core/src/com/unciv/logic/trade/TradeOffer.kt — proposal only, independent reference required
+
+2026-12-28T19:51:52.081Z · nemochonk-mtp test coverage core/src/com/unciv/logic/trade/TradeLogic.kt — proposal only, independent reference required
+
+2026-12-28T20:01:00.722Z · nemochonk-mtp test coverage core/src/com/unciv/logic/trade/TradeOffersList.kt — proposal only, independent reference required
+
+2026-12-28T20:02:42.300Z · nemochonk-mtp test coverage core/src/com/unciv/models/InternationalProject.kt — proposal only, independent reference required
+
+2026-12-28T20:07:56.268Z · nemochonk-mtp test coverage core/src/com/unciv/models/Religion.kt — proposal only, independent reference required
+
+2026-12-28T20:15:35.231Z · nemochonk-mtp test coverage core/src/com/unciv/models/UnitAction.kt — held Error: Native Pi closed without response, exit 4
+
+2026-12-28T20:15:35.231Z · nemochonk-mtp test coverage core/src/com/unciv/models/Spy.kt — held Error: Native Pi closed without response, exit 4
+
+2026-12-28T20:23:49.801Z ֲ· Local watchdog restarted slot 0 from its checkpoint.
+
+2026-12-28T20:23:50.121Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
+
+2026-12-28T20:30:40.271Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
+
+2026-12-28T20:36:25.948Z ֲ· Local watchdog restarted slot 0 from its checkpoint.
+
+2026-12-28T20:40:06.008Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
+
+Dec 28 2026 20:41 UTC. Stopped coverage proposals. Both remote NemoChonk Pi workers built the seven templates in lowering.py, then moved to Java PSI lowering work. Verified both advanced after completing a rule. Slot 0 recovered from an empty length-limited answer. Five Java drafts await review. None executed automatically.
+- web/build/conv22final.log. Pinned PSI scan 29.49s. First 100 core files by dependency group then path yielded 118 declarations from 16 files. Expanded to all 850 Kotlin files, including tests and one empty input, yielding 556 declarations from 154 files. All 118 and all 556 generated checks passed separately in VM and native. These overlap. They check literal values and enum tags, not behavioral equivalence or completed files. No new complete file credited. Standalone inventory remains 17.
+- Integrated generation of 79 literal declarations in blood/rules/constants.blood with direct.py freshness checks. Five expressions remain manual. Changing Settler to Worker failed the independent rules test in web/build/conv22mut.log. PSI rejection fixtures passed. Eleven Bun tests passed with 83 assertions in web/build/conv22testsB.log including the isolated legacy smoke test.
+- web/build/conv22fullb.log exited 0. 650 native checks, 19 byte and pixel identical hybrid screens. 454 active and 491 pending of 945 mapped original methods including 14 ignored. VM replay 45 packages and 42 distinct original methods. Standalone game still incomplete.

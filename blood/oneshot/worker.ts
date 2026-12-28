@@ -49,7 +49,7 @@ export async function generate(dir:string,model:string,prompt:string,repair=fals
  save(join(dir,'input.txt'),prompt)
  if(process.env.BLOOD_NATIVE){
   const target=join(dir,'native-'+crypto.randomUUID()+'.json')
-  const task=(model===translator?'NemoChonk ':'Muse ')+process.env.BLOOD_NATIVE+' | '+(existsSync(join(dir,'coding.txt'))?'Implement ':existsSync(join(dir,'coverage.txt'))?'Coverage ':repair?'Repair ':'Translate ')+(prompt.match(/Original: ([^\r\n]+)/)?.[1]??'Kotlin declarations')
+  const task=process.env.BLOOD_CONVERTER||(model===translator?'NemoChonk ':'Muse ')+process.env.BLOOD_NATIVE+' | '+(existsSync(join(dir,'coding.txt'))?'Implement ':existsSync(join(dir,'coverage.txt'))?'Coverage ':repair?'Repair ':'Translate ')+(prompt.match(/Original: ([^\r\n]+)/)?.[1]??'Kotlin declarations')
   const args=nativeArgs(config,'unciv/'+model,task)
   const child=Bun.spawn(args,{cwd:dir,env:{...process.env,BLOOD_TOOL:join(import.meta.dir,'toolcheck.ts'),BLOOD_RESPONSE:target,BLOOD_TASK:task,BLOOD_COVERAGE:existsSync(join(dir,'coverage.txt'))?'1':''},stdin:'inherit',stdout:'inherit',stderr:'inherit'})
   let expired=false

@@ -1,8 +1,5 @@
 // Original: web/BUILDING.md
 import {online} from './warm'
-import {repairNext} from './repair'
-import {reviewNext} from './audit'
-import {escalate} from './escalate'
 import {join} from 'node:path'
 import {existsSync,appendFileSync,readdirSync,statSync,unlinkSync,rmdirSync,mkdirSync} from 'node:fs'
 import {out,root,read,save,models,digest} from './worker'
@@ -19,7 +16,7 @@ function inventory():Proc[]{
 }
 const stamp=()=>new Date().toISOString()
 function note(text:string){
- appendFileSync(join(root,'progress.md'),'\n'+stamp()+' · Local watchdog '+text+'\n')
+ appendFileSync(join(root,'progress.md'),'\n'+stamp()+' ֲ· Local watchdog '+text+'\n')
 }
 function alive(pid:number){
  try{process.kill(pid,0);return true}catch(e:any){return e.code!=='ESRCH'}
@@ -142,24 +139,11 @@ if(import.meta.main){
   unlinkSync(file);rmdirSync(lock);mkdirSync(lock)
  }
  save(join(lock,'pid'),String(process.pid))
- let consulting=false,reviewing=false,repairing=false
+ // Converter mode never schedules legacy proposal reviews or repairs.
  try{
   while(!existsSync(join(out,'watchdog.stop'))){
    try{monitor()}catch(e){console.error(stamp(),String(e))}
-   if(!reviewing){
-    reviewing=true
-    void reviewNext().catch(e=>console.error(stamp(),String(e))).finally(()=>{reviewing=false})
-   }
-   if(!repairing){
-    repairing=true
-    void repairNext().catch(e=>console.error(stamp(),String(e))).finally(()=>{repairing=false})
-   }
-   if(!consulting){
-    consulting=true
-    void escalate().catch(e=>console.error(String(e))).finally(()=>{consulting=false})
-   }
    await Bun.sleep(30000)
   }
-  while(repairing)await Bun.sleep(500)
  }finally{unlinkSync(join(lock,'pid'));rmdirSync(lock)}
 }
