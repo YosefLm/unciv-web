@@ -961,3 +961,15 @@ Removed the benchmark client cutoff. The persistent blood-doc-comparison psmux s
 The full comparison completed in 42m51s cold and 42.53s repeated with 249,856 of 251,405 input tokens cached. The 42K fallback skipped as configured. The comparison runner did not switch Pi automatically. Enabled the full Muse profile for newly started sessions and verified the installed Pi coverage request against a mock endpoint. A new live warm-up restored 249,856 tokens from SSD. Existing sessions finish with their original prompts.
 
 The ledger advanced from 34 to 36 VM candidates overnight via ZoomGestureListener and BFS. There are still only 21 original methods in this suite. Five nonempty dependency-ready core jobs were held. Started cached review replays for EventBus and CollectionExtensions after prior manager timeouts. Log and FontLodBiasBatch have compile errors and ScalingTableWrapper had a review rejection. The agents have been generating coverage proposals while blocked.
+
+2026-12-28T08:11:24.465Z · Codex repair for core/src/com/unciv/logic/event/EventBus.kt passed VM, mutation, Nemo review and regression replay. 37 passing candidates. Runtime integration pending.
+
+2026-12-28T08:15:41.716Z · Muse test coverage core/src/com/unciv/logic/map/OdTerrain.kt — proposal only, independent reference required
+
+2026-12-28T08:17:11.524Z · Codex repair for core/src/com/unciv/ui/screens/basescreen/FontLodBiasBatch.kt passed VM, mutation, Nemo review and regression replay. 38 passing candidates. Runtime integration pending.
+
+## Hourly verification and handoff, 2026-12-28
+
+HANDOFF.md is the only project continuation brief. The active hourly Codex automation reads it and assigns implementation and independent verification to subagents. Independent replay confirmed 37 packages and 21 original methods. The expanded replay in web/build/handoff-replay.log passed those 21 and 17 additional standalone methods (UncivSound 1, Counter 1, CivilopediaHistory 15). These already existed in active packages. Total 38 distinct VM original methods. The new adapters each rejected a deliberately broken implementation. EventBus passed on replay. FontLodBiasBatch passed after a manual repair to the saved Codex draft, bringing the stored candidate count to 38 after the replay snapshot.
+
+Three previously pending CityStateTypeStartBiasTests now exercise the original G&K data in hex. Native hex passed 41/41 and the Wasm build passed. 427 methods are now in active packages, 518 pending and none unmapped. Two remaining start-bias methods need game context and neighboring tile filters.

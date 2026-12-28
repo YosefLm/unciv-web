@@ -1,0 +1,69 @@
+// Original: core/src/com/unciv/ui/screens/basescreen/FontLodBiasBatch.kt
+namespace candidate
+
+@derive(Copy, Eq, Show)
+pub enum CommandKind { PrepareForDraw, SetUniform1fv }
+
+pub struct Command {
+    pub kind: CommandKind,
+    pub texture_id: i32 = -1,
+    pub slot: i32 = -1,
+    pub shader_id: i32 = -1,
+    pub name: str = "",
+    pub offset: i32 = 0,
+    pub length: i32 = 0,
+    pub biases: Vec<f32>,
+}
+
+pub struct FontLodBiasBatch {
+    pub size: i32,
+    pub max_texture_units: i32,
+    pub font_shader: i32,
+    pub shader: i32,
+    pub biases: Vec<f32>,
+}
+
+pub fn FontLodBiasBatch.new(size: i32, max_texture_units: i32, font_shader: i32) -> FontLodBiasBatch {
+    assert max_texture_units >= 0
+    let biases: Vec<f32> = []
+    for i in 0..max_texture_units.to_u64() {
+        biases.push(0.0)
+    }
+    FontLodBiasBatch { size, max_texture_units, font_shader, shader: font_shader, biases }
+}
+
+
+// The superclass requests shader source before batch fields are initialized.
+pub fn FontLodBiasBatch.get_fragment_shader(maximum_texture_units: i32, base: str) -> str {
+    let declaration = "uniform float u_lodBias[${maximum_texture_units}];\nuniform sampler2D u_textures["
+    let source = base.replace("uniform sampler2D u_textures[", declaration)
+    if maximum_texture_units <= 0 { return source }
+    for slot in 0..maximum_texture_units.to_u64() {
+        let original = "texture2D(u_textures[${slot}], uv)"
+        let biased = "texture2D(u_textures[${slot}], uv, u_lodBias[${slot}])"
+        source = source.replace(original, biased)
+    }
+    source
+}
+
+pub fn FontLodBiasBatch.set_shader(mut batch: FontLodBiasBatch, shader: i32) {
+    batch.shader = shader
+}
+
+// Each entry represents one active LFU slot. Font preparation is requested
+// on every flush, including when the texture has remained bound.
+pub fn FontLodBiasBatch.prepare_flush(mut batch: FontLodBiasBatch, slots: Vec<Option<i32>>) -> Vec<Command> {
+    let commands: Vec<Command> = []
+    for index in 0..slots.len() {
+        if slots[index] is .Some(texture_id) {
+            batch.biases[index] = -0.5
+            commands.push(Command { kind: .PrepareForDraw, texture_id, slot: index.to_i32(), biases: [] })
+        } else {
+            batch.biases[index] = 0.0
+        }
+    }
+    if batch.shader == batch.font_shader {
+        commands.push(Command { kind: .SetUniform1fv, shader_id: batch.font_shader, name: "u_lodBias", offset: 0, length: batch.biases.len().to_i32(), biases: batch.biases.clone() })
+    }
+    commands
+}

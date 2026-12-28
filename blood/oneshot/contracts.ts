@@ -1,4 +1,5 @@
 // Original: tests/build.gradle.kts
+import {runOriginal} from './original-suites'
 import {ui} from './ui'
 import {platform} from './platform'
 import {extra} from './extra'
@@ -31,7 +32,7 @@ export function register(plan:{path:string}[]){
 export async function originals(source:string,dir:string){
  if(source===fixed)return runMovement(dir)
  if(source===multiSource)return (await multi.verifyOriginal(dir)).methods
- return []
+ return runOriginal(source,dir)
 }
 export function dedicatedSuite(source:string,index=JSON.parse(read(join(out,'test-inputs.json')))){
  const links:string[]=index[source]??[]

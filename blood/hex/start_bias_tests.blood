@@ -1,0 +1,51 @@
+// Original: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt
+namespace hex
+
+priv fn bias_rules() -> Vec<basics.Rule> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let raw = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/CityStateTypes.json")?
+    basics.rules(raw)?
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt#G&K Maritime city-state type has Coast start bias unique
+test "G&K Maritime city-state type has Coast start bias unique" {
+    provide { std.sys.SystemFs } {
+        let types = bias_rules()?
+        let matched = false
+        for kind in types {
+            if kind.name == "Maritime" {
+                matched = start_bias_uniques(kind.uniques).contains("Coast")
+                break
+            }
+        }
+        assert matched
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt#Nation getStartBias merges type unique and nation field
+test "Nation getStartBias merges type unique and nation field" {
+    provide { std.sys.SystemFs } {
+        let types = bias_rules()?
+        types.push(basics.Rule { name: "TestType", uniques: ["Start bias [Coast]"] })
+        let nation = StartBiasNation { name: "TestCS", city_state_type: .Some("TestType"), start_bias: ["Grassland"] }
+        assert nation.get_start_bias(types) == ["Grassland", "Coast"]
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt#Nation StartBias unique merges with field
+test "Nation StartBias unique merges with field" {
+    provide { std.sys.SystemFs } {
+        let types = bias_rules()?
+        let nation = StartBiasNation { name: "BiasNation", start_bias: ["Hills"], uniques: ["Start bias [Coast]"] }
+        assert nation.get_start_bias(types) == ["Hills", "Coast"]
+    }
+}
+
+test "start biases preserve insertion order, nested parameters and unknown type fallback" {
+    let nation = StartBiasNation {
+        name: "TestNation",
+        city_state_type: .Some("Unknown"),
+        start_bias: ["Grassland", "Grassland"],
+        uniques: ["Start bias [Grassland]", "Start bias [Avoid [Snow]]", "Other [Coast]", "Start bias [Jungle] <for [3] turns>", "Start bias [Coast] <when at war>"]
+    }
+    assert nation.get_start_bias([]) == ["Grassland", "Avoid [Snow]", "Coast"]
+}

@@ -1,0 +1,48 @@
+// Original: core/src/com/unciv/logic/event/EventBus.kt
+namespace candidate
+test "reference behavior" {
+let bus = EventBus.new()
+let receiver = EventReceiver.new()
+let empty = bus.send(Event.new("Child", ["Event"], "zero"))
+assert empty.remaining() == 0
+let a = receiver.receive(mut bus, "Child", "child", .None)
+let b = receiver.receive(mut bus, "Event", "parent", .None)
+let c = receiver.receive(mut bus, "Child", "guarded", .Some("check"))
+assert receiver.active_count() == 3
+assert bus.active_count() == 3
+let first = bus.send(Event.new("Child", ["Event"], "one"))
+assert first.remaining() == 3
+assert first.next_command() == .Some(.Handle("parent"))
+assert first.next_command() == .Some(.Handle("child"))
+assert first.next_command() == .Some(.Filter("check"))
+let rejected = first.resolve(false)
+assert rejected
+assert first.next_command() == .None
+let second = bus.send(Event.new("Child", ["Event"], "two"))
+let p = second.next_command()
+let q = second.next_command()
+assert second.next_command() == .Some(.Filter("check"))
+let accepted = second.resolve(true)
+assert accepted
+assert second.next_command() == .Some(.Handle("guarded"))
+assert second.next_command() == .None
+let repeated = bus.send(Event.new("Child", ["Event", "Event"], "three"))
+assert repeated.remaining() == 4
+let stopped = receiver.stop_receiving(mut bus)
+assert stopped == 3
+assert receiver.active_count() == 0
+assert bus.active_count() == 0
+assert repeated.next_command() == .Some(.Handle("parent"))
+let direct = bus.receive("Other", "weak", .Some("predicate"))
+let lost = bus.expire_filter("Other", "weak")
+assert lost == 1
+let unfiltered = bus.send(Event.new("Other", [], ""))
+assert unfiltered.next_command() == .Some(.Handle("weak"))
+let expired = bus.expire("Other", "weak")
+assert expired == 1
+let unrelated = bus.send(Event.new("Child", [], ""))
+assert bus.registration_count() == 1
+let pruned = bus.send(Event.new("Other", [], ""))
+assert pruned.remaining() == 0
+assert bus.registration_count() == 0
+}

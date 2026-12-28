@@ -3,7 +3,12 @@ Package {
     name: "hex"
     src: "."
     caps: []
-    deps: [Dep { name: "movement", source: .Path { path: "../movement" } }]
+    test_caps: [.Fs]
+    deps: [
+        Dep { name: "movement", source: .Path { path: "../movement" } },
+        Dep { name: "basics", source: .Path { path: "../basics" } },
+        Dep { name: "translations", source: .Path { path: "../translations" } }
+    ]
     entry: "hex.enclosing_count"
     ffi: Ffi { symbols: ["hex_*"] }
 }

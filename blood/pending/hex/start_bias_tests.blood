@@ -1,36 +1,6 @@
 // Original: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt
 namespace hex
 
-priv fn bias_rules() -> Ruleset {
-    if RulesetCache.is_empty() { RulesetCache.load_without_mods() }
-    RulesetCache.get("Civ V - Gods & Kings")
-}
-
-// KotlinTest: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt#G&K Maritime city-state type has Coast start bias unique
-test "G&K Maritime city-state type has Coast start bias unique" {
-    let maritime = bias_rules().city_state_types["Maritime"]
-    let coast = false
-    for unique in maritime.unique_map.matching(.StartBias, .IgnoreConditionals) {
-        if unique.params[0] == "Coast" { coast = true }
-    }
-    assert coast
-}
-
-// KotlinTest: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt#Nation getStartBias merges type unique and nation field
-test "Nation getStartBias merges type unique and nation field" {
-    let rules = bias_rules()
-    rules.city_state_types.insert("TestType", CityStateType { name: "TestType", uniques: ["Start bias [Coast]"] })
-    let nation = Nation { name: "TestCS", city_state_type: .Some("TestType"), start_bias: ["Grassland"] }
-    assert nation.get_start_bias(rules) == ["Grassland", "Coast"]
-}
-
-// KotlinTest: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt#Nation StartBias unique merges with field
-test "Nation StartBias unique merges with field" {
-    let rules = bias_rules()
-    let nation = Nation { name: "BiasNation", start_bias: ["Hills"], uniques: ["Start bias [Coast]"] }
-    assert nation.get_start_bias(rules) == ["Hills", "Coast"]
-}
-
 // KotlinTest: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt#prefersCoastalStart uses city-state type StartBias unique
 test "prefersCoastalStart uses city-state type StartBias unique" {
     let game = TestGame.new()

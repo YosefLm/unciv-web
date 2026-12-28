@@ -1,0 +1,52 @@
+// Original: core/src/com/unciv/models/ruleset/nation/Nation.kt
+// Original: core/src/com/unciv/models/ruleset/nation/CityStateType.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueMap.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+namespace hex
+
+// Fields consumed by Nation.getStartBias(ruleset, GameContext.IgnoreConditionals).
+pub struct StartBiasNation {
+    pub name: str
+    pub start_bias: Vec<str> = []
+    pub city_state_type: Option<str> = .None
+    pub uniques: Vec<str> = []
+}
+
+priv fn add_bias(mut values: Vec<str>, value: str) {
+    if !values.contains(value) { values.push(value.clone()) }
+}
+
+// IgnoreConditionals accepts conditional entries but UniqueMap still excludes
+// timed triggers. Repeated results collapse in getStartBias's LinkedHashSet.
+pub fn start_bias_uniques(uniques: Vec<str>) -> Vec<str> {
+    let result: Vec<str> = []
+    for u in uniques {
+        if translations.placeholder_text(u) != "Start bias []" { continue }
+        let timed = false
+        for part in u.split("<") {
+            if !part.contains(">") { continue }
+            for segment in part.split(">") {
+                timed = timed || translations.placeholder_text(segment) == "for [] turns"
+                break
+            }
+        }
+        if timed { continue }
+        let params = translations.placeholder_parameters(u)
+        if !params.is_empty() { result.push(params[0].clone()) }
+    }
+    result
+}
+
+pub fn StartBiasNation.get_start_bias(nation: StartBiasNation, types: Vec<basics.Rule>) -> Vec<str> {
+    let result: Vec<str> = []
+    for value in nation.start_bias { add_bias(mut result, value) }
+    for value in start_bias_uniques(nation.uniques) { add_bias(mut result, value) }
+    if nation.city_state_type is .Some(name) {
+        for kind in types {
+            if kind.name != name { continue }
+            for value in start_bias_uniques(kind.uniques) { add_bias(mut result, value) }
+            break
+        }
+    }
+    result
+}

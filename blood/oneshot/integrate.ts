@@ -3,6 +3,7 @@
 import {existsSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,realpathSync,renameSync,writeFileSync} from 'node:fs'
 import {basename,join,relative,isAbsolute,resolve,sep} from 'node:path'
 import {check,digest,models,out,read,root} from './worker'
+import {originalPorts} from './original-suites'
 import {originals} from './contracts'
 
 const suite=join(root,'blood','candidate_suite')
@@ -103,14 +104,28 @@ export async function runSuite(){
  inside(root,suite)
  const dirs=readdirSync(suite).filter(f=>f!=='.gitattributes')
  if(!dirs.length)throw Error('Empty candidate regression suite')
- let methods=0
+ const seen=new Set<string>(),methods=new Set<string>()
+ const count=(keys:string[])=>{for(const key of keys){if(methods.has(key))throw Error("Duplicate original "+key);methods.add(key)}}
  for(const dir of dirs){
   const entry=existing(join(suite,dir))
   await replay(entry)
-  methods+=entry.methods.length
+  seen.add(entry.source)
+  count(entry.methods)
   console.log('VM passed',entry.source)
  }
- return {packages:dirs.length,originalMethods:methods}
+ const storedMethods=methods.size
+ let standalone=0
+ for(const port of originalPorts){
+  if(seen.has(port.source))continue
+  const dir=mkdtempSync(join(out,'standalone-'))
+  if(await check(dir,port.code,port.source,port.test)!=='contract-pass')throw Error('Contract failed for '+port.source)
+  const keys=await originals(port.source,dir)
+  if(!keys.length)throw Error('Missing original methods for '+port.source)
+  count(keys)
+  standalone++
+  console.log('Standalone VM passed',port.source,keys.length)
+ }
+ return {packages:dirs.length,storedMethods,standalone,standaloneMethods:methods.size-storedMethods,originalMethods:methods.size}
 }
 
 if(import.meta.main){

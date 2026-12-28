@@ -1,0 +1,65 @@
+// Original: core/src/com/unciv/ui/screens/basescreen/FontLodBiasBatch.kt
+namespace candidate
+test "reference behavior" {
+let base = "uniform sampler2D u_textures[2]"
+let declaration = FontLodBiasBatch.get_fragment_shader(2, base)
+assert declaration.starts_with("uniform float u_lodBias[2]")
+assert declaration.ends_with("\nuniform sampler2D u_textures[2]")
+let samples = "texture2D(u_textures[0], uv) + texture2D(u_textures[1], uv) + texture2D(u_textures[0], uv)"
+let rewritten = FontLodBiasBatch.get_fragment_shader(2, samples)
+assert rewritten == "texture2D(u_textures[0], uv, u_lodBias[0]) + texture2D(u_textures[1], uv, u_lodBias[1]) + texture2D(u_textures[0], uv, u_lodBias[0])"
+assert FontLodBiasBatch.get_fragment_shader(0, samples) == samples
+assert FontLodBiasBatch.get_fragment_shader(-1, samples) == samples
+assert FontLodBiasBatch.get_fragment_shader(-1, base).starts_with("uniform float u_lodBias[-1]")
+assert FontLodBiasBatch.get_fragment_shader(1, "texture2D(u_textures[1], uv)") == "texture2D(u_textures[1], uv)"
+assert FontLodBiasBatch.get_fragment_shader(2, "texture2D(u_textures[0],uv)") == "texture2D(u_textures[0],uv)"
+assert FontLodBiasBatch.get_fragment_shader(2, "") == ""
+let batch = FontLodBiasBatch.new(2, 3, 7)
+let mixed: Vec<Option<i32>> = [.Some(11), .None, .Some(33)]
+let first = batch.prepare_flush(mixed)
+assert first.len() == 3
+assert first[0].kind == .PrepareForDraw
+assert first[0].texture_id == 11
+assert first[0].slot == 0
+assert first[1].kind == .PrepareForDraw
+assert first[1].texture_id == 33
+assert first[1].slot == 2
+assert first[2].kind == .SetUniform1fv
+assert first[2].shader_id == 7
+assert first[2].name == "u_lodBias"
+assert first[2].offset == 0
+assert first[2].length == 3
+assert first[2].biases[0] == -0.5
+assert first[2].biases[1] == 0.0
+assert first[2].biases[2] == -0.5
+let repeated = batch.prepare_flush(mixed)
+assert repeated.len() == 3
+assert repeated[0].texture_id == 11
+let _ = batch.set_shader(9)
+let changed: Vec<Option<i32>> = [.None, .Some(44)]
+let custom = batch.prepare_flush(changed)
+assert custom.len() == 1
+assert custom[0].kind == .PrepareForDraw
+assert custom[0].slot == 1
+assert custom[0].texture_id == 44
+assert batch.biases[0] == 0.0
+assert batch.biases[1] == -0.5
+assert batch.biases[2] == -0.5
+assert first[2].biases[0] == -0.5
+let empty: Vec<Option<i32>> = []
+let custom_empty = batch.prepare_flush(empty)
+assert custom_empty.len() == 0
+let _ = batch.set_shader(7)
+let restored = batch.prepare_flush(empty)
+assert restored.len() == 1
+assert restored[0].kind == .SetUniform1fv
+assert restored[0].biases.len() == 3
+assert restored[0].biases[0] == 0.0
+assert restored[0].biases[1] == -0.5
+assert restored[0].biases[2] == -0.5
+let zero_batch = FontLodBiasBatch.new(2, 0, 8)
+let zero_commands = zero_batch.prepare_flush(empty)
+assert zero_commands.len() == 1
+assert zero_commands[0].length == 0
+assert zero_commands[0].biases.len() == 0
+}
