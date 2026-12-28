@@ -53,16 +53,18 @@ replaceOne(/(var\$\d+) = Math\.max\(1, Math\.ceil\(\1\)\);/g,
     '$1 = uncivBlood.glyph_extent($1);');
 
 // Original: core/src/com/unciv/logic/map/HexMath.kt
-// Bind only the two reviewed methods. Keep the TeaVM call frame and null check.
-for (const [method, symbol, operator] of [
-    ['getLatitude', 'hex_latitude', '+'], ['getLongitude', 'hex_longitude', '-']
+// Bind only the reviewed methods. Keep the TeaVM call frame and null check.
+for (const [method, symbol, expression] of [
+    ['getLatitude', 'hex_latitude', '$hexCoord.$x2 + $hexCoord.$y2'],
+    ['getLongitude', 'hex_longitude', '$hexCoord.$x2 - $hexCoord.$y2'],
+    ['getColumn', 'hex_column', '$hexCoord.$y2 - $hexCoord.$x2']
 ]) {
     const signature = 'culm_HexMath_' + method + ' = ($this, $hexCoord) => {';
     const start = app.indexOf(signature);
     const end = app.indexOf('\n},', start);
     assert.ok(start >= 0 && end > start && start === app.lastIndexOf(signature), method);
     const body = app.slice(start, end);
-    const old = 'return $hexCoord.$x2 ' + operator + ' $hexCoord.$y2 | 0;';
+    const old = 'return ' + expression + ' | 0;';
     assert.equal(body.split(old).length, 2, method);
     assert.equal(body.match(/\breturn\b/g)?.length, 1, method);
     const routed = body.replace(old, () => 'return uncivBlood.' + symbol + '($hexCoord.$x2, $hexCoord.$y2);');

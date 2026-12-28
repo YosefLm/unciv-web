@@ -75,3 +75,54 @@ test "defaultImplementationUsesMipmapsForDirectGlyphLookups" {
     a.bind(0,-1)
     assert generation_count(a) == 1
 }
+
+// KotlinTest: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt#cachedFontUpdatesRestoreBindingsAndRegenerateMipmapsBeforeDrawing
+test "cachedFontUpdatesRestoreBindingsAndRegenerateMipmapsBeforeDrawing" {
+    let a = FontAtlas.new(50)
+    let b = BatchBindings.new(10)
+    b.begin(mut a.gl)
+    let font = 1
+    let image = -1
+    b.draw_cached(mut a, font)
+    b.draw_cached(mut a, image)
+    a.glyph(65)
+    a.glyph(66)
+    assert a.units[1] == font
+    a.commands = []
+    b.flush_cached(mut a)
+    assert a.units[0] == font && a.units[1] == image
+    assert generation_count(a) == 1
+    assert a.commands[a.commands.len()-1] is .Draw(_)
+    a.commands = []
+    b.draw_cached(mut a, font)
+    b.draw_cached(mut a, image)
+    b.flush_cached(mut a)
+    for op in a.commands { assert !(op is .Bind(_)) }
+    assert generation_count(a) == 0
+    a.glyph(67)
+    a.commands = []
+    b.draw_cached(mut a, font)
+    b.flush_cached(mut a)
+    assert generation_count(a) == 1
+    assert a.units[1] == image
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt#fullReloadRetainsNewGlyphsWithoutGeneratingStaleMipmaps
+test "fullReloadRetainsNewGlyphsWithoutGeneratingStaleMipmaps" {
+    let a = FontAtlas.new(50)
+    a.layout("A")
+    let page = a.glyph(65)
+    assert a.tiles.len() == 2
+    let x = a.tiles[1].x
+    let y = a.tiles[1].y
+    assert a.pixel(page,x,y) == 0xffffffffu32
+    assert a.pixel(page,x-1,y) == 0
+    a.commands = []
+    a.reload(page)
+    assert a.commands[0] is .Load(_)
+    assert generation_count(a) == 1
+    assert a.pixel(page,x,y) == 0xffffffffu32
+    a.commands = []
+    a.bind(page,-1)
+    assert generation_count(a) == 0
+}

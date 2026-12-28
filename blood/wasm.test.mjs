@@ -166,6 +166,8 @@ test('generated Kotlin coordinate methods preserve signed Int overflow', () => {
         for (const y of [-2147483648, -2, 0, 3, 2147483647]) {
             assert.equal(api.hex_latitude(x, y), (x + y) | 0);
             assert.equal(api.hex_longitude(x, y), (x - y) | 0);
+            assert.equal(api.hex_column(x, y), (y - x) | 0);
+            assert.equal(api.hex_row(x, y), ((x + y) | 0) / 2 | 0);
         }
 });
 

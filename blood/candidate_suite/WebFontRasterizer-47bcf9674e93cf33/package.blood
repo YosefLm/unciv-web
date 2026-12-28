@@ -1,0 +1,2 @@
+// Original: web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt
+Package { name: "candidate", caps: [] }

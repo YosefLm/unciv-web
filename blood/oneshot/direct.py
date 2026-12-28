@@ -8,7 +8,7 @@ def main():
     args = parser.parse_args()
     target = ROOT / 'blood/hex/generated_coordinates.blood'
     code = run_index(ROOT, [], '--generate-hex').replace('\r\n', '\n')
-    if not code.startswith('// Original:') or code.count('@export(') != 2:
+    if not code.startswith('// Original:') or code.count('@export(') != 4:
         raise SystemExit('Incomplete Kotlin extraction')
     if args.write:
         target.write_text(code, encoding='utf8', newline='\n')

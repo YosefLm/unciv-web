@@ -1,11 +1,20 @@
 // Original: core/src/com/unciv/ui/components/fonts/NativeBitmapFontData.kt
+// Original: core/src/com/unciv/ui/screens/basescreen/FontLodBiasBatch.kt
 namespace scene
+
+// Sparse backing store for solid-color square glyphs.
+pub struct AtlasTile { pub page: u64, pub x: u64, pub y: u64, pub rgba: u32 }
+
 
 pub enum FontFilter { Linear, MipMapLinearLinear }
 
 // Uniform square glyphs only. With identical padded rectangles, each
 // guillotine page fits an integral grid inside the two outer margins.
 pub struct FontAtlas {
+    pub tiles: Vec<AtlasTile>,
+    pub gl: TextureBindings,
+    pub active: u64,
+    pub units: Vec<i32>,
     pub stride: u64,
     pub codes: Vec<u32>,
     pub pages: Vec<MipmappedFontTexture>,
@@ -17,7 +26,7 @@ pub struct FontAtlas {
 
 pub fn FontAtlas.new(size: u64) -> FontAtlas {
     assert size > 0 && size <= 976
-    let a: FontAtlas = .{ stride: size + 16, codes: [], pages: [],
+    let a: FontAtlas = .{ tiles: [], gl: .{ version: 0, bound_handles: [] }, active: 0, units: [], stride: size + 16, codes: [], pages: [],
         min_filter: .MipMapLinearLinear, mag_filter: .Linear,
         use_mipmaps: true, commands: [] }
     a.glyph(32)
@@ -25,6 +34,10 @@ pub fn FontAtlas.new(size: u64) -> FontAtlas {
 }
 
 pub fn FontAtlas.glyph(mut a: FontAtlas, code: u32) -> u64 {
+    a.solid_glyph(code, 0xffffffffu32)
+}
+
+pub fn FontAtlas.solid_glyph(mut a: FontAtlas, code: u32, rgba: u32) -> u64 {
     let side = 992 / a.stride
     let capacity = side * side
     for i in 0..a.codes.len() {
@@ -33,14 +46,14 @@ pub fn FontAtlas.glyph(mut a: FontAtlas, code: u32) -> u64 {
     let page = a.codes.len() / capacity
     let cell = a.codes.len() % capacity
     a.codes.push(code)
+    let x = 16 + cell % side * a.stride
+    let y = 16 + cell / side * a.stride
+    a.tiles.push(.{ page: page, x: x, y: y, rgba: rgba })
     if page == a.pages.len() {
         a.pages.push(MipmappedFontTexture.new())
-        for op in a.pages[page].load(page.to_i32()) { a.commands.push(op) }
-        if a.use_mipmaps { a.commands.push(.Generate) }
+        a.reload(page)
     } else {
-        let x = (16 + cell % side * a.stride).to_i32()
-        let y = (16 + cell / side * a.stride).to_i32()
-        for op in a.pages[page].upload_glyph(code.to_i32(), x, y) { a.commands.push(op) }
+        for op in a.pages[page].upload_glyph(code.to_i32(), x.to_i32(), y.to_i32()) { a.emit_op(page, op) }
     }
     page
 }
@@ -50,7 +63,7 @@ pub fn FontAtlas.layout(mut a: FontAtlas, text: str) {
 }
 
 pub fn FontAtlas.bind(mut a: FontAtlas, page: u64, unit: i32) {
-    for op in a.pages[page].bind(unit) { a.commands.push(op) }
+    for op in a.pages[page].bind(unit) { a.emit_op(page, op) }
 }
 
 // SpriteBatch binds its current texture when submitting queued sprites.
@@ -67,4 +80,67 @@ pub fn FontBatch.draw(mut b: FontBatch, mut a: FontAtlas, page: u64) {
     if b.page != page || b.queued == b.capacity { b.flush(mut a) }
     b.page = page
     b.queued += 1
+}
+// Positive handles identify atlas pages (one-based), negative handles identify images.
+priv fn FontAtlas.set_unit(mut a: FontAtlas, unit: i32, handle: i32) {
+    if unit >= 0 { a.active = unit.to_u64() }
+    while a.units.len() <= a.active { a.units.push(0) }
+    a.units[a.active] = handle
+}
+
+priv fn FontAtlas.emit_op(mut a: FontAtlas, page: u64, op: FontOp) {
+    if op is .Invalidate { a.gl.version += 1 }
+    if op is .Bind(unit) { a.set_unit(unit, page.to_i32() + 1) }
+    a.commands.push(op)
+}
+
+pub fn FontAtlas.reload(mut a: FontAtlas, page: u64) {
+    a.gl.version += 1
+    for op in a.pages[page].load(page.to_i32()) { a.commands.push(op) }
+    if a.use_mipmaps { a.commands.push(.Generate) }
+}
+
+pub fn FontAtlas.pixel(a: FontAtlas, page: u64, x: u64, y: u64) -> u32 {
+    let size = a.stride - 16
+    for t in a.tiles {
+        if page == t.page && x >= t.x && x < t.x + size && y >= t.y && y < t.y + size { return t.rgba }
+    }
+    0
+}
+
+priv fn FontAtlas.bind_slot(mut a: FontAtlas, slot: u64, handle: i32) {
+    if handle > 0 { a.bind(handle.to_u64() - 1, slot.to_i32()) }
+    else {
+        a.set_unit(slot.to_i32(), handle)
+        a.commands.push(.Bind(slot.to_i32()))
+    }
+}
+
+pub fn BatchBindings.draw_cached(mut b: BatchBindings, mut a: FontAtlas, handle: i32) {
+    if b.queued == b.capacity { b.flush_cached(mut a) }
+    let n = b.slots.len()
+    b.draw(mut a.gl, handle)
+    if n != b.slots.len() {
+        let current = b.version == a.gl.version
+        a.bind_slot(n, handle)
+        if current { b.version = a.gl.version }
+    }
+}
+
+pub fn BatchBindings.flush_cached(mut b: BatchBindings, mut a: FontAtlas) {
+    let count = b.queued
+    if count == 0 { return }
+    let restore = b.version != a.gl.version
+    b.flush(mut a.gl)
+    for slot in 0..b.slots.len() {
+        let handle = b.slots[slot]
+        if restore { a.bind_slot(slot, handle) }
+        if handle > 0 {
+            let page = handle.to_u64() - 1
+            for op in a.pages[page].prepare_for_draw(slot.to_i32()) { a.emit_op(page, op) }
+        }
+    }
+    b.version = a.gl.version
+    a.active = 0
+    a.commands.push(.Draw(count))
 }

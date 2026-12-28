@@ -1,0 +1,72 @@
+// Original: web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt
+namespace candidate
+test "reference behavior" {
+let available = RegisterHost.new(true, true, true, 42)
+let bytes: Vec<u8> = [9, 8]
+let registered = WebFontRasterizer.register_font(bytes, "Body", available)
+assert registered.commands.len() == 2
+let face: u64 = registered.value ?? 0
+assert face == 42
+let unavailable = RegisterHost.new(false, true, true, 42)
+let missing = WebFontRasterizer.register_font(bytes, "Body", unavailable)
+assert missing.commands.len() == 0
+assert missing.error == "Custom font loading requires the CSS Font Loading API"
+let rejected_host = RegisterHost.new(true, true, false, 43)
+let rejected = WebFontRasterizer.register_font(bytes, "Body", rejected_host)
+assert rejected.commands.len() == 2
+assert rejected.error == "Browser did not synchronously load the supplied font data"
+let removal = RemoveHost.new(true, true)
+let removed = WebFontRasterizer.remove_font(42, removal)
+assert removed.commands.len() == 1
+let absent = RemoveHost.new(true, false)
+let skipped = WebFontRasterizer.remove_font(42, absent)
+assert skipped.commands.len() == 0
+let measurements = MetricsHost.new(true, true, 10.2, 9.1, 3.2, 4.1)
+let normal = WebFontRasterizer.measure_metrics(20, "Body", measurements)
+let values = normal.value ?? [0.0, 0.0, 0.0, 0.0]
+assert values[0] == 11.0
+assert values[1] == 5.0
+assert values[2] == 16.0
+assert values[3] == 0.0
+let zero_bounds = MetricsHost.new(true, true, 0.0, 0.0, 0.0, 0.0)
+let invalid = WebFontRasterizer.measure_metrics(20, "Body", zero_bounds)
+assert invalid.error == "Browser returned invalid font metrics"
+let no_context = MetricsHost.new(true, false, 1.0, 1.0, 1.0, 1.0)
+let failed = WebFontRasterizer.measure_metrics(20, "Body", no_context)
+assert failed.error == "Could not create a 2D canvas context for font metrics"
+let pixels: Vec<u8> = [255, 255, 255, 128]
+let tiny = GlyphHost.new(true, true, true, 0.0, 0.0, 0.0, 1.0, 0.0, pixels, 0)
+let blank = WebFontRasterizer.rasterize_glyph_aligned("", 20, "Body", 1.0, 0.0, 0.0, tiny)
+assert blank.draw_text == " "
+assert blank.warning_count == 0
+let image: Vec<i32> = blank.value.clone() ?? []
+assert image.len() == 6
+assert image[0] == 1
+assert image[1] == 1
+assert image[2] == 255
+assert image[5] == 128
+let wide: Vec<u8> = [1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4,5,6,7,8]
+let overhang = GlyphHost.new(true, true, true, 2.0, 3.0, 1.0, 8.0, 4.0, wide, 9)
+let clipped = WebFontRasterizer.rasterize_glyph_aligned("x", 20, "Body", 5.0, 10.0, 0.0, overhang)
+assert clipped.warning_count == 10
+assert clipped.draw_text == "x"
+let clipped_image: Vec<i32> = clipped.value.clone() ?? []
+assert clipped_image[0] == 5
+assert clipped_image[1] == 10
+assert clipped_image.len() == 202
+assert clipped_image[201] == 8
+let tall: Vec<u8> = [9,8,7,6,9,8,7,6,9,8,7,6,9,8,7,6,9,8,7,6,9,8,7,6,9,8,7,6,9,8,7,6,9,8,7,6,5,4,3,2]
+let suppressed_host = GlyphHost.new(true, true, true, 1.0, 0.0, 1.0, 8.0, 4.0, tall, 10)
+let suppressed = WebFontRasterizer.rasterize_glyph_aligned("x", 20, "Body", 5.0, 10.0, 0.0, suppressed_host)
+assert suppressed.warning_count == 10
+let tall_image: Vec<i32> = suppressed.value.clone() ?? []
+assert tall_image.len() == 42
+assert tall_image[41] == 2
+let invalid = WebFontRasterizer.rasterize_glyph_aligned("x", 20, "Body", 1.0, 2.0, 0.0, tiny)
+assert invalid.error == "Invalid Canvas RGBA buffer"
+assert clipped.commands.len() == suppressed.commands.len() + 1
+let lost_host = GlyphHost.new(true, true, false, 1.0, 0.0, 1.0, 8.0, 4.0, pixels, 0)
+let lost = WebFontRasterizer.rasterize_glyph_aligned("x", 20, "Body", 5.0, 10.0, 0.0, lost_host)
+assert lost.warning_count == 1
+assert lost.error == "Could not restore a 2D canvas context for glyph rendering"
+}

@@ -11,3 +11,13 @@ pub fn hex_latitude(x: i32, y: i32) -> i32 { latitude(coord(x, y)) }
 pub fn longitude(p: HexCoord) -> i32 { (p.x - p.y) }
 @export("hex_longitude")
 pub fn hex_longitude(x: i32, y: i32) -> i32 { longitude(coord(x, y)) }
+
+@overflow(wrap)
+pub fn row(p: HexCoord) -> i32 { ((p.x + p.y) / 2) }
+@export("hex_row")
+pub fn hex_row(x: i32, y: i32) -> i32 { row(coord(x, y)) }
+
+@overflow(wrap)
+pub fn column(p: HexCoord) -> i32 { (p.y - p.x) }
+@export("hex_column")
+pub fn hex_column(x: i32, y: i32) -> i32 { column(coord(x, y)) }

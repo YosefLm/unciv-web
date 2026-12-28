@@ -1175,3 +1175,33 @@ Full verification exited 0. The run covered 38 stored VM packages plus three sta
 2026-12-28T17:47:35.120Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/pathingmap/PathingMapCache.kt — proposal only, independent reference required
 
 2026-12-28T17:51Z · Three mipmap originals passed and duplicate generation was rejected. 451 active and 494 pending. Full gate passed 647 native tests and 19 byte-identical hybrid screen checks. Repaired SystemUtils passed VM, mutation, review and replay as stored candidate 44. VM original methods remain at 42. No new runtime integration claimed.
+
+2026-12-28T18:06:11.200Z · Local manager unavailable for core/src/com/unciv/logic/map/pathingmap/PrioritizedNode.kt Error: Manager overall deadline. Continuing with deterministic tests.
+
+2026-12-28T18:06:11.217Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/pathingmap/PrioritizedNode.kt — proposal only, independent reference required
+
+2026-12-28T18:07:47.416Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/pathingmap/RouteNode.kt — proposal only, independent reference required
+
+2026-12-28T18:15:12.619Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/tile/RoadStatus.kt — proposal only, independent reference required
+
+2026-12-28T18:17:23.526Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/tile/Tile.kt — proposal only, independent reference required
+
+2026-12-28T18:29:42.056Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/tile/TileHistory.kt — proposal only, independent reference required
+
+2026-12-28T18:33:58.427Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/tile/TileImprovementFunctions.kt — held Error: Pi exit 0 length
+
+2026-12-28T18:40:58.234Z · Codex repair for web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt passed VM, mutation, Nemo review and regression replay. 45 passing candidates. Runtime integration pending.
+
+2026-12-28T18:41:20.041Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/tile/TileNormalizer.kt — proposal only, independent reference required
+
+2026-12-28T18:43:02.984Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/tile/TileStatFunctions.kt — proposal only, independent reference required
+
+2026-12-28T18:47:47.797Z · nemochonk-mtp test coverage core/src/com/unciv/logic/multiplayer/Multiplayer.kt — proposal only, independent reference required
+
+2026-12-28T18:48:21.462Z · nemochonk-mtp test coverage core/src/com/unciv/logic/multiplayer/FriendList.kt — proposal only, independent reference required
+
+2026-12-28T18:50:45.461Z · nemochonk-mtp test coverage core/src/com/unciv/logic/multiplayer/MultiplayerFiles.kt — proposal only, independent reference required
+
+2026-12-28T18:51:38.470Z · nemochonk-mtp test coverage core/src/com/unciv/logic/multiplayer/MultiplayerGamePreview.kt — proposal only, independent reference required
+
+2026-12-28T18:55Z · Generated row and column from Kotlin. Browser called Blood hex_column 18769 times. Reversed operands rejected. Cached binding and reload tests brought inventory to 453 active, 492 pending. WebFontRasterizer passed as candidate 45. VM stayed at 42 distinct original methods. Full gate passed 649 native checks and 19 byte-identical hybrid screens.
