@@ -1,0 +1,33 @@
+// Original: core/src/com/unciv/utils/Randomness.kt
+namespace candidate
+test "reference behavior" {
+let empty: Vec<i32> = []
+assert hash_of(empty) == 0
+assert with_hash(2, 3) == 65
+assert with_hash(2147483647, 0) == 2147483617
+assert with_hash(2147483647, 31) == -2147483647 - 1
+let values: Vec<i32> = [1, 2, 3]
+assert hash_of(values) == 1026
+let negative: Vec<i32> = [-1, 0]
+assert hash_of(negative) == -31
+let ones = pseudo_random_uuid_from_longs(-1, -1)
+assert ones.most_sig_bits == -45057
+assert ones.least_sig_bits == -4611686018427387905
+let zero = pseudo_random_uuid_from_longs(0, 0)
+assert zero.most_sig_bits == 16384
+assert zero.least_sig_bits == -9223372036854775807 - 1
+let boundary = pseudo_random_uuid_from_longs(61440, 4611686018427387904)
+assert boundary == zero
+let ordinary = pseudo_random_uuid()
+assert !ordinary.secure
+let next = ordinary.accept(65537)
+assert !next.secure
+let uuid = next.accept(7)
+assert uuid.most_sig_bits == 81921
+assert uuid.least_sig_bits == -9223372036854775801
+let secure = pseudo_random_uuid_secure()
+assert secure.secure
+let secure_next = secure.accept(-1)
+assert secure_next.secure
+assert secure_next.accept(-1) == ones
+}

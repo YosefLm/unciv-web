@@ -3,6 +3,7 @@ import {join} from 'node:path'
 import {existsSync,mkdtempSync,mkdirSync} from 'node:fs'
 import {context,folder} from './coding'
 import {check,read,save,digest,generate,prepareReads} from './worker'
+import {logSource,reviewLog} from './log-review'
 import {advise} from './manager'
 import {dedicatedSuite} from './contracts'
 type Draft={abi:string,code:string,test:string,before:string,after:string}
@@ -60,7 +61,8 @@ export async function codeJob(source:string,model:string,slot:number,group:numbe
   const p=await exercise(source,prev.answer,run)
   const evidence=JSON.stringify(p)
   if(evidence.length>22000||kt.length>18000)throw Error('Full review requires splitting')
-  const verdict=await advise(source,'Judge the entire port against the Kotlin including edge cases and host boundaries. Return ACCEPT only if correct, tests meaningfully exercise the source and mutation reflects a real bug. Otherwise return REJECT and first defect.',evidence)
+  if(source===logSource)await reviewLog(kt,p,(task,part)=>advise(source,task,part))
+  const verdict=await advise(source,'Judge the entire port against the Kotlin including edge cases and host boundaries. Return ACCEPT only if correct, tests meaningfully exercise the source and mutation reflects a real bug. Otherwise return REJECT and first defect. The code field is the baseline under review. The before and after fields describe a deliberately broken mutation tested separately. Never treat after as shipped code.',evidence)
   if(!verdict)throw Error('No review available')
   save(join(run,'review.txt'),verdict)
   if(!/^ACCEPT[.!]?$/i.test(verdict.trim()))throw Error('Review: '+verdict.slice(0,400))

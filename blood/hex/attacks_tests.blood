@@ -1,0 +1,40 @@
+// Original: tests/src/com/unciv/view/GameViewMovementHistoryTest.kt
+namespace hex
+
+priv fn turn_attacks(owner: str, lost_unit: Option<str>) -> Vec<CivilizationAttacks> {
+    [CivilizationAttacks {
+        owner: owner.clone()
+        units: [UnitAttacks { position: ZERO, targets: [coord(1, 0)] }]
+        stored: [HistoricalAttackMemory {
+            unit: lost_unit.clone()
+            attack: AttackPair { source: coord(0, 1), target: coord(1, 1) }
+        }]
+    }]
+}
+
+priv fn both_attacks(attacks: Vec<AttackPair>) -> bool {
+    attacks.len() == 2 && attacks.contains(AttackPair { source: ZERO, target: coord(1, 0) }) &&
+        attacks.contains(AttackPair { source: coord(0, 1), target: coord(1, 1) })
+}
+
+// KotlinTest: tests/src/com/unciv/view/GameViewMovementHistoryTest.kt#foreign live and stored attacks are visible when either endpoint is in sight
+test "foreign live and stored attacks are visible when either endpoint is in sight" {
+    let civs = turn_attacks("Egypt", .None)
+    let live = AttackPair { source: ZERO, target: coord(1, 0) }
+    let stored = AttackPair { source: coord(0, 1), target: coord(1, 1) }
+    assert visible_attacks(civs, "Germany", []).len() == 0
+    assert both_attacks(visible_attacks(civs, "Spectator", disk(ZERO, 2, false)))
+    for attack in [live, stored] {
+        for tile in [attack.source, attack.target] {
+            let seen = visible_attacks(civs, "Germany", [tile])
+            assert seen.len() == 1
+            assert seen[0] == attack
+        }
+    }
+}
+
+// KotlinTest: tests/src/com/unciv/view/GameViewMovementHistoryTest.kt#own live and stored attacks stay visible when neither endpoint is in sight
+test "own live and stored attacks stay visible when neither endpoint is in sight" {
+    let civs = turn_attacks("Germany", .Some("Archer"))
+    assert both_attacks(visible_attacks(civs, "Germany", []))
+}

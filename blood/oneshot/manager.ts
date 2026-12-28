@@ -148,7 +148,8 @@ export async function advise(source:string,task:string,details:string){
  const review=task.startsWith('Review the proposed tests')
  const guide=shared()+'\n\n'+systemTail(review?instruction.split('## Before writing')[0]+instruction.slice(instruction.lastIndexOf('Your role is local manager.')):instruction)
  const judging=task.startsWith('Judge the entire port')||task.startsWith('Escalate to Codex')
- const prompt=task+'\n'+source+'\nKotlin excerpt:\n'+(judging?data:data.slice(0,review?4300:7500))+'\nEvidence:\n'+(judging?details:review?compactEvidence(details):details.slice(0,7500))
+ const section=task.startsWith('Review Log section only.')
+ const prompt=section?task+'\n'+source+'\nSection and tests:\n'+details:task+'\n'+source+'\nKotlin excerpt:\n'+(judging?data:data.slice(0,review?4300:7500))+'\nEvidence:\n'+(judging?details:review?compactEvidence(details):details.slice(0,7500))
  const path=join(folder,digest(hashPrefix()+skillHash+prompt)+'.json')
  try{
   const cached=()=>JSON.parse(read(path)).advice as string
@@ -167,7 +168,7 @@ export async function advise(source:string,task:string,details:string){
    }finally{if(existsSync(active))unlinkSync(active)}
   })
  }catch(e){
-  appendFileSync(join(root,'progress.md'),'\n'+new Date().toISOString()+' · Local manager unavailable for '+source+' '+String(e).slice(0,90)+(judging?'. Held pending review.':'. Continuing with deterministic tests.')+'\n')
+  appendFileSync(join(root,'progress.md'),'\n'+new Date().toISOString()+' · Local manager unavailable for '+source+' '+String(e).slice(0,90)+((judging||section)?'. Held pending review.':'. Continuing with deterministic tests.')+'\n')
   return ''
  }
 }

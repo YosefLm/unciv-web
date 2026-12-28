@@ -1,0 +1,50 @@
+// Original: core/src/com/unciv/utils/Randomness.kt
+namespace candidate
+
+@overflow(wrap)
+pub fn with_hash(value: i32, hash: i32) -> i32 {
+    value * 31 + hash
+}
+
+pub fn hash_of(hashes: Vec<i32>) -> i32 {
+    let result: i32 = 0
+    for hash in hashes {
+        result = with_hash(result, hash)
+    }
+    result
+}
+
+@derive(Copy, Eq)
+pub struct Uuid { pub most_sig_bits: i64, pub least_sig_bits: i64 }
+
+pub fn pseudo_random_uuid_from_longs(first: i64, second: i64) -> Uuid {
+    let version_mask: i64 = -61441
+    let version: i64 = 16384
+    let payload_mask: i64 = 4611686018427387903
+    let variant: i64 = -9223372036854775807 - 1
+    let most_sig_bits = (first & version_mask) | version
+    let least_sig_bits = (second & payload_mask) | variant
+    Uuid { most_sig_bits, least_sig_bits }
+}
+
+@derive(Copy, Eq)
+pub struct FirstDraw { pub secure: bool }
+
+@derive(Copy, Eq)
+pub struct SecondDraw { pub secure: bool, pub first: i64 }
+
+pub fn pseudo_random_uuid() -> FirstDraw {
+    FirstDraw { secure: false }
+}
+
+pub fn pseudo_random_uuid_secure() -> FirstDraw {
+    FirstDraw { secure: true }
+}
+
+pub fn FirstDraw.accept(request: FirstDraw, value: i64) -> SecondDraw {
+    SecondDraw { secure: request.secure, first: value }
+}
+
+pub fn SecondDraw.accept(request: SecondDraw, value: i64) -> Uuid {
+    pseudo_random_uuid_from_longs(request.first, value)
+}

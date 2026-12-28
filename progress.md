@@ -1013,3 +1013,35 @@ Full verification exited 0. The run covered 38 stored VM packages plus three sta
 2026-12-28T10:33:12.875Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/mapregions/MapGenTileData.kt — proposal only, independent reference required
 
 2026-12-28T10:33Z · Coastal bias original activated, bringing inventory to 429 active and 516 pending. Added queue membership and removal with two source-derived tests. Coastal and root-removal mutations rejected. Full gate passed 621 native checks and 19 byte-identical hybrid screens. VM unchanged at 42 distinct original methods and 40 stored packages. Log held after extended Nemo deadline.
+
+2026-12-28T10:37:33.563Z · Worker 1 held core/src/com/unciv/utils/Randomness.kt for repair after attempt 3. Error: Pi request timed out after 30 minutes
+
+2026-12-28T10:37:33.676Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/mapregions/MinorCivPlacer.kt — held Error: ENOENT: no such file or directory, open 'C:\gits\Unciv-blood\blood\pending\hex\start_bias_tests.blood'
+
+2026-12-28T10:39:46.687Z · Nemo escalated core/src/com/unciv/utils/Randomness.kt after 3 failures with cached Blood guides, draft and errors.
+
+2026-12-28T10:42:24.986Z · Codex repair for core/src/com/unciv/utils/Randomness.kt passed VM, mutation, Nemo review and regression replay. 41 passing candidates. Runtime integration pending.
+
+2026-12-28T10:48:02.797Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/mapregions/MapRegions.kt — proposal only, independent reference required
+
+2026-12-28T10:59:25.365Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/mapregions/RegionStartFinder.kt — proposal only, independent reference required
+
+2026-12-28T11:06:18.912Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/mapregions/StartNormalizer.kt — proposal only, independent reference required
+
+2026-12-28T11:07:35.499Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/mapregions/Region.kt — held Error: Pi request timed out after 30 minutes
+
+2026-12-28T11:24:41.353Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/resourceplacement/LuxuryResourcePlacementLogic.kt — proposal only, independent reference required
+
+2026-12-28T11:25:36.554Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/resourceplacement/MapRegionResources.kt — proposal only, independent reference required
+
+2026-12-28T11:50:33.057Z · Local manager unavailable for core/src/com/unciv/logic/map/mapgenerator/resourceplacement/StrategicBonusResourcePlacementLogic.kt Error: Manager queue deadline. Continuing with deterministic tests.
+
+2026-12-28T11:50:33.093Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/resourceplacement/StrategicBonusResourcePlacementLogic.kt — proposal only, independent reference required
+
+2026-12-28T11:52:25.220Z · Local manager unavailable for core/src/com/unciv/logic/map/mapgenerator/mapregions/Region.kt Error: Manager queue deadline. Continuing with deterministic tests.
+
+2026-12-28T11:52:25.241Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/mapregions/Region.kt — proposal only, independent reference required
+
+2026-12-28T11:52:49.535Z · Local manager unavailable for core/src/com/unciv/utils/Log.kt Error: Manager overall deadline. Held pending review.
+
+2026-12-28T12:01Z · Two attack visibility methods activated, 431 active and 514 pending. Foreign visibility mutation rejected. Full gate passed 623 native checks and 19 byte-identical hybrid screens. Randomness raised stored packages to 41 with host RNG integration pending. VM replay stayed at 42 originals. Log passed both section checks but final review timed out. Nine review tests passed.

@@ -1,0 +1,38 @@
+// Original: core/src/com/unciv/view/GameView.kt
+// Original: core/src/com/unciv/logic/map/MapVisualization.kt
+// Original: core/src/com/unciv/logic/map/mapunit/MapUnit.kt
+// Original: core/src/com/unciv/logic/civilization/Civilization.kt
+namespace hex
+
+@derive(Copy, Eq)
+pub struct AttackPair { pub source: HexCoord, pub target: HexCoord }
+pub struct UnitAttacks { pub position: HexCoord, pub targets: Vec<HexCoord> }
+pub struct HistoricalAttackMemory { pub unit: Option<str>, pub attack: AttackPair }
+pub struct CivilizationAttacks {
+    pub owner: str
+    pub units: Vec<UnitAttacks>
+    pub stored: Vec<HistoricalAttackMemory>
+}
+
+// Coordinates identify tiles in the same game. Only current sight counts.
+priv fn attack_visible(owner: str, viewer: str, sight: Vec<HexCoord>, attack: AttackPair) -> bool {
+    owner == viewer || sight.contains(attack.source) || sight.contains(attack.target)
+}
+
+pub fn visible_attacks(civs: Vec<CivilizationAttacks>, viewer: str, sight: Vec<HexCoord>) -> Vec<AttackPair> {
+    let result: Vec<AttackPair> = []
+    for civ in civs {
+        for unit in civ.units {
+            for target in unit.targets {
+                let attack = AttackPair { source: unit.position, target }
+                if attack_visible(civ.owner, viewer, sight, attack) { result.push(attack) }
+            }
+        }
+    }
+    for civ in civs {
+        for memory in civ.stored {
+            if attack_visible(civ.owner, viewer, sight, memory.attack) { result.push(memory.attack) }
+        }
+    }
+    result
+}
