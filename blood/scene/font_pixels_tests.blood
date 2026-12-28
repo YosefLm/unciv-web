@@ -1,0 +1,23 @@
+// Original: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt
+namespace scene
+
+// KotlinTest: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt#bulkFontPixelsMatchPerPixelConversion
+test "bulkFontPixelsMatchPerPixelConversion" {
+    let argb: Vec<u32> = [0xff123456, 0x807fc321, 0x00123456, 0xffffffff, 0x01020304, 0]
+    let copy = argb.clone()
+    let actual = pixmap_from_argb(3, 2, mut copy)
+    assert actual.position == 0
+    assert actual.remaining() == 3 * 2 * 4
+    let reference: Vec<u8> = [0x12,0x34,0x56,0xff, 0x7f,0xc3,0x21,0x80, 255,255,255,0,
+                              255,255,255,255, 2,3,4,1, 255,255,255,0]
+    for j in 0..reference.len() { assert actual.pixels[j] == reference[j] }
+    for i in 0..argb.len() {
+        let rgba = (argb[i] << 8) | (argb[i] >> 24)
+        let expected = if (rgba & 255) == 0 { 0xffffff00u32 } else { rgba }
+        assert actual.get_pixel(i % 3, i / 3) == expected
+        assert copy[i] == expected
+    }
+    assert actual.get_pixel(0, 0) == 0x123456ff
+    assert actual.get_pixel(1, 0) == 0x7fc32180
+    assert actual.get_pixel(2, 0) == 0xffffff00
+}

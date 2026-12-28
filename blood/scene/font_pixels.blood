@@ -1,0 +1,33 @@
+// Original: core/src/com/unciv/ui/components/fonts/Fonts.kt
+namespace scene
+
+// CPU-side RGBA8888 storage. The bulk write leaves the read cursor untouched.
+pub struct FontPixmap {
+    pub width: u64
+    pub height: u64
+    pub pixels: Vec<u8>
+    pub position: u64
+}
+
+pub fn FontPixmap.remaining(p: FontPixmap) -> u64 { p.pixels.len() - p.position }
+
+pub fn FontPixmap.get_pixel(p: FontPixmap, x: u64, y: u64) -> u32 {
+    let start = (y * p.width + x) * 4
+    let color = 0u32
+    for i in start..(start + 4) { color = color * 256 + p.pixels[i].to_u32() }
+    color
+}
+
+pub fn pixmap_from_argb(width: u64, height: u64, mut argb: Vec<u32>) -> FontPixmap {
+    assert argb.len() == width * height
+    let pixels: Vec<u8> = []
+    for i in 0..argb.len() {
+        let a = argb[i] / 16777216
+        let rgb = if a == 0 { 0xffffffu32 } else { argb[i] % 16777216 }
+        argb[i] = rgb * 256 + a
+        for scale in [16777216u32, 65536u32, 256u32, 1u32] {
+            pixels.push(((argb[i] / scale) % 256).to_u8())
+        }
+    }
+    FontPixmap { width: width, height: height, pixels: pixels, position: 0 }
+}

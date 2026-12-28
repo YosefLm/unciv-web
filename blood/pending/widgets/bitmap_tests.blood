@@ -43,27 +43,6 @@ priv fn assert_mipmaps_first(gl: MockGL20) {
     assert gl.index_of("glGenerateMipmap") < gl.index_of("glDrawElements")
 }
 
-// KotlinTest: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt#bulkFontPixelsMatchPerPixelConversion
-test "bulkFontPixelsMatchPerPixelConversion" {
-    let _ = configure_gl()
-    let argb: [u32; 6] = [0xff123456, 0x807fc321, 0x00123456, 0xffffffff, 0x01020304, 0]
-    let reference = Pixmap.new(3, 2, .RGBA8888)
-    defer { reference.dispose() }
-    reference.blending = .None
-    let actual = Fonts.pixmap_from_argb(3, 2, argb.clone())
-    defer { actual.dispose() }
-    for i in 0..argb.len() {
-        let rgba = (argb[i] << 8) | (argb[i] >> 24)
-        reference.draw_pixel(i % 3, i / 3, if (rgba & 255) == 0 { 0xffffff00 } else { rgba })
-    }
-    assert actual.pixels.position() == 0
-    assert actual.pixels.remaining() == 3 * 2 * 4
-    assert actual.pixels == reference.pixels
-    assert actual.get_pixel(0, 0) == 0x123456ff
-    assert actual.get_pixel(1, 0) == 0x7fc32180
-    assert actual.get_pixel(2, 0) == 0xffffff00
-}
-
 // KotlinTest: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt#mixedTexturesKeepPerSlotBiasAcrossCapacityFlushesEvictionAndShaderChanges
 test "mixedTexturesKeepPerSlotBiasAcrossCapacityFlushesEvictionAndShaderChanges" {
     let gl = configure_gl()

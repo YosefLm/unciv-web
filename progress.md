@@ -1103,3 +1103,7 @@ Full verification exited 0. The run covered 38 stored VM packages plus three sta
 2026-12-28T15:23:47.409Z · Local watchdog restarted slot 0 from its checkpoint.
 
 2026-12-28T15:24Z · Direct PSI conversion of HexMath latitude and longitude replaced both browser arithmetic bodies. 7920 and 5772 Blood calls respectively. Original cloneIsIndependent rejected a reversed operation. All 642 native checks and 19 hybrid PNG comparisons passed. Both Pi workers connected to 10.1.0.9:4000 using nemochonk-mtp, local reviewer remains on 8090. No new complete file claimed.
+
+2026-12-28T15:37:05.398Z · Worker 0 held web/src/main/kotlin/com/unciv/app/web/FetchHttpClientEngine.kt for repair after attempt 1. Error: Pi exit 0 length
+
+2026-12-28T15:37Z · Browser ran Blood metric validation 7 times and bounds and clipping checks 342 times each. Active original methods increased to 447 with the CPU font pixel test. 498 pending. Clipping and transparency mutations rejected. Full run passed 643 native checks and 19 hybrid PNG comparisons. VM unchanged at 42 originals and 41 stored candidates.

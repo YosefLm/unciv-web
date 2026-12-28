@@ -31,6 +31,10 @@ test('full route fails when a staged gameplay module stops running', () => {
     const {requireRuntimeCoverage} = require('./run.cjs');
     const names = ['glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'city', 'backend'];
     const usage = Object.fromEntries(names.map(name => [name, {sample: 1}]));
+    assert.throws(() => requireRuntimeCoverage(usage), /glyph_valid_metrics/);
+    usage.glyph = {glyph_valid_metrics:1,glyph_valid_bounds:2,glyph_clip_warning:1,glyph_left:2};
+    assert.throws(() => requireRuntimeCoverage(usage), /Incomplete Blood glyph path/);
+    usage.glyph.glyph_clip_warning = 2;
     assert.throws(() => requireRuntimeCoverage(usage), /hex_latitude/);
     usage.hex.hex_latitude = 1;
     assert.throws(() => requireRuntimeCoverage(usage), /hex_longitude/);

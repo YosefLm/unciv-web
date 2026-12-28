@@ -32,6 +32,14 @@ for (const axis of ['Ascent', 'Descent']) {
     replaceOne(new RegExp('const raw' + axis + ' = Number\\.isFinite.+?;', 'g'),
         'const raw' + axis + ' = uncivBlood.glyph_metric(' + font + ', ' + actual + ');');
 }
+replaceOne(/!Number\.isFinite\(rawAscent\) \|\| !Number\.isFinite\(rawDescent\) \|\| rawAscent \+ rawDescent <= 0/g,
+    '!uncivBlood.glyph_valid_metrics(rawAscent, rawDescent)');
+replaceOne(/const bounds = \[m\.width, m\.actualBoundingBoxLeft, m\.actualBoundingBoxRight, m\.actualBoundingBoxAscent, m\.actualBoundingBoxDescent\];\s+if \(!bounds\.every\(Number\.isFinite\)\)/g,
+    'if (!uncivBlood.glyph_valid_bounds(m.width, m.actualBoundingBoxLeft, m.actualBoundingBoxRight, m.actualBoundingBoxAscent, m.actualBoundingBoxDescent))');
+replaceOne(/if \(baseline < m\.actualBoundingBoxAscent \|\| baseline \+ m\.actualBoundingBoxDescent > (var\$\d+)\) \{\s+const warned = root\.__uncivFontClipWarnings \|\| 0;\s+if \(warned < 10\) \{/g,
+    '{ const warned = root.__uncivFontClipWarnings || 0; const warning = uncivBlood.glyph_clip_warning(baseline, m.actualBoundingBoxAscent, m.actualBoundingBoxDescent, $1, warned); if (warning) {');
+replaceOne(/warned === 9 \? ' \(further warnings suppressed\)'/g,
+    "warning === 2 ? ' (further warnings suppressed)'");
 replaceOne(/Math\.ceil\(rawAscent\)/g, 'uncivBlood.glyph_round(rawAscent)');
 replaceOne(/Math\.ceil\(rawDescent\)/g, 'uncivBlood.glyph_round(rawDescent)');
 replaceOne(/const left = Math\.min\(0,\s*-m\.actualBoundingBoxLeft\);/g,

@@ -29,3 +29,21 @@ pub fn metric(font: f64, sample: f64) -> f64 {
 
 @export("glyph_round")
 pub fn round_metric(value: f64) -> f64 { std.f64.ceil(value) }
+
+@export("glyph_valid_metrics")
+pub fn valid_metrics(ascent: f64, descent: f64) -> i32 {
+    if ascent.is_finite() && descent.is_finite() && ascent + descent > 0.0 { 1 } else { 0 }
+}
+
+@export("glyph_valid_bounds")
+pub fn valid_bounds(width: f64, left: f64, right: f64, ascent: f64, descent: f64) -> i32 {
+    if width.is_finite() && left.is_finite() && right.is_finite() &&
+        ascent.is_finite() && descent.is_finite() { 1 } else { 0 }
+}
+
+// Canvas owns the warning counter. Zero means silent, two appends the suppression notice.
+@export("glyph_clip_warning")
+pub fn clip_warning(baseline: f64, ascent: f64, descent: f64, height: f64, warned: f64) -> i32 {
+    if !(baseline < ascent || baseline + descent > height) || !(warned < 10.0) { return 0 }
+    if warned == 9.0 { 2 } else { 1 }
+}

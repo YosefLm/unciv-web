@@ -168,3 +168,24 @@ test('generated Kotlin coordinate methods preserve signed Int overflow', () => {
             assert.equal(api.hex_longitude(x, y), (x - y) | 0);
         }
 });
+
+test('browser metric validation and glyph clipping follow WebFontRasterizer', () => {
+    const api = load('glyph');
+    for (const a of [-2,0,0.25,5,NaN,Infinity,-Infinity]) {
+        for (const d of [-3,0,2,NaN,Infinity]) {
+            assert.equal(api.glyph_valid_metrics(a,d), Number(Number.isFinite(a) && Number.isFinite(d) && a+d>0));
+        }
+        for (let i=0;i<5;i++) {
+            const bounds=[4,0,3,2,1];
+            bounds[i]=a;
+            assert.equal(api.glyph_valid_bounds(...bounds), Number(bounds.every(Number.isFinite)));
+        }
+    }
+    for (const ascent of [7,8,8.25]) for (const descent of [1,2,2.25]) {
+        for (const warned of [0,8,9,10,11]) {
+            const clipped=8<ascent || 8+descent>10;
+            assert.equal(api.glyph_clip_warning(8,ascent,descent,10,warned),
+                clipped && warned<10 ? (warned===9 ? 2 : 1) : 0);
+        }
+    }
+});
