@@ -1153,3 +1153,25 @@ Full verification exited 0. The run covered 38 stored VM packages plus three sta
 2026-12-28T17:09:47.457Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/mapunit/actions/UnitActionsReligion.kt — proposal only, independent reference required
 
 2026-12-28T17:10Z · Browser made 342 calls each to Blood header, dimension and RGBA payload checks. 644 native checks and 19 hybrid PNG comparisons passed. Nested binding restoration brought active inventory to 448 with 497 pending. Payload and binding mutations rejected. AwtClipboard and FetchHttpClientEngine raised stored candidates to 43. VM original methods remain at 42.
+
+2026-12-28T17:16:38.455Z · Worker 0 held desktop/src/com/unciv/app/desktop/SystemUtils.kt for repair after attempt 3. Error: Use only straight-line lets and assertions
+
+2026-12-28T17:16:52.681Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/mapunit/actions/UnitActionsUpgrade.kt — proposal only, independent reference required
+
+2026-12-28T17:17:48.140Z · Nemo escalated desktop/src/com/unciv/app/desktop/SystemUtils.kt after 3 failures with cached Blood guides, draft and errors.
+
+2026-12-28T17:19:05.105Z · Codex repair held for desktop/src/com/unciv/app/desktop/SystemUtils.kt after Error: check-failed [check] rejected unhandled_failure: `std.text.find` raises `std.NotFound`, which is not handled here — write `. No automatic paid retry.
+
+2026-12-28T17:25:55.211Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/mapunit/movement/MovementCost.kt — proposal only, independent reference required
+
+2026-12-28T17:34:36.561Z · Codex repair for desktop/src/com/unciv/app/desktop/SystemUtils.kt passed VM, mutation, Nemo review and regression replay. 44 passing candidates. Runtime integration pending.
+
+2026-12-28T17:36:01.428Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/mapunit/movement/UnitMovement.kt — proposal only, independent reference required
+
+2026-12-28T17:39:00.705Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/pathingmap/PathingMapAStarPathfinder.kt — proposal only, independent reference required
+
+2026-12-28T17:40:09.791Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/pathingmap/PathingMap.kt — proposal only, independent reference required
+
+2026-12-28T17:47:35.120Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/pathingmap/PathingMapCache.kt — proposal only, independent reference required
+
+2026-12-28T17:51Z · Three mipmap originals passed and duplicate generation was rejected. 451 active and 494 pending. Full gate passed 647 native tests and 19 byte-identical hybrid screen checks. Repaired SystemUtils passed VM, mutation, review and replay as stored candidate 44. VM original methods remain at 42. No new runtime integration claimed.

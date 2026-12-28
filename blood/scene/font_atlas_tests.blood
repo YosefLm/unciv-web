@@ -1,0 +1,77 @@
+// Original: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt
+namespace scene
+
+priv fn generation_count(a: FontAtlas) -> i32 {
+    let n = 0
+    for op in a.commands { if op is .Generate { n += 1 } }
+    n
+}
+
+priv fn check_filters(a: FontAtlas) {
+    assert a.use_mipmaps
+    assert a.min_filter is .MipMapLinearLinear
+    assert a.mag_filter is .Linear
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt#multipleLabelsShareOneMipmapUpdateAtBatchFlush
+test "multipleLabelsShareOneMipmapUpdateAtBatchFlush" {
+    let a = FontAtlas.new(50)
+    check_filters(a)
+    a.commands = []
+    let batch: FontBatch = .{ page: 0, queued: 0, capacity: 1000 }
+    for label in ["A", "B"] {
+        a.layout(label)
+        batch.draw(mut a, 0)
+        assert generation_count(a) == 0
+    }
+    let uploads = 0i32
+    for op in a.commands {
+        if op is .Upload(_,_,_) { uploads += 1 }
+        assert !(op is .Load(_))
+    }
+    assert uploads == 2
+    batch.flush(mut a)
+    assert generation_count(a) == 1
+    let n = a.commands.len()
+    assert a.commands[n-2] is .Generate
+    let .Draw(count) = a.commands[n-1] else { assert false; return }
+    assert count == 2
+
+    a.commands = []
+    a.layout("AB")
+    a.bind(0,-1)
+    assert generation_count(a) == 0
+    a.layout("C")
+    assert generation_count(a) == 0
+    a.bind(0,0)
+    assert generation_count(a) == 1
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt#newPageDoesNotFlushPendingMipmapsOnAnotherPage
+test "newPageDoesNotFlushPendingMipmapsOnAnotherPage" {
+    let a = FontAtlas.new(400)
+    a.layout("ABC")
+    assert a.pages.len() == 1
+    a.layout("D")
+    assert a.pages.len() == 2
+    a.commands = []
+    a.bind(1,-1)
+    assert generation_count(a) == 0
+    a.bind(0,-1)
+    assert generation_count(a) == 1
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt#defaultImplementationUsesMipmapsForDirectGlyphLookups
+test "defaultImplementationUsesMipmapsForDirectGlyphLookups" {
+    let a = FontAtlas.new(50)
+    check_filters(a)
+    a.commands = []
+    a.glyph(65)
+    a.glyph(66)
+    assert generation_count(a) == 0
+    let uploaded = false
+    for op in a.commands { if op is .Upload(_,_,_) { uploaded = true } }
+    assert uploaded
+    a.bind(0,-1)
+    assert generation_count(a) == 1
+}

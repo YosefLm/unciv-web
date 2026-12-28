@@ -1,0 +1,51 @@
+// Original: desktop/src/com/unciv/app/desktop/SystemUtils.kt
+namespace candidate
+test "reference behavior" {
+let command = SystemUtils.windows_request()
+assert command.argv.len() == 3
+assert command.argv[0] == "cmd"
+assert command.argv[1] == "/c"
+let windows = command.completed("    ProductName    REG_SZ    Windows 11\r\n    ReleaseId    REG_SZ    22H2\r\n    CurrentBuild    REG_SZ    22621\r\n    DisplayVersion    REG_SZ    23H2\r\n", true)
+assert SystemUtils.get_win_ver(windows) == "Windows 11 Version 23H2 (Build 22621)"
+let missing = command.completed("    ReleaseId REG_SZ 22H2\n", true)
+assert SystemUtils.get_win_ver(missing) == ""
+let fallback = command.completed("\tProductName REG_SZ Windows 10\n    ReleaseId REG_SZ 2009\n", true)
+assert SystemUtils.get_win_ver(fallback) == "Windows 10 Version 2009"
+let file = SystemUtils.linux_request()
+assert file.path == "/etc/os-release"
+let linux = file.completed("NAME=\"Ubuntu\"\nVERSION=\"24.04\"\nPRETTY_NAME=\"Ubuntu LTS\"\n", true)
+assert SystemUtils.get_linux_distro(linux) == "Ubuntu LTS"
+let no_version = file.completed("NAME=Ubuntu\n", true)
+assert SystemUtils.get_linux_distro(no_version) == "Ubuntu null"
+let no_name = file.completed("PRETTY_NAME=Linux\n", true)
+assert SystemUtils.get_linux_distro(no_name) == ""
+let malformed = file.completed("NAME=First\nNAME=Last\nVERSION=a=b\n", true)
+assert SystemUtils.get_linux_distro(malformed) == "Last null"
+let failed = file.completed("NAME=Linux\n", false)
+assert SystemUtils.get_linux_distro(failed) == ""
+let props = std.Map.new<str, str>()
+let info = SystemUtils.get_system_info(props, .Some(false), .Some(2097152), "UTF-8", command, linux)
+assert info == "OS: Unknown\n\tUbuntu LTS\n\tRunning from: source\n\tMax Memory: 2 MB\nSystem default encoding: UTF-8\n"
+let small = SystemUtils.get_system_info(props, .Some(true), .Some(1048575), "ASCII", command, failed)
+assert small == "OS: Unknown\n\tRunning from: jar\nSystem default encoding: ASCII\n"
+let boundary = SystemUtils.get_system_info(props, .None, .Some(1048576), "UTF-8", command, failed)
+assert boundary == "OS: Unknown\n\tRunning from: unknown\n\tMax Memory: 1 MB\nSystem default encoding: UTF-8\n"
+let unavailable = SystemUtils.get_system_info(props, .None, .None, "ASCII", command, failed)
+assert unavailable == "OS: Unknown\n\tRunning from: unknown\nSystem default encoding: ASCII\n"
+let duplicate = command.completed("ProductName REG_SZ Ignore\n    ProductName REG_SZ Old\n\tProductName REG_SZ Live\n    ProductName REG_SZ bad REG_SZ extra\n", true)
+assert SystemUtils.get_win_ver(duplicate) == "Live"
+props.put("os.name","wInDoWs 10")
+props.put("os.arch","amd64")
+props.put("os.version","10")
+props.put("java.vendor","Example")
+props.put("java.vm.version","vm")
+props.put("java.runtime.version","rt")
+props.put("unciv.packr","")
+let win_info = SystemUtils.get_system_info(props, .Some(true), .Some(1048575), "UTF-8", duplicate, linux)
+assert win_info == "OS: wInDoWs 10\n\tLive\nJava: Example ? (vm)\n\tRunning from: packr\nSystem default encoding: UTF-8\n"
+props.put("os.name","Linux")
+props.put("java.vendor.version","vendor")
+props.put("java.specification.version","17")
+let linux_info = SystemUtils.get_system_info(props, .Some(false), .Some(2097151), "UTF-8", duplicate, linux)
+assert linux_info == "OS: Linux (amd64, 10)\n\tUbuntu LTS\nJava: Example 17 (vendor)\n\tRunning from: source\n\tMax Memory: 1 MB\nSystem default encoding: UTF-8\n"
+}

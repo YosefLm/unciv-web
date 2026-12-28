@@ -1,0 +1,70 @@
+// Original: core/src/com/unciv/ui/components/fonts/NativeBitmapFontData.kt
+namespace scene
+
+pub enum FontFilter { Linear, MipMapLinearLinear }
+
+// Uniform square glyphs only. With identical padded rectangles, each
+// guillotine page fits an integral grid inside the two outer margins.
+pub struct FontAtlas {
+    pub stride: u64,
+    pub codes: Vec<u32>,
+    pub pages: Vec<MipmappedFontTexture>,
+    pub min_filter: FontFilter,
+    pub mag_filter: FontFilter,
+    pub use_mipmaps: bool,
+    pub commands: Vec<FontOp>
+}
+
+pub fn FontAtlas.new(size: u64) -> FontAtlas {
+    assert size > 0 && size <= 976
+    let a: FontAtlas = .{ stride: size + 16, codes: [], pages: [],
+        min_filter: .MipMapLinearLinear, mag_filter: .Linear,
+        use_mipmaps: true, commands: [] }
+    a.glyph(32)
+    a
+}
+
+pub fn FontAtlas.glyph(mut a: FontAtlas, code: u32) -> u64 {
+    let side = 992 / a.stride
+    let capacity = side * side
+    for i in 0..a.codes.len() {
+        if a.codes[i] == code { return i / capacity }
+    }
+    let page = a.codes.len() / capacity
+    let cell = a.codes.len() % capacity
+    a.codes.push(code)
+    if page == a.pages.len() {
+        a.pages.push(MipmappedFontTexture.new())
+        for op in a.pages[page].load(page.to_i32()) { a.commands.push(op) }
+        if a.use_mipmaps { a.commands.push(.Generate) }
+    } else {
+        let x = (16 + cell % side * a.stride).to_i32()
+        let y = (16 + cell / side * a.stride).to_i32()
+        for op in a.pages[page].upload_glyph(code.to_i32(), x, y) { a.commands.push(op) }
+    }
+    page
+}
+
+pub fn FontAtlas.layout(mut a: FontAtlas, text: str) {
+    for code in text.chars() { a.glyph(code) }
+}
+
+pub fn FontAtlas.bind(mut a: FontAtlas, page: u64, unit: i32) {
+    for op in a.pages[page].bind(unit) { a.commands.push(op) }
+}
+
+// SpriteBatch binds its current texture when submitting queued sprites.
+pub struct FontBatch { pub page: u64, pub queued: i32, pub capacity: i32 }
+
+pub fn FontBatch.flush(mut b: FontBatch, mut a: FontAtlas) {
+    if b.queued == 0 { return }
+    a.bind(b.page, -1)
+    a.commands.push(.Draw(b.queued))
+    b.queued = 0
+}
+
+pub fn FontBatch.draw(mut b: FontBatch, mut a: FontAtlas, page: u64) {
+    if b.page != page || b.queued == b.capacity { b.flush(mut a) }
+    b.page = page
+    b.queued += 1
+}

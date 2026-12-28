@@ -1,0 +1,214 @@
+// Original: desktop/src/com/unciv/app/desktop/SystemUtils.kt
+namespace candidate
+
+pub struct CommandRecord {
+    pub argv: Vec<str>,
+    pub output: str,
+    pub ok: bool
+}
+
+pub struct FileRecord {
+    pub path: str,
+    pub contents: str,
+    pub ok: bool
+}
+
+pub struct SystemUtils {}
+
+pub fn SystemUtils.windows_request() -> CommandRecord {
+    let argv: Vec<str> = []
+    argv.push("cmd")
+    argv.push("/c")
+    let query = "reg query \"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\" /v "
+    let command = query.clone()
+    command.push("ProductName && ")
+    command.push(query.clone())
+    command.push("ReleaseId && ")
+    command.push(query.clone())
+    command.push("CurrentBuild && ")
+    command.push(query.clone())
+    command.push("DisplayVersion")
+    argv.push(command)
+    CommandRecord { argv, output: "", ok: false }
+}
+
+pub fn SystemUtils.linux_request() -> FileRecord {
+    FileRecord { path: "/etc/os-release", contents: "", ok: false }
+}
+
+pub fn CommandRecord.completed(request: CommandRecord, output: str, ok: bool) -> CommandRecord {
+    CommandRecord { argv: request.argv.clone(), output: output.clone(), ok }
+}
+
+pub fn FileRecord.completed(request: FileRecord, contents: str, ok: bool) -> FileRecord {
+    FileRecord { path: request.path.clone(), contents: contents.clone(), ok }
+}
+
+priv fn is_windows_name(name: str) -> bool {
+    let expected: Vec<u32> = [119, 105, 110, 100, 111, 119, 115]
+    let index: u64 = 0
+    for c: u32 in name.chars() {
+        if index == 7 { return true }
+        let lower = c
+        if c >= 65 && c <= 90 { lower = c + 32 }
+        if c == 304 || c == 305 { lower = 105 }
+        if c == 383 { lower = 115 }
+        if lower != expected[index] { return false }
+        index = index + 1
+    }
+    index == 7
+}
+
+priv fn unquote(value: str) -> str {
+    let end = value.len()
+    if value.ends_with("\"") { end = end - 1 }
+    let start: u64 = 0
+    if end > 0 && value.starts_with("\"") { start = 1 }
+    value[start..end].clone()
+}
+
+pub fn SystemUtils.get_win_ver(command: CommandRecord) -> str {
+    if !command.ok { return "" }
+    let output = command.output.clone()
+    let product: Option<str> = .None
+    let display: Option<str> = .None
+    let release: Option<str> = .None
+    let build: Option<str> = .None
+    for raw in output.split("\n") {
+        let end = raw.len()
+        if raw.ends_with("\r") { end = end - 1 }
+        let line = raw[0..end].clone()
+        if !line.starts_with("    ") && !line.starts_with("\t") { continue }
+        let clean = line.trim()
+        let pos = clean.find("REG_SZ") ?? continue
+        let tail = clean[pos + 6..clean.len()].clone()
+        if tail.contains("REG_SZ") { continue }
+        let key = clean[0..pos].trim()
+        let value = tail.trim()
+        if key == "ProductName" { product = .Some(value.clone()) }
+        if key == "DisplayVersion" { display = .Some(value.clone()) }
+        if key == "ReleaseId" { release = .Some(value.clone()) }
+        if key == "CurrentBuild" { build = .Some(value.clone()) }
+    }
+    let result = product ?? return ""
+    if display is .Some(v) {
+        result.push(" Version ")
+        result.push(v.clone())
+    } else if release is .Some(v) {
+        result.push(" Version ")
+        result.push(v.clone())
+    }
+    if build is .Some(v) {
+        result.push(" (Build ")
+        result.push(v.clone())
+        result.push(")")
+    }
+    result
+}
+
+pub fn SystemUtils.get_linux_distro(file: FileRecord) -> str {
+    if !file.ok { return "" }
+    let text = file.contents.clone()
+    let name: Option<str> = .None
+    let pretty: Option<str> = .None
+    let version: Option<str> = .None
+    for line in text.split("\n") {
+        let pos = line.find("=") ?? continue
+        let tail = line[pos + 1..line.len()].clone()
+        if tail.contains("=") { continue }
+        let key = line[0..pos].clone()
+        if key == "NAME" { name = .Some(unquote(tail)) }
+        if key == "PRETTY_NAME" { pretty = .Some(unquote(tail)) }
+        if key == "VERSION" { version = .Some(unquote(tail)) }
+    }
+    let result = name ?? return ""
+    if pretty is .Some(v) { return v.clone() }
+    let suffix = version ?? "null"
+    result.push(" ")
+    result.push(suffix)
+    result
+}
+
+priv fn java_detail(properties: std.Map<str, str>) -> str {
+    if properties.lookup_str("java.vendor.version") is .Some(v) { return v.clone() }
+    if properties.lookup_str("java.vm.version") is .Some(v) { return v.clone() }
+    properties.lookup_str("java.runtime.version") ?? "unknown"
+}
+
+priv fn packaging(properties: std.Map<str, str>, run_from_jar: Option<bool>) -> str {
+    let .Some(jar) = run_from_jar else { return "unknown" }
+    if !jar { return "source" }
+    if properties.lookup_str("unciv.packr") is .Some(_) { return "packr" }
+    "jar"
+}
+
+pub fn SystemUtils.get_system_info(
+    properties: std.Map<str, str>,
+    run_from_jar: Option<bool>,
+    max_memory_bytes: Option<i64>,
+    default_encoding: str,
+    windows_command: CommandRecord,
+    os_release_file: FileRecord
+) -> str {
+    let os_name = properties.lookup_str("os.name") ?? "Unknown"
+    let is_windows = is_windows_name(os_name)
+    let out = "OS: "
+    out.push(os_name)
+    if !is_windows {
+        let arch = properties.lookup_str("os.arch")
+        let ver = properties.lookup_str("os.version")
+        if arch is .Some(a) {
+            out.push(" (")
+            out.push(a.clone())
+            if ver is .Some(v) {
+                out.push(", ")
+                out.push(v.clone())
+            }
+            out.push(")")
+        } else if ver is .Some(v) {
+            out.push(" (")
+            out.push(v.clone())
+            out.push(")")
+        }
+    }
+    out.push("\n")
+    let os_release = ""
+    if is_windows {
+        os_release = SystemUtils.get_win_ver(windows_command)
+    } else {
+        os_release = SystemUtils.get_linux_distro(os_release_file)
+    }
+    if os_release.len() > 0 {
+        out.push("\t")
+        out.push(os_release)
+        out.push("\n")
+    }
+    if properties.lookup_str("java.vendor") is .Some(vendor) {
+        let spec_version = properties.lookup_str("java.specification.version") ?? "?"
+        let detail = java_detail(properties)
+        out.push("Java: ")
+        out.push(vendor.clone())
+        out.push(" ")
+        out.push(spec_version)
+        out.push(" (")
+        out.push(detail)
+        out.push(")\n")
+    }
+    let package_type = packaging(properties, run_from_jar)
+    out.push("\tRunning from: ")
+    out.push(package_type)
+    out.push("\n")
+    let max_memory: i64 = -1
+    if max_memory_bytes is .Some(bytes) {
+        max_memory = bytes / 1024 / 1024
+    }
+    if max_memory > 0 {
+        out.push("\tMax Memory: ")
+        out.push("${max_memory}")
+        out.push(" MB\n")
+    }
+    out.push("System default encoding: ")
+    out.push(default_encoding.clone())
+    out.push("\n")
+    out
+}

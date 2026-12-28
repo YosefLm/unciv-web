@@ -32,12 +32,6 @@ priv fn mipmaps(gl: MockGL20) -> bool {
     false
 }
 
-priv fn filters(texture: Texture) {
-    assert texture.data.use_mipmaps()
-    assert texture.min_filter == .MipMapLinearLinear
-    assert texture.mag_filter == .Linear
-}
-
 priv fn assert_mipmaps_first(gl: MockGL20) {
     assert gl.count("glGenerateMipmap") == 1
     assert gl.index_of("glGenerateMipmap") < gl.index_of("glDrawElements")
@@ -135,56 +129,6 @@ test "cachedFontUpdatesRestoreBindingsAndRegenerateMipmapsBeforeDrawing" {
     assert bindings.lookup(1) == .Some(image.object_handle)
 }
 
-// KotlinTest: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt#multipleLabelsShareOneMipmapUpdateAtBatchFlush
-test "multipleLabelsShareOneMipmapUpdateAtBatchFlush" {
-    let gl = configure_gl()
-    let data = font(50)
-    let batch = SpriteBatch.new(1000, ShaderProgram.mock())
-    defer {
-        batch.dispose()
-        for page in data.regions { page.texture.dispose() }
-        data.dispose()
-    }
-    let texture = data.regions[0].texture
-    filters(texture)
-    gl.clear_invocations()
-    batch.begin()
-    for label in ["A", "B"] {
-        data.get_glyphs(GlyphRun.new(), label, 0, label.len(), .None)
-        batch.draw(texture, 0.0, 0.0, 10.0, 10.0)
-        assert !mipmaps(gl)
-    }
-    assert gl.count("glTexSubImage2D") == 2
-    assert gl.count("glTexImage2D") == 0
-    batch.end()
-    assert_mipmaps_first(gl)
-    gl.clear_invocations()
-    data.get_glyphs(GlyphRun.new(), "AB", 0, 2, .None)
-    texture.bind()
-    assert !mipmaps(gl)
-    data.get_glyphs(GlyphRun.new(), "C", 0, 1, .None)
-    assert !mipmaps(gl)
-    texture.bind(0)
-    assert gl.count("glGenerateMipmap") == 1
-}
-
-// KotlinTest: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt#newPageDoesNotFlushPendingMipmapsOnAnotherPage
-test "newPageDoesNotFlushPendingMipmapsOnAnotherPage" {
-    let gl = configure_gl()
-    let data = font(400)
-    defer { data.dispose() }
-    let first = data.regions[0].texture
-    data.get_glyphs(GlyphRun.new(), "ABC", 0, 3, .None)
-    assert data.regions.len() == 1
-    data.get_glyphs(GlyphRun.new(), "D", 0, 1, .None)
-    assert data.regions.len() == 2
-    gl.clear_invocations()
-    data.regions[1].texture.bind()
-    assert !mipmaps(gl)
-    first.bind()
-    assert gl.count("glGenerateMipmap") == 1
-}
-
 // KotlinTest: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt#fullReloadRetainsNewGlyphsWithoutGeneratingStaleMipmaps
 test "fullReloadRetainsNewGlyphsWithoutGeneratingStaleMipmaps" {
     let gl = configure_gl()
@@ -202,23 +146,4 @@ test "fullReloadRetainsNewGlyphsWithoutGeneratingStaleMipmaps" {
     gl.clear_invocations()
     texture.bind()
     assert !mipmaps(gl)
-}
-
-// KotlinTest: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt#defaultImplementationUsesMipmapsForDirectGlyphLookups
-test "defaultImplementationUsesMipmapsForDirectGlyphLookups" {
-    let gl = configure_gl()
-    let data = font(50)
-    defer {
-        for page in data.regions { page.texture.dispose() }
-        data.dispose()
-    }
-    let texture = data.regions[0].texture
-    filters(texture)
-    gl.clear_invocations()
-    data.get_glyph('A')
-    data.get_glyph('B')
-    assert !mipmaps(gl)
-    assert gl.count("glTexSubImage2D") > 0
-    texture.bind()
-    assert gl.count("glGenerateMipmap") == 1
 }

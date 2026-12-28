@@ -2,7 +2,7 @@
 namespace scene
 
 @derive(Copy)
-pub enum FontOp { Invalidate, Bind(i32), Upload(i32,i32,i32), Generate, Load(i32), DisposeTexture, DisposePixmap }
+pub enum FontOp { Invalidate, Bind(i32), Upload(i32,i32,i32), Generate, Draw(i32), Load(i32), DisposeTexture, DisposePixmap }
 pub struct MipmappedFontTexture {pub dirty:bool,pub disposed:bool}
 pub fn MipmappedFontTexture.new() -> MipmappedFontTexture { .{dirty:false, disposed:false} }
 pub fn MipmappedFontTexture.upload_glyph(mut t:MipmappedFontTexture,p:i32,x:i32,y:i32) -> Vec<FontOp> {
