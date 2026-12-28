@@ -1071,3 +1071,23 @@ Full verification exited 0. The run covered 38 stored VM packages plus three sta
 2026-12-28T13:36:27.384Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/actions/UnitActions.kt — held Error: Pi request timed out after 30 minutes
 
 2026-12-28T13:37Z · Two BorderViewTest originals activated, bringing inventory to 436 active and 509 pending. Added comparator and collection checks with a compiled Kotlin oracle. Two border mutations and the reversed comparator failed as expected. Full gate passed 632 native checks and 19 byte-identical hybrid PNGs. VM stayed at 42 distinct originals and 41 packages. Both latest Muse coverage requests timed out.
+
+2026-12-28T13:57:53.666Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/actions/UnitActionModifiers.kt — proposal only, independent reference required
+
+2026-12-28T14:00:50.458Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/MapUnit.kt — held Error: Pi request timed out after 30 minutes
+
+2026-12-28T14:04:25.573Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/actions/UnitActions.kt — proposal only, independent reference required
+
+2026-12-28T14:14:08.951Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/actions/UnitActionsFromUniques.kt — proposal only, independent reference required
+
+2026-12-28T14:21:34.758Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/actions/UnitActionsGreatPerson.kt — proposal only, independent reference required
+
+2026-12-28T14:39:27.744Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/MapUnit.kt — proposal only, independent reference required
+
+2026-12-28T14:42:31.407Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/actions/UnitActionsPillage.kt — proposal only, independent reference required
+
+2026-12-28T14:42:56.996Z · Local watchdog restarted slot 0 from its checkpoint.
+
+2026-12-28T14:42:57.626Z · Local watchdog restarted slot 1 from its checkpoint.
+
+2026-12-28T14:43Z · GoldenAgeManager added ten original methods. 446 active, 499 pending. Native 642 passed, 19 byte-identical hybrid PNGs. VM still 42 original methods and 41 stored packages. Refreshed moved test links. After completing coverage jobs, both visible workers resumed implementation on desktop files. No new game runtime integration verified.

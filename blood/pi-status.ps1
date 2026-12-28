@@ -23,6 +23,14 @@ if (!$Legacy -and (Test-Path "$pilot/tested/*/verified.json")) {
         Write-Host "Audited proposals ready for translation $ready | failed coverage requests $retry"
         Write-Host "Proposal audit $($audit.rows.Count) assessed, $pending awaiting Nemo review"
     }
+    $sourceCount=@(Get-Content "$pilot/plan.json" -Raw | ConvertFrom-Json).Count
+    $index=Join-Path $pilot '../../blood/test-index.csv'
+    if(Test-Path $index){
+        $tests=Import-Csv $index
+        $active=@($tests | Where-Object { $_.'Package status' -eq 'active' })
+        $ignored=@($active | Where-Object { $_.'JUnit ignored' -eq 'True' })
+        Write-Host "Native test inventory $($active.Count) of $($tests.Count) original methods active, including $($ignored.Count) marked ignored. VM coverage overlaps."
+    }
     if (Test-Path "$pilot/last-vm-replay.json") {
         $vm=Get-Content "$pilot/last-vm-replay.json" -Raw | ConvertFrom-Json
         Write-Host "Last complete VM replay $(([DateTimeOffset]$vm.at).LocalDateTime) | $($vm.originalMethods) distinct original methods ($($vm.storedMethods) across $($vm.packages) stored packages + $($vm.standaloneMethods) across $($vm.standalone) standalone suites)"
@@ -33,7 +41,7 @@ if (!$Legacy -and (Test-Path "$pilot/tested/*/verified.json")) {
         $original=@($rows | Where-Object { $_.methods.Count -gt 0 })
         $methods=@($original | ForEach-Object { $_.methods } | Sort-Object -Unique)
         $missing=@(Get-Content "$dir/needs-coverage.json" -Raw | ConvertFrom-Json)
-        Write-Host "Live candidate ledger $($rows.Count) | $($original.Count) files with $($methods.Count) original methods in ledger | source checks only $($rows.Count-$original.Count) | awaiting coverage $($missing.Count)"
+        Write-Host "Standalone candidate checks $($rows.Count) of $sourceCount Kotlin files (runtime integration unverified) | $($original.Count) files with $($methods.Count) original methods in ledger | source checks only $($rows.Count-$original.Count) | awaiting coverage $($missing.Count)"
         Get-ChildItem "$dir/active-*.txt" | ForEach-Object {
             $slot=$_.BaseName.Split('-')[-1]
             $task=Get-Content $_ -Raw

@@ -23,7 +23,7 @@ export function choose(scores:any[][]){
 export function codingQueue(jobs:Job[],index:Record<string,string[]>){
  const source=/^(?:core|android|desktop|server|web)\/src\/.+\.kt$/
  return jobs.filter(j=>source.test(j.path)&&j.bytes>0&&j.bytes<=18000&&!contracts[j.path]&&!dedicatedSuite(j.path,index))
-  .sort((a,b)=>a.group-b.group||a.bytes-b.bytes)
+  .sort((a,b)=>a.group-b.group||Number(b.path.startsWith('web/src/'))-Number(a.path.startsWith('web/src/'))||a.bytes-b.bytes)
 }
 export function order(plan:Job[]){
  const groups=new Map(plan.map(x=>[x.path,x.group]))
@@ -36,6 +36,13 @@ function claim(dir:string){
  return true
 }
 const report=(line:string)=>appendFileSync(join(root,'progress.md'),'\n'+new Date().toISOString()+' · '+line+'\n')
+// Only acknowledge a restart for this process between completed jobs.
+export function consumeReload(base:string,slot:number,pid:number){
+ const request=join(base,'slot-'+slot+'.reload')
+ if(!existsSync(request)||read(request).trim()!==String(pid))return false
+ rmSync(request)
+ return true
+}
 async function run(slot:number){
  const scores=models.map(m=>json(join(out,'bench',m,'summary.json')))
  const {model,counts}=choose(scores)
@@ -188,6 +195,10 @@ async function run(slot:number){
   return false
  }
  while(true){
+  if(consumeReload(base,slot,process.pid)){
+   log('Reloading worker at job boundary',slot)
+   return
+  }
   const auditFile=join(out,'proposal-audit.json')
   if(existsSync(auditFile)){
    const audit=json(auditFile)

@@ -7,6 +7,7 @@ import io
 import zipfile
 import re
 import subprocess
+import sys
 
 BASE = "0e86d0865585e269b1a9498ce88ea579792104a1"
 ROOT = Path(__file__).resolve().parents[1]
@@ -135,3 +136,8 @@ if args.index:
         unmapped = methods.keys() - case_links.keys()
         if len(methods) != 945 or unmapped:
             raise SystemExit(f"Expected 945 pinned methods. Unmapped: {sorted(unmapped)}")
+
+        # Keep the workers' file links current when tests move out of pending.
+        if (ROOT / "web/build/oneshot" / BASE[:8] / "plan.json").is_file():
+            subprocess.run([sys.executable, "-B", str(ROOT / "blood/oneshot/test_inputs.py")],
+                           cwd=ROOT, check=True)

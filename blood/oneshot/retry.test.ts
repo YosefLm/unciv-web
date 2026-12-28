@@ -18,3 +18,18 @@ test('timeout receipts never count as proposals and retry with a limit',()=>{
  save(done,{source,status:'proposal only, independent reference required'})
  expect(retryState(dir,source)).toBe('done')
 })
+
+test('a relocated pending suite can resume only with complete replacement links',()=>{
+ const dir=mkdtempSync(join(out,'retry-test-'))
+ const source='core/src/com/unciv/logic/map/mapgenerator/mapregions/MinorCivPlacer.kt'
+ const status='held Error: ENOENT: open blood/pending/hex/start_bias_tests.blood'
+ const record={source,status,attempt:1,next:10}
+ const retry=join(dir,'retry.json')
+ save(retry,record)
+ expect(retryState(dir,source,1)).toBe('backoff')
+ expect(retryState(dir,source,11)).toBe('ready')
+ save(retry,{...record,source:'Unknown.kt'})
+ expect(retryState(dir,'Unknown.kt',11)).toBe('held')
+ save(retry,{...record,attempt:4})
+ expect(retryState(dir,source,11)).toBe('held')
+})

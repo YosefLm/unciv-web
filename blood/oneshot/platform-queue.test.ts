@@ -11,3 +11,18 @@ test('platform files follow dependency order and exclude test, tool and dedicate
  expect(jobs.map(j=>j.path)).toEqual([core,desktop,plan[6].path])
  expect(jobs[1].deps).toEqual([core])
 })
+
+import {consumeReload} from './continuous'
+import {mkdtempSync,writeFileSync,existsSync} from 'node:fs'
+import {join} from 'node:path'
+import {out} from './worker'
+test('reload only acknowledges the exact controller and slot once',()=>{
+ const base=mkdtempSync(join(out,'reload-test-'))
+ const path=join(base,'slot-1.reload')
+ writeFileSync(path,'1234\n')
+ expect(consumeReload(base,0,1234)).toBe(false)
+ expect(consumeReload(base,1,5678)).toBe(false)
+ expect(existsSync(path)).toBe(true)
+ expect(consumeReload(base,1,1234)).toBe(true)
+ expect(consumeReload(base,1,1234)).toBe(false)
+})

@@ -1,0 +1,83 @@
+// Original: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt
+namespace calendar
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should gain golden age points when happy
+test "should gain golden age points when happy" {
+    let manager = GoldenAgeManager {}
+    let _ = manager.end_turn(10, 0, Speed {}, [])
+    assert manager.stored_happiness == 10
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should lose golden age points when unhappy
+test "should lose golden age points when unhappy" {
+    let manager = GoldenAgeManager {}
+    manager.stored_happiness = 100
+    let _ = manager.end_turn(-10, 0, Speed {}, [])
+    assert manager.stored_happiness == 90
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should not go into negative golden age points
+test "should not go into negative golden age points" {
+    let manager = GoldenAgeManager {}
+    manager.stored_happiness = 5
+    let _ = manager.end_turn(-10, 0, Speed {}, [])
+    assert manager.stored_happiness == 0
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should not store excess happiness when already in golden age
+test "should not store excess happiness when already in golden age" {
+    let manager = GoldenAgeManager {}
+    manager.stored_happiness = 5
+    let _ = manager.enter(10, Speed {}, [])
+    let _ = manager.end_turn(10, 0, Speed {}, [])
+    assert manager.stored_happiness == 5
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should decrease golden age duration on next turn
+test "should decrease golden age duration on next turn" {
+    let manager = GoldenAgeManager {}
+    let _ = manager.enter(10, Speed {}, [])
+    let _ = manager.end_turn(0, 0, Speed {}, [])
+    assert manager.turns_left == 9
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should go in golden age with enough happiness
+test "should go in golden age with enough happiness" {
+    let manager = GoldenAgeManager {}
+    manager.stored_happiness = 700
+    let _ = manager.end_turn(0, 0, Speed {}, [])
+    assert manager.is_golden_age()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should increase golden age cost each time is triggered by happiness
+test "should increase golden age cost each time is triggered by happiness" {
+    let manager = GoldenAgeManager {}
+    let happiness_required_for_first_golden_age = manager.cost(0, Speed {})
+    manager.stored_happiness = happiness_required_for_first_golden_age
+    let _ = manager.end_turn(10, 0, Speed {}, [])
+    assert manager.cost(0, Speed {}) > happiness_required_for_first_golden_age
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should not increase golden age cost when triggered by outside factors
+test "should not increase golden age cost when triggered by outside factors" {
+    let manager = GoldenAgeManager {}
+    let happiness_required_for_first_golden_age = manager.cost(0, Speed {})
+    let _ = manager.enter(10, Speed {}, [])
+    let _ = manager.end_turn(10, 0, Speed {}, [])
+    assert manager.cost(0, Speed {}) == happiness_required_for_first_golden_age
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should increase golden age cost with more cities
+test "should increase golden age cost with more cities" {
+    let manager = GoldenAgeManager {}
+    let happiness_required_for_golden_age_one_city = manager.cost(1, Speed {})
+    let happiness_required_for_golden_age_two_cities = manager.cost(2, Speed {})
+    assert happiness_required_for_golden_age_one_city < happiness_required_for_golden_age_two_cities
+}
+
+// KotlinTest: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt#should increase golden age lenght due to uniques
+test "should increase golden age lenght due to uniques" {
+    let manager = GoldenAgeManager {}
+    let _ = manager.enter(10, Speed {}, ["[+50]% Golden Age length"])
+    assert manager.turns_left == 15
+}

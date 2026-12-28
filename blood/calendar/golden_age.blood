@@ -1,0 +1,59 @@
+// Original: core/src/com/unciv/logic/civilization/managers/GoldenAgeManager.kt
+// Original: core/src/com/unciv/ui/components/extensions/FormattingExtensions.kt
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+namespace calendar
+
+@derive(Copy)
+pub struct GoldenAgeManager {
+    pub stored_happiness: i32 = 0
+    pub earned: i32 = 0
+    pub turns_left: i32 = 0
+}
+
+// The caller handles notifications, triggers and city updates on transitions.
+pub enum GoldenAgeChange { Unchanged, Entered, Ended }
+
+pub fn GoldenAgeManager.is_golden_age(m: GoldenAgeManager) -> bool { m.turns_left > 0 }
+
+@overflow(wrap)
+pub fn GoldenAgeManager.cost(m: GoldenAgeManager, cities: i32, speed: Speed) -> i32 {
+    let base = (500 + m.earned * 250).to_f32()
+    (base * (1.0f32 + cities.to_f32() / 100.0) * speed.modifier).to_i32()
+}
+
+// Unconditional global uniques. Conditional matching belongs to Civilization.
+pub fn golden_age_length(turns: i32, speed: Speed, uniques: [str]) -> i32 {
+    let length = turns.to_f32()
+    let suffix = "]% Golden Age length"
+    for unique in uniques {
+        if !unique.starts_with("[") || !unique.ends_with(suffix) { continue }
+        let start = if unique.starts_with("[+") { 2u64 } else { 1u64 }
+        let amount = std.num.parse_f32(unique[start..unique.len() - suffix.len()]) ?? continue
+        length *= 1.0f32 + amount / 100.0
+    }
+    (length * speed.golden_age_length).to_i32()
+}
+
+@overflow(wrap)
+pub fn GoldenAgeManager.enter(mut m: GoldenAgeManager, turns: i32, speed: Speed, uniques: [str]) -> GoldenAgeChange {
+    m.turns_left += golden_age_length(turns, speed, uniques)
+    .Entered
+}
+
+@overflow(wrap)
+pub fn GoldenAgeManager.end_turn(mut m: GoldenAgeManager, happiness: i32, cities: i32, speed: Speed, uniques: [str]) -> GoldenAgeChange {
+    if m.is_golden_age() {
+        m.turns_left -= 1
+        if m.turns_left <= 0 { return .Ended }
+    } else {
+        m.stored_happiness = std.num.max(0, m.stored_happiness + happiness)
+        let required = m.cost(cities, speed)
+        if m.stored_happiness >= required {
+            m.stored_happiness -= required
+            let change = m.enter(10, speed, uniques)
+            m.earned += 1
+            return change
+        }
+    }
+    .Unchanged
+}

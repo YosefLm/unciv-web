@@ -75,7 +75,11 @@ export function retryState(dir:string,source:string,now=Date.now()){
  }
  if(!existsSync(retry))return 'new'
  const item=JSON.parse(read(retry))
- if(item.attempt>=4||!/(timed? ?out|aborted|closed without response|HTTP 5|fetch failed)/i.test(item.status))return 'held'
+ if(item.source!==source||item.attempt>=4)return 'held'
+ if(/ENOENT.*blood[\\/]pending[\\/].*\.blood/i.test(item.status)){
+  const links:string[]=JSON.parse(read(join(out,'test-inputs.json')))[source]??[]
+  if(!links.some(t=>t.startsWith('blood/'))||!links.every(t=>existsSync(join(t.startsWith('blood/')?root:join(out,'source'),t))))return 'held'
+ }else if(!/(timed? ?out|aborted|closed without response|HTTP 5|fetch failed)/i.test(item.status))return 'held'
  return item.next<=now?'ready':'backoff'
 }
 export async function coverageJob(source:string,model:string){
