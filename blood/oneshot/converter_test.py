@@ -3,10 +3,35 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from converter import emit, RULES, run_index
+import subprocess
+from plan import ROOT
+from converter import emit, RULES, run_index, repeated_shape
 
 
 class ConverterTest(unittest.TestCase):
+    def test_shape_ranking(self):
+        self.assertEqual(repeated_shape('FunctionExpression','operator fun plus(other: Int) = bits + other'),
+                         ('FunctionExpression','operator','plus'))
+        self.assertEqual(repeated_shape('Property','val list = arrayListOf<String>()'),
+                         ('Property','call','arrayListOf'))
+        self.assertIsNone(repeated_shape('EnumEntry','FIRE'))
+
+    def test_specialized_lowering_rejects_mutations(self):
+        fixtures = [
+            ('pathingmap/FixedPointMovement.kt','--generate-movement','bits + other.bits','bits - other.bits'),
+            ('mapgenerator/Perlin.kt','--generate-interpolation','t * 6 - 15','t * (6 - 15)'),
+        ]
+        with TemporaryDirectory() as directory:
+            for name,mode,before,after in fixtures:
+                path=Path('core/src/com/unciv/logic/map') / name
+                file=Path(directory) / path
+                file.parent.mkdir(parents=True,exist_ok=True)
+                source=(ROOT/path).read_text(encoding='utf8')
+                self.assertIn(before,source)
+                file.write_text(source.replace(before,after),encoding='utf8')
+                with self.assertRaises(subprocess.CalledProcessError):
+                    run_index(Path(directory),[],mode)
+
     def test_reject_partial_features(self):
         with TemporaryDirectory() as directory:
             source = Path(directory) / 'Fixture.kt'

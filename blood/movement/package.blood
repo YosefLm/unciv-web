@@ -1,2 +1,2 @@
 // Original: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt
-Package { name: "movement", caps: [] }
+Package { name: "movement", caps: [], entry: "movement.add_bits", ffi: Ffi { symbols: ["movement_*"] } }

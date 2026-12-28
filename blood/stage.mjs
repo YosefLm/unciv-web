@@ -20,7 +20,7 @@ function replaceOne(pattern, value) {
 }
 
 const modules = {};
-for (const name of ['glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'battle', 'city', 'backend', 'identifiers', 'perlin']) {
+for (const name of ['glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'battle', 'city', 'backend', 'identifiers', 'perlin', 'movement']) {
     const bytes = fs.readFileSync(path.join(build, 'blood', name + '.wasm'));
     modules[name] = bytes.toString('base64');
 }
@@ -124,6 +124,15 @@ const gradientBody = "culmm_Perlin_grad3 = ($this, $hash, $x, $y, $z) => {\n    
 assert.equal(app.split(gradientBody).length, 2, 'Unexpected Perlin gradient implementation');
 app = app.replace(gradientBody, () =>
     'culmm_Perlin_grad3 = ($this, hash, x, y, z) => uncivBlood.perlin_grad3(hash, x, y, z),');
+replaceOne(/culmm_Perlin_fade = \(\$this, \$t\) => \{\s+return \$t \* \$t \* \$t \* \(\$t \* \(\$t \* 6\.0 - 15\.0\) \+ 10\.0\);\s+\},/g,
+    () => 'culmm_Perlin_fade = (_, t) => uncivBlood.perlin_fade(t),');
+replaceOne(/culmm_Perlin_lerp = \(\$this, \$t, \$a, \$b\) => \{\s+return \$a \+ \$t \* \(\$b - \$a\);\s+\},/g,
+    () => 'culmm_Perlin_lerp = (_, t, a, b) => uncivBlood.perlin_lerp(t, a, b),');
+// Original: core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
+replaceOne(/culmp_FixedPointMovement_plus_MKOfCEU = \(\$arg0, \$other\) => \{\s+return \$arg0 \+ \$other \| 0;\s+\},/g,
+    () => 'culmp_FixedPointMovement_plus_MKOfCEU = uncivBlood.movement_plus,');
+replaceOne(/culmp_FixedPointMovement_minus_MKOfCEU = \(\$arg0, \$other\) => \{\s+return \$arg0 - \$other \| 0;\s+\},/g,
+    () => 'culmp_FixedPointMovement_minus_MKOfCEU = uncivBlood.movement_minus,');
 app = integrateGameplay(app);
 const boot = `
 window.bloodGlyphCalls = 0;
@@ -135,7 +144,7 @@ const uncivBlood = (() => {
         const exports = new WebAssembly.Instance(new WebAssembly.Module(bin), {env: {battle_pow: Math.pow}}).exports;
         exports.__wasm_call_ctors?.();
         for (const [key, fn] of Object.entries(exports))
-            if (/^(glyph|hex|stats|maya|language|research|battle|city|backend|calendar|identifiers|perlin)_/.test(key)) {
+            if (/^(glyph|hex|stats|maya|language|research|battle|city|backend|calendar|identifiers|perlin|movement)_/.test(key)) {
                 if (!usage) { api[key] = fn; continue; }
                 const counts = usage[name] ??= {};
                 counts[key] = 0;

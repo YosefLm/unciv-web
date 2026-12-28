@@ -1,6 +1,7 @@
 # Original: core/src/com/unciv/utils/Randomness.kt
 # Original: core/src/com/unciv/logic/map/HexMath.kt
 import argparse
+import re
 from converter import declarations
 from plan import ROOT, run_index
 
@@ -75,7 +76,23 @@ def main():
         path.write_text(before+start+generated+end+after, encoding='utf8', newline='\n')
     elif generated != old:
         raise SystemExit('Stale generated Blood constants')
+    # Keep these methods in fixed_point.blood for the single-file VM adapter.
+    path = ROOT / 'blood/movement/fixed_point.blood'
+    current = path.read_text(encoding='utf8')
+    code = run_index(ROOT, [], '--generate-movement').replace('\r\n', '\n')
+    updated = current
+    for method in ('plus', 'minus', 'times_int'):
+        pattern = r'@overflow\(wrap\)\npub fn FixedPointMovement\.' + method + r'\([^}]+\n}'
+        bodies = re.findall(pattern, code)
+        if len(bodies)!=1 or len(re.findall(pattern,current))!=1:
+            raise SystemExit(f'Invalid movement overload {method}')
+        updated = re.sub(pattern,lambda m:bodies[0],updated)
+    if updated != current:
+        if not args.write:
+            raise SystemExit('Stale generated movement operators')
+        path.write_text(updated, encoding='utf8', newline='\n')
     for target, mode, exports in [
+        ('blood/perlin/generated_interpolation.blood', '--generate-interpolation', 2),
         ('blood/hex/generated_coordinates.blood', '--generate-hex', 4),
         ('blood/identifiers/generated_hash.blood', '--generate-hash', 1),
     ]:

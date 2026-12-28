@@ -24,8 +24,27 @@ def scan():
         rows[path].append((int(line),kind,name,value))
     return paths,rows
 
+def repeated_shape(kind, line):
+    # Scheduling heuristic only. PSI and compiler checks remain authoritative.
+    if kind not in ('Property','FunctionExpression','FunctionBlock'): return None
+    text=line.split('//',1)[0].strip()
+    operator=re.search(r'\boperator\s+fun\s+(\w+)',text)
+    if operator: return kind,'operator',operator[1]
+    if '=' not in text: return None
+    lhs,rhs=text.split('=',1)
+    rhs=rhs.strip()
+    factory=re.match(r'(\w+)\s*(?:<[^>]+>)?\s*\(',rhs)
+    if factory: return kind,'call',factory[1]
+    if re.fullmatch(r'(true|false|-?[0-9]+[fF]?|"[^"$]*")',rhs):
+        return kind,'literal','str' if rhs.startswith('"') else 'bool' if rhs.isalpha() else 'number'
+    if re.fullmatch(r'\w+\.\w+',rhs): return kind,'member'
+    if re.fullmatch(r'\w+\s*[+*/-]\s*\w+',rhs):
+        return kind,'binary',re.search(r'[+*/-]',rhs)[0]
+    return None
+
 def blockers(paths,rows,rules):
     groups = defaultdict(list)
+    repeated = defaultdict(list)
     for path in paths:
         if not path.startswith('core/src/'): continue
         lines = (WORK/'source'/path).read_text(encoding='utf-8-sig').splitlines()
@@ -33,7 +52,13 @@ def blockers(paths,rows,rules):
             if kind in rules or not name: continue
             shape = (kind,lines[line-1].strip().split(' ',1)[0][:30])
             groups[shape].append(dict(path=path,kind=kind,line=line,source='\n'.join(lines[line-1:line+15])))
+            syntax=repeated_shape(kind,lines[line-1])
+            if syntax: repeated[syntax].append(groups[shape][-1])
     jobs = [entries[0] for entries in sorted(groups.values(),key=len,reverse=True) if len(entries)>1]
+    for entries in sorted(repeated.values(),key=len,reverse=True):
+        if len(entries)<2: continue
+        example=next((e for e in entries if e not in jobs),None)
+        if example: jobs.append(example)
     write_atomic(WORK/'blockers.json',json.dumps(jobs,indent=2))
 
 def constant(template,kind,name,value):

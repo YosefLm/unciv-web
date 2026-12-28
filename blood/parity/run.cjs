@@ -69,6 +69,10 @@ function requireRuntimeCoverage(usage) {
     }
     const hashCalls = usage?.identifiers?.identifiers_with_hash;
     if (!Number.isSafeInteger(hashCalls) || hashCalls <= 0) throw Error('No observed Blood calls for identifiers_with_hash');
+    for (const key of ['perlin_fade','perlin_lerp']) {
+        const calls = usage?.perlin?.[key];
+        if (!Number.isSafeInteger(calls) || calls <= 0) throw Error('No observed Blood calls for ' + key);
+    }
     const gradients = usage?.perlin?.perlin_grad3;
     if (!Number.isSafeInteger(gradients) || gradients <= 0) throw Error('No observed Blood calls for perlin_grad3');
     for (const name of ['glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'city', 'backend']) {

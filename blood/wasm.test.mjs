@@ -230,3 +230,24 @@ test('Perlin gradients preserve Kotlin dot-product order and all masked rows', (
         }
     }
 });
+
+// Original: core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
+test('FixedPointMovement preserves wrapped raw addition and subtraction', () => {
+    const api = load('movement');
+    const bits = [-2147483648, -31, -15, -1, 0, 1, 15, 30, 2147483647];
+    for (const a of bits) for (const b of bits) {
+        assert.equal(api.movement_plus(a, b), (a + b) | 0);
+        assert.equal(api.movement_minus(a, b), (a - b) | 0);
+    }
+});
+
+// Original: core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
+test('Perlin interpolation keeps the Kotlin order of floating point operations', () => {
+    const api = load('perlin');
+    const values = [-0, 0, 0.1, 0.125, 0.5, 0.99, 1 - Number.EPSILON, 1];
+    for (const t of values) {
+        assert.equal(api.perlin_fade(t), t*t*t*(t*(t*6-15)+10));
+        for (const a of values) for (const b of values)
+            assert.equal(api.perlin_lerp(t, -a, b), -a + t*(b - -a));
+    }
+});

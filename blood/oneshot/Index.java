@@ -160,6 +160,80 @@ class Index {
         out.println("pub fn combine(value: i32, hash: i32) -> i32 { with_hash(value, hash) }");
     }
 
+    // Original: core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
+    // Select one member by declared operand type. The other overloads have
+    // distinct scaling and rounding rules and cannot share this lowering.
+    static String movementMethod(KtClass owner, String method, String operand, String operator) {
+        String type = owner.getName();
+        var matches = owner.getDeclarations().stream()
+            .filter(KtNamedFunction.class::isInstance).map(KtNamedFunction.class::cast)
+            .filter(fn -> method.equals(fn.getName()) && fn.getValueParameters().size()==1)
+            .filter(fn -> {
+                var ref = fn.getValueParameters().get(0).getTypeReference();
+                return ref != null && operand.equals(ref.getText());
+            }).toList();
+        if (matches.size()!=1) throw new IllegalArgumentException("Expected unique " + method + "(" + operand + ")");
+        var fn = matches.get(0);
+        var param = fn.getValueParameters().get(0);
+        if (fn.getReceiverTypeReference()!=null || !fn.getTypeParameters().isEmpty() || fn.hasBlockBody()
+                || fn.getModifierList()==null || !fn.getModifierList().getText().matches("@Pure\\s+operator")
+                || (fn.getTypeReference()!=null && !type.equals(fn.getTypeReference().getText()))
+                || !safeName(param.getName()) || Set.of("bits",type).contains(param.getName())
+                || param.getModifierList()!=null || param.hasDefaultValue()
+                || !(fn.getBodyExpression() instanceof KtCallExpression call)
+                || !simpleCall(call,type) || call.getValueArguments().size()!=1)
+            throw new IllegalArgumentException("Unsupported movement declaration: " + method);
+        var arg = call.getValueArguments().get(0);
+        if (arg.isNamed() || arg.getSpreadElement()!=null
+                || !(arg.getArgumentExpression() instanceof KtBinaryExpression op)
+                || !operator.equals(op.getOperationReference().getText())
+                || !(op.getLeft() instanceof KtNameReferenceExpression lhs) || !"bits".equals(lhs.getReferencedName()))
+            throw new IllegalArgumentException("Unsupported movement expression: " + method);
+        boolean scalar = operand.equals("Int");
+        KtExpression rhs = op.getRight();
+        if (!scalar) {
+            if (!(rhs instanceof KtDotQualifiedExpression access)
+                    || !(access.getSelectorExpression() instanceof KtNameReferenceExpression selector)
+                    || !"bits".equals(selector.getReferencedName()))
+                throw new IllegalArgumentException("Expected fixed-point operand: " + method);
+            rhs = access.getReceiverExpression();
+        }
+        if (!(rhs instanceof KtNameReferenceExpression name) || !param.getName().equals(name.getReferencedName()))
+            throw new IllegalArgumentException("Unexpected movement operand: " + method);
+        return "@overflow(wrap)\npub fn " + type + "." + method + (scalar ? "_int" : "") + "(m: " + type
+            + ", " + (scalar ? "value: i32" : "other: " + type) + ") -> " + type + " {\n    " + type
+            + ".from_bits(m.bits " + op.getOperationReference().getText() + (scalar ? " value" : " other.bits") + ")\n}";
+    }
+
+    static void generateMovement(KtPsiFactory factory, Path root, PrintWriter out) throws IOException {
+        String file = "core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt";
+        String type = "FixedPointMovement";
+        var src = factory.createFile(type + ".kt", Files.readString(root.resolve(file)).replace("\r\n","\n"));
+        if (!src.getPackageFqName().asString().equals("com.unciv.logic.map.pathingmap")
+                || src.getImportDirectives().size()!=1
+                || !src.getImportDirectives().get(0).getText().equals("import yairm210.purity.annotations.Pure")
+                || org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil.findChildOfType(src,
+                    org.jetbrains.kotlin.com.intellij.psi.PsiErrorElement.class)!=null
+                || src.getDeclarations().size()!=1 || !(src.getDeclarations().get(0) instanceof KtClass owner)
+                || !type.equals(owner.getName()) || !owner.isValue() || owner.getModifierList()==null
+                || !owner.getModifierList().getText().matches("@JvmInline\\s+value")
+                || !owner.getSuperTypeListEntries().isEmpty() || !owner.getTypeParameters().isEmpty()
+                || owner.getPrimaryConstructor()==null || owner.getPrimaryConstructor().getModifierList()==null
+                || !owner.getPrimaryConstructor().getModifierList().getText().equals("private")
+                || owner.getPrimaryConstructorParameters().size()!=1
+                || !owner.getPrimaryConstructorParameters().get(0).getText().matches("val\\s+bits\\s*:\\s*Int")
+                || owner.getDeclarations().stream().anyMatch(d -> d instanceof KtAnonymousInitializer
+                    || d instanceof KtSecondaryConstructor || d instanceof KtClassOrObject && d.getName()!=null
+                    && !d.getName().equals("Companion") || type.equals(d.getName()) || "bits".equals(d.getName())))
+            throw new IllegalArgumentException("Expected @JvmInline FixedPointMovement with private Int constructor");
+        var methods = List.of(movementMethod(owner,"plus",type,"+"), movementMethod(owner,"minus",type,"-"),
+            movementMethod(owner,"times","Int","*"));
+        out.println("// Original: " + file);
+        out.println("// Generated by blood/oneshot/direct.py from Kotlin PSI.");
+        out.println("namespace movement\n");
+        out.println(String.join("\n\n",methods));
+    }
+
     static void generateHex(KtPsiFactory factory, Path root, PrintWriter out) throws IOException {
         String file = "core/src/com/unciv/logic/map/HexMath.kt";
         var src = factory.createFile("HexMath.kt", Files.readString(root.resolve(file)).replace("\r\n","\n"));
@@ -239,7 +313,7 @@ class Index {
     }
 
     // Original: core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
-    static boolean arrayFactory(KtCallExpression call, String name) {
+    static boolean simpleCall(KtCallExpression call, String name) {
         return call.getCalleeExpression() instanceof KtNameReferenceExpression ref
             && name.equals(ref.getReferencedName()) && call.getTypeArgumentList() == null
             && call.getLambdaArguments().isEmpty() && !call.getValueArguments().isEmpty();
@@ -278,7 +352,7 @@ class Index {
                 && !p.getModifierList().getText().equals("private"))
                 || (p.getTypeReference() != null && !p.getTypeReference().getText().equals(matrix ? "Array<IntArray>" : "IntArray"))
                 || !(p.getInitializer() instanceof KtCallExpression call)
-                || !arrayFactory(call, matrix ? "arrayOf" : "intArrayOf")) return "";
+                || !simpleCall(call, matrix ? "arrayOf" : "intArrayOf")) return "";
         // Reject locally shadowed names, arbitrary receivers and inherited factories.
         var names = matrix ? Set.of("Array", "arrayOf", "IntArray", "intArrayOf") : Set.of("IntArray", "intArrayOf");
         var file = p.getContainingKtFile();
@@ -301,7 +375,7 @@ class Index {
         for (var arg : call.getValueArguments()) {
             if (arg.isNamed() || arg.getSpreadElement() != null
                     || !(arg.getArgumentExpression() instanceof KtCallExpression row)
-                    || !arrayFactory(row, "intArrayOf")) return "";
+                    || !simpleCall(row, "intArrayOf")) return "";
             int size = row.getValueArguments().size();
             if (width != 0 && width != size) return "";
             width = size;
@@ -345,7 +419,7 @@ class Index {
                 kind = literalKind(p);
                 if (!kind.equals("ConstantExpression")) payload = p.getInitializer().getText();
             } else if (d instanceof KtProperty p) {
-                boolean matrix = p.getInitializer() instanceof KtCallExpression call && arrayFactory(call, "arrayOf");
+                boolean matrix = p.getInitializer() instanceof KtCallExpression call && simpleCall(call, "arrayOf");
                 payload = intArrayValues(p, matrix);
                 if (!payload.isEmpty()) kind = matrix ? "IntMatrix" : "IntArray";
             } else if (d instanceof KtEnumEntry) {
@@ -382,6 +456,43 @@ class Index {
         converter(root.relativize(path).toString().replace('\\','/'), src.getDeclarations(), out);
     }
 
+    // Original: core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
+    // Require Double on the left. Int-only subtrees would need Kotlin wrapping
+    // before promotion. Keep every binary operation in the original order.
+    static String lowerDouble(KtExpression e, Set<String> params, boolean allowInt) {
+        if (e instanceof KtParenthesizedExpression parens)
+            return lowerDouble(parens.getExpression(), params, allowInt);
+        if (e instanceof KtNameReferenceExpression ref && params.contains(ref.getReferencedName()))
+            return ref.getReferencedName();
+        if (allowInt && e instanceof KtConstantExpression && e.getText().matches("[0-9]{1,9}"))
+            return e.getText() + ".0";
+        if (e instanceof KtBinaryExpression op && Set.of(KtTokens.PLUS, KtTokens.MINUS, KtTokens.MUL).contains(op.getOperationToken()))
+            return "(" + lowerDouble(op.getLeft(), params, false) + " " + op.getOperationReference().getText()
+                + " " + lowerDouble(op.getRight(), params, true) + ")";
+        throw new IllegalArgumentException("Unsupported Double expression " + e);
+    }
+
+    static void generateInterpolation(KtPsiFactory factory, Path root, PrintWriter out) throws IOException {
+        String file = "core/src/com/unciv/logic/map/mapgenerator/Perlin.kt";
+        var src = factory.createFile("Perlin.kt", Files.readString(root.resolve(file)).replace("\r\n","\n"));
+        if (src.getDeclarations().size()!=1 || !(src.getDeclarations().get(0) instanceof KtObjectDeclaration owner)
+            || !"Perlin".equals(owner.getName())) throw new IllegalArgumentException("Unexpected Perlin owner");
+        out.println("// Original: " + file);
+        out.println("// Generated by blood/oneshot/direct.py from Kotlin PSI.");
+        out.println("namespace perlin");
+        for (String name : List.of("fade","lerp")) {
+            var params = name.equals("fade") ? List.of("t") : List.of("t","a","b");
+            var matches = owner.getDeclarations().stream().filter(d -> name.equals(d.getName())).toList();
+            if (matches.size()!=1 || !(matches.get(0) instanceof KtNamedFunction f) || f.hasBlockBody()
+                || f.getReceiverTypeReference()!=null || f.getTypeReference()!=null || !f.getTypeParameters().isEmpty()
+                || !f.getValueParameters().stream().map(p -> p.getText()).toList().equals(params.stream().map(n -> n+": Double").toList()))
+                throw new IllegalArgumentException("Unexpected Perlin signature " + name);
+            out.println("@export(\"perlin_" + name + "\")");
+            out.println("pub fn " + name + "(" + String.join(": f64, ",params) + ": f64) -> f64 { "
+                + lowerDouble(f.getBodyExpression(),Set.copyOf(params),false) + " }");
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         var disposable = Disposer.newDisposable();
         try (var out = new PrintWriter(System.out, false, StandardCharsets.UTF_8)) {
@@ -393,7 +504,11 @@ class Index {
             var factory = new KtPsiFactory(env.getProject(), false);
             Path root = Path.of(args[0]);
             // A manifest keeps stale files in the build cache out of a pinned scan.
-            if (args.length > 1 && args[1].equals("--generate-hash")) {
+            if (args.length > 1 && args[1].equals("--generate-interpolation")) {
+                generateInterpolation(factory, root, out);
+            } else if (args.length > 1 && args[1].equals("--generate-movement")) {
+                generateMovement(factory, root, out);
+            } else if (args.length > 1 && args[1].equals("--generate-hash")) {
                 generateHash(factory, root, out);
             } else if (args.length > 1 && args[1].equals("--generate-hex")) {
                 generateHex(factory, root, out);

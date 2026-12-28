@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
+namespace movement
+
+@export("movement_plus")
+pub fn add_bits(a: i32, b: i32) -> i32 {
+    FixedPointMovement.from_bits(a).plus(FixedPointMovement.from_bits(b)).bits
+}
+
+@export("movement_minus")
+pub fn subtract_bits(a: i32, b: i32) -> i32 {
+    FixedPointMovement.from_bits(a).minus(FixedPointMovement.from_bits(b)).bits
+}
+
+test "Movement arithmetic wraps at both signed boundaries" {
+    let min: i32 = -2147483647 - 1
+    assert add_bits(2147483647, 1) == min
+    assert subtract_bits(min, 1) == 2147483647
+    assert FixedPointMovement.from_bits(2147483647).times_int(2).bits == -2
+}
