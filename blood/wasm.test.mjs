@@ -213,3 +213,20 @@ test('generated Kotlin Int extension wraps multiplication and addition', () => {
         assert.equal(api.identifiers_with_hash(seed, hash), (Math.imul(seed, 31) + hash) | 0);
     assert.equal(values.reduce(api.identifiers_with_hash, 0), values.reduce((v,h) => (31*v+h)|0,0));
 });
+
+// Original: core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
+test('Perlin gradients preserve Kotlin dot-product order and all masked rows', () => {
+    const { perlin_grad3 } = load('perlin');
+    const vectors = [
+        [1,1,0],[-1,1,0],[1,-1,0],[-1,-1,0],
+        [1,0,1],[-1,0,1],[1,0,-1],[-1,0,-1],
+        [0,1,1],[0,-1,1],[0,1,-1],[0,-1,-1],
+        [1,0,-1],[-1,0,-1],[0,-1,1],[0,1,1]
+    ];
+    for (let hash = -32; hash < 256; hash++) {
+        const [a,b,c] = vectors[hash & 15];
+        for (const [x,y,z] of [[1,0,0],[0,1,0],[0,0,1],[-0,-0,-0],[0.25,-0.625,0.875],[Infinity,1,2]]) {
+            assert.equal(perlin_grad3(hash,x,y,z), x*a+y*b+z*c);
+        }
+    }
+});

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
+Package { name: "perlin", caps: [], entry: "perlin.gradient", ffi: Ffi { symbols: ["perlin_*"] } }

@@ -15,6 +15,14 @@ class ConverterTest(unittest.TestCase):
                 const val pressure = -60f
                 const val calculated = -(1 + 2)
                 object Sample {
+                    private val matrix = arrayOf(intArrayOf(1,0),intArrayOf(-1,2))
+                    private val ragged = arrayOf(intArrayOf(1),intArrayOf(2,3))
+                    private val modified = arrayOf(intArrayOf(0))
+                    fun mutate() { modified[0][0] += 1 }
+                    private val escaped = arrayOf(intArrayOf(1))
+                    fun leak() = escaped[0]
+                    private val computed = arrayOf(intArrayOf(foo()))
+                    private var writable = arrayOf(intArrayOf(0))
                     private val table = intArrayOf(12, 7, 35)
                     private val spread = intArrayOf(*table)
                     private val call = intArrayOf(foo())
@@ -40,7 +48,8 @@ class ConverterTest(unittest.TestCase):
                 self.assertEqual(path,source.name)
                 rows.append((int(line),kind,name,value))
             code,report=emit([source.name],{source.name:rows},RULES)
-            self.assertEqual(report['emitted'],9)
+            self.assertEqual(report['emitted'],10)
+            self.assertIn('_matrix: [i32; 4] = [1, 0, -1, 2]',code)
             self.assertIn('_table: [i32; 3] = [12, 7, 35]',code)
             self.assertIn('_malus: i32 = -50',code)
             self.assertIn('_pressure: f32 = -60.0',code)
@@ -48,7 +57,7 @@ class ConverterTest(unittest.TestCase):
             self.assertIn('_count: i64 = 1\n',code)
             self.assertIn('_rate: f32 = 3.0\n',code)
             self.assertIn('_Choice { A,B }',code)
-            for name in ('tooLarge','unsafe','composite','live','Complex','Method','add'):
+            for name in ('modified','escaped','computed','writable','ragged','tooLarge','unsafe','composite','live','Complex','Method','add'):
                 self.assertNotIn('_'+name,code)
 
 

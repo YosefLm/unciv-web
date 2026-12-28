@@ -20,7 +20,7 @@ function replaceOne(pattern, value) {
 }
 
 const modules = {};
-for (const name of ['glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'battle', 'city', 'backend', 'identifiers']) {
+for (const name of ['glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'battle', 'city', 'backend', 'identifiers', 'perlin']) {
     const bytes = fs.readFileSync(path.join(build, 'blood', name + '.wasm'));
     modules[name] = bytes.toString('base64');
 }
@@ -118,6 +118,12 @@ replaceOne(/(var\$10 = )(cbgss_Stage_getWidth\(\$rt_nullCheck\(var\$3\.\$stage\)
     '$1uncivBlood.language_width($2);');
 replaceOne(/990 <= var\$4 \? \(var\$4 < 1000 \? 1 : 0\) : 0/g,
     'uncivBlood.language_fraction(var$4)');
+// Original: core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
+// Match the complete generated method so an upstream semantic change fails staging.
+const gradientBody = "culmm_Perlin_grad3 = ($this, $hash, $x, $y, $z) => {\n    let $h, var$6, var$7, var$8;\n    $h = $hash & 15;\n    var$6 = ($rt_nullCheck(culmm_Perlin_grad30)).data;\n    $h = $rt_checkBounds($h, var$6);\n    var$7 = ($rt_nullCheck(var$6[$h])).data;\n    var$8 = $x * var$7[$rt_checkUpperBound(0, var$7)];\n    $h = $rt_checkUpperBound($h, var$6);\n    var$7 = ($rt_nullCheck(var$6[$h])).data;\n    $x = var$8 + $y * var$7[$rt_checkUpperBound(1, var$7)];\n    var$6 = ($rt_nullCheck(var$6[$rt_checkUpperBound($h, var$6)])).data;\n    return $x + $z * var$6[$rt_checkUpperBound(2, var$6)];\n},";
+assert.equal(app.split(gradientBody).length, 2, 'Unexpected Perlin gradient implementation');
+app = app.replace(gradientBody, () =>
+    'culmm_Perlin_grad3 = ($this, hash, x, y, z) => uncivBlood.perlin_grad3(hash, x, y, z),');
 app = integrateGameplay(app);
 const boot = `
 window.bloodGlyphCalls = 0;
@@ -129,7 +135,7 @@ const uncivBlood = (() => {
         const exports = new WebAssembly.Instance(new WebAssembly.Module(bin), {env: {battle_pow: Math.pow}}).exports;
         exports.__wasm_call_ctors?.();
         for (const [key, fn] of Object.entries(exports))
-            if (/^(glyph|hex|stats|maya|language|research|battle|city|backend|calendar|identifiers)_/.test(key)) {
+            if (/^(glyph|hex|stats|maya|language|research|battle|city|backend|calendar|identifiers|perlin)_/.test(key)) {
                 if (!usage) { api[key] = fn; continue; }
                 const counts = usage[name] ??= {};
                 counts[key] = 0;

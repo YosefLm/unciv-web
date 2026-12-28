@@ -239,19 +239,48 @@ class Index {
     }
 
     // Original: core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
-    // Extract literal initializers only. A Kotlin val alone does not prove an array
-    // immutable. The production binding must separately establish read-only use.
-    static String intArrayValues(KtProperty p) {
+    static boolean arrayFactory(KtCallExpression call, String name) {
+        return call.getCalleeExpression() instanceof KtNameReferenceExpression ref
+            && name.equals(ref.getReferencedName()) && call.getTypeArgumentList() == null
+            && call.getLambdaArguments().isEmpty() && !call.getValueArguments().isEmpty();
+    }
+
+    // A private val can still leak or mutate its contents. Only accept direct
+    // scalar reads. Perlin also has a function with the same name as the matrix.
+    static boolean readOnlyMatrix(KtProperty p) {
+        var file = p.getContainingKtFile();
+        for (var ref : org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil.findChildrenOfType(
+                file, KtNameReferenceExpression.class)) {
+            if (!ref.getReferencedName().equals(p.getName())) continue;
+            if (ref.getParent() instanceof KtCallExpression call && call.getCalleeExpression() == ref
+                    && p.getParent() instanceof KtClassBody body && body.getDeclarations().stream()
+                        .anyMatch(d -> d instanceof KtNamedFunction && p.getName().equals(d.getName()))) continue;
+            if (!(ref.getParent() instanceof KtArrayAccessExpression row) || row.getArrayExpression() != ref
+                    || row.getIndexExpressions().size() != 1
+                    || !(row.getParent() instanceof KtArrayAccessExpression cell) || cell.getArrayExpression() != row
+                    || cell.getIndexExpressions().size() != 1) return false;
+            KtExpression access = cell;
+            while (access.getParent() instanceof KtParenthesizedExpression outer) access = outer;
+            if (access.getParent() instanceof KtBinaryExpression op && op.getLeft() == access
+                    && KtTokens.ALL_ASSIGNMENTS.contains(op.getOperationToken())) return false;
+            if (access.getParent() instanceof KtUnaryExpression op
+                    && (op.getOperationToken() == KtTokens.PLUSPLUS || op.getOperationToken() == KtTokens.MINUSMINUS))
+                return false;
+        }
+        return true;
+    }
+
+    // Extract initializers only. The production binding must independently
+    // confirm read-only use and absence of package-level factory shadowing.
+    static String intArrayValues(KtProperty p, boolean matrix) {
         if (p.isVar() || p.hasDelegate() || !p.getAccessors().isEmpty() || p.getReceiverTypeReference() != null
                 || !p.getAnnotationEntries().isEmpty() || (p.getModifierList() != null
                 && !p.getModifierList().getText().equals("private"))
-                || (p.getTypeReference() != null && !p.getTypeReference().getText().equals("IntArray"))
+                || (p.getTypeReference() != null && !p.getTypeReference().getText().equals(matrix ? "Array<IntArray>" : "IntArray"))
                 || !(p.getInitializer() instanceof KtCallExpression call)
-                || !(call.getCalleeExpression() instanceof KtNameReferenceExpression callee)
-                || !"intArrayOf".equals(callee.getReferencedName()) || call.getTypeArgumentList() != null
-                || !call.getLambdaArguments().isEmpty() || call.getValueArguments().isEmpty()) return "";
+                || !arrayFactory(call, matrix ? "arrayOf" : "intArrayOf")) return "";
         // Reject locally shadowed names, arbitrary receivers and inherited factories.
-        var names = Set.of("IntArray", "intArrayOf");
+        var names = matrix ? Set.of("Array", "arrayOf", "IntArray", "intArrayOf") : Set.of("IntArray", "intArrayOf");
         var file = p.getContainingKtFile();
         for (var imp : file.getImportDirectives()) {
             var name = imp.getImportedName();
@@ -265,6 +294,25 @@ class Index {
             for (var member : owner.getDeclarations())
                 if (member.getName() != null && names.contains(member.getName())) return "";
         } else if (!(p.getParent() instanceof KtFile)) return "";
+        if (!matrix) return intRow(call);
+        if (!p.hasModifier(KtTokens.PRIVATE_KEYWORD) || !readOnlyMatrix(p)) return "";
+        var rows = new StringJoiner(";");
+        int width = 0;
+        for (var arg : call.getValueArguments()) {
+            if (arg.isNamed() || arg.getSpreadElement() != null
+                    || !(arg.getArgumentExpression() instanceof KtCallExpression row)
+                    || !arrayFactory(row, "intArrayOf")) return "";
+            int size = row.getValueArguments().size();
+            if (width != 0 && width != size) return "";
+            width = size;
+            String values = intRow(row);
+            if (values.isEmpty()) return "";
+            rows.add(values);
+        }
+        return rows.toString();
+    }
+
+    static String intRow(KtCallExpression call) {
         var values = new StringJoiner(",");
         for (var arg : call.getValueArguments()) {
             var value = arg.getArgumentExpression();
@@ -297,8 +345,9 @@ class Index {
                 kind = literalKind(p);
                 if (!kind.equals("ConstantExpression")) payload = p.getInitializer().getText();
             } else if (d instanceof KtProperty p) {
-                payload = intArrayValues(p);
-                if (!payload.isEmpty()) kind = "IntArray";
+                boolean matrix = p.getInitializer() instanceof KtCallExpression call && arrayFactory(call, "arrayOf");
+                payload = intArrayValues(p, matrix);
+                if (!payload.isEmpty()) kind = matrix ? "IntMatrix" : "IntArray";
             } else if (d instanceof KtEnumEntry) {
                 kind = "EnumEntry";
             } else if (d instanceof KtClass k && k.isEnum()) {

@@ -37,7 +37,12 @@ def blockers(paths,rows,rules):
     write_atomic(WORK/'blockers.json',json.dumps(jobs,indent=2))
 
 def constant(template,kind,name,value):
-    if kind=='IntArray':
+    if kind=='IntMatrix':
+        rows=value.split(';')
+        if len({len(r.split(',')) for r in rows})!=1:
+            raise ValueError('Ragged integer matrix')
+        value=','.join(rows)
+    if kind in ('IntArray','IntMatrix'):
         entries=value.split(',')
         if not all(re.fullmatch(r'-?[0-9]+',v) and -2147483648<=int(v)<=2147483647 for v in entries):
             raise ValueError('Invalid i32 array payload')
@@ -47,7 +52,7 @@ def constant(template,kind,name,value):
     if kind=='Float' and '.' not in value: value+='.0'
     return template.replace('$name',name).replace('$value',value),value
 
-def declarations(sources):
+def declarations(sources, matrices):
     result={source:{} for source in sources}
     for row in run_index(ROOT,sources,'--converter').splitlines():
         path,_,kind,name,value=row.split('\t')
@@ -55,6 +60,8 @@ def declarations(sources):
         key=re.sub('([a-z0-9])([A-Z])',r'\1_\2',name).upper()
         if key in result[path]:
             raise ValueError(f'Ambiguous declaration {path} {key}')
+        if kind=='IntMatrix':
+            matrices[path,key]=[list(map(int,row.split(','))) for row in value.split(';')]
         result[path][key]=constant(RULES[kind],kind,key,value)[0]
     return result
 
@@ -71,10 +78,10 @@ def emit(paths,rows,rules):
             key = f'K{i}_{j}_{name}'
             template = rules[kind].replace('$name',key)
             code.append(f'// Original: {path}\n// Kotlin line {line}')
-            if kind=='IntArray':
+            if kind in ('IntArray','IntMatrix'):
                 declaration,_=constant(template,kind,key,value)
                 code.extend([declaration,f'test "check_{key}" {{'])
-                code.extend(f' assert {key}[{index}] == {v}' for index,v in enumerate(value.split(',')))
+                code.extend(f' assert {key}[{index}] == {v}' for index,v in enumerate(value.replace(';',',').split(',')))
                 code.append('}')
             elif kind=='Enum':
                 tags=value.split(',')
