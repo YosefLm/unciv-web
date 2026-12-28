@@ -189,3 +189,16 @@ test('browser metric validation and glyph clipping follow WebFontRasterizer', ()
         }
     }
 });
+
+// Original: web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+test('WebFont checks the header before dimensions and uses signed Long payload arithmetic', () => {
+    const api = load('glyph');
+    for (const length of [0,1,2,5,6,26,2147483647]) {
+        assert.equal(api.glyph_has_header(length), Number(length >= 2));
+        for (const w of [-1,0,1,2,65536,2147483647]) for (const h of [0,-1,1,3,65536,2147483647]) {
+            assert.equal(api.glyph_valid_dimensions(w,h), Number(w>0 && h>0));
+            const expected = BigInt.asIntN(64, 2n + BigInt(w)*BigInt(h)*4n);
+            assert.equal(api.glyph_valid_payload(w,h,length), Number(expected===BigInt(length)));
+        }
+    }
+});

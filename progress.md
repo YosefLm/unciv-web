@@ -1107,3 +1107,49 @@ Full verification exited 0. The run covered 38 stored VM packages plus three sta
 2026-12-28T15:37:05.398Z · Worker 0 held web/src/main/kotlin/com/unciv/app/web/FetchHttpClientEngine.kt for repair after attempt 1. Error: Pi exit 0 length
 
 2026-12-28T15:37Z · Browser ran Blood metric validation 7 times and bounds and clipping checks 342 times each. Active original methods increased to 447 with the CPU font pixel test. 498 pending. Clipping and transparency mutations rejected. Full run passed 643 native checks and 19 hybrid PNG comparisons. VM unchanged at 42 originals and 41 stored candidates.
+
+2026-12-28T15:43:35.231Z · Worker 1 held desktop/src/com/unciv/app/desktop/UiElementDocsWriter.kt for repair after attempt 2. Error: Pi request timed out after 30 minutes
+
+2026-12-28T15:45:03.084Z · Worker 1 held desktop/src/com/unciv/app/desktop/AwtClipboard.kt for repair after attempt 3. Error: Use only straight-line lets and assertions
+
+2026-12-28T15:45:38.100Z · Nemo escalated desktop/src/com/unciv/app/desktop/AwtClipboard.kt after 3 failures with cached Blood guides, draft and errors.
+
+2026-12-28T15:46:44.964Z · Codex repair for desktop/src/com/unciv/app/desktop/AwtClipboard.kt passed VM, mutation, Nemo review and regression replay. 42 passing candidates. Runtime integration pending.
+
+2026-12-28T15:55:57.572Z · Worker 0 held web/src/main/kotlin/com/unciv/app/web/FetchHttpClientEngine.kt for repair after attempt 2. Error: Use only straight-line lets and assertions
+
+2026-12-28T16:06:18.779Z · Worker 1 held web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt for repair after attempt 1. Error: Use only straight-line lets and assertions
+
+2026-12-28T16:13:50.936Z · Worker 1 held web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt for repair after attempt 2. Error: Use only straight-line lets and assertions
+
+2026-12-28T16:18:43.059Z · Worker 1 held web/src/main/kotlin/com/unciv/app/web/FetchHttpClientEngine.kt for repair after attempt 3. Error: Use only straight-line lets and assertions
+
+2026-12-28T16:19:56.010Z · Nemo escalated web/src/main/kotlin/com/unciv/app/web/FetchHttpClientEngine.kt after 3 failures with cached Blood guides, draft and errors.
+
+2026-12-28T16:25:07.441Z · Worker 1 held web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt for repair after attempt 3. Error: Use only straight-line lets and assertions
+
+2026-12-28T16:31:19.998Z · Local watchdog slot 0 Pi timeout after 2108s, unchanged output 0s. Requesting recovery.
+
+2026-12-28T16:31:23.516Z · Worker 0 held desktop/src/com/unciv/app/desktop/UiElementDocsWriter.kt for repair after attempt 3. Error: Pi request timed out after 30 minutes
+
+2026-12-28T16:31:27.840Z · Codex repair for web/src/main/kotlin/com/unciv/app/web/FetchHttpClientEngine.kt passed VM, mutation, Nemo review and regression replay. 43 passing candidates. Runtime integration pending.
+
+2026-12-28T16:33:02.071Z · Nemo escalated desktop/src/com/unciv/app/desktop/UiElementDocsWriter.kt after 3 failures with cached Blood guides, draft and errors.
+
+2026-12-28T16:41:58.389Z · Codex repair held for desktop/src/com/unciv/app/desktop/UiElementDocsWriter.kt after Error: Review: REJECT — first defect: `table` mishandles `BorderedTable("ui/Box", defaultBgBorder = roundedShape)` when whitespace. No automatic paid retry.
+
+2026-12-28T16:43:06.107Z · Nemo escalated web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt after 3 failures with cached Blood guides, draft and errors.
+
+2026-12-28T16:49:58.407Z · Worker 1 held desktop/src/com/unciv/app/desktop/SystemUtils.kt for repair after attempt 1. Error: Use only straight-line lets and assertions
+
+2026-12-28T16:59:39.342Z · Worker 1 held desktop/src/com/unciv/app/desktop/SystemUtils.kt for repair after attempt 2. Error: Use only straight-line lets and assertions
+
+2026-12-28T17:05:01.995Z · Local manager unavailable for web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt Error: Manager overall deadline. Held pending review.
+
+2026-12-28T17:05:02.019Z · Codex repair held for web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt after Error: No review available. No automatic paid retry.
+
+2026-12-28T17:08:16.667Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/mapgenerator/mapregions/MinorCivPlacer.kt — proposal only, independent reference required
+
+2026-12-28T17:09:47.457Z · nemochonk-mtp test coverage core/src/com/unciv/logic/map/mapunit/actions/UnitActionsReligion.kt — proposal only, independent reference required
+
+2026-12-28T17:10Z · Browser made 342 calls each to Blood header, dimension and RGBA payload checks. 644 native checks and 19 hybrid PNG comparisons passed. Nested binding restoration brought active inventory to 448 with 497 pending. Payload and binding mutations rejected. AwtClipboard and FetchHttpClientEngine raised stored candidates to 43. VM original methods remain at 42.

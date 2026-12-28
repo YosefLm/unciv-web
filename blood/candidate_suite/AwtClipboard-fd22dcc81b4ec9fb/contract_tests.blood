@@ -1,0 +1,36 @@
+// Original: desktop/src/com/unciv/app/desktop/AwtClipboard.kt
+namespace candidate
+test "reference behavior" {
+let clipboard = AwtClipboard.new()
+let check = clipboard.has_contents()
+assert check == ClipboardStep.LookupForHas
+let flavors = check.advance(.ClipboardReady)
+assert flavors == ClipboardStep.ReadAvailableFlavors
+assert flavors.advance(.AvailableFlavors([])) == ClipboardStep.HasResult(false)
+assert flavors.advance(.AvailableFlavors([.Other])) == ClipboardStep.HasResult(false)
+assert flavors.advance(.AvailableFlavors([.Other, .StringFlavor])) == ClipboardStep.HasResult(true)
+let read = clipboard.get_contents().advance(.ClipboardReady)
+assert read == ClipboardStep.ReadTransferableWithNullRequestor
+assert read.advance(.TransferableMissing) == ClipboardStep.NullTransferable
+let support = read.advance(.TransferableReady)
+assert support == ClipboardStep.CheckStringFlavor
+assert support.advance(.StringFlavorSupported(false)) == ClipboardStep.GetResult(.None)
+let data = support.advance(.StringFlavorSupported(true))
+assert data == ClipboardStep.ReadStringData
+assert data.advance(.StringData(.Some(""))) == ClipboardStep.GetResult(.Some(""))
+assert data.advance(.StringData(.Some("שלום"))) == ClipboardStep.GetResult(.Some("שלום"))
+assert data.advance(.StringData(.None)) == ClipboardStep.InvalidStringCast
+assert data.advance(.NonStringData) == ClipboardStep.InvalidStringCast
+assert data.advance(.HostFailure("IOException")) == ClipboardStep.Failed("IOException")
+let write_null = clipboard.set_contents(.None)
+assert write_null == ClipboardStep.CreateStringSelection(.None)
+let lookup = write_null.advance(.SelectionReady)
+assert lookup == ClipboardStep.LookupForSet
+let write = lookup.advance(.ClipboardReady)
+assert write == ClipboardStep.SetSelectionAsContentsAndOwner
+assert write.advance(.ContentsSet) == ClipboardStep.SetComplete
+assert clipboard.set_contents(.Some("")) == ClipboardStep.CreateStringSelection(.Some(""))
+assert clipboard.set_contents(.Some("hello")) == ClipboardStep.CreateStringSelection(.Some("hello"))
+assert check.advance(.HostFailure("HeadlessException")) == ClipboardStep.Failed("HeadlessException")
+assert read.advance(.ContentsSet) == ClipboardStep.InvalidTransition
+}

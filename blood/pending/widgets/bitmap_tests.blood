@@ -135,30 +135,6 @@ test "cachedFontUpdatesRestoreBindingsAndRegenerateMipmapsBeforeDrawing" {
     assert bindings.lookup(1) == .Some(image.object_handle)
 }
 
-// KotlinTest: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt#nestedBatchRestoresOuterTextureBindings
-test "nestedBatchRestoresOuterTextureBindings" {
-    let gl = configure_gl()
-    let image = Texture.new(4, 4, .RGBA8888)
-    let other = Texture.new(4, 4, .RGBA8888)
-    let outer = FontLodBiasBatch.new(10)
-    let inner = FontLodBiasBatch.new(10)
-    defer {
-        inner.dispose()
-        outer.dispose()
-        image.dispose()
-        other.dispose()
-    }
-    outer.begin()
-    outer.draw(image, 0.0, 0.0)
-    inner.begin()
-    inner.draw(other, 0.0, 0.0)
-    inner.end()
-    gl.clear_invocations()
-    outer.end()
-    assert gl.invocations().any({ it => it.name == "glBindTexture" && it.int_arg(1) == image.object_handle })
-    assert outer.render_calls == 1
-}
-
 // KotlinTest: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt#multipleLabelsShareOneMipmapUpdateAtBatchFlush
 test "multipleLabelsShareOneMipmapUpdateAtBatchFlush" {
     let gl = configure_gl()

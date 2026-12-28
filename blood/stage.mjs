@@ -70,6 +70,27 @@ for (const [method, symbol, operator] of [
     app = app.slice(0, start) + routed + app.slice(end);
 }
 
+// Original: web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+// TeaVM duplicates getCharPixmap across suspension paths. Match complete guards
+// together so a changed producer, field read or extra copy cannot silently bypass Blood.
+const header = 'var$3 = $rasterized.length;';
+const guards = [
+    header,
+    'if (var$3 >= 2 ? 1 : 0) {',
+    '$width = $rasterized[$rt_checkUpperBound(0, $rasterized)];',
+    '$height = $rasterized[$rt_checkUpperBound(1, $rasterized)];',
+    'if ($width > 0 && $height > 0 ? 1 : 0) {',
+    'if (!(Long_asIntN(64, 2n + Long_asIntN(64, Long_asIntN(64, Long_fromInt($width) * Long_fromInt($height)) * 4n)) === Long_fromInt(var$3) ? 1 : 0)) {'
+];
+const guardPattern = new RegExp(guards.map(s => s.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&')).join('\\s+'), 'g');
+assert.equal(app.split('$rasterized.length').length - 1, 4);
+assert.equal([...app.matchAll(guardPattern)].length, 4);
+app = app.replace(guardPattern, () => [
+    header, 'if (uncivBlood.glyph_has_header(var$3)) {', guards[2], guards[3],
+    'if (uncivBlood.glyph_valid_dimensions($width, $height)) {',
+    'if (!uncivBlood.glyph_valid_payload($width, $height, var$3)) {'
+].join('\n'));
+
 // Retain TeaVM null checks and suspension bookkeeping.
 replaceOne(/if \(\$size >= 0\)\s+return 1 \+ \(\$rt_imul\(6 \* \$size [^;]+;\s+return 0;/g,
     'return uncivBlood.hex_count($size);');

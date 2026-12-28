@@ -54,11 +54,13 @@ function ready(image, screen) {
 }
 
 function requireRuntimeCoverage(usage) {
-    for (const key of ['glyph_valid_metrics','glyph_valid_bounds','glyph_clip_warning']) {
+    for (const key of ['glyph_valid_metrics','glyph_valid_bounds','glyph_clip_warning','glyph_has_header','glyph_valid_dimensions','glyph_valid_payload']) {
         const n = usage?.glyph?.[key];
         if (!Number.isSafeInteger(n) || n <= 0) throw Error('No observed Blood calls for ' + key);
     }
-    if (usage.glyph.glyph_valid_bounds !== usage.glyph.glyph_clip_warning ||
+    if (usage.glyph.glyph_has_header !== usage.glyph.glyph_valid_dimensions ||
+        usage.glyph.glyph_valid_dimensions !== usage.glyph.glyph_valid_payload ||
+        usage.glyph.glyph_valid_bounds !== usage.glyph.glyph_clip_warning ||
         usage.glyph.glyph_clip_warning !== usage.glyph.glyph_left)
         throw Error('Incomplete Blood glyph path');
     for (const key of ['hex_latitude', 'hex_longitude']) {

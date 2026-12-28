@@ -1,0 +1,20 @@
+// Original: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt
+namespace scene
+
+// KotlinTest: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt#nestedBatchRestoresOuterTextureBindings
+test "nestedBatchRestoresOuterTextureBindings" {
+    let gl: TextureBindings = .{ version: 0, bound_handles: [] }
+    let image = 1
+    let other = 2
+    let outer = BatchBindings.new(10)
+    let inner = BatchBindings.new(10)
+    outer.begin(mut gl)
+    outer.draw(mut gl, image)
+    inner.begin(mut gl)
+    inner.draw(mut gl, other)
+    inner.end(mut gl)
+    gl.bound_handles = []
+    outer.end(mut gl)
+    assert gl.bound_handles.len() == 1 && gl.bound_handles[0] == image
+    assert outer.render_calls == 1
+}

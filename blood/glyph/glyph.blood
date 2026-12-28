@@ -47,3 +47,21 @@ pub fn clip_warning(baseline: f64, ascent: f64, descent: f64, height: f64, warne
     if !(baseline < ascent || baseline + descent > height) || !(warned < 10.0) { return 0 }
     if warned == 9.0 { 2 } else { 1 }
 }
+
+// Original: web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+// Preserve the three check boundaries and their existing exception messages.
+@export("glyph_has_header")
+pub fn has_header(length: i32) -> i32 {
+    if length >= 2 { 1 } else { 0 }
+}
+
+@export("glyph_valid_dimensions")
+pub fn valid_dimensions(width: i32, height: i32) -> i32 {
+    if width > 0 && height > 0 { 1 } else { 0 }
+}
+
+@overflow(wrap)
+@export("glyph_valid_payload")
+pub fn valid_payload(width: i32, height: i32, length: i32) -> i32 {
+    if 2i64 + width.to_i64() * height.to_i64() * 4i64 == length.to_i64() { 1 } else { 0 }
+}

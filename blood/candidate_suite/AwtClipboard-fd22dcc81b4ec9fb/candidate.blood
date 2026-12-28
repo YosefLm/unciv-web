@@ -1,0 +1,94 @@
+// Original: desktop/src/com/unciv/app/desktop/AwtClipboard.kt
+namespace candidate
+
+@derive(Copy, Eq)
+pub enum DataFlavor {
+    StringFlavor,
+    Other
+}
+
+@derive(Eq)
+pub enum ClipboardEvent {
+    ClipboardReady,
+    AvailableFlavors(Vec<DataFlavor>),
+    TransferableReady,
+    TransferableMissing,
+    StringFlavorSupported(bool),
+    StringData(Option<str>),
+    NonStringData,
+    SelectionReady,
+    ContentsSet,
+    HostFailure(str)
+}
+
+@derive(Eq)
+pub enum ClipboardStep {
+    LookupForHas,
+    LookupForGet,
+    LookupForSet,
+    ReadAvailableFlavors,
+    ReadTransferableWithNullRequestor,
+    CheckStringFlavor,
+    ReadStringData,
+    CreateStringSelection(Option<str>),
+    SetSelectionAsContentsAndOwner,
+    HasResult(bool),
+    GetResult(Option<str>),
+    SetComplete,
+    NullTransferable,
+    InvalidStringCast,
+    Failed(str),
+    InvalidTransition
+}
+
+pub struct AwtClipboard {}
+
+pub fn AwtClipboard.new() -> AwtClipboard {
+    AwtClipboard {}
+}
+
+pub fn AwtClipboard.has_contents(clipboard: AwtClipboard) -> ClipboardStep {
+    .LookupForHas
+}
+
+pub fn AwtClipboard.get_contents(clipboard: AwtClipboard) -> ClipboardStep {
+    .LookupForGet
+}
+
+pub fn AwtClipboard.set_contents(clipboard: AwtClipboard, content: Option<str>) -> ClipboardStep {
+    .CreateStringSelection(content.clone())
+}
+
+priv fn has_string_flavor(flavors: Vec<DataFlavor>) -> bool {
+    for flavor in flavors {
+        if flavor == .StringFlavor { return true }
+    }
+    false
+}
+
+// Each pending step requests one host operation. The host keeps the
+// transferable or selection alive for the duration of that operation chain.
+pub fn ClipboardStep.advance(step: ClipboardStep, event: ClipboardEvent) -> ClipboardStep {
+    match step {
+        .HasResult(_) | .GetResult(_) | .SetComplete | .NullTransferable | .InvalidStringCast | .Failed(_) | .InvalidTransition => { return .InvalidTransition },
+        _ => {}
+    }
+    if event is .HostFailure(message) { return .Failed(message.clone()) }
+    match (step, event) {
+        (.LookupForHas, .ClipboardReady) => .ReadAvailableFlavors,
+        (.LookupForGet, .ClipboardReady) => .ReadTransferableWithNullRequestor,
+        (.LookupForSet, .ClipboardReady) => .SetSelectionAsContentsAndOwner,
+        (.ReadAvailableFlavors, .AvailableFlavors(flavors)) => .HasResult(has_string_flavor(flavors)),
+        (.ReadTransferableWithNullRequestor, .TransferableMissing) => .NullTransferable,
+        (.ReadTransferableWithNullRequestor, .TransferableReady) => .CheckStringFlavor,
+        (.CheckStringFlavor, .StringFlavorSupported(supported)) => {
+            if supported { .ReadStringData } else { .GetResult(.None) }
+        },
+        (.ReadStringData, .StringData(.Some(text))) => .GetResult(.Some(text.clone())),
+        (.ReadStringData, .StringData(.None)) => .InvalidStringCast,
+        (.ReadStringData, .NonStringData) => .InvalidStringCast,
+        (.CreateStringSelection(_), .SelectionReady) => .LookupForSet,
+        (.SetSelectionAsContentsAndOwner, .ContentsSet) => .SetComplete,
+        _ => .InvalidTransition
+    }
+}
