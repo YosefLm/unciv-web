@@ -1205,3 +1205,27 @@ Full verification exited 0. The run covered 38 stored VM packages plus three sta
 2026-12-28T18:51:38.470Z · nemochonk-mtp test coverage core/src/com/unciv/logic/multiplayer/MultiplayerGamePreview.kt — proposal only, independent reference required
 
 2026-12-28T18:55Z · Generated row and column from Kotlin. Browser called Blood hex_column 18769 times. Reversed operands rejected. Cached binding and reload tests brought inventory to 453 active, 492 pending. WebFontRasterizer passed as candidate 45. VM stayed at 42 distinct original methods. Full gate passed 649 native checks and 19 byte-identical hybrid screens.
+
+2026-12-28T19:02:06.860Z · nemochonk-mtp test coverage core/src/com/unciv/logic/multiplayer/chat/ChatStore.kt — proposal only, independent reference required
+
+2026-12-28T19:02:38.257Z · nemochonk-mtp test coverage core/src/com/unciv/logic/multiplayer/OnlineMultiplayerEvents.kt — proposal only, independent reference required
+
+2026-12-28T19:05:52.678Z · nemochonk-mtp test coverage core/src/com/unciv/logic/multiplayer/chat/ChatWebSocket.kt — proposal only, independent reference required
+
+2026-12-28T19:07:12.522Z · nemochonk-mtp test coverage core/src/com/unciv/logic/multiplayer/storage/DropBox.kt — proposal only, independent reference required
+
+2026-12-28T19:11:32.896Z · nemochonk-mtp test coverage core/src/com/unciv/logic/multiplayer/storage/MultiplayerServer.kt — proposal only, independent reference required
+
+2026-12-28T19:12:43.625Z · nemochonk-mtp test coverage core/src/com/unciv/logic/multiplayer/storage/FileStorage.kt — proposal only, independent reference required
+
+2026-12-28T19:15:45.170Z · nemochonk-mtp test coverage core/src/com/unciv/logic/multiplayer/storage/SimpleHttp.kt — proposal only, independent reference required
+
+2026-12-28T19:17:22.240Z · nemochonk-mtp test coverage core/src/com/unciv/logic/multiplayer/storage/UncivServerFileStorage.kt — proposal only, independent reference required
+
+2026-12-28T19:33:35.515Z · nemochonk-mtp test coverage core/src/com/unciv/logic/trade/Trade.kt — held Error: Pi exit 0 length
+
+2026-12-28T19:36:33.005Z · nemochonk-mtp test coverage core/src/com/unciv/logic/trade/TradeEvaluation.kt — proposal only, independent reference required
+
+Dec 28 2026 19:42 UTC. Restored LF in build.sh after WSL rejected CRLF. Full verification web/build/hour21fullb.log exited 0 with 650 native checks and 19 byte and pixel identical hybrid screens. 454 active and 491 pending of 945 mapped methods including 14 ignored. VM replay passed 45 candidates and 42 distinct original methods including 21 via standalone adapters. Both remote NemoChonk Pi slots visible on coverage. Independent suite probes passed 28 assertions.
+- Generated Int.withHash from typed Kotlin PSI and routed hybrid calls to identifiers Wasm. parity-gec8xi3s recorded 7085 calls. Multiplier mutation failed and unsupported xor was refused. Kotlin callers and vararg loop remain. Five generated methods, four reaching the browser.
+- Activated the remaining mixed texture test. All 17 scene checks passed and LFU and shader mutations failed. This verifies commands only. Actual GL execution and the standalone game remain open.

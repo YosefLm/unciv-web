@@ -1,11 +1,6 @@
 // Original: core/src/com/unciv/utils/Randomness.kt
 namespace identifiers
 
-@overflow(wrap)
-pub fn with_hash(value: i32, hash: i32) -> i32 {
-    value * 31 + hash
-}
-
 pub fn hash_of(hashes: Vec<i32>) -> i32 {
     let result: i32 = 0
     for hash in hashes {

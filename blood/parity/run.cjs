@@ -67,6 +67,8 @@ function requireRuntimeCoverage(usage) {
         const n = usage?.hex?.[key];
         if (!Number.isSafeInteger(n) || n <= 0) throw Error('No observed Blood calls for ' + key);
     }
+    const hashCalls = usage?.identifiers?.identifiers_with_hash;
+    if (!Number.isSafeInteger(hashCalls) || hashCalls <= 0) throw Error('No observed Blood calls for identifiers_with_hash');
     for (const name of ['glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'city', 'backend']) {
         if (!Object.values(usage?.[name] ?? {}).some(n => Number.isSafeInteger(n) && n > 0))
             throw Error('No observed Blood calls for ' + name);

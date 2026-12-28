@@ -21,6 +21,7 @@ pub struct FontAtlas {
     pub min_filter: FontFilter,
     pub mag_filter: FontFilter,
     pub use_mipmaps: bool,
+    pub uniforms: Vec<Vec<f32>>,
     pub commands: Vec<FontOp>
 }
 
@@ -28,7 +29,7 @@ pub fn FontAtlas.new(size: u64) -> FontAtlas {
     assert size > 0 && size <= 976
     let a: FontAtlas = .{ tiles: [], gl: .{ version: 0, bound_handles: [] }, active: 0, units: [], stride: size + 16, codes: [], pages: [],
         min_filter: .MipMapLinearLinear, mag_filter: .Linear,
-        use_mipmaps: true, commands: [] }
+        use_mipmaps: true, uniforms: [], commands: [] }
     a.glyph(32)
     a
 }
@@ -117,12 +118,11 @@ priv fn FontAtlas.bind_slot(mut a: FontAtlas, slot: u64, handle: i32) {
 }
 
 pub fn BatchBindings.draw_cached(mut b: BatchBindings, mut a: FontAtlas, handle: i32) {
-    if b.queued == b.capacity { b.flush_cached(mut a) }
-    let n = b.slots.len()
-    b.draw(mut a.gl, handle)
-    if n != b.slots.len() {
+    if b.needs_flush(handle) { b.flush_cached(mut a) }
+    let n = b.enqueue(mut a.gl, handle)
+    if n >= 0 {
         let current = b.version == a.gl.version
-        a.bind_slot(n, handle)
+        a.bind_slot(n.to_u64(), handle)
         if current { b.version = a.gl.version }
     }
 }
@@ -134,6 +134,7 @@ pub fn BatchBindings.flush_cached(mut b: BatchBindings, mut a: FontAtlas) {
     b.flush(mut a.gl)
     for slot in 0..b.slots.len() {
         let handle = b.slots[slot]
+        b.biases[slot] = if handle > 0 { -0.5 } else { 0.0 }
         if restore { a.bind_slot(slot, handle) }
         if handle > 0 {
             let page = handle.to_u64() - 1
@@ -141,6 +142,16 @@ pub fn BatchBindings.flush_cached(mut b: BatchBindings, mut a: FontAtlas) {
         }
     }
     b.version = a.gl.version
+    if !b.custom_shader {
+        a.commands.push(.LodBias(a.uniforms.len()))
+        a.uniforms.push(b.biases.clone())
+    }
     a.active = 0
     a.commands.push(.Draw(count))
+}
+
+pub fn BatchBindings.set_shader(mut b: BatchBindings, mut a: FontAtlas, custom: bool) {
+    b.flush_cached(mut a)
+    b.custom_shader = custom
+    a.commands.push(.Shader(custom))
 }

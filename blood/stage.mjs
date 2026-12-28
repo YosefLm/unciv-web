@@ -20,7 +20,7 @@ function replaceOne(pattern, value) {
 }
 
 const modules = {};
-for (const name of ['glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'battle', 'city', 'backend']) {
+for (const name of ['glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'battle', 'city', 'backend', 'identifiers']) {
     const bytes = fs.readFileSync(path.join(build, 'blood', name + '.wasm'));
     modules[name] = bytes.toString('base64');
 }
@@ -93,6 +93,11 @@ app = app.replace(guardPattern, () => [
     'if (!uncivBlood.glyph_valid_payload($width, $height, var$3)) {'
 ].join('\n'));
 
+// Original: core/src/com/unciv/utils/Randomness.kt
+// Route every existing caller through the generated JVM Int calculation.
+replaceOne(/cuu_RandomnessKt_withHash = \(\$\$this\$withHash, \$hash\) => \{\s+return \(\$\$this\$withHash \* 31 \| 0\) \+ \$hash \| 0;\s+\},/g,
+    () => 'cuu_RandomnessKt_withHash = uncivBlood.identifiers_with_hash,');
+
 // Retain TeaVM null checks and suspension bookkeeping.
 replaceOne(/if \(\$size >= 0\)\s+return 1 \+ \(\$rt_imul\(6 \* \$size [^;]+;\s+return 0;/g,
     'return uncivBlood.hex_count($size);');
@@ -124,7 +129,7 @@ const uncivBlood = (() => {
         const exports = new WebAssembly.Instance(new WebAssembly.Module(bin), {env: {battle_pow: Math.pow}}).exports;
         exports.__wasm_call_ctors?.();
         for (const [key, fn] of Object.entries(exports))
-            if (/^(glyph|hex|stats|maya|language|research|battle|city|backend|calendar)_/.test(key)) {
+            if (/^(glyph|hex|stats|maya|language|research|battle|city|backend|calendar|identifiers)_/.test(key)) {
                 if (!usage) { api[key] = fn; continue; }
                 const counts = usage[name] ??= {};
                 counts[key] = 0;

@@ -44,6 +44,8 @@ test('full route fails when a staged gameplay module stops running', () => {
     usage.hex.hex_longitude = 1;
     assert.throws(() => requireRuntimeCoverage(usage), /hex_column/);
     usage.hex.hex_column = 1;
+    assert.throws(() => requireRuntimeCoverage(usage), /identifiers_with_hash/);
+    usage.identifiers = {identifiers_with_hash: 1};
     requireRuntimeCoverage(usage);
     usage.city.sample = 0;
     assert.throws(() => requireRuntimeCoverage(usage), /calls for city/);

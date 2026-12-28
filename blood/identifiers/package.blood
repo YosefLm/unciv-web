@@ -1,2 +1,2 @@
 // Original: tests/src/com/unciv/logic/IdHelperTests.kt
-Package { name: "identifiers", caps: [] }
+Package { name: "identifiers", caps: [], entry: "identifiers.combine", ffi: Ffi { symbols: ["identifiers_*"] } }

@@ -126,3 +126,61 @@ test "fullReloadRetainsNewGlyphsWithoutGeneratingStaleMipmaps" {
     a.bind(page,-1)
     assert generation_count(a) == 0
 }
+
+// Replay uniform and shader commands at draw time, as the GL mock does.
+priv fn check_last_bias(a: FontAtlas, expected: Vec<f32>) {
+    let custom = false
+    let uniform: Vec<f32> = []
+    let drawn: Vec<f32> = []
+    let found = false
+    for op in a.commands {
+        if op is .Shader(flag) { custom = flag }
+        if op is .LodBias(values) {
+            assert !custom
+            uniform = a.uniforms[values].clone()
+        }
+        if op is .Draw(_) {
+            found = true
+            drawn = if custom { [] } else { uniform.clone() }
+        }
+    }
+    assert found && drawn.len() == expected.len()
+    for i in 0..expected.len() { assert drawn[i] == expected[i] }
+}
+
+// KotlinTest: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt#mixedTexturesKeepPerSlotBiasAcrossCapacityFlushesEvictionAndShaderChanges
+test "mixedTexturesKeepPerSlotBiasAcrossCapacityFlushesEvictionAndShaderChanges" {
+    let a = FontAtlas.new(50)
+    let b = BatchBindings.with_units(2, 2)
+    let font = 1
+    let image = -1
+    let other = -2
+    b.begin(mut a.gl)
+    b.draw_cached(mut a, font)
+    b.draw_cached(mut a, image)
+    b.flush_cached(mut a)
+    assert b.render_calls == 1
+    check_last_bias(a, [-0.5, 0.0])
+    b.draw_cached(mut a, font)
+    b.draw_cached(mut a, image)
+    b.draw_cached(mut a, font)
+    assert b.render_calls == 2
+    b.flush_cached(mut a)
+    check_last_bias(a, [-0.5, 0.0])
+    for _ in 0..4 { b.draw_cached(mut a, image) }
+    b.draw_cached(mut a, other)
+    b.draw_cached(mut a, image)
+    b.flush_cached(mut a)
+    assert a.units[0] == other && a.units[1] == image
+    check_last_bias(a, [0.0, 0.0])
+    b.set_shader(mut a, true)
+    b.draw_cached(mut a, font)
+    b.set_shader(mut a, false)
+    check_last_bias(a, [])
+    b.flush_cached(mut a)
+    b.begin(mut a.gl)
+    b.draw_cached(mut a, image)
+    b.draw_cached(mut a, other)
+    b.flush_cached(mut a)
+    check_last_bias(a, [0.0, 0.0])
+}

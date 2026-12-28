@@ -204,3 +204,12 @@ test('WebFont checks the header before dimensions and uses signed Long payload a
         }
     }
 });
+
+// Original: core/src/com/unciv/utils/Randomness.kt
+test('generated Kotlin Int extension wraps multiplication and addition', () => {
+    const api = load('identifiers');
+    const values = [-2147483648, -1, 0, 1, 31, 2147483647];
+    for (const seed of values) for (const hash of values)
+        assert.equal(api.identifiers_with_hash(seed, hash), (Math.imul(seed, 31) + hash) | 0);
+    assert.equal(values.reduce(api.identifiers_with_hash, 0), values.reduce((v,h) => (31*v+h)|0,0));
+});

@@ -7,10 +7,13 @@ pub struct TextureBindings {
     pub bound_handles: Vec<i32>
 }
 
-// Image-only binding path up to the texture unit limit. The host consumes
-// the bind commands in order, with slot indices given by the cache.
+// Sprite capacity and the hardware texture unit limit are independent.
 pub struct BatchBindings {
     pub version: i64,
+    pub frequency: Vec<i32>,
+    pub last_slot: i32,
+    pub biases: Vec<f32>,
+    pub custom_shader: bool,
     pub slots: Vec<i32>,
     pub queued: i32,
     pub capacity: i32,
@@ -18,11 +21,20 @@ pub struct BatchBindings {
 }
 
 pub fn BatchBindings.new(capacity: i32) -> BatchBindings {
-    .{ version: 0, slots: [], queued: 0, capacity: capacity, render_calls: 0 }
+    BatchBindings.with_units(capacity, 2)
+}
+
+pub fn BatchBindings.with_units(capacity: i32, units: u64) -> BatchBindings {
+    assert units > 0 && capacity > 0
+    let biases: Vec<f32> = []
+    for _ in 0..units { biases.push(0.0) }
+    .{ frequency: [], last_slot: -1, biases: biases, custom_shader: false, version: 0, slots: [], queued: 0, capacity: capacity, render_calls: 0 }
 }
 
 pub fn BatchBindings.begin(mut b: BatchBindings, mut gl: TextureBindings) {
     b.slots = []
+    b.frequency = []
+    b.last_slot = -1
     b.render_calls = 0
     gl.version += 1
     b.version = gl.version
@@ -37,22 +49,62 @@ pub fn BatchBindings.flush(mut b: BatchBindings, mut gl: TextureBindings) {
     }
     b.render_calls += 1
     b.queued = 0
+    b.last_slot = -1
 }
 
-pub fn BatchBindings.draw(mut b: BatchBindings, mut gl: TextureBindings, handle: i32) {
-    if b.queued == b.capacity { b.flush(mut gl) }
-    for cached in b.slots {
-        if cached == handle {
-            b.queued += 1
-            return
+pub fn BatchBindings.needs_flush(b: BatchBindings, handle: i32) -> bool {
+    if b.queued == b.capacity { return true }
+    if b.slots.len() < b.biases.len() { return false }
+    for cached in b.slots { if cached == handle { return false } }
+    true
+}
+
+// On a tie the Java LFU cache replaces the last minimum.
+priv fn BatchBindings.replacement(mut b: BatchBindings) -> u64 {
+    let slot: u64 = 0
+    let peak: i32 = 0
+    let total: i32 = 0
+    for i in 0..b.frequency.len() {
+        let value = b.frequency[i]
+        if value <= b.frequency[slot] { slot = i }
+        if value > peak { peak = value }
+        total += value
+    }
+    for i in 0..b.frequency.len() { b.frequency[i] = b.frequency[i] * 100 / peak }
+    b.frequency[slot] = total * 100 / (peak * b.frequency.len().to_i32())
+    slot
+}
+
+// Return the slot requiring a new texture bind, or -1 on a cache hit.
+pub fn BatchBindings.enqueue(mut b: BatchBindings, mut gl: TextureBindings, handle: i32) -> i32 {
+    b.queued += 1
+    for i in 0..b.slots.len() {
+        if b.slots[i] == handle {
+            if b.last_slot != i.to_i32() { b.frequency[i] += 1 }
+            b.last_slot = i.to_i32()
+            return -1
         }
     }
+    let slot = b.slots.len()
+    if slot == b.biases.len() {
+        slot = b.replacement()
+        b.slots[slot] = handle
+    } else {
+        b.slots.push(handle)
+        b.frequency.push(0)
+    }
+    b.frequency[slot] += 1
+    b.last_slot = slot.to_i32()
     let current = b.version == gl.version
-    b.slots.push(handle)
     gl.bound_handles.push(handle)
     gl.version += 1
     if current { b.version = gl.version }
-    b.queued += 1
+    b.last_slot
+}
+
+pub fn BatchBindings.draw(mut b: BatchBindings, mut gl: TextureBindings, handle: i32) {
+    if b.needs_flush(handle) { b.flush(mut gl) }
+    let _ = b.enqueue(mut gl, handle)
 }
 
 pub fn BatchBindings.end(mut b: BatchBindings, mut gl: TextureBindings) {
