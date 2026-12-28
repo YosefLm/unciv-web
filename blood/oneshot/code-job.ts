@@ -61,8 +61,11 @@ export async function codeJob(source:string,model:string,slot:number,group:numbe
   const p=await exercise(source,prev.answer,run)
   const evidence=JSON.stringify(p)
   if(evidence.length>22000||kt.length>18000)throw Error('Full review requires splitting')
-  if(source===logSource)await reviewLog(kt,p,(task,part)=>advise(source,task,part))
-  const verdict=await advise(source,'Judge the entire port against the Kotlin including edge cases and host boundaries. Return ACCEPT only if correct, tests meaningfully exercise the source and mutation reflects a real bug. Otherwise return REJECT and first defect. The code field is the baseline under review. The before and after fields describe a deliberately broken mutation tested separately. Never treat after as shipped code.',evidence)
+  const reviewed=source===logSource && await reviewLog(kt,p,(task,part)=>advise(source,task,part))
+  const scope=reviewed
+   ? 'Judge the entire port for integration. Two separate reviews checked the exact baseline sections. Focus on interactions across the tag/filter and backend boundary, host obligations, tests and mutation. Flag any defect anywhere. Give one decisive verdict.'
+   : 'Judge the entire port against the Kotlin including edge cases and host boundaries.'
+  const verdict=await advise(source,scope+' Return ACCEPT only if correct, tests meaningfully exercise the source and mutation reflects a real bug. Otherwise return REJECT and first defect. The code field is the baseline under review. The before and after fields describe a deliberately broken mutation tested separately. Never treat after as shipped code.',evidence)
   if(!verdict)throw Error('No review available')
   save(join(run,'review.txt'),verdict)
   if(!/^ACCEPT[.!]?$/i.test(verdict.trim()))throw Error('Review: '+verdict.slice(0,400))

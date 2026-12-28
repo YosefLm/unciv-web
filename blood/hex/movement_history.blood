@@ -1,0 +1,59 @@
+// Original: core/src/com/unciv/view/GameView.kt
+// Original: core/src/com/unciv/logic/map/MapVisualization.kt
+// Original: core/src/com/unciv/logic/map/mapunit/MapUnit.kt
+namespace hex
+
+pub struct MovementUnit {
+    pub id: u64
+    pub owner: str
+    pub current: HexCoord
+    pub memories: Vec<HexCoord>
+    pub invisible: bool
+    pub invisible_to_non_adjacent: bool
+    // Unit-specific matches for non-universal detection filters.
+    pub matched_filters: Vec<str>
+}
+pub struct Detection { pub tile: HexCoord, pub filter: str }
+pub struct MovementView {
+    pub viewer: str
+    pub spectator_mode: bool
+    pub sight: Vec<HexCoord>
+    pub detections: Vec<Detection>
+}
+// game_view indexes the originating views array, including when two views share a viewer.
+pub struct MovementUnitView { pub id: u64, pub game_view: u64, pub spectator_mode: bool }
+
+priv fn movement_unit_visible(unit: MovementUnit, view: MovementView, units: Vec<MovementUnit>) -> bool {
+    if unit.owner == view.viewer { return true }
+    if !view.sight.contains(unit.current) { return false }
+    if view.viewer == "Spectator" { return true }
+    if !unit.invisible {
+        if !unit.invisible_to_non_adjacent { return true }
+        for other in units {
+            if other.owner == view.viewer && distance(other.current, unit.current) <= 1 { return true }
+        }
+    }
+    for detector in view.detections {
+        if detector.tile != unit.current { continue }
+        if detector.filter == "All" || detector.filter == "all" || unit.matched_filters.contains(detector.filter) { return true }
+    }
+    false
+}
+
+priv fn unit_past_visible(unit: MovementUnit, view: MovementView, units: Vec<MovementUnit>) -> bool {
+    if unit.owner == view.viewer { return true }
+    for tile in unit.memories {
+        if !view.sight.contains(tile) { return false }
+    }
+    movement_unit_visible(unit, view, units)
+}
+
+pub fn visible_movement_history(units: Vec<MovementUnit>, views: Vec<MovementView>, index: u64) -> Vec<MovementUnitView> {
+    let result: Vec<MovementUnitView> = []
+    for unit in units {
+        if unit_past_visible(unit, views[index], units) {
+            result.push(MovementUnitView { id: unit.id, game_view: index, spectator_mode: views[index].spectator_mode })
+        }
+    }
+    result
+}

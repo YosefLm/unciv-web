@@ -1,0 +1,37 @@
+// Original: core/src/com/unciv/utils/Randomness.kt
+namespace identifiers
+
+priv struct DrawTrace {
+    normal: i32 = 0
+    secure: i32 = 0
+}
+
+impl RandomLongs for DrawTrace {
+    fn next_long(mut rng: DrawTrace) -> i64 {
+        rng.normal += 1
+        if rng.normal == 1 { 0x0123456789abcdef } else { -1 }
+    }
+}
+
+impl SecureLongs for DrawTrace {
+    fn next_secure_long(mut rng: DrawTrace) -> i64 {
+        rng.secure += 1
+        if rng.secure == 1 { -1 } else { 0 }
+    }
+}
+
+test "uuid consumes exactly two ordered draws from the selected source" {
+    let trace = DrawTrace {}
+    let normal = pseudo_random_uuid(mut trace)
+    assert normal.to_string() == "01234567-89ab-4def-bfff-ffffffffffff"
+    assert trace.normal == 2 && trace.secure == 0
+    let secure = pseudo_random_uuid_secure(mut trace)
+    assert secure.to_string() == "ffffffff-ffff-4fff-8000-000000000000"
+    assert trace.secure == 2 && trace.normal == 2
+}
+
+test "uuid preserves variant payload and hash wraps like Kotlin Int" {
+    assert pseudo_random_uuid_from_longs(0, 0x123456789abcdef0).to_string() == "00000000-0000-4000-9234-56789abcdef0"
+    assert hash_of([]) == 0
+    assert hash_of([2147483647, 31]) == -2147483647 - 1
+}

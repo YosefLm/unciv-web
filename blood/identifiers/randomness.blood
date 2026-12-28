@@ -1,0 +1,66 @@
+// Original: core/src/com/unciv/utils/Randomness.kt
+namespace identifiers
+
+@overflow(wrap)
+pub fn with_hash(value: i32, hash: i32) -> i32 {
+    value * 31 + hash
+}
+
+pub fn hash_of(hashes: Vec<i32>) -> i32 {
+    let result: i32 = 0
+    for hash in hashes {
+        result = with_hash(result, hash)
+    }
+    result
+}
+
+@derive(Copy, Eq)
+pub struct Uuid { pub most_sig_bits: i64, pub least_sig_bits: i64 }
+
+pub fn pseudo_random_uuid_from_longs(first: i64, second: i64) -> Uuid {
+    let version_mask: i64 = -61441
+    let version: i64 = 16384
+    let payload_mask: i64 = 4611686018427387903
+    let variant: i64 = -9223372036854775807 - 1
+    let most_sig_bits = (first & version_mask) | version
+    let least_sig_bits = (second & payload_mask) | variant
+    Uuid { most_sig_bits, least_sig_bits }
+}
+
+// Host adapters supply Kotlin Random.nextLong or SecureRandom.asKotlinRandom().nextLong.
+pub trait RandomLongs {
+    fn next_long(mut rng: Self) -> i64
+}
+
+pub trait SecureLongs {
+    fn next_secure_long(mut rng: Self) -> i64
+}
+
+pub fn pseudo_random_uuid<R: RandomLongs>(mut rng: R) -> Uuid {
+    let first = rng.next_long()
+    let second = rng.next_long()
+    pseudo_random_uuid_from_longs(first, second)
+}
+
+pub fn pseudo_random_uuid_secure<R: SecureLongs>(mut rng: R) -> Uuid {
+    let first = rng.next_secure_long()
+    let second = rng.next_secure_long()
+    pseudo_random_uuid_from_longs(first, second)
+}
+
+// Original: core/src/com/unciv/logic/GameInfo.kt
+// Original: core/src/com/unciv/logic/city/City.kt
+pub fn Uuid.to_string(id: Uuid) -> str {
+    let text = std.bytes.Bytes.new()
+    let digits = "0123456789abcdef"
+    for half in [id.most_sig_bits, id.least_sig_bits] {
+        let shift = 60i64
+        while shift >= 0 {
+            let n = text.len()
+            if n == 8 || n == 13 || n == 18 || n == 23 { text.push_byte('-') }
+            text.push_byte(digits.byte(((half >> shift) & 15).to_u64()))
+            shift -= 4
+        }
+    }
+    text.to_str() ?? ""
+}

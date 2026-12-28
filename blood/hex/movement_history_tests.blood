@@ -1,0 +1,58 @@
+// Original: tests/src/com/unciv/view/GameViewMovementHistoryTest.kt
+namespace hex
+
+priv fn moving_unit(owner: str, current: HexCoord, memories: Vec<HexCoord>, invisible: bool) -> MovementUnit {
+    MovementUnit { id: 17, owner: owner.clone(), current, memories: memories.clone(), invisible,
+        invisible_to_non_adjacent: false, matched_filters: [] }
+}
+
+priv fn movement_views(sight: Vec<HexCoord>, detections: Vec<Detection>) -> Vec<MovementView> {
+    [MovementView { viewer: "Spectator", spectator_mode: true, sight: disk(ZERO, 2, false), detections: [] },
+     MovementView { viewer: "Germany", spectator_mode: true, sight: sight.clone(), detections: detections.clone() }]
+}
+
+priv fn single_mover(result: Vec<MovementUnitView>) -> bool {
+    result.len() == 1 && result[0].id == 17
+}
+
+// KotlinTest: tests/src/com/unciv/view/GameViewMovementHistoryTest.kt#foreign movement history requires every remembered and current tile to be visible
+test "foreign movement history requires every remembered and current tile to be visible" {
+    let previous = coord(0, 1)
+    let current = coord(1, 1)
+    let units: Vec<MovementUnit> = [moving_unit("Egypt", current, [ZERO, previous], false)]
+    let path: Vec<HexCoord> = [ZERO, previous, current]
+    for fogged in path {
+        let sight: Vec<HexCoord> = []
+        for tile in path {
+            if tile != fogged { sight.push(tile) }
+        }
+        let views = movement_views(sight, [])
+        assert visible_movement_history(units, views, 1).len() == 0
+        assert single_mover(visible_movement_history(units, views, 0))
+    }
+    let visible = visible_movement_history(units, movement_views(path, []), 1)
+    assert single_mover(visible)
+    assert visible[0].game_view == 1
+    assert visible[0].spectator_mode
+}
+
+// KotlinTest: tests/src/com/unciv/view/GameViewMovementHistoryTest.kt#invisible foreign movement history requires detection on the current tile
+test "invisible foreign movement history requires detection on the current tile" {
+    let current = coord(1, 0)
+    let units: Vec<MovementUnit> = [moving_unit("Egypt", current, [ZERO], true)]
+    let path: Vec<HexCoord> = [ZERO, current]
+    let views = movement_views(path, [])
+    assert visible_movement_history(units, views, 1).len() == 0
+    assert single_mover(visible_movement_history(units, views, 0))
+    let old = movement_views(path, [Detection { tile: ZERO, filter: "All" }])
+    assert visible_movement_history(units, old, 1).len() == 0
+    let now = movement_views(path, [Detection { tile: current, filter: "All" }])
+    assert single_mover(visible_movement_history(units, now, 1))
+}
+
+// KotlinTest: tests/src/com/unciv/view/GameViewMovementHistoryTest.kt#own movement history stays visible after its old tiles leave sight
+test "own movement history stays visible after its old tiles leave sight" {
+    let current = coord(1, 0)
+    let units: Vec<MovementUnit> = [moving_unit("Germany", current, [ZERO], false)]
+    assert single_mover(visible_movement_history(units, movement_views([current], []), 1))
+}

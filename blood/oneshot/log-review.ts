@@ -16,10 +16,12 @@ export function logSections(kt:string,p:Evidence){
  ]
 }
 export async function reviewLog(kt:string,p:Evidence,ask:(task:string,evidence:string)=>Promise<string>){
- for(const section of logSections(kt,p)){
+ const sections=logSections(kt,p)
+ for(const section of sections){
   const task='Review Log section only. Compare '+section.scope+'. Other definitions are reviewed separately. Report the first concrete mismatch as REJECT with a reason, or ACCEPT alone if this section agrees. Keep this check concise.'
   const answer=await ask(task,JSON.stringify({...section,abi:p.abi,test:p.test}))
   if(!answer)throw Error('No review available for '+section.scope)
   if(!/^ACCEPT[.!]?$/i.test(answer.trim()))throw Error('Review: '+answer.slice(0,400))
  }
+ return sections.length===2
 }

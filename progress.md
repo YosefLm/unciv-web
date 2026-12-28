@@ -1045,3 +1045,17 @@ Full verification exited 0. The run covered 38 stored VM packages plus three sta
 2026-12-28T11:52:49.535Z · Local manager unavailable for core/src/com/unciv/utils/Log.kt Error: Manager overall deadline. Held pending review.
 
 2026-12-28T12:01Z · Two attack visibility methods activated, 431 active and 514 pending. Foreign visibility mutation rejected. Full gate passed 623 native checks and 19 byte-identical hybrid screens. Randomness raised stored packages to 41 with host RNG integration pending. VM replay stayed at 42 originals. Log passed both section checks but final review timed out. Nine review tests passed.
+
+2026-12-28T12:13:05.682Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/MapUnitCache.kt — proposal only, independent reference required
+
+2026-12-28T12:25:52.640Z · Local watchdog slot 1 Pi timeout after 2102s, unchanged output 0s. Requesting recovery.
+
+2026-12-28T12:26:04.946Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/MapUnit.kt — held Error: Pi request timed out after 30 minutes
+
+2026-12-28T12:35:35.735Z · Local manager unavailable for core/src/com/unciv/utils/Log.kt Error: Manager overall deadline. Held pending review.
+
+2026-12-28T12:36:21.065Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/UnitPromotions.kt — proposal only, independent reference required
+
+2026-12-28T12:36:51.272Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/UnitTurnManager.kt — proposal only, independent reference required
+
+2026-12-28T12:50Z · Three more original movement history tests passed, bringing inventory to 434 active and 511 pending. Two native UUID checks passed. Detection and draw-order mutations failed as expected. Full gate passed 628 native checks and 19 byte-identical hybrid screens. VM remains at 42 original methods across 41 stored packages and four adapters. Revised Log draft passed baseline and mutation only. Final review remains open.
