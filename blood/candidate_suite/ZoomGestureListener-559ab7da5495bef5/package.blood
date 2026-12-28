@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/ZoomGestureListener.kt
+Package { name: "candidate", caps: [] }

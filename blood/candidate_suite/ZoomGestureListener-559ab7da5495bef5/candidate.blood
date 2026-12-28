@@ -1,0 +1,203 @@
+// Original: core/src/com/unciv/ui/components/ZoomGestureListener.kt
+namespace candidate
+
+@derive(Copy)
+pub struct Vec2 {
+    pub x: f32,
+    pub y: f32,
+}
+
+pub fn Vec2.new(x: f32, y: f32) -> Vec2 {
+    Vec2 { x: x, y: y }
+}
+
+pub fn Vec2.midpoint(a: Vec2, b: Vec2) -> Vec2 {
+    Vec2.new((a.x + b.x) * 0.5, (a.y + b.y) * 0.5)
+}
+
+pub fn Vec2.distance_to(a: Vec2, b: Vec2) -> f32 {
+    let dx = a.x - b.x
+    let dy = a.y - b.y
+    let squared: f32 = dx * dx + dy * dy
+    squared.to_f64().sqrt().to_f32()
+}
+
+@derive(Copy, Eq)
+pub enum EventKind { TouchDown, TouchUp, TouchDragged, Scrolled, Other }
+
+pub struct InputEvent {
+    pub kind: EventKind,
+    pub stage_x: f32 = 0.0,
+    pub stage_y: f32 = 0.0,
+    pub pointer: i32 = 0,
+    pub button: i32 = 0,
+    pub touch_focus: bool = false,
+    pub is_touch_focus_cancel: bool = false,
+    pub scroll_amount_x: f32 = 0.0,
+    pub scroll_amount_y: f32 = 0.0,
+    pub listener_actor: str = "",
+    pub target: str = "",
+}
+
+pub fn InputEvent.touch_down(stage_x: f32, stage_y: f32, pointer: i32, button: i32, touch_focus: bool, listener_actor: str, target: str) -> InputEvent {
+    InputEvent {
+        kind: .TouchDown,
+        stage_x: stage_x,
+        stage_y: stage_y,
+        pointer: pointer,
+        button: button,
+        touch_focus: touch_focus,
+        listener_actor: listener_actor.clone(),
+        target: target.clone(),
+    }
+}
+
+pub fn InputEvent.touch_up(stage_x: f32, stage_y: f32, pointer: i32, button: i32, is_touch_focus_cancel: bool) -> InputEvent {
+    InputEvent {
+        kind: .TouchUp,
+        stage_x: stage_x,
+        stage_y: stage_y,
+        pointer: pointer,
+        button: button,
+        is_touch_focus_cancel: is_touch_focus_cancel,
+    }
+}
+
+pub fn InputEvent.touch_dragged(stage_x: f32, stage_y: f32, pointer: i32) -> InputEvent {
+    InputEvent { kind: .TouchDragged, stage_x: stage_x, stage_y: stage_y, pointer: pointer }
+}
+
+pub fn InputEvent.scrolled(scroll_amount_x: f32, scroll_amount_y: f32) -> InputEvent {
+    InputEvent { kind: .Scrolled, scroll_amount_x: scroll_amount_x, scroll_amount_y: scroll_amount_y }
+}
+
+pub fn InputEvent.other() -> InputEvent {
+    InputEvent { kind: .Other }
+}
+
+@derive(Copy, Eq)
+pub enum CommandKind { TouchDown, TouchUp, TouchDragged, Reset, AddTouchFocus }
+
+pub struct Command {
+    pub kind: CommandKind,
+    pub stage_x: f32 = 0.0,
+    pub stage_y: f32 = 0.0,
+    pub pointer: i32 = 0,
+    pub button: i32 = 0,
+    pub listener_actor: str = "",
+    pub target: str = "",
+}
+
+pub struct HandleResult {
+    pub handled: bool,
+    pub commands: Vec<Command>,
+    pub is_scrolled: bool = false,
+    pub scroll_amount_x: f32 = 0.0,
+    pub scroll_amount_y: f32 = 0.0,
+}
+
+@derive(Copy)
+pub struct ZoomGestureListener {
+    pub half_tap_square_size: f32,
+    pub tap_count_interval: f32,
+    pub long_press_duration: f32,
+    pub max_fling_delay: f32,
+    pub last_focus: Option<Vec2>,
+    pub last_distance: f32,
+}
+
+pub struct PinchResult {
+    pub listener: ZoomGestureListener,
+    pub translation: Vec2,
+    pub scale_change: f32,
+}
+
+pub struct PinchStopResult {
+    pub listener: ZoomGestureListener,
+    pub stopped: bool,
+}
+
+pub fn ZoomGestureListener.new(half_tap_square_size: f32, tap_count_interval: f32, long_press_duration: f32, max_fling_delay: f32) -> ZoomGestureListener {
+    ZoomGestureListener {
+        half_tap_square_size: half_tap_square_size,
+        tap_count_interval: tap_count_interval,
+        long_press_duration: long_press_duration,
+        max_fling_delay: max_fling_delay,
+        last_focus: .None,
+        last_distance: 0.0,
+    }
+}
+
+pub fn ZoomGestureListener.new_default() -> ZoomGestureListener {
+    ZoomGestureListener.new(20.0, 0.4, 1.1, 2147483648.0)
+}
+
+pub fn ZoomGestureListener.scrolled(l: ZoomGestureListener, amount_x: f32, amount_y: f32) -> bool {
+    false
+}
+
+pub fn ZoomGestureListener.handle(l: ZoomGestureListener, event: Option<InputEvent>, scrolled_result: bool) -> HandleResult {
+    let cmds: Vec<Command> = []
+    let .Some(ev) = event else {
+        return HandleResult { handled: false, commands: cmds }
+    }
+    if ev.kind == .TouchDown {
+        cmds.push(Command { kind: .TouchDown, stage_x: ev.stage_x, stage_y: ev.stage_y, pointer: ev.pointer, button: ev.button })
+        if ev.touch_focus {
+            cmds.push(Command { kind: .AddTouchFocus, pointer: ev.pointer, button: ev.button, listener_actor: ev.listener_actor.clone(), target: ev.target.clone() })
+        }
+        return HandleResult { handled: true, commands: cmds }
+    }
+    if ev.kind == .TouchUp {
+        if ev.is_touch_focus_cancel {
+            cmds.push(Command { kind: .Reset })
+            return HandleResult { handled: false, commands: cmds }
+        }
+        cmds.push(Command { kind: .TouchUp, stage_x: ev.stage_x, stage_y: ev.stage_y, pointer: ev.pointer, button: ev.button })
+        return HandleResult { handled: true, commands: cmds }
+    }
+    if ev.kind == .TouchDragged {
+        cmds.push(Command { kind: .TouchDragged, stage_x: ev.stage_x, stage_y: ev.stage_y, pointer: ev.pointer })
+        return HandleResult { handled: true, commands: cmds }
+    }
+    if ev.kind == .Scrolled {
+        return HandleResult {
+            handled: scrolled_result,
+            commands: cmds,
+            is_scrolled: true,
+            scroll_amount_x: ev.scroll_amount_x,
+            scroll_amount_y: ev.scroll_amount_y,
+        }
+    }
+    HandleResult { handled: false, commands: cmds }
+}
+
+pub fn ZoomGestureListener.detector_pinch(l: ZoomGestureListener, initial1: Vec2, initial2: Vec2, pointer1: Vec2, pointer2: Vec2, stage_size: Vec2) -> PinchResult {
+    let previous_focus = Vec2.new(0.0, 0.0)
+    let previous_distance = l.last_distance
+    if l.last_focus is .Some(focus) {
+        previous_focus = focus
+    } else {
+        previous_focus = initial1.midpoint(initial2)
+        previous_distance = initial1.distance_to(initial2)
+    }
+    let current_focus = pointer1.midpoint(pointer2)
+    let movement_x = current_focus.x - previous_focus.x
+    let movement_y = current_focus.y - previous_focus.y
+    let current_distance = pointer1.distance_to(pointer2)
+    let scale_change = current_distance / previous_distance
+    let updated = ZoomGestureListener {
+        last_focus: .Some(current_focus),
+        last_distance: current_distance,
+        ..l
+    }
+    let dx = (stage_size.x / 2.0 - current_focus.x) * (scale_change - 1.0)
+    let dy = (stage_size.y / 2.0 - current_focus.y) * (scale_change - 1.0)
+    let translation = Vec2.new(movement_x + dx, movement_y + dy)
+    PinchResult { listener: updated, translation: translation, scale_change: scale_change }
+}
+
+pub fn ZoomGestureListener.detector_pinch_stop(l: ZoomGestureListener) -> PinchStopResult {
+    let updated = ZoomGestureListener { last_focus: .None, ..l }
+    PinchStopResult { listener: updated, stopped: true }
+}

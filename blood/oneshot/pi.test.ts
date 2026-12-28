@@ -3,11 +3,12 @@ import {test,expect} from 'bun:test'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {mkdtempSync,rmSync} from 'node:fs'
-import {shared} from './prefix'
+import {shared,museDocs} from './prefix'
 import {nativeArgs,check,out,read,save,skillPath,digest} from './worker'
 for(const coverage of [false,true])test('installed Pi runs Code Mode with scoped '+(coverage?'coverage':'repair')+' tools',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'blood-pi-'))
  const source='drill/'+crypto.randomUUID()+'.kt'
+ const modelId=coverage?'muse-glimmer-1.5-30b':'fixture'
  const tip='fixture advice '+crypto.randomUUID()
  const adviceFile=join(out,'escalations',digest(source)+'.advice.json')
  let names:string[]=[],sent=''
@@ -22,17 +23,17 @@ for(const coverage of [false,true])test('installed Pi runs Code Mode with scoped
   return new Response('data: '+JSON.stringify(chunk)+'\n\ndata: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}})
  }})
  try{
- save(join(dir,'models.json'),{providers:{mock:{baseUrl:'http://127.0.0.1:'+server.port+'/v1',api:'openai-completions',apiKey:'fixture',models:[{id:'fixture',name:'fixture',contextWindow:32768,maxTokens:8192}]}}})
+ save(join(dir,'models.json'),{providers:{mock:{baseUrl:'http://127.0.0.1:'+server.port+'/v1',api:'openai-completions',apiKey:'fixture',models:[{id:modelId,name:'fixture',contextWindow:coverage?1048576:32768,maxTokens:8192}]}}})
  if(coverage)save(join(dir,'coverage.txt'),'coverage')
  else save(join(dir,'task.json'),{source:'Example.kt',test:''})
  save(join(dir,'input.txt'),'// Original: Example.kt')
  save(adviceFile,{source,advice:tip,time:Date.now()})
  const response=join(dir,'result.json')
- const proc=Bun.spawn([...nativeArgs(dir,'mock/fixture','Translate Example.kt').slice(0,-2),'-p','@input.txt','Translate Example.kt'],{cwd:dir,env:{...process.env,BLOOD_COVERAGE:coverage?'1':'',BLOOD_RESPONSE:response,BLOOD_TASK:'Muse fixture | Repair '+source},stdin:'ignore',stdout:'pipe',stderr:'pipe',timeout:20000})
+ const proc=Bun.spawn([...nativeArgs(dir,'mock/'+modelId,'Translate Example.kt').slice(0,-2),'-p','@input.txt','Translate Example.kt'],{cwd:dir,env:{...process.env,BLOOD_COVERAGE:coverage?'1':'',BLOOD_RESPONSE:response,BLOOD_TASK:'Muse fixture | Repair '+source},stdin:'ignore',stdout:'pipe',stderr:'pipe',timeout:20000})
  const [status,err]=await Promise.all([proc.exited,new Response(proc.stderr).text()])
  expect(status,err).toBe(0)
 
- expect(JSON.parse(sent)[0].content.startsWith(shared())).toBe(true)
+ expect(JSON.parse(sent)[0].content.startsWith(coverage?museDocs():shared())).toBe(true)
  expect(JSON.parse(sent).some((m:any)=>m.role==='tool'&&JSON.stringify(m.content).includes('std/os/net.blood:'))).toBe(true)
  expect(sent).toContain('pub fn wrapped_sum')
  expect(sent).toContain('Original: Example.kt')

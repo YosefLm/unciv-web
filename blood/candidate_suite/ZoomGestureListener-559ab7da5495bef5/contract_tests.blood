@@ -1,0 +1,82 @@
+// Original: core/src/com/unciv/ui/components/ZoomGestureListener.kt
+namespace candidate
+test "reference behavior" {
+let listener = ZoomGestureListener.new_default()
+assert listener.half_tap_square_size == 20.0
+assert listener.tap_count_interval == 0.4
+assert listener.long_press_duration == 1.1
+assert listener.max_fling_delay == 2147483648.0
+assert listener.last_distance == 0.0
+let custom = ZoomGestureListener.new(12.5, 0.25, 0.9, 999.0)
+assert custom.half_tap_square_size == 12.5
+assert custom.max_fling_delay == 999.0
+assert custom.scrolled(1.0, -1.0) == false
+let absent = listener.handle(.None, true)
+assert absent.handled == false
+assert absent.commands.len() == 0
+let other = listener.handle(.Some(InputEvent.other()), true)
+assert other.handled == false
+let down = listener.handle(.Some(InputEvent.touch_down(10.0, 20.0, 1, 0, false, "listener", "actor")), false)
+assert down.handled == true
+assert down.commands.len() == 1
+assert down.commands[0].kind == CommandKind.TouchDown
+assert down.commands[0].stage_x == 10.0
+let focused = listener.handle(.Some(InputEvent.touch_down(11.0, 22.0, 2, 1, true, "listener", "actor")), false)
+assert focused.commands.len() == 2
+assert focused.commands[0].kind == CommandKind.TouchDown
+assert focused.commands[1].kind == CommandKind.AddTouchFocus
+assert focused.commands[1].listener_actor == "listener"
+assert focused.commands[1].target == "actor"
+assert focused.commands[1].pointer == 2
+assert focused.commands[1].button == 1
+let up = listener.handle(.Some(InputEvent.touch_up(30.0, 40.0, 1, 0, false)), false)
+assert up.handled == true
+assert up.commands[0].kind == CommandKind.TouchUp
+let cancel = listener.handle(.Some(InputEvent.touch_up(30.0, 40.0, 1, 0, true)), false)
+assert cancel.handled == false
+assert cancel.commands.len() == 1
+assert cancel.commands[0].kind == CommandKind.Reset
+let drag = listener.handle(.Some(InputEvent.touch_dragged(-5.0, 6.0, 3)), false)
+assert drag.handled == true
+assert drag.commands[0].kind == CommandKind.TouchDragged
+assert drag.commands[0].stage_x == -5.0
+assert drag.commands[0].pointer == 3
+let scroll = listener.handle(.Some(InputEvent.scrolled(1.0, -2.0)), false)
+assert scroll.handled == false
+assert scroll.is_scrolled == true
+assert scroll.scroll_amount_x == 1.0
+assert scroll.scroll_amount_y == -2.0
+let accepted = listener.handle(.Some(InputEvent.scrolled(0.0, 0.0)), true)
+assert accepted.handled == true
+let stage = Vec2.new(200.0, 100.0)
+let origin = Vec2.new(0.0, 0.0)
+let horizontal = Vec2.new(100.0, 0.0)
+let extended = Vec2.new(200.0, 0.0)
+let first = listener.detector_pinch(origin, horizontal, origin, horizontal, stage)
+assert first.translation.x == 0.0
+assert first.translation.y == 0.0
+assert first.scale_change == 1.0
+assert first.listener.last_distance == 100.0
+let second = first.listener.detector_pinch(origin, extended, origin, extended, stage)
+assert second.translation.x == 50.0
+assert second.translation.y == 50.0
+assert second.scale_change == 2.0
+assert second.listener.last_distance == 200.0
+let stopped = second.listener.detector_pinch_stop()
+assert stopped.stopped == true
+assert stopped.listener.last_distance == 200.0
+let vertical = Vec2.new(0.0, 100.0)
+let half = Vec2.new(0.0, 50.0)
+let restarted = stopped.listener.detector_pinch(origin, vertical, origin, half, stage)
+assert restarted.translation.x == -50.0
+assert restarted.translation.y == -37.5
+assert restarted.scale_change == 0.5
+let shifted = restarted.listener.detector_pinch(origin, vertical, Vec2.new(10.0, 5.0), Vec2.new(10.0, 55.0), stage)
+assert shifted.translation.x == 10.0
+assert shifted.translation.y == 5.0
+assert shifted.scale_change == 1.0
+let collapsed = listener.detector_pinch(origin, horizontal, origin, origin, stage)
+assert collapsed.scale_change == 0.0
+assert collapsed.translation.x == -150.0
+assert collapsed.translation.y == -50.0
+}

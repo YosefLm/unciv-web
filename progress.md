@@ -751,3 +751,213 @@ The watchdog warm-up using the identical compact prefix hash reported 4,096 cach
 Removed the benchmark client cutoff. The persistent blood-doc-comparison psmux session runs the full minified prompt twice, the focused prompt twice and the compact control, recording each outcome. The oMLX scheduler on dev1 measured 275,545 input tokens for the earlier unminified request and 95,689 for the earlier focused request. Both requests were aborted by the client. The current minified full probe was admitted with 251,405 tokens including 4,096 reused. The server initially reported approximately 151 tokens per second during prefill while two worker requests were decoding. These are ongoing measurements.
 
 2026-12-27T22:33:11.029Z · Muse 42K fallback armed for 2026-12-27T23:32:30.000Z unless the full repeat reuses at least half of its input tokens.
+
+2026-12-27T22:36:57.275Z · Worker 0 held core/src/com/unciv/ui/components/ZoomGestureListener.kt for repair after attempt 3. Error: Use only straight-line lets and assertions
+
+2026-12-27T22:37:36.853Z · Nemo escalated core/src/com/unciv/ui/components/ZoomGestureListener.kt after 3 failures with cached Blood guides, draft and errors.
+
+2026-12-27T22:40:16.982Z · Codex repair for core/src/com/unciv/ui/components/ZoomGestureListener.kt passed VM, mutation, Nemo review and regression replay. 35 passing candidates. Runtime integration pending.
+
+2026-12-27T22:48:27.508Z · Worker 1 held core/src/com/unciv/ui/components/widgets/ScalingTableWrapper.kt for repair after attempt 2. Error: Pi request timed out after 30 minutes
+
+2026-12-27T23:06:59.558Z · Worker 0 held core/src/com/unciv/utils/CollectionExtensions.kt for repair after attempt 2. Error: Pi request timed out after 30 minutes
+
+2026-12-27T23:11:34.818Z · Muse benchmark cold completed in 2570750 ms, first token 2567168 ms, 251405 input tokens, 4096 cached.
+
+2026-12-27T23:11:34.836Z · Muse benchmark repeat started, 971160 prefix characters.
+
+2026-12-27T23:12:17.366Z · Muse benchmark repeat completed in 42530 ms, first token 38790 ms, 251405 input tokens, 249856 cached.
+
+2026-12-27T23:12:17.915Z · Muse benchmark focused started, 355101 prefix characters.
+
+2026-12-27T23:18:29.565Z · Worker 1 held core/src/com/unciv/utils/Log.kt for repair after attempt 1. Error: Pi request timed out after 30 minutes
+
+2026-12-27T23:20:32.666Z · Muse benchmark focused completed in 494750 ms, first token 492259 ms, 95481 input tokens, 40960 cached.
+
+2026-12-27T23:20:32.673Z · Muse benchmark focused-repeat started, 355101 prefix characters.
+
+2026-12-27T23:20:57.746Z · Muse benchmark focused-repeat completed in 25072 ms, first token 19633 ms, 95482 input tokens, 94208 cached.
+
+2026-12-27T23:20:57.750Z · Muse benchmark small started, 21205 prefix characters.
+
+2026-12-27T23:21:06.267Z · Muse benchmark small completed in 8518 ms, first token 6753 ms, 7084 input tokens, 7082 cached.
+
+2026-12-27T23:32:30.005Z · Full Muse repeat demonstrated reuse. Skipping 42K fallback.
+
+2026-12-27T23:37:01.813Z · Worker 0 held core/src/com/unciv/ui/components/widgets/ScalingTableWrapper.kt for repair after attempt 3. Error: Pi request timed out after 30 minutes
+
+2026-12-27T23:38:11.286Z · Nemo escalated core/src/com/unciv/ui/components/widgets/ScalingTableWrapper.kt after 3 failures with cached Blood guides, draft and errors.
+
+2026-12-27T23:43:31.032Z · Codex repair held for core/src/com/unciv/ui/components/widgets/ScalingTableWrapper.kt after Error: Review: REJECT — First defect: `boundedScale` admits `NaN` because `!(minimum > 1.0)` is true, while Kotlin `coerceIn` reje. No automatic paid retry.
+
+2026-12-27T23:48:31.593Z · Worker 1 held core/src/com/unciv/utils/CollectionExtensions.kt for repair after attempt 3. Error: Pi request timed out after 30 minutes
+
+2026-12-27T23:49:25.506Z · Nemo escalated core/src/com/unciv/utils/CollectionExtensions.kt after 3 failures with cached Blood guides, draft and errors.
+
+2026-12-28T00:00:42.461Z · Local manager unavailable for core/src/com/unciv/utils/CollectionExtensions.kt Error: Manager overall deadline. Continuing with deterministic tests.
+
+2026-12-28T00:00:42.506Z · Codex repair held for core/src/com/unciv/utils/CollectionExtensions.kt after Error: No review available. No automatic paid retry.
+
+2026-12-28T00:05:45.104Z · Worker 1 held core/src/com/unciv/logic/event/EventBus.kt for repair after attempt 1. Error: Source or namespace mismatch
+
+2026-12-28T00:07:03.762Z · Worker 0 held core/src/com/unciv/utils/Log.kt for repair after attempt 2. Error: Pi request timed out after 30 minutes
+
+2026-12-28T00:21:45.252Z · Worker 1 held core/src/com/unciv/logic/event/EventBus.kt for repair after attempt 2. Error: Source or namespace mismatch
+
+2026-12-28T00:21:56.161Z · Worker 0 held core/src/com/unciv/logic/map/BFS.kt for repair after attempt 1. Error: Source or namespace mismatch
+
+2026-12-28T00:38:24.706Z · Worker 0 held core/src/com/unciv/logic/map/BFS.kt for repair after attempt 2. Error: Source or namespace mismatch
+
+2026-12-28T00:48:44.103Z · Worker 0 held core/src/com/unciv/logic/event/EventBus.kt for repair after attempt 3. Error: Source or namespace mismatch
+
+2026-12-28T00:50:16.835Z · Nemo escalated core/src/com/unciv/logic/event/EventBus.kt after 3 failures with cached Blood guides, draft and errors.
+
+2026-12-28T00:50:52.280Z · Worker 1 held core/src/com/unciv/utils/Log.kt for repair after attempt 3. Error: Source or namespace mismatch
+
+2026-12-28T01:01:32.774Z · Local manager unavailable for core/src/com/unciv/logic/event/EventBus.kt Error: Manager overall deadline. Continuing with deterministic tests.
+
+2026-12-28T01:01:32.829Z · Codex repair held for core/src/com/unciv/logic/event/EventBus.kt after Error: No review available. No automatic paid retry.
+
+2026-12-28T01:03:28.416Z · Nemo escalated core/src/com/unciv/utils/Log.kt after 3 failures with cached Blood guides, draft and errors.
+
+2026-12-28T01:05:25.727Z · Codex repair held for core/src/com/unciv/utils/Log.kt after Error: check-failed [check] rejected unhandled_failure: `std.text.find` raises `std.NotFound`, which is not handled here — write `. No automatic paid retry.
+
+2026-12-28T01:08:00.008Z · Worker 0 held core/src/com/unciv/logic/map/BFS.kt for repair after attempt 3. Error: Source or namespace mismatch
+
+2026-12-28T01:09:47.505Z · Nemo escalated core/src/com/unciv/logic/map/BFS.kt after 3 failures with cached Blood guides, draft and errors.
+
+2026-12-28T01:11:35.445Z · Worker 1 held core/src/com/unciv/ui/screens/basescreen/FontLodBiasBatch.kt for repair after attempt 1. Error: Source or namespace mismatch
+
+2026-12-28T01:16:45.611Z · Codex repair for core/src/com/unciv/logic/map/BFS.kt passed VM, mutation, Nemo review and regression replay. 36 passing candidates. Runtime integration pending.
+
+2026-12-28T01:22:16.913Z · Worker 1 held core/src/com/unciv/ui/screens/basescreen/FontLodBiasBatch.kt for repair after attempt 2. Error: Source or namespace mismatch
+
+2026-12-28T01:32:17.190Z · Muse test coverage core/src/com/unciv/logic/GameInfo.kt — proposal only, independent reference required
+
+2026-12-28T01:38:25.749Z · Muse test coverage core/src/com/unciv/logic/UncivKtor.kt — proposal only, independent reference required
+
+2026-12-28T01:44:27.180Z · Worker 0 held core/src/com/unciv/ui/screens/basescreen/FontLodBiasBatch.kt for repair after attempt 3. Error: Source or namespace mismatch
+
+2026-12-28T01:45:49.511Z · Nemo escalated core/src/com/unciv/ui/screens/basescreen/FontLodBiasBatch.kt after 3 failures with cached Blood guides, draft and errors.
+
+2026-12-28T01:46:49.723Z · Codex repair held for core/src/com/unciv/ui/screens/basescreen/FontLodBiasBatch.kt after Error: check-failed [check] rejected unhandled_failure: `std.text.find` raises `std.NotFound`, which is not handled here — write `. No automatic paid retry.
+
+2026-12-28T01:54:20.462Z · Muse test coverage core/src/com/unciv/logic/Versioning.kt — proposal only, independent reference required
+
+2026-12-28T02:06:17.982Z · Muse test coverage core/src/com/unciv/logic/city/managers/CityFounder.kt — proposal only, independent reference required
+
+2026-12-28T02:11:31.042Z · Muse test coverage core/src/com/unciv/logic/city/managers/CityExpansionManager.kt — proposal only, independent reference required
+
+2026-12-28T02:17:51.430Z · Muse test coverage core/src/com/unciv/logic/city/managers/CityReligionManager.kt — proposal only, independent reference required
+
+2026-12-28T02:28:18.344Z · Muse test coverage core/src/com/unciv/logic/city/managers/CityTurnManager.kt — proposal only, independent reference required
+
+2026-12-28T02:29:13.299Z · Muse test coverage core/src/com/unciv/logic/city/managers/CityPopulationManager.kt — proposal only, independent reference required
+
+2026-12-28T02:32:28.249Z · Muse test coverage core/src/com/unciv/logic/civilization/CivConstructions.kt — proposal only, independent reference required
+
+2026-12-28T02:47:19.846Z · Muse test coverage core/src/com/unciv/logic/civilization/CivRankingHistory.kt — proposal only, independent reference required
+
+2026-12-28T02:52:56.805Z · Muse test coverage core/src/com/unciv/logic/civilization/Civilization.kt — proposal only, independent reference required
+
+2026-12-28T03:08:38.034Z · Muse test coverage core/src/com/unciv/logic/civilization/ExploredRegion.kt — proposal only, independent reference required
+
+2026-12-28T03:13:15.199Z · Muse test coverage core/src/com/unciv/logic/civilization/NotificationActions.kt — proposal only, independent reference required
+
+2026-12-28T03:14:10.577Z · Muse test coverage core/src/com/unciv/logic/civilization/Notification.kt — proposal only, independent reference required
+
+2026-12-28T03:20:26.963Z · Muse test coverage core/src/com/unciv/logic/civilization/NotificationIcons.kt — proposal only, independent reference required
+
+2026-12-28T03:28:04.323Z · Muse test coverage core/src/com/unciv/logic/civilization/PopupAlert.kt — proposal only, independent reference required
+
+2026-12-28T03:28:55.660Z · Muse test coverage core/src/com/unciv/logic/civilization/diplomacy/CityStateFunctions.kt — proposal only, independent reference required
+
+2026-12-28T03:45:20.539Z · Muse test coverage core/src/com/unciv/logic/civilization/diplomacy/Demand.kt — proposal only, independent reference required
+
+2026-12-28T03:47:21.946Z · Muse test coverage core/src/com/unciv/logic/civilization/diplomacy/DeclareWar.kt — proposal only, independent reference required
+
+2026-12-28T03:47:54.474Z · Muse test coverage core/src/com/unciv/logic/civilization/diplomacy/DiplomacyFunctions.kt — proposal only, independent reference required
+
+2026-12-28T03:57:47.197Z · Muse test coverage core/src/com/unciv/logic/civilization/diplomacy/DiplomacyTurnManager.kt — proposal only, independent reference required
+
+2026-12-28T04:05:46.898Z · Muse test coverage core/src/com/unciv/logic/civilization/diplomacy/DiplomacyManager.kt — proposal only, independent reference required
+
+2026-12-28T04:06:27.011Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/EspionageManager.kt — proposal only, independent reference required
+
+2026-12-28T04:21:21.105Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/GoldenAgeManager.kt — proposal only, independent reference required
+
+2026-12-28T04:22:50.885Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/GreatPersonManager.kt — proposal only, independent reference required
+
+2026-12-28T04:26:25.028Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/PolicyManager.kt — proposal only, independent reference required
+
+2026-12-28T04:33:44.450Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/ImprovementFunctions.kt — proposal only, independent reference required
+
+2026-12-28T04:36:06.501Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/ReligionManager.kt — proposal only, independent reference required
+
+2026-12-28T04:38:26.282Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/RuinsManager.kt — proposal only, independent reference required
+
+2026-12-28T04:56:34.658Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/TurnManager.kt — proposal only, independent reference required
+
+2026-12-28T05:00:03.862Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/UnitManager.kt — proposal only, independent reference required
+
+2026-12-28T05:06:09.023Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/TechManager.kt — held Error: Pi request timed out after 30 minutes
+
+2026-12-28T05:13:31.242Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/quests/AssignedQuest.kt — proposal only, independent reference required
+
+2026-12-28T05:17:58.469Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/VictoryManager.kt — proposal only, independent reference required
+
+2026-12-28T05:23:58.858Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/quests/IQuestImplementation.kt — proposal only, independent reference required
+
+2026-12-28T05:28:40.034Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/TechManager.kt — proposal only, independent reference required
+
+2026-12-28T05:29:18.535Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/quests/QuestImplementation.kt — proposal only, independent reference required
+
+2026-12-28T05:34:50.306Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/quests/QuestTargetHelpers.kt — proposal only, independent reference required
+
+2026-12-28T05:47:36.887Z · Muse test coverage core/src/com/unciv/logic/civilization/managers/quests/QuestManager.kt — proposal only, independent reference required
+
+2026-12-28T05:51:07.990Z · Muse test coverage core/src/com/unciv/logic/civilization/transients/CivInfoStatsForNextTurn.kt — proposal only, independent reference required
+
+2026-12-28T05:53:08.892Z · Muse test coverage core/src/com/unciv/logic/civilization/transients/CapitalConnectionsFinder.kt — proposal only, independent reference required
+
+2026-12-28T05:56:08.526Z · Muse test coverage core/src/com/unciv/logic/files/FileChooser.kt — proposal only, independent reference required
+
+2026-12-28T06:00:30.234Z · Muse test coverage core/src/com/unciv/logic/civilization/transients/CivInfoTransientCache.kt — proposal only, independent reference required
+
+2026-12-28T06:07:04.602Z · Muse test coverage core/src/com/unciv/logic/files/FileHandleExtensions.kt — proposal only, independent reference required
+
+2026-12-28T06:13:02.112Z · Muse test coverage core/src/com/unciv/logic/files/FileConversions.kt — proposal only, independent reference required
+
+2026-12-28T06:19:57.409Z · Muse test coverage core/src/com/unciv/logic/files/IMediaFinder.kt — proposal only, independent reference required
+
+2026-12-28T06:21:45.704Z · Muse test coverage core/src/com/unciv/logic/files/MapSaver.kt — proposal only, independent reference required
+
+2026-12-28T06:25:26.987Z · Muse test coverage core/src/com/unciv/logic/files/UncivFiles.kt — proposal only, independent reference required
+
+2026-12-28T06:35:38.734Z · Muse test coverage core/src/com/unciv/logic/github/Github.kt — proposal only, independent reference required
+
+2026-12-28T06:38:11.786Z · Muse test coverage core/src/com/unciv/logic/github/GithubAPI.kt — proposal only, independent reference required
+
+2026-12-28T06:56:40.617Z · Muse test coverage core/src/com/unciv/logic/map/CarrierSlotMatcher.kt — proposal only, independent reference required
+
+2026-12-28T07:01:51.523Z · Muse test coverage core/src/com/unciv/logic/map/AStar.kt — proposal only, independent reference required
+
+2026-12-28T07:19:12.069Z · Muse test coverage core/src/com/unciv/logic/map/MapParameters.kt — proposal only, independent reference required
+
+2026-12-28T07:21:33.138Z · Muse test coverage core/src/com/unciv/logic/map/HexMath.kt — proposal only, independent reference required
+
+2026-12-28T07:29:21.477Z · Muse test coverage core/src/com/unciv/logic/map/MapPathing.kt — proposal only, independent reference required
+
+2026-12-28T07:41:30.051Z · Muse test coverage core/src/com/unciv/logic/map/MapVisualization.kt — proposal only, independent reference required
+
+2026-12-28T07:46:48.948Z · Muse test coverage core/src/com/unciv/logic/map/MapSize.kt — proposal only, independent reference required
+
+2026-12-28T08:01:53.001Z · Muse test coverage core/src/com/unciv/logic/map/OdMapExport.kt — proposal only, independent reference required
+
+2026-12-28T08:06:37.825Z · Muse test coverage core/src/com/unciv/logic/map/OdMapImport.kt — proposal only, independent reference required
+
+## Full prefix deployment, 2026-12-28
+
+The full comparison completed in 42m51s cold and 42.53s repeated with 249,856 of 251,405 input tokens cached. The 42K fallback skipped as configured. The comparison runner did not switch Pi automatically. Enabled the full Muse profile for newly started sessions and verified the installed Pi coverage request against a mock endpoint. A new live warm-up restored 249,856 tokens from SSD. Existing sessions finish with their original prompts.
+
+The ledger advanced from 34 to 36 VM candidates overnight via ZoomGestureListener and BFS. There are still only 21 original methods in this suite. Five nonempty dependency-ready core jobs were held. Started cached review replays for EventBus and CollectionExtensions after prior manager timeouts. Log and FontLodBiasBatch have compile errors and ScalingTableWrapper had a review rejection. The agents have been generating coverage proposals while blocked.

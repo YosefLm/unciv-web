@@ -1,0 +1,66 @@
+// Original: core/src/com/unciv/logic/map/BFS.kt
+namespace candidate
+test "reference behavior" {
+let b = candidate.BFS.new(0)
+assert b.size() == 1 && b.has_reached_tile(0) && !b.has_ended()
+assert b.get_max_size() == 2147483647
+let initial = b.get_path_to(0)
+assert initial.len() == 1 && initial[0] == 0
+assert b.get_path_to(99).len() == 0
+let immediate = b.step_until_destination(0)
+assert immediate == candidate.SearchEvent.Reached(0)
+let first = b.next_step()
+assert first == candidate.SearchEvent.Neighbors(0)
+let neighbors: Vec<i32> = [0, 1, 1, -2, 3]
+let p1 = b.supply_neighbors(neighbors)
+assert p1 == candidate.SearchEvent.Predicate(1)
+let p2 = b.supply_predicate(true)
+assert p2 == candidate.SearchEvent.Predicate(-2)
+let p3 = b.supply_predicate(false)
+assert p3 == candidate.SearchEvent.Predicate(3)
+let checked = b.supply_predicate(true)
+assert checked == candidate.SearchEvent.Checked(0)
+assert b.size() == 3 && !b.has_reached_tile(-2)
+let seek = b.step_until_destination(4)
+assert seek == candidate.SearchEvent.Neighbors(1)
+let second: Vec<i32> = [0, 4, 5]
+let p4 = b.supply_neighbors(second)
+assert p4 == candidate.SearchEvent.Predicate(4)
+let p5 = b.supply_predicate(true)
+assert p5 == candidate.SearchEvent.Predicate(5)
+let found = b.supply_predicate(true)
+assert found == candidate.SearchEvent.Reached(4)
+assert b.has_reached_tile(5) && !b.has_ended()
+let path = b.get_path_to(4)
+assert path.len() == 3 && path[0] == 4 && path[1] == 1 && path[2] == 0
+let rest = b.step_to_end()
+assert rest == candidate.SearchEvent.Neighbors(3)
+let empty: Vec<i32> = []
+let next4 = b.supply_neighbors(empty)
+assert next4 == candidate.SearchEvent.Neighbors(4)
+let next5 = b.supply_neighbors(empty)
+assert next5 == candidate.SearchEvent.Neighbors(5)
+let done = b.supply_neighbors(empty)
+assert done == candidate.SearchEvent.Ended && b.has_ended()
+assert b.get_reached_tiles().len() == 5
+let capped = candidate.BFS.new(7)
+let setting = capped.set_max_size(1)
+assert !capped.has_ended()
+let stopped = capped.next_step()
+assert stopped == candidate.SearchEvent.Ended && capped.has_ended() && capped.size() == 1
+let negative = candidate.BFS.new(-1)
+let limit = negative.set_max_size(-3)
+let halted = negative.step_to_end()
+assert halted == candidate.SearchEvent.Ended && negative.has_reached_tile(-1)
+let wide = candidate.BFS.new(10)
+let cap = wide.set_max_size(2)
+let start = wide.step_to_end()
+assert start == candidate.SearchEvent.Neighbors(10)
+let pair: Vec<i32> = [11, 12]
+let left = wide.supply_neighbors(pair)
+assert left == candidate.SearchEvent.Predicate(11)
+let right = wide.supply_predicate(true)
+assert right == candidate.SearchEvent.Predicate(12)
+let finish = wide.supply_predicate(true)
+assert finish == candidate.SearchEvent.Ended && wide.size() == 3 && wide.has_ended()
+}

@@ -55,7 +55,7 @@ export function museDocs(profile:Profile='full'){
 }
 
 // Only the assigned Muse server has the million-token context.
-export const museProfile:Profile='small'
+export const museProfile:Profile='full'
 export function modelPrefix(id:string,capacity:number,profile:Profile=museProfile){
  if(id!=='muse-glimmer-1.5-30b'||capacity<1048576||!Number.isFinite(capacity))return shared()
  return museDocs(profile)
