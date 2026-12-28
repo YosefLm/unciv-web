@@ -42,7 +42,7 @@ export default function native(pi:any){
     }
    }catch{}
   }
-  writeFileSync(target+'.skill.json',JSON.stringify({skill:'unciv-kt-to-blood',skillHash,prefixHash:hashPrefix(prefix),prefixChars:prefix.length,adviceHash,doc,diskHit,docChars:excerpt.length,tools:pi.getActiveTools(),pid:process.pid,task:process.env.BLOOD_TASK}))
+  writeFileSync(target+'.skill.json',JSON.stringify({model:ctx.model?.id,skill:'unciv-kt-to-blood',skillHash,prefixHash:hashPrefix(prefix),prefixChars:prefix.length,adviceHash,doc,diskHit,docChars:excerpt.length,tools:pi.getActiveTools(),pid:process.pid,task:process.env.BLOOD_TASK}))
   return {systemPrompt}
  })
  // Save only the installed tool definitions for warm-up, never user messages.

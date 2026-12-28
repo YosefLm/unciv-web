@@ -6,18 +6,18 @@ import {bloodSkill} from './skill'
 test('one warm-up per server generation, including reconnect and concurrent ticks',async()=>{
  const calls:string[]=[]
  const prepare=warmer(async(name)=>{calls.push(name);await Bun.sleep(5);return {} as any})
- await Promise.all([prepare('muse','a'),prepare('muse','a'),prepare('nemo','1')])
- await prepare('muse','a')
+ await Promise.all([prepare('remote','a'),prepare('remote','a'),prepare('nemo','1')])
+ await prepare('remote','a')
  await prepare('nemo','2')
- await prepare('muse',null)
- await prepare('muse','a')
- expect(calls).toEqual(['muse','nemo','nemo','muse'])
+ await prepare('remote',null)
+ await prepare('remote','a')
+ expect(calls).toEqual(['remote','nemo','nemo','remote'])
 })
 test('retry failed preparation without marking ready',async()=>{
  let calls=0
  const prepare=warmer(async()=>{if(++calls===1)throw Error('offline');return {} as any})
- await expect(prepare('muse','a')).rejects.toThrow('offline')
- await prepare('muse','a')
+ await expect(prepare('remote','a')).rejects.toThrow('offline')
+ await prepare('remote','a')
  expect(calls).toBe(2)
 })
 test('shared prefix keeps roles and file-specific instructions outside static material',()=>{

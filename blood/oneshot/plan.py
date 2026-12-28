@@ -79,7 +79,7 @@ def parse_index(text):
     return result
 
 
-def run_index(root, paths):
+def run_index(root, paths, mode='--stdin'):
     cache = Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle")) / "caches/modules-2/files-2.1"
     jars = []
     for artifact, version in JARS.items():
@@ -88,7 +88,7 @@ def run_index(root, paths):
             raise FileNotFoundError(f"Missing {artifact} {version} under {cache}")
         jars.append(str(found[0]))
     cmd = ["java", "-Dfile.encoding=UTF-8", "-cp", os.pathsep.join(jars),
-           str(Path(__file__).resolve().with_name("Index.java")), str(root.resolve()), "--stdin"]
+           str(Path(__file__).resolve().with_name("Index.java")), str(root.resolve()), mode]
     return sp.check_output(cmd, input="".join(f"{p}\n" for p in sorted(paths)).encode()).decode()
 
 

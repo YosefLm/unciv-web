@@ -26,3 +26,14 @@ test('reload only acknowledges the exact controller and slot once',()=>{
  expect(consumeReload(base,1,1234)).toBe(true)
  expect(consumeReload(base,1,1234)).toBe(false)
 })
+
+import {piConfig,translator} from './worker'
+import {manager} from './manager'
+test('both Pi slots use the remote NemoChonk model and its advertised capacity',()=>{
+ const provider=piConfig(translator).providers.unciv
+ expect(translator).toBe('nemochonk-mtp')
+ expect(translator).not.toBe(manager)
+ expect(provider.baseUrl).toBe('http://10.1.0.9:4000/v1')
+ expect(provider.models[0].id).toBe(translator)
+ expect(provider.models[0].contextWindow).toBe(262144)
+})

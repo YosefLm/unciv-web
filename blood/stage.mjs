@@ -44,6 +44,24 @@ replaceOne(/const baseline = Math\.ceil\((var\$\d+) \+ (var\$\d+)\);/g,
 replaceOne(/(var\$\d+) = Math\.max\(1, Math\.ceil\(\1\)\);/g,
     '$1 = uncivBlood.glyph_extent($1);');
 
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+// Bind only the two reviewed methods. Keep the TeaVM call frame and null check.
+for (const [method, symbol, operator] of [
+    ['getLatitude', 'hex_latitude', '+'], ['getLongitude', 'hex_longitude', '-']
+]) {
+    const signature = 'culm_HexMath_' + method + ' = ($this, $hexCoord) => {';
+    const start = app.indexOf(signature);
+    const end = app.indexOf('\n},', start);
+    assert.ok(start >= 0 && end > start && start === app.lastIndexOf(signature), method);
+    const body = app.slice(start, end);
+    const old = 'return $hexCoord.$x2 ' + operator + ' $hexCoord.$y2 | 0;';
+    assert.equal(body.split(old).length, 2, method);
+    assert.equal(body.match(/\breturn\b/g)?.length, 1, method);
+    const routed = body.replace(old, () => 'return uncivBlood.' + symbol + '($hexCoord.$x2, $hexCoord.$y2);');
+    assert.ok(!routed.includes(old));
+    app = app.slice(0, start) + routed + app.slice(end);
+}
+
 // Retain TeaVM null checks and suspension bookkeeping.
 replaceOne(/if \(\$size >= 0\)\s+return 1 \+ \(\$rt_imul\(6 \* \$size [^;]+;\s+return 0;/g,
     'return uncivBlood.hex_count($size);');

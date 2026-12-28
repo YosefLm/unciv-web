@@ -54,6 +54,10 @@ function ready(image, screen) {
 }
 
 function requireRuntimeCoverage(usage) {
+    for (const key of ['hex_latitude', 'hex_longitude']) {
+        const n = usage?.hex?.[key];
+        if (!Number.isSafeInteger(n) || n <= 0) throw Error('No observed Blood calls for ' + key);
+    }
     for (const name of ['glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'city', 'backend']) {
         if (!Object.values(usage?.[name] ?? {}).some(n => Number.isSafeInteger(n) && n > 0))
             throw Error('No observed Blood calls for ' + name);

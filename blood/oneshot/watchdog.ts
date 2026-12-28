@@ -91,7 +91,7 @@ export function launch(session:string,line:string){
 export function monitor(){
  const rows=inventory()
  if(import.meta.main){
-  void online('muse').catch(e=>console.error('Muse warm-up',String(e)))
+  void online('remote').catch(e=>console.error('Remote NemoChonk warm-up',String(e)))
   void online('nemo',rows.find(r=>r.name==='loom-serve.exe')?.id).catch(e=>console.error('Nemo warm-up',String(e)))
  }
  releaseDead(base)
@@ -126,7 +126,7 @@ export function monitor(){
   }
   states.push(action)
  }
- if(reconnect.length)command(['wt.exe','-w','new','--maximized','new-tab','--title','Muse 0 - Blood','--suppressApplicationTitle','psmux','attach-session','-t','blood-pilot-0',';','split-pane','-V','--title','Muse 1 - Blood','--suppressApplicationTitle','psmux','attach-session','-t','blood-pilot-1'])
+ if(reconnect.length)command(['wt.exe','-w','new','--maximized','new-tab','--title','NemoChonk 0 - Blood','--suppressApplicationTitle','psmux','attach-session','-t','blood-pilot-0',';','split-pane','-V','--title','NemoChonk 1 - Blood','--suppressApplicationTitle','psmux','attach-session','-t','blood-pilot-1'])
  const ledger=join(base,'verified.json')
  const count=existsSync(ledger)?JSON.parse(read(ledger)).length:0
  const status={time:stamp(),pid:process.pid,states,count,idleSeconds}

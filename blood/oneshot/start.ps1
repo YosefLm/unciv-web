@@ -40,5 +40,5 @@ try {
     psmux has-session -t blood-watchdog 2>$null
     if ($LASTEXITCODE) { psmux new-session -d -s blood-watchdog -c $root bun blood/oneshot/watchdog.ts }
  }
- wt.exe -w new --maximized new-tab --title "Muse 0 - Blood" --suppressApplicationTitle psmux attach-session -t blood-pilot-0 ';' split-pane -V --title "Muse 1 - Blood" --suppressApplicationTitle psmux attach-session -t blood-pilot-1
+ wt.exe -w new --maximized new-tab --title "NemoChonk 0 - Blood" --suppressApplicationTitle psmux attach-session -t blood-pilot-0 ';' split-pane -V --title "NemoChonk 1 - Blood" --suppressApplicationTitle psmux attach-session -t blood-pilot-1
 } finally { Pop-Location }

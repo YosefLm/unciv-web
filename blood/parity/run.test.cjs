@@ -31,6 +31,10 @@ test('full route fails when a staged gameplay module stops running', () => {
     const {requireRuntimeCoverage} = require('./run.cjs');
     const names = ['glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'city', 'backend'];
     const usage = Object.fromEntries(names.map(name => [name, {sample: 1}]));
+    assert.throws(() => requireRuntimeCoverage(usage), /hex_latitude/);
+    usage.hex.hex_latitude = 1;
+    assert.throws(() => requireRuntimeCoverage(usage), /hex_longitude/);
+    usage.hex.hex_longitude = 1;
     requireRuntimeCoverage(usage);
     usage.city.sample = 0;
     assert.throws(() => requireRuntimeCoverage(usage), /calls for city/);

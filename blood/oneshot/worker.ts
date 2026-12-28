@@ -33,13 +33,23 @@ export function prepareReads(dir:string,source:string,links:string[]){
  const files=[...new Set([source,...links,...deps,...examples])].filter(f=>existsSync(join(f.startsWith('blood/')?root:join(out,'source'),f)))
  save(join(dir,'readable.json'),Object.fromEntries(files.map(f=>[f,join(f.startsWith('blood/')?root:join(out,'source'),f)])))
 }
+// Keep the historical benchmark IDs and ledger path separate from live inference.
+export const translator='nemochonk-mtp'
+export const remoteEndpoint='http://10.1.0.9:4000/v1'
+export function piConfig(model:string){
+ const nemo=model===translator
+ const contextWindow=nemo?262144:model===models[0]?1048576:32768
+ const maxTokens=nemo?16384:model===models[0]?32768:8192
+ const baseUrl=remoteEndpoint
+ return {providers:{unciv:{baseUrl,api:'openai-completions',apiKey:'local',models:[{id:model,name:model,contextWindow,maxTokens,compat:{supportsDeveloperRole:false,supportsStore:false}}]}}}
+}
 export async function generate(dir:string,model:string,prompt:string,repair=false){
  const config=process.env.BLOOD_NATIVE?join(out,'native-'+process.env.BLOOD_NATIVE):join(dir,'config')
- save(join(config,'models.json'),{providers:{unciv:{baseUrl:'http://10.1.0.9:4000/v1',api:'openai-completions',apiKey:'local',models:[{id:model,name:model,contextWindow:model===models[0]?1048576:32768,maxTokens:model===models[0]?32768:8192,compat:{supportsDeveloperRole:false,supportsStore:false}}]}}})
+ save(join(config,'models.json'),piConfig(model))
  save(join(dir,'input.txt'),prompt)
  if(process.env.BLOOD_NATIVE){
   const target=join(dir,'native-'+crypto.randomUUID()+'.json')
-  const task='Muse '+process.env.BLOOD_NATIVE+' | '+(existsSync(join(dir,'coding.txt'))?'Implement ':existsSync(join(dir,'coverage.txt'))?'Coverage ':repair?'Repair ':'Translate ')+(prompt.match(/Original: ([^\r\n]+)/)?.[1]??'Kotlin declarations')
+  const task=(model===translator?'NemoChonk ':'Muse ')+process.env.BLOOD_NATIVE+' | '+(existsSync(join(dir,'coding.txt'))?'Implement ':existsSync(join(dir,'coverage.txt'))?'Coverage ':repair?'Repair ':'Translate ')+(prompt.match(/Original: ([^\r\n]+)/)?.[1]??'Kotlin declarations')
   const args=nativeArgs(config,'unciv/'+model,task)
   const child=Bun.spawn(args,{cwd:dir,env:{...process.env,BLOOD_TOOL:join(import.meta.dir,'toolcheck.ts'),BLOOD_RESPONSE:target,BLOOD_TASK:task,BLOOD_COVERAGE:existsSync(join(dir,'coverage.txt'))?'1':''},stdin:'inherit',stdout:'inherit',stderr:'inherit'})
   let expired=false
@@ -125,7 +135,7 @@ export async function translate(model:string,source:string,abi:string,test:strin
  const start=Date.now()
  let status='',usage={},error=''
  try{
-  if(Buffer.byteLength(prompt)>(visible&&model===models[0]?240000:14500))status='needs-split'
+  if(Buffer.byteLength(prompt)>(visible&&(model===models[0]||model===translator)?240000:14500))status='needs-split'
   else{
    if(visible)prepareReads(dir,source,links)
    save(join(dir,'source.kt'),kt)

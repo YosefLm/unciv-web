@@ -158,3 +158,13 @@ test('Equivalent turn and fractional years use generated TeaVM arithmetic', () =
         assert.equal(api.calendar_year(-3900, 10, turn, 0.125), -3900 + (turn-10)*0.125);
     }
 });
+
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+test('generated Kotlin coordinate methods preserve signed Int overflow', () => {
+    const api = load('hex');
+    for (const x of [-2147483648, -5, 0, 9, 2147483647])
+        for (const y of [-2147483648, -2, 0, 3, 2147483647]) {
+            assert.equal(api.hex_latitude(x, y), (x + y) | 0);
+            assert.equal(api.hex_longitude(x, y), (x - y) | 0);
+        }
+});

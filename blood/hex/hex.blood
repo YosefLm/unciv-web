@@ -38,8 +38,6 @@ pub fn equivalent_radius(width: i32, height: i32) -> i32 {
     radius_for_area(width * height).round().to_i32()
 }
 
-pub fn latitude(p: HexCoord) -> i32 { p.x + p.y }
-pub fn longitude(p: HexCoord) -> i32 { p.x - p.y }
 pub fn row(p: HexCoord) -> i32 { latitude(p) / 2 }
 pub fn column(p: HexCoord) -> i32 { -longitude(p) }
 

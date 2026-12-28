@@ -1,7 +1,7 @@
 // Original: web/BUILDING.md
 import {join,basename} from 'node:path'
 import {readdirSync,existsSync,mkdirSync,rmSync,appendFileSync} from 'node:fs'
-import {models,root,out,log,read,save,translate,digest,check} from './worker'
+import {translator,models,root,out,log,read,save,translate,digest,check} from './worker'
 import {codeJob} from './code-job'
 import {folder} from './coding'
 import {ports,contracts,originals,register,multiSource,dedicatedSuite} from './contracts'
@@ -44,14 +44,12 @@ export function consumeReload(base:string,slot:number,pid:number){
  return true
 }
 async function run(slot:number){
- const scores=models.map(m=>json(join(out,'bench',m,'summary.json')))
- const {model,counts}=choose(scores)
- for(const rows of scores)for(const r of rows)if(json(join(r.dir,'answer.json')).legacy)throw Error('Legacy response')
+ const model=translator
  const plan:Job[]=json(join(out,'plan.json'))
  if(plan.length!==850)throw Error('Incomplete plan')
  const jobs=order(plan), byPath=new Map(plan.map(x=>[x.path,x]))
  register(plan)
- const base=join(out,'tested',model)
+ const base=join(out,'tested',models[0])
  const approved=join(coveragePath(fixed),'approved.json')
  if(existsSync(approved)&&json(approved).hash===digest(fixedBody()))contracts[fixed]=['Preserve all signatures of the supplied reference.',json(approved).test]
  async function unlock(source:string){
@@ -72,7 +70,7 @@ async function run(slot:number){
  refresh()
  const index=json(join(out,'test-inputs.json'))
  const coding=codingQueue(jobs,index)
- log('Worker',slot,model,'benchmark',counts,'queue',jobs.length,base)
+ log('Worker',slot,model,'queue',jobs.length,base)
  const ready=(x:Job)=>x.deps.every(d=>byPath.get(d)!.status==='standalone translation'||passed(state(d)))
  function context(x:Job){
   const lines=x.deps.map(d=>{
@@ -149,7 +147,7 @@ async function run(slot:number){
    }
    if(row!==priorFailure){
     save(problem,{source,dir,status,error,attempt:n+1,slot,round})
-    report('Muse '+slot+' held '+source+' after '+status+'. No pass recorded.'+(error?' '+error.slice(0,180):''))
+    report('NemoChonk '+slot+' held '+source+' after '+status+'. No pass recorded.'+(error?' '+error.slice(0,180):''))
    }
    if(n>=3||status==='blocked'||status==='needs-split'){
     round++
@@ -273,7 +271,7 @@ async function run(slot:number){
     refresh()
     rmSync(file+'.retry',{force:true})
     rmSync(file+'.failure',{force:true})
-    report((row.model==='codex'?'Codex repair replayed by slot ':'Muse ')+slot+' passed '+x.path+' - '+(row.methods.length?row.methods.length+' original methods':'source-derived checks only')+'. '+rows.length+' passing candidates. Saved in VM regression suite. Runtime integration pending.')
+    report((row.model==='codex'?'Codex repair replayed by slot ':'NemoChonk ')+slot+' passed '+x.path+' - '+(row.methods.length?row.methods.length+' original methods':'source-derived checks only')+'. '+rows.length+' passing candidates. Saved in VM regression suite. Runtime integration pending.')
    }finally{rmSync(mutex,{recursive:true,force:true})}
   }catch(e){
    if(!contracts[x.path]){
@@ -283,7 +281,7 @@ async function run(slot:number){
     report('Worker '+slot+' held '+x.path+' for repair after attempt '+count+'. '+String(e).replace(/\s+/g,' ').slice(0,150).trim())
     continue
    }
-   report('Muse '+slot+' paused on '+x.path+' - '+String(e).slice(0,240))
+   report('NemoChonk '+slot+' paused on '+x.path+' - '+String(e).slice(0,240))
    throw e
   }finally{rmSync(file+'.lock',{recursive:true,force:true})}
 
