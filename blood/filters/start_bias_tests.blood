@@ -2,14 +2,14 @@
 // Original: tests/src/com/unciv/testing/TestGame.kt
 namespace filters
 
-priv fn bias_map() -> TerrainGrid needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+priv fn bias_map(radius: i32) -> TerrainGrid needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
     let raw = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Terrains.json")?
-    TerrainGrid.hexagon(2, std.json.decode<Vec<Terrain>>(basics.normalize_json(raw))?)
+    TerrainGrid.hexagon(radius, std.json.decode<Vec<Terrain>>(basics.normalize_json(raw))?)
 }
 
 // KotlinTest: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt#filterTilesByStartBias keeps Hill and drops Avoid Snow
 test "filterTilesByStartBias keeps Hill and drops Avoid Snow" {
-    let game = provide { std.sys.SystemFs } { bias_map()? }
+    let game = provide { std.sys.SystemFs } { bias_map(2)? }
     let hill = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", ["Hill"])
     let snow = game.set_tile_terrain_and_features(hex.coord(2, 0), "Snow", [])
     let tiles: Vec<hex.HexCoord> = [hill, snow]
@@ -20,7 +20,7 @@ test "filterTilesByStartBias keeps Hill and drops Avoid Snow" {
 }
 
 test "start biases inspect neighbors outside the candidates and intersect in order" {
-    let game = provide { std.sys.SystemFs } { bias_map()? }
+    let game = provide { std.sys.SystemFs } { bias_map(2)? }
     let hill = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", ["Hill"])
     let snow = game.set_tile_terrain_and_features(hex.coord(2, 0), "Snow", [])
     let near = hex.coord(1, 0)
@@ -30,4 +30,31 @@ test "start biases inspect neighbors outside the candidates and intersect in ord
     assert game.filter_tiles_by_start_bias(tiles, ["Avoid [Snow]"]) == [far, hill]
     assert game.filter_tiles_by_start_bias(tiles, ["Hill", "Avoid [Snow]"]) == [hill]
     assert game.filter_tiles_by_start_bias([snow], ["Hill"]).is_empty()
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt#prefersCoastalStart uses city-state type StartBias unique
+test "prefersCoastalStart uses city-state type StartBias unique" {
+    let game = PlacementGame { map: provide { std.sys.SystemFs } { bias_map(3)? } }
+    let rules = PlacementRules {}
+    rules.city_state_types.push(basics.Rule { name: "CoastalType", uniques: ["Start bias [Coast]"] })
+    let nation = hex.StartBiasNation { name: "CoastalCS", city_state_type: .Some("CoastalType") }
+    rules.nations.push(nation.clone())
+    let civ = game.add_civ(rules, nation.name)
+    assert game.prefers_coastal_start(civ, rules)
+}
+
+test "coastal preference checks both sources against the current game turn" {
+    let game = PlacementGame { map: provide { std.sys.SystemFs } { bias_map(3)? } }
+    let rules = PlacementRules {}
+    rules.city_state_types.push(basics.Rule { name: "Late", uniques: ["Start bias [Coast] <after turn number [4]>"] })
+    let nation = hex.StartBiasNation { name: "Early", city_state_type: .Some("Late"),
+        uniques: ["Start bias [Coast] <before turn number [2]>"] }
+    rules.nations.push(nation.clone())
+    let civ = game.add_civ(rules, nation.name)
+    assert game.prefers_coastal_start(civ, rules)
+    game.turns = 2
+    assert !game.prefers_coastal_start(civ, rules)
+    assert nation.get_start_bias(rules.city_state_types).contains("Coast")
+    game.turns = 4
+    assert game.prefers_coastal_start(civ, rules)
 }

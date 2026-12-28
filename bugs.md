@@ -41,7 +41,7 @@ Source links refer to the original [fork revision](https://github.com/YosefLm/un
 
 ## B009 · Removing a queue value ignores the requested value
 
-[LongPriorityQueue.remove](core/src/com/unciv/utils/LongPriorityQueue.kt) fills the root hole whenever the queue is nonempty. It never checks the requested value. Deferred until the removal API is translated. The current [Blood queue](blood/queue/queue.blood) covers insertion, polling and heap-order snapshots.
+[LongPriorityQueue.remove](core/src/com/unciv/utils/LongPriorityQueue.kt) fills the root hole whenever the queue is nonempty. It never checks the requested value. The [Blood queue](blood/queue/queue.blood) preserves this behavior. [Removal tests](blood/queue/removal_tests.blood) cover an absent value and the small-input removeAll branch.
 ## B010 · Victory fixture assumes insertion order
 
 [The Blood entry point test](blood/victory/availability_tests.blood#L90) checks the first victory by name and separately checks enabled membership. [The original](tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt) checks ruleset membership independently of order. The current single-victory fixture passes. Revisit when integrating the full ruleset. The [validation case](blood/victory/availability_tests.blood) now exercises target checks and civilization filters.

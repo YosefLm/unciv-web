@@ -2,6 +2,8 @@
 // Original: core/src/com/unciv/models/ruleset/nation/CityStateType.kt
 // Original: core/src/com/unciv/models/ruleset/unique/UniqueMap.kt
 // Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+// Original: core/src/com/unciv/models/ruleset/unique/Conditionals.kt
+// Original: core/src/com/unciv/models/ruleset/unique/GameContext.kt
 namespace hex
 
 // Fields consumed by Nation.getStartBias(ruleset, GameContext.IgnoreConditionals).
@@ -16,35 +18,52 @@ priv fn add_bias(mut values: Vec<str>, value: str) {
     if !values.contains(value) { values.push(value.clone()) }
 }
 
+// Placement supplies game info alone. Civ- and region-dependent conditions
+// have no subject here. None represents GameContext.IgnoreConditionals.
+priv fn matches_bias_condition(condition: str, turns: i32) -> bool {
+    let params = translations.placeholder_parameters(condition)
+    if params.is_empty() { return false }
+    let amount = std.num.parse_i32(params[0]) ?? return false
+    match translations.placeholder_text(condition) {
+        "before turn number []" => turns < amount
+        "after turn number []" => turns >= amount
+        "every [] turns" => amount > 0 && turns % amount == 0
+        _ => false
+    }
+}
+
 // IgnoreConditionals accepts conditional entries but UniqueMap still excludes
 // timed triggers. Repeated results collapse in getStartBias's LinkedHashSet.
-pub fn start_bias_uniques(uniques: Vec<str>) -> Vec<str> {
+pub fn start_bias_uniques(uniques: Vec<str>, game_turn: Option<i32> = .None) -> Vec<str> {
     let result: Vec<str> = []
     for u in uniques {
         if translations.placeholder_text(u) != "Start bias []" { continue }
-        let timed = false
+        let eligible = true
         for part in u.split("<") {
             if !part.contains(">") { continue }
             for segment in part.split(">") {
-                timed = timed || translations.placeholder_text(segment) == "for [] turns"
+                if translations.placeholder_text(segment) == "for [] turns" { eligible = false }
+                if game_turn is .Some(turns) {
+                    eligible = eligible && matches_bias_condition(segment, turns)
+                }
                 break
             }
         }
-        if timed { continue }
+        if !eligible { continue }
         let params = translations.placeholder_parameters(u)
         if !params.is_empty() { result.push(params[0].clone()) }
     }
     result
 }
 
-pub fn StartBiasNation.get_start_bias(nation: StartBiasNation, types: Vec<basics.Rule>) -> Vec<str> {
+pub fn StartBiasNation.get_start_bias(nation: StartBiasNation, types: Vec<basics.Rule>, game_turn: Option<i32> = .None) -> Vec<str> {
     let result: Vec<str> = []
     for value in nation.start_bias { add_bias(mut result, value) }
-    for value in start_bias_uniques(nation.uniques) { add_bias(mut result, value) }
+    for value in start_bias_uniques(nation.uniques, game_turn) { add_bias(mut result, value) }
     if nation.city_state_type is .Some(name) {
         for kind in types {
             if kind.name != name { continue }
-            for value in start_bias_uniques(kind.uniques) { add_bias(mut result, value) }
+            for value in start_bias_uniques(kind.uniques, game_turn) { add_bias(mut result, value) }
             break
         }
     }

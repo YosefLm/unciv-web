@@ -1001,3 +1001,15 @@ Full verification exited 0. The run covered 38 stored VM packages plus three sta
 2026-12-28T09:37:26.558Z · Local manager unavailable for core/src/com/unciv/utils/Log.kt Error: Manager overall deadline. Continuing with deterministic tests.
 
 2026-12-28T09:49Z · Full verification passed 617 native checks across 35 suites and 19 byte-identical hybrid screens. VM replay passed 42 distinct originals including four LongPriorityQueue methods, with 40 stored packages and four standalone adapters. One Hill and Avoid Snow case moved to active, bringing inventory to 428 active and 517 pending of 945. Queue and bias mutations failed as expected. All 16 focused Bun tests passed. Log review remains unconfirmed.
+
+2026-12-28T10:06:14.527Z · Local manager unavailable for core/src/com/unciv/utils/Log.kt Error: Manager overall deadline. Held pending review.
+
+2026-12-28T10:07:31.521Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/MapLandmassGenerator.kt — proposal only, independent reference required
+
+2026-12-28T10:08:25.216Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/NaturalWonderGenerator.kt — proposal only, independent reference required
+
+2026-12-28T10:15:27.215Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/RiverGenerator.kt — proposal only, independent reference required
+
+2026-12-28T10:33:12.875Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/mapregions/MapGenTileData.kt — proposal only, independent reference required
+
+2026-12-28T10:33Z · Coastal bias original activated, bringing inventory to 429 active and 516 pending. Added queue membership and removal with two source-derived tests. Coastal and root-removal mutations rejected. Full gate passed 621 native checks and 19 byte-identical hybrid screens. VM unchanged at 42 distinct original methods and 40 stored packages. Log held after extended Nemo deadline.

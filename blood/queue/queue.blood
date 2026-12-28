@@ -55,7 +55,12 @@ pub fn LongPriorityQueue.add_all(mut q: LongPriorityQueue, values: [i64]) -> boo
 pub fn LongPriorityQueue.poll(mut q: LongPriorityQueue) -> i64 {
     assert q.count > 0
     let top = q.data[0]
-    let i = 0u64
+    fill_hole(mut q, 0)
+    top
+}
+
+priv fn fill_hole(mut q: LongPriorityQueue, start: u64) {
+    let i = start
     while true {
         let left = i * 2 + 1
         let right = left + 1
@@ -73,7 +78,6 @@ pub fn LongPriorityQueue.poll(mut q: LongPriorityQueue) -> i64 {
         q.data[i] = q.data[q.count]
         bubble_up(mut q, i)
     }
-    top
 }
 
 // Snapshot the occupied prefix in heap order, without sorting or polling.
@@ -89,4 +93,56 @@ pub fn LongPriorityQueue.iterator(q: LongPriorityQueue) -> Vec<i64> {
 
 pub fn LongPriorityQueue.stream(q: LongPriorityQueue) -> Vec<i64> {
     q.iterator()
+}
+
+pub fn LongPriorityQueue.is_empty(q: LongPriorityQueue) -> bool { q.count == 0 }
+pub fn LongPriorityQueue.is_not_empty(q: LongPriorityQueue) -> bool { q.count != 0 }
+
+pub fn LongPriorityQueue.offer(mut q: LongPriorityQueue, value: i64) -> bool {
+    q.add(value)
+    true
+}
+
+pub fn LongPriorityQueue.contains(q: LongPriorityQueue, value: i64) -> bool {
+    let i = 0u64
+    while i < q.count {
+        if q.data[i] == value { return true }
+        i += 1
+    }
+    false
+}
+
+pub fn LongPriorityQueue.contains_all(q: LongPriorityQueue, values: [i64]) -> bool {
+    for v in values { if !q.contains(v) { return false } }
+    true
+}
+
+// Kotlin remove(value) always removes the root, even for an absent value.
+pub fn LongPriorityQueue.remove(mut q: LongPriorityQueue, value: i64) -> bool {
+    if q.is_empty() { return false }
+    fill_hole(mut q, 0)
+    true
+}
+
+priv fn filter_values(mut q: LongPriorityQueue, values: [i64], retain: bool) -> bool {
+    let i = 0u64
+    while i < q.count {
+        let found = false
+        for v in values {
+            if q.data[i] == v { found = true; break }
+        }
+        if found == retain { i += 1 }
+        else { fill_hole(mut q, i) }
+    }
+    true
+}
+
+pub fn LongPriorityQueue.remove_all(mut q: LongPriorityQueue, values: [i64]) -> bool {
+    if values.len() > q.count { return filter_values(mut q, values, false) }
+    for v in values { if !q.remove(v) { return false } }
+    true
+}
+
+pub fn LongPriorityQueue.retain_all(mut q: LongPriorityQueue, values: [i64]) -> bool {
+    filter_values(mut q, values, true)
 }
