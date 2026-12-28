@@ -1059,3 +1059,15 @@ Full verification exited 0. The run covered 38 stored VM packages plus three sta
 2026-12-28T12:36:51.272Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/UnitTurnManager.kt — proposal only, independent reference required
 
 2026-12-28T12:50Z · Three more original movement history tests passed, bringing inventory to 434 active and 511 pending. Two native UUID checks passed. Detection and draw-order mutations failed as expected. Full gate passed 628 native checks and 19 byte-identical hybrid screens. VM remains at 42 original methods across 41 stored packages and four adapters. Revised Log draft passed baseline and mutation only. Final review remains open.
+
+2026-12-28T13:00:06.728Z · Local manager unavailable for core/src/com/unciv/utils/Log.kt Error: Manager overall deadline. Held pending review.
+
+2026-12-28T13:00:40.907Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/UnitUpgradeManager.kt — proposal only, independent reference required
+
+2026-12-28T13:06:24.126Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/MapUnit.kt — held Error: Pi request timed out after 30 minutes
+
+2026-12-28T13:30:47.828Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/actions/UnitActionModifiers.kt — held Error: Pi request timed out after 30 minutes
+
+2026-12-28T13:36:27.384Z · Muse test coverage core/src/com/unciv/logic/map/mapunit/actions/UnitActions.kt — held Error: Pi request timed out after 30 minutes
+
+2026-12-28T13:37Z · Two BorderViewTest originals activated, bringing inventory to 436 active and 509 pending. Added comparator and collection checks with a compiled Kotlin oracle. Two border mutations and the reversed comparator failed as expected. Full gate passed 632 native checks and 19 byte-identical hybrid PNGs. VM stayed at 42 distinct originals and 41 packages. Both latest Muse coverage requests timed out.

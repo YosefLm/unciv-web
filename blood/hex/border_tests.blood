@@ -1,0 +1,45 @@
+// Original: tests/src/com/unciv/view/BorderViewTest.kt
+namespace hex
+
+// KotlinTest: tests/src/com/unciv/view/BorderViewTest.kt#ownedTilesReuseTheOwnerViewWithinOnePerspective
+test "ownedTilesReuseTheOwnerViewWithinOnePerspective" {
+    let game = BorderViews.new(3)
+    let view = game.perspective(0)
+    let owner = 1
+    let territory = disk(ZERO, 1, false)
+    for i in 0..territory.len() { game.claim(territory[i], owner) }
+    let center = game.tile(view, ZERO)
+    let neighbor = game.tile(view, territory[1])
+    let expected = game.foreign(view, owner)
+    assert game.owner(center) == .Some(expected)
+    assert game.owner(neighbor) == .Some(expected)
+    let other = game.perspective(owner)
+    let other_center = game.tile(other, ZERO)
+    assert game.owner(other_center) != .Some(expected)
+}
+
+// KotlinTest: tests/src/com/unciv/view/BorderViewTest.kt#sharedNeighborUsesCachedTileOnlyWhileExplored
+test "sharedNeighborUsesCachedTileOnlyWhileExplored" {
+    let game = BorderViews.new(3)
+    let view = game.perspective(0)
+    let around = disk(ZERO, 1, false)
+    let shared = ZERO
+    for i in 2..around.len() {
+        if distance(around[i], around[1]) == 1 {
+            shared = around[i]
+            break
+        }
+    }
+    assert shared != ZERO
+    assert distance(shared, around[1]) == 1
+    game.set_explored(shared, 0, true)
+    let center = game.tile(view, ZERO)
+    let neighbor = game.tile(view, around[1])
+    let expected = game.tile(view, shared)
+    let left = game.shared_neighbor(center, neighbor, true)
+    let right = game.shared_neighbor(center, neighbor, false)
+    assert (left == .Some(expected) && right == .None) || (right == .Some(expected) && left == .None)
+    game.set_explored(shared, 0, false)
+    assert game.shared_neighbor(center, neighbor, true) == .None
+    assert game.shared_neighbor(center, neighbor, false) == .None
+}

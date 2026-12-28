@@ -93,3 +93,5 @@ Source links refer to the original [fork revision](https://github.com/YosefLm/un
 ## B022 · A single explored tile at the origin looks empty
 
 [ExploredRegion.isEmpty](core/src/com/unciv/logic/civilization/ExploredRegion.kt) uses zero bounds as its empty sentinel. Adding the next tile can overwrite an origin-only region. [The original ignored test](tests/src/com/unciv/logic/civilization/ExploredRegionTests.kt) remains [pending](blood/pending/hex/region_tests.blood). [Blood](blood/hex/region.blood) preserves the original behavior.
+
+[LongPriorityQueue.addAll(Collection)](core/src/com/unciv/utils/LongPriorityQueue.kt#L103) bubbles indices in reverse through the former last index. In the compiled Kotlin class, adding 4, 3, 2, 1 to an empty queue produces [1, 4, 2, 3], leaving 4 above 3. Adding an empty collection then changes it to [1, 3, 2, 4]. Both calls return false. The [Blood regression](blood/queue/comparator_tests.blood) preserves these results. The LongArray overload walks forward.

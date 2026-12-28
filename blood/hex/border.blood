@@ -1,0 +1,83 @@
+// Original: core/src/com/unciv/view/GameView.kt
+// Original: core/src/com/unciv/view/TileMapView.kt
+// Original: core/src/com/unciv/view/TileView.kt
+namespace hex
+
+// Handles are indices in a game-wide arena. Two perspectives of the same
+// civilization must still allocate distinct wrappers.
+@derive(Copy, Eq)
+pub struct BorderPerspective { priv index: u64, priv viewer: i32 }
+@derive(Copy, Eq)
+pub struct BorderTile { priv perspective: BorderPerspective, priv position: HexCoord }
+@derive(Copy, Eq)
+pub struct BorderCiv { priv perspective: BorderPerspective, priv civ: i32 }
+@derive(Copy, Eq, Hash)
+priv struct ExplorationKey { priv viewer: i32, priv tile: i32 }
+
+pub struct BorderViews {
+    priv radius: i32
+    priv count: u64
+    priv owners: Map<i32, i32>
+    priv explored: Map<ExplorationKey, bool>
+    priv tiles: Vec<BorderTile>
+    priv civs: Vec<BorderCiv>
+}
+
+pub fn BorderViews.new(radius: i32) -> BorderViews {
+    BorderViews { radius, count: 0, owners: Map.new(), explored: Map.new(), tiles: [], civs: [] }
+}
+
+pub fn BorderViews.perspective(mut b: BorderViews, viewer: i32) -> BorderPerspective {
+    b.count += 1
+    BorderPerspective { index: b.count, viewer }
+}
+
+pub fn BorderViews.claim(mut b: BorderViews, p: HexCoord, owner: i32) {
+    b.owners.insert(zero_based_index(p), owner)
+}
+
+pub fn BorderViews.set_explored(mut b: BorderViews, p: HexCoord, viewer: i32, value: bool) {
+    b.explored.insert(ExplorationKey { viewer, tile: zero_based_index(p) }, value)
+}
+
+pub fn BorderViews.tile(mut b: BorderViews, perspective: BorderPerspective, position: HexCoord) -> u64 {
+    let wrapper = BorderTile { perspective, position }
+    for i in 0..b.tiles.len() {
+        if b.tiles[i] == wrapper { return i }
+    }
+    b.tiles.push(wrapper)
+    b.tiles.len() - 1
+}
+
+pub fn BorderViews.foreign(mut b: BorderViews, perspective: BorderPerspective, civ: i32) -> u64 {
+    let wrapper = BorderCiv { perspective, civ }
+    for i in 0..b.civs.len() {
+        if b.civs[i] == wrapper { return i }
+    }
+    b.civs.push(wrapper)
+    b.civs.len() - 1
+}
+
+pub fn BorderViews.owner(mut b: BorderViews, handle: u64) -> Option<u64> {
+    let tile = b.tiles[handle]
+    match b.owners.lookup(zero_based_index(tile.position)) {
+        .None => .None
+        .Some(civ) => .Some(b.foreign(tile.perspective, civ))
+    }
+}
+
+pub fn BorderViews.shared_neighbor(mut b: BorderViews, center: u64, neighbor: u64, left: bool) -> Option<u64> {
+    let tile = b.tiles[center]
+    let delta = minus(b.tiles[neighbor].position, tile.position)
+    for step in 1..=6 {
+        let hour = step.to_i32() * 2
+        if clock_coord(hour) != delta { continue }
+        let shift = if left { -2 } else { 2 }
+        let p = plus(tile.position, clock_coord((hour + shift) % 12))
+        if distance(p, ZERO) > b.radius { return .None }
+        let key = ExplorationKey { viewer: tile.perspective.viewer, tile: zero_based_index(p) }
+        if b.explored.lookup(key) != .Some(true) { return .None }
+        return .Some(b.tile(tile.perspective, p))
+    }
+    .None
+}

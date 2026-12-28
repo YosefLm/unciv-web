@@ -24,7 +24,7 @@ function body(file:string,source:string,namespace:string){
 export const originalPorts=[
  {
   source:queue,
-  abi:'LongPriorityQueue default ascending heap with array insertion, polling and heap-order snapshots',
+  abi:'LongPriorityQueue with default or custom ordering, array and collection insertion, polling and heap-order snapshots',
   get code(){return '// Original: '+queue+'\nnamespace candidate\n\n'+body('queue',queue,'queue')},
   test:'let q = LongPriorityQueue.new(1)\nq.add(3)\nq.add(-1)\nassert q.poll() == -1\nassert q.poll() == 3\nassert q.size() == 0'
  },

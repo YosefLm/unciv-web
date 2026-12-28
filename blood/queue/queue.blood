@@ -4,13 +4,20 @@ namespace queue
 // Default ascending long comparator. The backing buffer persists across clear().
 pub struct LongPriorityQueue {
     priv data: Vec<i64>
+    priv comparator: Option<fn(i64, i64) -> i32> = .None
     priv count: u64 = 0
 }
 
-pub fn LongPriorityQueue.new(capacity: u64) -> LongPriorityQueue {
+pub fn LongPriorityQueue.new(capacity: u64 = 100) -> LongPriorityQueue {
     let data: Vec<i64> = []
     while data.len() < capacity { data.push(0) }
     LongPriorityQueue { data }
+}
+
+pub fn LongPriorityQueue.with_comparator(capacity: u64, compare: fn(i64, i64) -> i32) -> LongPriorityQueue {
+    let q = LongPriorityQueue.new(capacity)
+    q.comparator = .Some(compare)
+    q
 }
 
 pub fn LongPriorityQueue.clear(mut q: LongPriorityQueue) { q.count = 0 }
@@ -23,7 +30,9 @@ priv fn bubble_up(mut q: LongPriorityQueue, start: u64) {
     let i = start
     while i > 0 {
         let parent = (i - 1) / 2
-        if q.data[parent] < q.data[i] { break }
+        if q.comparator is .Some(compare) {
+            if compare(q.data[parent], q.data[i]) < 0 { break }
+        } else if q.data[parent] < q.data[i] { break }
         let tmp = q.data[i]
         q.data[i] = q.data[parent]
         q.data[parent] = tmp
@@ -69,7 +78,10 @@ priv fn fill_hole(mut q: LongPriorityQueue, start: u64) {
             q.data[i] = q.data[left]
             break
         }
-        let next = if q.data[left] <= q.data[right] { left } else { right }
+        let first = if q.comparator is .Some(compare) {
+            compare(q.data[left], q.data[right]) <= 0
+        } else { q.data[left] <= q.data[right] }
+        let next = if first { left } else { right }
         q.data[i] = q.data[next]
         i = next
     }
@@ -145,4 +157,17 @@ pub fn LongPriorityQueue.remove_all(mut q: LongPriorityQueue, values: [i64]) -> 
 
 pub fn LongPriorityQueue.retain_all(mut q: LongPriorityQueue, values: [i64]) -> bool {
     filter_values(mut q, values, true)
+}
+
+// Kotlin Collection insertion visits the former last element as well.
+// Index -1 is a no-op in bubbleUp, as is index zero.
+pub fn LongPriorityQueue.add_collection(mut q: LongPriorityQueue, values: [i64]) -> bool {
+    let old_size = q.count
+    for v in values { append_value(mut q, v) }
+    let i = q.count
+    while i > 1 && i >= old_size {
+        i -= 1
+        bubble_up(mut q, i)
+    }
+    false
 }
