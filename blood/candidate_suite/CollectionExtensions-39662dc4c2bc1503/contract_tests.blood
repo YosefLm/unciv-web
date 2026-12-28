@@ -1,0 +1,73 @@
+// Original: core/src/com/unciv/utils/CollectionExtensions.kt
+namespace candidate
+test "reference behavior" {
+let weights: Vec<f32> = [1.0, 3.0]
+let empty: Vec<f32> = []
+let zeros: Vec<f32> = [0.0, 0.0, 0.0]
+let negative: Vec<f32> = [-1.0, 3.0]
+let single: Vec<f32> = [7.0]
+assert random_weighted(weights, 2, 0.25) == WeightedResult.Selected(0)
+assert random_weighted(weights, 2, 0.2500001) == WeightedResult.Selected(1)
+assert random_weighted(weights, 2, 0.0) == WeightedResult.Selected(0)
+assert random_weighted(empty, 0, 0.5) == WeightedResult.EmptyList
+assert random_weighted(weights, 0, 0.5) == WeightedResult.EmptyList
+assert random_weighted(weights, 1, 0.5) == WeightedResult.WeightCountMismatch
+assert random_weighted(zeros, 3, 0.0) == WeightedResult.Selected(2)
+assert random_weighted(negative, 2, 0.0) == WeightedResult.Selected(1)
+assert random_weighted(single, 1, 0.999999) == WeightedResult.Selected(0)
+assert random_weighted(weights, 2, 1.1) == WeightedResult.Selected(1)
+let original: Vec<i32> = [4, 7, 4]
+assert with_item(original, 8) == [4, 7, 4, 8]
+assert without_item(original, 4) == [7, 4]
+assert original == [4, 7, 4]
+assert remove_range(mut original, 3, 3) == RangeResult.Success
+assert original == [4, 7, 4]
+assert remove_range(mut original, -1, 2) == RangeResult.IndexOutOfBounds
+assert remove_range(mut original, 2, 1) == RangeResult.IllegalArgument
+assert remove_range(mut original, 0, 4) == RangeResult.IndexOutOfBounds
+assert original == [4, 7, 4]
+assert remove_range(mut original, 1, 2) == RangeResult.Success
+assert original == [4, 4]
+assert remove_range(mut original, 0, 2) == RangeResult.Success
+assert original.is_empty()
+let weights_cb = weighted_by_start(2)
+assert weighted_by_request(weights_cb) == WeightEvent.GetWeight(0)
+assert weighted_by_resume(mut weights_cb, 1.0) == WeightEvent.GetWeight(1)
+assert weighted_by_resume(mut weights_cb, 3.0) == WeightEvent.NextDouble
+assert weighted_by_finish(weights_cb, 0.25) == WeightedResult.Selected(0)
+let xs: Vec<i32> = [2, 3]
+assert set_with_item(xs, 2) == xs
+assert set_without_item(xs, 3) == [2]
+assert to_gdx_array(xs) == xs
+assert sequence_to_gdx_array(xs) == xs
+let none: Option<i32> = .None
+assert yield_if_not_null(none).is_empty()
+assert yield_if_not_null(.Some(3i32)) == [3]
+assert yield_all_not_null(.Some(xs.clone())) == xs
+let map: Vec<SetEntry<i32, i32>> = []
+assert add_to_map_of_sets(mut map, 1, 7)
+assert !add_to_map_of_sets(mut map, 1, 7)
+assert contains(map, 1, 7)
+assert !contains(map, 2, 7)
+let cache: Vec<Option<i32>> = []
+assert get_or_put(cache, 2) is .GetValue
+assert get_or_put_resume(mut cache, 2, 8) is .Value(_)
+assert cache.len() == 3
+assert cache[1] is .None
+assert cache[2] == .Some(8)
+assert get_or_put(cache, 2) is .Value(_)
+assert get_or_put_resume(mut cache, -1, 0) is .IndexOutOfBounds
+let bits: Vec<bool> = [false, true, false, true]
+assert for_each_set_bit(bits) == [1, 3]
+assert int_for_each(xs, 1) == [2]
+let ys: Vec<i64> = [9, 12]
+assert long_for_each(ys, 1) == [9]
+let fold = fold_start(10i32, 2)
+assert int_fold(xs, fold) is .Apply
+let step_one = fold_resume(mut fold, 12)
+assert long_fold(ys, fold) is .Apply
+let step_two = fold_resume(mut fold, 24)
+assert int_fold(xs, fold) == .Done(24)
+assert long_fold(ys, fold) == .Done(24)
+
+}

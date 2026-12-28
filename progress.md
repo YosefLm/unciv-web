@@ -977,3 +977,27 @@ Three previously pending CityStateTypeStartBiasTests now exercise the original G
 2026-12-28T08:21:06.552Z · Local manager unavailable for core/src/com/unciv/utils/Log.kt Error: Manager stop reason length. Continuing with deterministic tests.
 
 Full verification exited 0. The run covered 38 stored VM packages plus three standalone suites with 38 original methods overall. All 19 hybrid browser checkpoints matched byte-for-byte. The three newly activated native hex cases were separately verified after the native hex phase. CollectionExtensions in-place mutation and extra checks passed baseline and mutation tests, pending review.
+
+2026-12-28T08:27:07.865Z · Local manager unavailable for core/src/com/unciv/utils/Log.kt Error: Manager stop reason length. Continuing with deterministic tests.
+
+2026-12-28T08:27:16.702Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/MapElevationGenerator.kt — proposal only, independent reference required
+
+2026-12-28T08:30:35.041Z · Codex repair for core/src/com/unciv/utils/CollectionExtensions.kt passed VM, mutation, Nemo review and regression replay. 39 passing candidates. Runtime integration pending.
+
+2026-12-28T08:36:39.705Z · Muse test coverage core/src/com/unciv/logic/map/TileMap.kt — held Error: Pi request timed out after 30 minutes
+
+2026-12-28T08:47:17.592Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/MapGenerationRandomness.kt — proposal only, independent reference required
+
+2026-12-28T09:06:41.666Z · Worker 1 held core/src/com/unciv/utils/Randomness.kt for repair after attempt 1. Error: Pi request timed out after 30 minutes
+
+2026-12-28T09:09:02.386Z · Muse test coverage core/src/com/unciv/logic/map/TileMap.kt — proposal only, independent reference required
+
+2026-12-28T09:26:17.299Z · Codex repair for core/src/com/unciv/ui/components/widgets/ScalingTableWrapper.kt passed VM, mutation, Nemo review and regression replay. 40 passing candidates. Runtime integration pending.
+
+2026-12-28T09:26:33.719Z · Worker 1 held core/src/com/unciv/utils/Randomness.kt for repair after attempt 2. Error: Source or namespace mismatch
+
+2026-12-28T09:27:26.189Z · Muse test coverage core/src/com/unciv/logic/map/mapgenerator/MapGenerator.kt — proposal only, independent reference required
+
+2026-12-28T09:37:26.558Z · Local manager unavailable for core/src/com/unciv/utils/Log.kt Error: Manager overall deadline. Continuing with deterministic tests.
+
+2026-12-28T09:49Z · Full verification passed 617 native checks across 35 suites and 19 byte-identical hybrid screens. VM replay passed 42 distinct originals including four LongPriorityQueue methods, with 40 stored packages and four standalone adapters. One Hill and Avoid Snow case moved to active, bringing inventory to 428 active and 517 pending of 945. Queue and bias mutations failed as expected. All 16 focused Bun tests passed. Log review remains unconfirmed.

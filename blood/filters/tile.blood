@@ -115,7 +115,7 @@ pub fn TerrainGrid.matches(grid: TerrainGrid, i: u64, filter: str, viewer: u64) 
     }
 }
 
-priv fn Tile.has_terrain(tile: Tile, filter: str) -> bool {
+pub fn Tile.has_terrain(tile: Tile, filter: str) -> bool {
     if tile.terrain.name == filter || tile.terrain.uniques.contains(filter) { return true }
     for feature in tile.features {
         if feature.name == filter || feature.uniques.contains(filter) { return true }

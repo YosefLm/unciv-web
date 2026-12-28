@@ -1,0 +1,57 @@
+// Original: core/src/com/unciv/ui/components/widgets/ScalingTableWrapper.kt
+namespace candidate
+test "reference behavior" {
+let w = ScalingTableWrapper.new()
+let init = w.initialization()
+assert init.len() == 4
+assert init[0] is .WrapperTransform(false)
+assert init[2] is .ChildrenOnly
+let table = TableSnapshot.new(80.0, 200.0, 40.0, 100.0)
+assert w.getMinWidth(table) == 80.0
+assert w.getMaxHeight(table) == 100.0
+let shrink = w.scaleToWidth(20.0, table)
+assert shrink.len() == 4
+assert shrink[0] is .Pack
+assert shrink[3] is .ReadNeedsLayout
+assert w.getPrefWidth(table) == 100.0
+assert w.getMinHeight(table) == 20.0
+assert w.getMaxWidth(table) == 200.0
+let equal = w.scaleToWidth(200.0, table)
+assert equal.len() == 0
+assert w.getPrefWidth(table) == 100.0
+let grow = w.scaleToHeight(75.0, table)
+assert grow.len() == 4
+assert w.getPrefHeight(table) == 75.0
+assert w.getMinWidth(table) == 60.0
+let clean = w.afterNeedsLayout(false)
+assert clean.len() == 2
+assert clean[0] is .InvalidateInner
+assert clean[1] is .InvalidateWrapper
+let dirty = w.afterNeedsLayout(true)
+assert dirty.len() == 0
+let bounds = w.layout(150.0, 75.0)
+assert bounds.len() == 1
+let reset = w.resetScale()
+assert reset.len() == 2
+assert reset[1] is .InnerTransform(false)
+assert w.getPrefHeight(table) == 100.0
+let direct = w.setScale(2.0)
+assert direct.len() == 4
+assert w.getPrefWidth(table) == 400.0
+assert w.getMaxWidth(table) == 200.0
+let custom = ScalingTableWrapper.withMinScale(0.25)
+let negative = custom.scaleToHeight(-10.0, table)
+assert negative.len() == 4
+assert custom.getPrefHeight(table) == 25.0
+assert reversedScaleBounds(2.0)
+assert !reversedScaleBounds(1.0)
+assert !reversedScaleBounds(std.f32.NAN)
+let unordered = ScalingTableWrapper.withMinScale(std.f32.NAN)
+let quarter = unordered.scaleToWidth(50.0, table)
+assert quarter.len() == 4
+assert unordered.getPrefWidth(table) == 50.0
+let notNumber = unordered.scaleToWidth(std.f32.NAN, table)
+assert notNumber.len() == 4
+assert unordered.getPrefWidth(table).is_nan()
+
+}

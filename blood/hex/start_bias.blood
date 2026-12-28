@@ -50,3 +50,9 @@ pub fn StartBiasNation.get_start_bias(nation: StartBiasNation, types: Vec<basics
     }
     result
 }
+
+// Original: core/src/com/unciv/logic/map/mapgenerator/mapregions/MinorCivPlacer.kt
+pub fn avoided_terrain(bias: str) -> Option<str> {
+    if translations.placeholder_text(bias) != "Avoid []" { return .None }
+    .Some(translations.placeholder_parameters(bias)[0].clone())
+}

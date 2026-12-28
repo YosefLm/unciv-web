@@ -2,7 +2,7 @@
 // Reproducible, isolated VM regression packages. These are not application bindings.
 import {existsSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,realpathSync,renameSync,writeFileSync} from 'node:fs'
 import {basename,join,relative,isAbsolute,resolve,sep} from 'node:path'
-import {check,digest,models,out,read,root} from './worker'
+import {check,digest,models,out,read,root,save} from './worker'
 import {originalPorts} from './original-suites'
 import {originals} from './contracts'
 
@@ -125,7 +125,10 @@ export async function runSuite(){
   standalone++
   console.log('Standalone VM passed',port.source,keys.length)
  }
- return {packages:dirs.length,storedMethods,standalone,standaloneMethods:methods.size-storedMethods,originalMethods:methods.size}
+ const summary={packages:dirs.length,storedMethods,standalone,standaloneMethods:methods.size-storedMethods,originalMethods:methods.size}
+ // Persist only a completed replay. The live candidate ledger excludes standalone suites.
+ save(join(out,'last-vm-replay.json'),{at:new Date().toISOString(),...summary,methods:[...methods].sort()})
+ return summary
 }
 
 if(import.meta.main){

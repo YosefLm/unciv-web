@@ -1,0 +1,188 @@
+// Original: core/src/com/unciv/ui/components/widgets/ScalingTableWrapper.kt
+namespace candidate
+
+/// Read from the associated inner Table whenever its properties are needed.
+pub struct TableSnapshot {
+    minWidth: f32,
+    prefWidth: f32,
+    minHeight: f32,
+    prefHeight: f32,
+    background: Option<u64> = .None,
+    columns: i32 = 0,
+    rows: i32 = 0
+}
+
+pub fn TableSnapshot.new(minWidth: f32, prefWidth: f32, minHeight: f32, prefHeight: f32) -> TableSnapshot {
+    TableSnapshot { minWidth, prefWidth, minHeight, prefHeight }
+}
+
+/// Commands target the wrapper and its single host-owned inner Table.
+/// Defaults, AddActor, AddEmpty and Row produce a host Cell handle.
+pub enum Command {
+    WrapperTransform(bool),
+    InnerTransform(bool),
+    ChildrenOnly,
+    AttachInner,
+    Bounds(f32, f32, f32, f32),
+    Background(Option<u64>),
+    Defaults,
+    AddActor(u64),
+    AddEmpty,
+    Row,
+    Pack,
+    InnerScale(f32),
+    ReadNeedsLayout,
+    InvalidateInner,
+    InvalidateWrapper
+}
+
+pub struct ScalingTableWrapper {
+    priv minScale: f32,
+    priv scaleX: f32,
+    priv scaleY: f32
+}
+
+pub fn ScalingTableWrapper.new() -> ScalingTableWrapper {
+    ScalingTableWrapper.withMinScale(0.5)
+}
+
+pub fn ScalingTableWrapper.withMinScale(minScale: f32) -> ScalingTableWrapper {
+    ScalingTableWrapper { minScale, scaleX: 1.0, scaleY: 1.0 }
+}
+
+/// Execute once on creation, in order, with a fresh Table and WidgetGroup.
+pub fn ScalingTableWrapper.initialization(w: ScalingTableWrapper) -> Vec<Command> {
+    let commands: Vec<Command> = []
+    commands.push(.WrapperTransform(false))
+    commands.push(.InnerTransform(false))
+    commands.push(.ChildrenOnly)
+    commands.push(.AttachInner)
+    commands
+}
+
+pub fn ScalingTableWrapper.getMinWidth(w: ScalingTableWrapper, table: TableSnapshot) -> f32 {
+    table.minWidth * w.scaleX
+}
+
+pub fn ScalingTableWrapper.getPrefWidth(w: ScalingTableWrapper, table: TableSnapshot) -> f32 {
+    table.prefWidth * w.scaleX
+}
+
+pub fn ScalingTableWrapper.getMaxWidth(w: ScalingTableWrapper, table: TableSnapshot) -> f32 {
+    table.prefWidth
+}
+
+pub fn ScalingTableWrapper.getMinHeight(w: ScalingTableWrapper, table: TableSnapshot) -> f32 {
+    table.minHeight * w.scaleY
+}
+
+pub fn ScalingTableWrapper.getPrefHeight(w: ScalingTableWrapper, table: TableSnapshot) -> f32 {
+    table.prefHeight * w.scaleY
+}
+
+pub fn ScalingTableWrapper.getMaxHeight(w: ScalingTableWrapper, table: TableSnapshot) -> f32 {
+    table.prefHeight
+}
+
+pub fn ScalingTableWrapper.layout(w: ScalingTableWrapper, width: f32, height: f32) -> Vec<Command> {
+    let commands: Vec<Command> = []
+    commands.push(.Bounds(0.0, 0.0, width / w.scaleX, height / w.scaleY))
+    commands
+}
+
+pub fn ScalingTableWrapper.background(w: ScalingTableWrapper, table: TableSnapshot) -> Option<u64> {
+    table.background.clone()
+}
+
+pub fn ScalingTableWrapper.setBackground(w: ScalingTableWrapper, value: Option<u64>) -> Vec<Command> {
+    let commands: Vec<Command> = []
+    commands.push(.Background(value.clone()))
+    commands
+}
+
+pub fn ScalingTableWrapper.columns(w: ScalingTableWrapper, table: TableSnapshot) -> i32 {
+    table.columns
+}
+
+pub fn ScalingTableWrapper.rows(w: ScalingTableWrapper, table: TableSnapshot) -> i32 {
+    table.rows
+}
+
+pub fn ScalingTableWrapper.defaults(w: ScalingTableWrapper) -> Vec<Command> {
+    let commands: Vec<Command> = []
+    commands.push(.Defaults)
+    commands
+}
+
+pub fn ScalingTableWrapper.add(w: ScalingTableWrapper, actor: Option<u64>) -> Vec<Command> {
+    let commands: Vec<Command> = []
+    match actor {
+        .Some(handle) => commands.push(.AddActor(handle)),
+        .None => commands.push(.AddEmpty)
+    }
+    commands
+}
+
+pub fn ScalingTableWrapper.row(w: ScalingTableWrapper) -> Vec<Command> {
+    let commands: Vec<Command> = []
+    commands.push(.Row)
+    commands
+}
+
+/// Complete a delegated cell request with the actual Cell returned by Table.
+pub fn ScalingTableWrapper.cellResult(w: ScalingTableWrapper, cell: u64) -> u64 {
+    cell
+}
+
+pub fn ScalingTableWrapper.resetScale(mut w: ScalingTableWrapper) -> Vec<Command> {
+    let commands: Vec<Command> = []
+    w.scaleX = 1.0
+    w.scaleY = 1.0
+    commands.push(.InnerScale(1.0))
+    commands.push(.InnerTransform(false))
+    commands
+}
+
+// JVM kotlin-stdlib 2.4.20 RangesKt.coerceIn(float,float,float)
+// throws only for minimum > maximum. NaN is unordered and therefore allowed.
+priv fn reversedScaleBounds(minimum: f32) -> bool { minimum > 1.0 }
+
+priv fn boundedScale(value: f32, minimum: f32) -> f32 {
+    assert !reversedScaleBounds(minimum)
+    if value < minimum { return minimum }
+    if value > 1.0 { return 1.0 }
+    value
+}
+
+pub fn ScalingTableWrapper.scaleToWidth(mut w: ScalingTableWrapper, maxWidth: f32, table: TableSnapshot) -> Vec<Command> {
+    let scale = boundedScale(maxWidth / table.prefWidth, w.minScale)
+    if scale >= 1.0 { return [] }
+    w.setScale(scale)
+}
+
+pub fn ScalingTableWrapper.scaleToHeight(mut w: ScalingTableWrapper, maxHeight: f32, table: TableSnapshot) -> Vec<Command> {
+    let scale = boundedScale(maxHeight / table.prefHeight, w.minScale)
+    if scale >= 1.0 { return [] }
+    w.setScale(scale)
+}
+
+/// Dispatch in order and immediately resume with the host's layout query result.
+pub fn ScalingTableWrapper.setScale(mut w: ScalingTableWrapper, scale: f32) -> Vec<Command> {
+    let commands: Vec<Command> = []
+    commands.push(.Pack)
+    commands.push(.InnerTransform(true))
+    commands.push(.InnerScale(scale))
+    w.scaleX = scale
+    w.scaleY = scale
+    commands.push(.ReadNeedsLayout)
+    commands
+}
+
+pub fn ScalingTableWrapper.afterNeedsLayout(w: ScalingTableWrapper, needsLayout: bool) -> Vec<Command> {
+    let commands: Vec<Command> = []
+    if !needsLayout {
+        commands.push(.InvalidateInner)
+        commands.push(.InvalidateWrapper)
+    }
+    commands
+}

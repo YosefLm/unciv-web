@@ -1,0 +1,254 @@
+// Original: core/src/com/unciv/utils/CollectionExtensions.kt
+namespace candidate
+
+@derive(Copy, Eq)
+pub enum WeightedResult {
+    Selected { index: u64 },
+    EmptyList,
+    WeightCountMismatch
+}
+
+@derive(Copy, Eq)
+pub enum WeightedRequest {
+    NextDouble,
+    EmptyList,
+    WeightCountMismatch
+}
+
+pub fn weighted_request(weights: Vec<f32>, item_count: u64) -> WeightedRequest {
+    if item_count == 0 { return .EmptyList }
+    if item_count != weights.len() { return .WeightCountMismatch }
+    .NextDouble
+}
+
+pub fn weighted_error_message(result: WeightedResult) -> str {
+    match result {
+        .EmptyList => "Empty list.",
+        .WeightCountMismatch => "Weights size does not match this list size.",
+        .Selected(_) => ""
+    }
+}
+
+pub fn random_weighted(weights: Vec<f32>, item_count: u64, draw: f64) -> WeightedResult {
+    if item_count == 0 { return .EmptyList }
+    if item_count != weights.len() { return .WeightCountMismatch }
+    let total: f32 = 0.0
+    for weight in weights { total += weight }
+    let sum: f32 = 0.0
+    for i in 0..weights.len() {
+        sum += weights[i] / total
+        if draw <= sum.to_f64() { return .Selected(i) }
+    }
+    .Selected(item_count - 1)
+}
+
+pub struct WeightState {
+    item_count: u64,
+    weights: Vec<f32>
+}
+
+@derive(Copy, Eq)
+pub enum WeightEvent {
+    GetWeight { index: u64 },
+    NextDouble,
+    EmptyList
+}
+
+pub fn weighted_by_start(item_count: u64) -> WeightState {
+    let weights: Vec<f32> = []
+    WeightState { item_count, weights }
+}
+
+pub fn weighted_by_request(state: WeightState) -> WeightEvent {
+    if state.weights.len() < state.item_count {
+        return .GetWeight(state.weights.len())
+    }
+    if state.item_count == 0 { return .EmptyList }
+    .NextDouble
+}
+
+pub fn weighted_by_resume(mut state: WeightState, weight: f32) -> WeightEvent {
+    if state.weights.len() < state.item_count { state.weights.push(weight) }
+    weighted_by_request(state)
+}
+
+pub fn weighted_by_finish(state: WeightState, draw: f64) -> WeightedResult {
+    random_weighted(state.weights, state.item_count, draw)
+}
+
+pub fn with_item<T: std.Clone>(items: Vec<T>, item: T) -> Vec<T> {
+    let result = items.clone()
+    result.push(item.clone())
+    result
+}
+
+pub fn without_item<T: std.Clone + Eq>(items: Vec<T>, item: T) -> Vec<T> {
+    let result: Vec<T> = []
+    let removed = false
+    for value in items {
+        if !removed && value == item { removed = true }
+        else { result.push(value.clone()) }
+    }
+    result
+}
+
+pub fn set_contains<T: Eq>(items: Vec<T>, item: T) -> bool {
+    for value in items {
+        if value == item { return true }
+    }
+    false
+}
+
+pub fn set_with_item<T: std.Clone + Eq>(items: Vec<T>, item: T) -> Vec<T> {
+    let result = items.clone()
+    if !set_contains(items, item) { result.push(item.clone()) }
+    result
+}
+
+pub fn set_without_item<T: std.Clone + Eq>(items: Vec<T>, item: T) -> Vec<T> {
+    without_item(items, item)
+}
+
+pub fn to_gdx_array<T: std.Clone>(items: Vec<T>) -> Vec<T> {
+    items.clone()
+}
+
+pub fn sequence_to_gdx_array<T: std.Clone>(items: Vec<T>) -> Vec<T> {
+    items.clone()
+}
+
+pub fn yield_if_not_null<T: std.Clone>(element: Option<T>) -> Vec<T> {
+    let result: Vec<T> = []
+    if element is .Some(value) { result.push(value.clone()) }
+    result
+}
+
+pub fn yield_all_not_null<T: std.Clone>(elements: Option<Vec<T>>) -> Vec<T> {
+    if elements is .Some(values) { return values.clone() }
+    let result: Vec<T> = []
+    result
+}
+
+pub struct SetEntry<K, E> {
+    key: K,
+    elements: Vec<E>
+}
+
+pub fn contains<K: Eq, E: Eq>(entries: Vec<SetEntry<K, E>>, key: K, element: E) -> bool {
+    for entry in entries {
+        if entry.key == key { return set_contains(entry.elements, element) }
+    }
+    false
+}
+
+pub fn add_to_map_of_sets<K: std.Clone + Eq, E: std.Clone + Eq>(mut entries: Vec<SetEntry<K, E>>, key: K, element: E) -> bool {
+    for entry in mut entries {
+        if entry.key == key {
+            if set_contains(entry.elements, element) { return false }
+            entry.elements.push(element.clone())
+            return true
+        }
+    }
+    let elements: Vec<E> = []
+    elements.push(element.clone())
+    entries.push(SetEntry { key: key.clone(), elements })
+    true
+}
+
+pub enum CacheEvent<T> {
+    Value { value: T },
+    GetValue,
+    IndexOutOfBounds
+}
+
+pub fn get_or_put<T: std.Clone>(items: Vec<Option<T>>, index: i32) -> CacheEvent<T> {
+    if index >= 0 && index.to_u64() < items.len() {
+        if items[index.to_u64()] is .Some(value) { return .Value(value.clone()) }
+    }
+    .GetValue
+}
+
+pub fn get_or_put_resume<T: std.Clone>(mut items: Vec<Option<T>>, index: i32, value: T) -> CacheEvent<T> {
+    if index < 0 { return .IndexOutOfBounds }
+    let position = index.to_u64()
+    while items.len() <= position { items.push(.None) }
+    items[position] = .Some(value.clone())
+    .Value(value.clone())
+}
+
+pub fn for_each_set_bit(bits: Vec<bool>) -> Vec<i32> {
+    let events: Vec<i32> = []
+    for i in 0..bits.len() {
+        if bits[i] { events.push(i.to_i32()) }
+    }
+    events
+}
+
+pub fn int_for_each(items: Vec<i32>, size: u64) -> Vec<i32> {
+    let events: Vec<i32> = []
+    for i in 0..size { events.push(items[i]) }
+    events
+}
+
+pub fn long_for_each(items: Vec<i64>, size: u64) -> Vec<i64> {
+    let events: Vec<i64> = []
+    for i in 0..size { events.push(items[i]) }
+    events
+}
+
+pub struct FoldState<T> {
+    index: u64,
+    size: u64,
+    accumulator: T
+}
+
+@derive(Eq)
+pub enum FoldEvent<T, N> {
+    Apply { accumulator: T, item: N },
+    Done { value: T }
+}
+
+pub fn fold_start<T: std.Clone>(initial: T, size: u64) -> FoldState<T> {
+    FoldState { index: 0, size, accumulator: initial.clone() }
+}
+
+pub fn int_fold<T: std.Clone>(items: Vec<i32>, state: FoldState<T>) -> FoldEvent<T, i32> {
+    if state.index >= state.size { return .Done(state.accumulator.clone()) }
+    .Apply { accumulator: state.accumulator.clone(), item: items[state.index] }
+}
+
+pub fn long_fold<T: std.Clone>(items: Vec<i64>, state: FoldState<T>) -> FoldEvent<T, i64> {
+    if state.index >= state.size { return .Done(state.accumulator.clone()) }
+    .Apply { accumulator: state.accumulator.clone(), item: items[state.index] }
+}
+
+pub fn fold_resume<T: std.Clone>(mut state: FoldState<T>, value: T) {
+    if state.index < state.size {
+        state.accumulator = value.clone()
+        state.index += 1
+    }
+}
+
+@derive(Eq)
+pub enum RangeResult {
+    Success,
+    IndexOutOfBounds,
+    IllegalArgument
+}
+
+pub fn remove_range<T: std.Clone>(mut items: Vec<T>, start: i32, end_exclusive: i32) -> RangeResult {
+    if start < 0 { return .IndexOutOfBounds }
+    if end_exclusive >= 0 && end_exclusive.to_u64() > items.len() { return .IndexOutOfBounds }
+    if start > end_exclusive { return .IllegalArgument }
+    let first = start.to_u64()
+    let end = end_exclusive.to_u64()
+    if first == end { return .Success }
+    let size = items.len()
+    let removed = end - first
+    for src in end..size {
+        let value = items[src].clone()
+        items[src - removed] = value
+    }
+    items.truncate(size - removed)
+    .Success
+}

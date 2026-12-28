@@ -12,16 +12,3 @@ test "prefersCoastalStart uses city-state type StartBias unique" {
     let civ = game.add_civ(nation)
     assert MinorCivPlacer.prefers_coastal_start(civ, rules)
 }
-
-// KotlinTest: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt#filterTilesByStartBias keeps Hill and drops Avoid Snow
-test "filterTilesByStartBias keeps Hill and drops Avoid Snow" {
-    let game = TestGame.new()
-    game.make_hexagonal_map_on(2, "Grassland")
-    let hill = game.set_tile_terrain_and_features(coord(0, 0), "Grassland", ["Hill"])
-    let snow = game.set_tile_terrain(coord(2, 0), "Snow")
-    let tiles = [hill, snow]
-    assert MinorCivPlacer.filter_tiles_by_start_bias(tiles, ["Hill"]) == [hill]
-    let avoid = MinorCivPlacer.filter_tiles_by_start_bias(tiles, ["Avoid [Snow]"])
-    assert avoid == [hill]
-    assert !avoid.contains(snow)
-}

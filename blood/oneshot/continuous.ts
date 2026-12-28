@@ -19,6 +19,12 @@ export function choose(scores:any[][]){
  if(counts[0]===counts[1])throw Error('Benchmark tied')
  return {model:models[Number(counts[1]>counts[0])],counts}
 }
+// Platform work still needs every dependency and the same VM/review checks.
+export function codingQueue(jobs:Job[],index:Record<string,string[]>){
+ const source=/^(?:core|android|desktop|server|web)\/src\/.+\.kt$/
+ return jobs.filter(j=>source.test(j.path)&&j.bytes>0&&j.bytes<=18000&&!contracts[j.path]&&!dedicatedSuite(j.path,index))
+  .sort((a,b)=>a.group-b.group||a.bytes-b.bytes)
+}
 export function order(plan:Job[]){
  const groups=new Map(plan.map(x=>[x.path,x.group]))
  if(groups.size!==plan.length||plan.some(x=>x.deps.some(d=>!groups.has(d)||groups.get(d)!>x.group)))throw Error('Invalid dependency order')
@@ -58,7 +64,7 @@ async function run(slot:number){
  const refresh=()=>save(join(base,'needs-coverage.json'),deferred.filter(s=>!eligible.some(j=>j.path===s)&&!passed(state(s))))
  refresh()
  const index=json(join(out,'test-inputs.json'))
- const coding=jobs.filter(j=>j.path.startsWith('core/')&&j.bytes>0&&j.bytes<=18000&&!contracts[j.path]&&!dedicatedSuite(j.path,index)).sort((a,b)=>a.group-b.group||a.bytes-b.bytes)
+ const coding=codingQueue(jobs,index)
  log('Worker',slot,model,'benchmark',counts,'queue',jobs.length,base)
  const ready=(x:Job)=>x.deps.every(d=>byPath.get(d)!.status==='standalone translation'||passed(state(d)))
  function context(x:Job){

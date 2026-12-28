@@ -10,7 +10,7 @@ const base=join(out,'tested',models[0])
 type Proc={id:number,parent:number,name:string,cmd:string,age:number}
 const command=(args:string[])=>Bun.spawnSync(args,{cwd:root,timeout:20000,windowsHide:true})
 function ps(script:string){
- const result=command(['pwsh','-NoProfile','-NonInteractive','-Command',script])
+ const result=Bun.spawnSync(['pwsh','-NoProfile','-NonInteractive','-Command',script],{cwd:root,timeout:45000,windowsHide:true})
  if(result.exitCode!==0)throw Error('Windows process query failed')
  return result.stdout.toString().trim()
 }

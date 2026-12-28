@@ -7,7 +7,7 @@ priv fn visibility_map() -> TerrainGrid needs { std.sys.Fs } fails { std.sys.IoE
     TerrainGrid.hexagon(5, std.json.decode<Vec<Terrain>>(basics.normalize_json(raw))?)
 }
 
-priv fn TerrainGrid.set_tile_terrain_and_features(mut game: TerrainGrid, at: hex.HexCoord, name: str, features: Vec<str>) -> hex.HexCoord {
+pub fn TerrainGrid.set_tile_terrain_and_features(mut game: TerrainGrid, at: hex.HexCoord, name: str, features: Vec<str>) -> hex.HexCoord {
     let .Some(id) = game.index(at) else { assert false; return at }
     for terrain in game.terrains {
         if terrain.name == name { game.tiles[id].terrain = terrain.clone(); break }

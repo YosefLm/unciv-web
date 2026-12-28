@@ -1,0 +1,33 @@
+// Original: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt
+// Original: tests/src/com/unciv/testing/TestGame.kt
+namespace filters
+
+priv fn bias_map() -> TerrainGrid needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let raw = std.sys.Fs.read_text("../../android/assets/jsons/Civ V - Gods & Kings/Terrains.json")?
+    TerrainGrid.hexagon(2, std.json.decode<Vec<Terrain>>(basics.normalize_json(raw))?)
+}
+
+// KotlinTest: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt#filterTilesByStartBias keeps Hill and drops Avoid Snow
+test "filterTilesByStartBias keeps Hill and drops Avoid Snow" {
+    let game = provide { std.sys.SystemFs } { bias_map()? }
+    let hill = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", ["Hill"])
+    let snow = game.set_tile_terrain_and_features(hex.coord(2, 0), "Snow", [])
+    let tiles: Vec<hex.HexCoord> = [hill, snow]
+    assert game.filter_tiles_by_start_bias(tiles, ["Hill"]) == [hill]
+    let avoid = game.filter_tiles_by_start_bias(tiles, ["Avoid [Snow]"])
+    assert avoid == [hill]
+    assert !avoid.contains(snow)
+}
+
+test "start biases inspect neighbors outside the candidates and intersect in order" {
+    let game = provide { std.sys.SystemFs } { bias_map()? }
+    let hill = game.set_tile_terrain_and_features(hex.coord(0, 0), "Grassland", ["Hill"])
+    let snow = game.set_tile_terrain_and_features(hex.coord(2, 0), "Snow", [])
+    let near = hex.coord(1, 0)
+    let far = hex.coord(-2, 0)
+    let tiles: Vec<hex.HexCoord> = [near, far, hill, near]
+    assert game.filter_tiles_by_start_bias(tiles, ["Hill"]) == [near, hill, near]
+    assert game.filter_tiles_by_start_bias(tiles, ["Avoid [Snow]"]) == [far, hill]
+    assert game.filter_tiles_by_start_bias(tiles, ["Hill", "Avoid [Snow]"]) == [hill]
+    assert game.filter_tiles_by_start_bias([snow], ["Hill"]).is_empty()
+}

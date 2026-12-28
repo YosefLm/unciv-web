@@ -1,3 +1,5 @@
+// Original: tests/src/com/unciv/utils/LongPriorityQueueTest.kt
+// Original: core/src/com/unciv/utils/LongPriorityQueue.kt
 // Original: core/src/com/unciv/models/Counter.kt
 // Original: tests/src/com/unciv/logic/SerializationTests.kt
 // Original: core/src/com/unciv/ui/screens/civilopediascreen/CivilopediaHistory.kt
@@ -8,6 +10,7 @@ import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {root,out,read,save,digest,check} from './worker'
 
+const queue='core/src/com/unciv/utils/LongPriorityQueue.kt'
 const sound='core/src/com/unciv/models/UncivSound.kt'
 const counter='core/src/com/unciv/models/Counter.kt'
 const history='core/src/com/unciv/ui/screens/civilopediascreen/CivilopediaHistory.kt'
@@ -19,6 +22,12 @@ function body(file:string,source:string,namespace:string){
  return text.slice(text.indexOf(marker)+marker.length).trim()
 }
 export const originalPorts=[
+ {
+  source:queue,
+  abi:'LongPriorityQueue default ascending heap with array insertion, polling and heap-order snapshots',
+  get code(){return '// Original: '+queue+'\nnamespace candidate\n\n'+body('queue',queue,'queue')},
+  test:'let q = LongPriorityQueue.new(1)\nq.add(3)\nq.add(-1)\nassert q.poll() == -1\nassert q.poll() == 3\nassert q.size() == 0'
+ },
  {
   source:sound,
   abi:'UncivSound file_name and registry in Kotlin companion property order',
@@ -39,6 +48,12 @@ export const originalPorts=[
  }
 ]
 const specs=[
+ {
+  source:queue,namespace:'queue',file:'queue_tests.blood',
+  original:'tests/src/com/unciv/utils/LongPriorityQueueTest.kt',methods:4,tests:4,
+  ktHash:'d601eb387b4ae274bff1381c26066e213157b9a777c8d630d6065135784ea7a8',
+  suiteHash:'d931948054eb54097c0d862e6ebe415e24176866c62a8be0517125958d5a8680'
+ },
  {
   source:sound,namespace:'rules',file:'sound_tests.blood',
   original:'tests/src/com/unciv/models/UncivSoundTest.kt',methods:1,tests:1,
@@ -73,11 +88,13 @@ export async function runOriginal(source:string,dir:string):Promise<string[]>{
  const loc=mkdtempSync(join(dir,'original-suite-'))
  for(const f of ['candidate.blood','package.blood'])save(join(loc,f),read(join(dir,'pkg',f)))
  save(join(loc,spec.file),tests.replace('namespace '+spec.namespace,'namespace candidate'))
- const proc=Bun.spawn(['wsl.exe','-d','Ubuntu-24.04','--','env','BLOOD_NO_VERDICT_CACHE=1','timeout','120','/opt/unciv-tools/blood','test','--engine','vm','--timeout','90'],{cwd:loc,stdout:'pipe',stderr:'pipe'})
+ // The two exhaustive queue methods visit all 40320 permutations each.
+ const seconds=source===queue?600:90
+ const proc=Bun.spawn(['wsl.exe','-d','Ubuntu-24.04','--','env','BLOOD_NO_VERDICT_CACHE=1','timeout',String(seconds+30),'/opt/unciv-tools/blood','test','--engine','vm','--timeout',String(seconds)],{cwd:loc,stdout:'pipe',stderr:'pipe'})
  const [a,b,status]=await Promise.all([new Response(proc.stdout).text(),new Response(proc.stderr).text(),proc.exited])
  save(join(dir,'original.log'),a+b)
  const n=spec.tests
- if(status!==0||!(a+b).includes('picked='+n+' executed='+n+' passed='+n+' failed=0 skipped=0 refused=0'))throw Error('VM suite failed for '+source+' '+(a+b).slice(-600))
+ if(status!==0||!(a+b).includes('picked='+n+' executed='+n+' passed='+n+' failed=0 skipped=0 refused=0'))throw Error('VM suite failed for '+source+' exit '+status+' '+(a+b).slice(-600))
  return methods
 }
 if(import.meta.main){

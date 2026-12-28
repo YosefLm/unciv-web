@@ -79,3 +79,9 @@ test('large review input is labeled as a sample and retains both ends',()=>{
  expect(evidence).toContain('check 49 ')
  expect(evidence.length).toBeLessThan(3000)
 })
+
+test('long reviews have a bounded extra budget independent of diagnostics',async()=>{
+ const {reviewLimits}=await import('./manager')
+ expect(reviewLimits('Judge the entire port against Kotlin')).toEqual({maxTokens:12288,total:1200000})
+ expect(reviewLimits('Diagnose this failed candidate')).toEqual({maxTokens:8192,total:600000})
+})

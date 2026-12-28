@@ -23,13 +23,17 @@ if (!$Legacy -and (Test-Path "$pilot/tested/*/verified.json")) {
         Write-Host "Audited proposals ready for translation $ready | failed coverage requests $retry"
         Write-Host "Proposal audit $($audit.rows.Count) assessed, $pending awaiting Nemo review"
     }
+    if (Test-Path "$pilot/last-vm-replay.json") {
+        $vm=Get-Content "$pilot/last-vm-replay.json" -Raw | ConvertFrom-Json
+        Write-Host "Last complete VM replay $(([DateTimeOffset]$vm.at).LocalDateTime) | $($vm.originalMethods) distinct original methods ($($vm.storedMethods) across $($vm.packages) stored packages + $($vm.standaloneMethods) across $($vm.standalone) standalone suites)"
+    }
     foreach ($ledger in Get-ChildItem "$pilot/tested/*/verified.json") {
         $dir=$ledger.Directory.FullName
         $rows=@(Get-Content $ledger.FullName -Raw | ConvertFrom-Json)
         $original=@($rows | Where-Object { $_.methods.Count -gt 0 })
         $methods=@($original | ForEach-Object { $_.methods } | Sort-Object -Unique)
         $missing=@(Get-Content "$dir/needs-coverage.json" -Raw | ConvertFrom-Json)
-        Write-Host "Passing candidates $($rows.Count) | original-test files $($original.Count) | original methods $($methods.Count) | source checks only $($rows.Count-$original.Count) | awaiting coverage $($missing.Count)"
+        Write-Host "Live candidate ledger $($rows.Count) | $($original.Count) files with $($methods.Count) original methods in ledger | source checks only $($rows.Count-$original.Count) | awaiting coverage $($missing.Count)"
         Get-ChildItem "$dir/active-*.txt" | ForEach-Object {
             $slot=$_.BaseName.Split('-')[-1]
             $task=Get-Content $_ -Raw

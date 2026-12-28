@@ -1,0 +1,39 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/mapregions/MinorCivPlacer.kt
+// Original: core/src/com/unciv/logic/map/tile/Tile.kt
+namespace filters
+
+// Start placement observes terrain without a civilization, before improvements.
+priv fn TerrainGrid.matches_start_terrain(grid: TerrainGrid, i: u64, filter: str) -> bool {
+    if MultiFilter.is_and(filter) {
+        for part in MultiFilter.get_and_filters(filter) {
+            if !grid.matches_start_terrain(i, part) { return false }
+        }
+        return true
+    }
+    if MultiFilter.is_not(filter) { return !grid.matches_start_terrain(i, MultiFilter.get_not_filter(filter)) }
+    match filter {
+        "your" | "Foreign Land" | "Foreign" | "Friendly Land" | "Friendly" | "Enemy Land" | "Enemy" | "resource" | "Water resource" => false
+        "Open terrain" => !grid.matches_start_terrain(i, "Rough terrain")
+        "Water" | "Land" | "Terrain" | "All" | "all" | "Coastal" | "River" | "Unowned" | "Featureless" | "Fresh Water" => grid.matches(i, filter, 0)
+        _ => grid.tiles[i].has_terrain(filter)
+    }
+}
+
+pub fn TerrainGrid.filter_tiles_by_start_bias(grid: TerrainGrid, tiles: Vec<hex.HexCoord>, biases: Vec<str>) -> Vec<hex.HexCoord> {
+    let preferred = tiles.clone()
+    for bias in biases {
+        let avoid = hex.avoided_terrain(bias)
+        let filter = avoid ?? bias.clone()
+        let next: Vec<hex.HexCoord> = []
+        for tile in preferred {
+            let found = false
+            for p in hex.disk(tile, 1, false) {
+                let .Some(i) = grid.index(p) else { continue }
+                if grid.matches_start_terrain(i, filter) { found = true; break }
+            }
+            if found == (avoid == .None) { next.push(tile) }
+        }
+        preferred = next
+    }
+    preferred
+}
