@@ -37,22 +37,26 @@ def blockers(paths,rows,rules):
     write_atomic(WORK/'blockers.json',json.dumps(jobs,indent=2))
 
 def constant(template,kind,name,value):
+    if kind=='IntArray':
+        entries=value.split(',')
+        if not all(re.fullmatch(r'-?[0-9]+',v) and -2147483648<=int(v)<=2147483647 for v in entries):
+            raise ValueError('Invalid i32 array payload')
+        value=', '.join(entries)
+        template=template.replace('$size',str(len(entries)))
     if kind in ('Long','Float'): value=value.rstrip('LfF')
     if kind=='Float' and '.' not in value: value+='.0'
     return template.replace('$name',name).replace('$value',value),value
 
-def rule_constants():
-    source='core/src/com/unciv/Constants.kt'
-    rules=RULES
-    lines=[]
-    for row in run_index(ROOT,[source],'--converter').splitlines():
-        _,_,kind,name,value=row.split('\t')
-        if kind not in rules or kind=='Enum': continue
+def declarations(sources):
+    result={source:{} for source in sources}
+    for row in run_index(ROOT,sources,'--converter').splitlines():
+        path,_,kind,name,value=row.split('\t')
+        if kind not in RULES or kind=='Enum': continue
         key=re.sub('([a-z0-9])([A-Z])',r'\1_\2',name).upper()
-        lines.append(constant(rules[kind],kind,key,value)[0])
-    if len(lines)!=79 or len(set(lines))!=79:
-        raise ValueError('Unexpected Constants.kt literal surface')
-    return '\n'.join(lines)
+        if key in result[path]:
+            raise ValueError(f'Ambiguous declaration {path} {key}')
+        result[path][key]=constant(RULES[kind],kind,key,value)[0]
+    return result
 
 def emit(paths,rows,rules):
     code = ['namespace converted']
@@ -67,7 +71,12 @@ def emit(paths,rows,rules):
             key = f'K{i}_{j}_{name}'
             template = rules[kind].replace('$name',key)
             code.append(f'// Original: {path}\n// Kotlin line {line}')
-            if kind=='Enum':
+            if kind=='IntArray':
+                declaration,_=constant(template,kind,key,value)
+                code.extend([declaration,f'test "check_{key}" {{'])
+                code.extend(f' assert {key}[{index}] == {v}' for index,v in enumerate(value.split(',')))
+                code.append('}')
+            elif kind=='Enum':
                 tags=value.split(',')
                 code.extend(['@derive(std.Eq)',template.replace('$entries',value),f'test "check_{key}" {{'])
                 for index,tag in enumerate(tags):

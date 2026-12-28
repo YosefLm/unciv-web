@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/logic/battle/BattleConstants.kt
+namespace rules
+
+test "Pinned battle modifiers and damage" {
+    assert LANDING_MALUS == -50
+    assert BOARDING_MALUS == -50
+    assert ATTACKING_ACROSS_RIVER_MALUS == -20
+    assert BASE_FLANKING_BONUS == 10.0
+    assert MISSING_RESOURCES_MALUS == -25
+    assert EMBARKED_DEFENCE_BONUS == 100
+    assert FORTIFICATION_BONUS == 20
+    assert DAMAGE_REDUCTION_WOUNDED_UNIT_RATIO_PERCENTAGE == 300.0
+    assert DAMAGE_TO_CIVILIAN_UNIT == 40
+}

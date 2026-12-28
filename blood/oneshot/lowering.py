@@ -1,6 +1,7 @@
 # Original: core/src/com/unciv/Constants.kt
 # Templates emitted by remote NemoChonk slots 0 and 1.
 RULES = {
+  "IntArray": "pub const $name: [i32; $size] = [$value]",
   "String": "pub const $name: str = $value",
   "Int": "pub const $name: i32 = $value",
   "Long": "pub const $name: i64 = $value",

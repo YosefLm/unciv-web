@@ -203,7 +203,13 @@ class Index {
         if (expr instanceof KtStringTemplateExpression && text.matches("\"[ -~]*\"")
                 && text.substring(1,text.length()-1).chars().noneMatch(c -> c=='$' || c=='\\' || c=='"'))
             inferred = "String";
-        if (expr instanceof KtConstantExpression) {
+        if (negativeLiteral(expr)) {
+            if (signedDecimalInt(expr)) inferred = "Int";
+            else if (text.matches("-(0|[1-9][0-9]*)(\\.[0-9]+)?[fF]")) {
+                float value = Float.parseFloat(text);
+                if (Float.isFinite(value) && value != 0f) inferred = "Float";
+            }
+        } else if (expr instanceof KtConstantExpression) {
             if (text.matches("true|false")) inferred = "Boolean";
             else if (text.matches("(0|[1-9][0-9]{0,18})L?")) {
                 try {
@@ -218,6 +224,54 @@ class Index {
 
     static boolean safeName(String name) {
         return name != null && name.matches("[A-Za-z][A-Za-z0-9_]*");
+    }
+
+    static boolean negativeLiteral(KtExpression e) {
+        return e instanceof KtPrefixExpression prefix && prefix.getOperationToken() == KtTokens.MINUS
+            && prefix.getBaseExpression() instanceof KtConstantExpression;
+    }
+
+    static boolean signedDecimalInt(KtExpression e) {
+        if (!(e instanceof KtConstantExpression) && !negativeLiteral(e)) return false;
+        String text = e.getText();
+        // Leave MIN_VALUE to a lowering that handles the larger unsigned magnitude.
+        return text.matches("-?(0|[1-9][0-9]{0,9})") && Math.abs(Long.parseLong(text)) <= Integer.MAX_VALUE;
+    }
+
+    // Original: core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
+    // Extract literal initializers only. A Kotlin val alone does not prove an array
+    // immutable. The production binding must separately establish read-only use.
+    static String intArrayValues(KtProperty p) {
+        if (p.isVar() || p.hasDelegate() || !p.getAccessors().isEmpty() || p.getReceiverTypeReference() != null
+                || !p.getAnnotationEntries().isEmpty() || (p.getModifierList() != null
+                && !p.getModifierList().getText().equals("private"))
+                || (p.getTypeReference() != null && !p.getTypeReference().getText().equals("IntArray"))
+                || !(p.getInitializer() instanceof KtCallExpression call)
+                || !(call.getCalleeExpression() instanceof KtNameReferenceExpression callee)
+                || !"intArrayOf".equals(callee.getReferencedName()) || call.getTypeArgumentList() != null
+                || !call.getLambdaArguments().isEmpty() || call.getValueArguments().isEmpty()) return "";
+        // Reject locally shadowed names, arbitrary receivers and inherited factories.
+        var names = Set.of("IntArray", "intArrayOf");
+        var file = p.getContainingKtFile();
+        for (var imp : file.getImportDirectives()) {
+            var name = imp.getImportedName();
+            if (imp.isAllUnder() || name == null || names.contains(name.asString())) return "";
+        }
+        for (var member : file.getDeclarations())
+            if (member.getName() != null && names.contains(member.getName())) return "";
+        if (p.getParent() instanceof KtClassBody body) {
+            if (!(body.getParent() instanceof KtObjectDeclaration owner) || !(owner.getParent() instanceof KtFile)
+                    || !owner.getSuperTypeListEntries().isEmpty()) return "";
+            for (var member : owner.getDeclarations())
+                if (member.getName() != null && names.contains(member.getName())) return "";
+        } else if (!(p.getParent() instanceof KtFile)) return "";
+        var values = new StringJoiner(",");
+        for (var arg : call.getValueArguments()) {
+            var value = arg.getArgumentExpression();
+            if (arg.isNamed() || arg.getSpreadElement() != null || !signedDecimalInt(value)) return "";
+            values.add(value.getText());
+        }
+        return values.toString();
     }
 
     // Only expose closed enum tags. Constructor arguments, inheritance, methods,
@@ -242,6 +296,9 @@ class Index {
             if (d instanceof KtProperty p && p.hasModifier(KtTokens.CONST_KEYWORD)) {
                 kind = literalKind(p);
                 if (!kind.equals("ConstantExpression")) payload = p.getInitializer().getText();
+            } else if (d instanceof KtProperty p) {
+                payload = intArrayValues(p);
+                if (!payload.isEmpty()) kind = "IntArray";
             } else if (d instanceof KtEnumEntry) {
                 kind = "EnumEntry";
             } else if (d instanceof KtClass k && k.isEnum()) {

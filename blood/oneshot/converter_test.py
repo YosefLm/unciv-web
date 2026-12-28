@@ -11,6 +11,15 @@ class ConverterTest(unittest.TestCase):
         with TemporaryDirectory() as directory:
             source = Path(directory) / 'Fixture.kt'
             source.write_text("""
+                const val malus = -50
+                const val pressure = -60f
+                const val calculated = -(1 + 2)
+                object Sample {
+                    private val table = intArrayOf(12, 7, 35)
+                    private val spread = intArrayOf(*table)
+                    private val call = intArrayOf(foo())
+                    private var mutable = intArrayOf(1)
+                }
                 const val number = 42
                 const val tooLarge = 999999999999999999999999
                 const val unsafe = "$number items"
@@ -31,7 +40,10 @@ class ConverterTest(unittest.TestCase):
                 self.assertEqual(path,source.name)
                 rows.append((int(line),kind,name,value))
             code,report=emit([source.name],{source.name:rows},RULES)
-            self.assertEqual(report['emitted'],6)
+            self.assertEqual(report['emitted'],9)
+            self.assertIn('_table: [i32; 3] = [12, 7, 35]',code)
+            self.assertIn('_malus: i32 = -50',code)
+            self.assertIn('_pressure: f32 = -60.0',code)
             self.assertIn('_amount: i64 = 43\n',code)
             self.assertIn('_count: i64 = 1\n',code)
             self.assertIn('_rate: f32 = 3.0\n',code)

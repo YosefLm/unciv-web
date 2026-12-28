@@ -12,6 +12,18 @@ export function validate(kind:string,answer:string){
  if(typeof t!=='string'||/[^a-z0-9$ _:={}]/i.test(t)||t.replace(/ *([:={}]) */g,'$1')!==expected.replace(/ *([:={}]) */g,'$1'))throw Error('Invalid declaration form or type for '+kind+' '+String(t).slice(0,120))
  return t
 }
+// The benchmark sorts blockers again after each lowering. Never assign work
+// by the new position or regenerate an existing answer in the opposite slot.
+export function nextJob(jobs:unknown[],slot:number,folder=base){
+ return jobs.find(job=>{
+  const id=digest(JSON.stringify(job))
+  if(parseInt(id[0],16)%2!==slot)return false
+  return [0,1].every(n=>{
+   const path=join(folder,'slot-'+n,id+'.json')
+   return !existsSync(path)&&!existsSync(path+'.held')
+  })
+ })
+}
 export async function runConverter(slot:number,reload:()=>boolean){
  const dir=join(base,'slot-'+slot)
  const queue=slot?['Enum','Boolean','Double']:['String','Int','Long','Float']
@@ -29,10 +41,7 @@ export async function runConverter(slot:number,reload:()=>boolean){
     prompt='Implement the '+kind+' emitter template in our declarative Blood 0.0.25 compiler. Output {"template":"..."} only. '+(kind==='Enum'?'Emit a public plain enum with type placeholder $name and comma-separated variants placeholder $entries inside braces.':'Emit one pub const for Kotlin '+kind+' with identifier placeholder $name and already normalized literal placeholder $value. Choose explicit correct Blood type (str, bool, i32, i64, f32, f64).')+' Use literal dollar placeholders, one line, no semicolon, spaces only.'
    }else{
     const jobs:any[]=existsSync(scan)?JSON.parse(read(scan)):[]
-    const job=jobs.find((j,i)=>{
-     const path=join(dir,digest(JSON.stringify(j))+'.json')
-     return i%2===slot&&!existsSync(path)&&!existsSync(path+'.held')
-    })
+    const job=nextJob(jobs,slot) as {kind:string,path:string}|undefined
     if(!job){note('Awaiting new PSI blockers');await Bun.sleep(15000);continue}
     target=join(dir,digest(JSON.stringify(job))+'.json')
     task='Implement '+job.kind+' '+job.path.split('/').pop()

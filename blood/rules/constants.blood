@@ -6,6 +6,7 @@ pub const SETTLER: str = "Settler"
 pub const ERA_SPECIFIC_UNIT: str = "Era Starting Unit"
 pub const LOWERCASE_ALL: str = "all"
 pub const UPPERCASE_ALL: str = "All"
+pub const NO_ID: i32 = -1
 pub const ENGLISH: str = "English"
 pub const IMPASSABLE: str = "Impassable"
 pub const OCEAN: str = "Ocean"
@@ -82,7 +83,6 @@ pub const UNCIV_REPO_URL: str = "https://github.com/yairm210/Unciv/"
 pub const WIKI_URL: str = "https://yairm210.github.io/Unciv/"
 pub const DEFAULT_HALF_TAP_SQUARE_SIZE: f32 = 20.0
 // Manual expressions
-pub const NO_ID: i32 = -1
 pub const UNIQUE_OR_DELIMITER: str = "\" OR \""
 pub const STRING_SPLIT_CHARACTER: str = "␟"
 pub const ALL: [str; 2] = [UPPERCASE_ALL, LOWERCASE_ALL]
