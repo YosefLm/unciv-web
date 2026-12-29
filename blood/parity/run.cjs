@@ -121,7 +121,12 @@ function unitRoute() {
             // Original: core/src/com/unciv/logic/map/pathingmap/PrioritizedNode.kt
             const priorities = [1, 8193].map(total =>
                 culmp_PrioritizedNode_constructor_impl(0x6007430180f20001n, total).toString(16));
-            return {unit: $rt_ustr(culmm_MapUnit_getName(unit)), from: xy(from), to: xy(target), steps, ridge, wrapped, priorities};
+            // Original: core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
+            const tileMap = culmt_Tile_getTileMap(target);
+            const parentHour = culm_TileMap_getNeighborTileClockPosition(tileMap, target, from);
+            if (culm_TileMap_getClockPositionNeighborTile(tileMap, target, parentHour) !== from)
+                throw Error('Route parent did not round-trip');
+            return {unit: $rt_ustr(culmm_MapUnit_getName(unit)), from: xy(from), to: xy(target), steps, ridge, wrapped, priorities, parentHour};
         }
     }
     throw Error('No reachable neighbor found for active military unit');
@@ -130,18 +135,22 @@ function unitRoute() {
 // Read-only game query after all screenshots. Compare actual waypoints, then
 // separately require both Wasm counters to advance during this query.
 async function checkUnitRoute(page, dir) {
-    const {route, delta, ridgeCalls, wrapCalls, priorityCalls} = await page.evaluate(() => {
+    const {route, delta, ridgeCalls, wrapCalls, priorityCalls, neighborCalls} = await page.evaluate(() => {
         const counts = window.bloodUsage?.movement;
         const before = {...counts};
+        const beforeNeighbor = window.bloodUsage?.hex?.hex_neighbor_clock ?? 0;
         const beforePriority = window.bloodUsage?.hex?.hex_priority_pack ?? 0;
         const beforeWrap = window.bloodUsage?.perlin?.perlin_wrapped ?? 0;
         const samples = window.bloodUsage?.perlin?.perlin_ridged_noise3d;
         const route = window.parityUnitRoute();
         const delta = ['movement_plus', 'movement_minus'].map(key => counts?.[key] - before[key]);
-        return {route, delta, priorityCalls: window.bloodUsage?.hex?.hex_priority_pack - beforePriority, wrapCalls: window.bloodUsage?.perlin?.perlin_wrapped - beforeWrap, ridgeCalls: window.bloodUsage?.perlin?.perlin_ridged_noise3d - samples};
+        return {route, delta, neighborCalls: window.bloodUsage?.hex?.hex_neighbor_clock - beforeNeighbor, priorityCalls: window.bloodUsage?.hex?.hex_priority_pack - beforePriority, wrapCalls: window.bloodUsage?.perlin?.perlin_wrapped - beforeWrap, ridgeCalls: window.bloodUsage?.perlin?.perlin_ridged_noise3d - samples};
     });
     if (process.env.BLOOD_EXPECT_CALLS === '1' && delta.some(n => !Number.isSafeInteger(n) || n <= 0))
         throw Error('Missing movement calls while finding path: ' + JSON.stringify(delta));
+    if (![2,4,6,8,10,12].includes(route.parentHour) ||
+        (process.env.BLOOD_EXPECT_CALLS === '1' && !(neighborCalls > 0)))
+        throw Error('Invalid parent hour or missing Wasm call');
     if (route.priorities.join() !== '6000c30180f20001,7000c30180f20001' ||
         (process.env.BLOOD_EXPECT_CALLS === '1' && !(priorityCalls >= 2)))
         throw Error('Invalid packed priorities or missing Wasm calls');

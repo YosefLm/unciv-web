@@ -1,0 +1,28 @@
+// Original: core/src/com/unciv/logic/map/TileMap.kt
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+namespace hex
+
+test "Neighbor clock inverts all six HexMath displacements" {
+    for i in 1..=6 {
+        let hour = 2 * i.to_i32()
+        let delta = clock_coord(hour)
+        assert neighbor_clock(-8, 3, -8 + delta.x, 3 + delta.y, 8) == hour
+    }
+    assert neighbor_clock(-8, 3, -8, 3, 8) == -1
+    assert neighbor_clock(-8, 3, 0, 0, 8) == -1
+}
+
+test "Neighbor clock wrap threshold and first matching branch" {
+    // At radius two the unstretched direction must win.
+    assert neighbor_clock(0, 0, 1, 0, 2) == 10
+    assert neighbor_clock(0, 0, 0, 1, 2) == 2
+    assert neighbor_clock(0, 0, 2, 0, 2) == -1
+    assert neighbor_clock(0, 0, 2, 0, 3) == 4
+    assert neighbor_clock(0, 0, 0, 2, 3) == 8
+    assert neighbor_clock(0, 0, -2, 0, 3) == 10
+    assert neighbor_clock(0, 0, 0, -2, 3) == 2
+    // Conflicting axes preserve the order of Kotlin's when expression.
+    assert neighbor_clock(0, 0, 6, -1, 7) == 4
+    assert neighbor_clock(0, 0, -6, 6, 7) == 8
+    assert neighbor_clock(0, 0, -6, -6, 7) == 10
+}

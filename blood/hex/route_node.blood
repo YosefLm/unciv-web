@@ -7,10 +7,10 @@ namespace hex
 // Routing needs the tile list in map construction order. This is different
 // from HexMath.getZeroBasedIndex, which also enumerates the rings but in
 // another order. This adapter covers non-wrapping hexagonal maps.
-pub struct RouteMap { pub tile_list: Vec<HexCoord> }
+pub struct RouteMap { pub radius: i32 = 0, pub tile_list: Vec<HexCoord> }
 
 pub fn RouteMap.hexagonal(radius: i32) -> RouteMap {
-    RouteMap { tile_list: disk(ZERO, radius, false) }
+    RouteMap { radius: radius, tile_list: disk(ZERO, radius, false) }
 }
 
 pub fn RouteMap.clock_neighbor(map: RouteMap, tile: HexCoord, hour: i32) -> Option<HexCoord> {
@@ -34,11 +34,9 @@ priv fn priority(level: RelationshipLevel) -> u64 {
     0
 }
 
-priv fn parent_dir(tile: HexCoord, parent: HexCoord) -> u64 {
+priv fn parent_dir(radius: i32, tile: HexCoord, parent: HexCoord) -> u64 {
     if tile == parent { return 7 }
-    let offset = minus(parent, tile)
-    for i in 1..=6 { if offset == clock_coord(2 * i.to_i32()) { return i } }
-    0
+    (neighbor_clock(tile.x, tile.y, parent.x, parent.y, radius) / 2).to_u64()
 }
 
 @derive(Copy, Eq)
@@ -59,7 +57,7 @@ pub fn RouteNode.new(
     turns: i32, parent: HexCoord, damage: i32, damaging: bool
 ) -> RouteNode {
     let index = redblob_index(tile).to_u64()
-    let direction = parent_dir(tile, parent)
+    let direction = parent_dir(map.radius, tile, parent)
     assert index < map.tile_list.len() && map.tile_list.len() <= ROUTE_TILE_IDX_LO_MASK
     assert map.tile_list[index] == tile
     assert since_stop.bits >= 0 && since_stop.bits <= MAX_MOVE_BITS

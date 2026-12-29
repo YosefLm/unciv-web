@@ -383,3 +383,23 @@ test('Priority replaces only the estimate field before Kotlin validation', () =>
         }
     }
 });
+
+// Original: core/src/com/unciv/logic/map/TileMap.kt
+test('Neighbor clock matches TeaVM including radius threshold and signed overflow', () => {
+    const api = load('hex');
+    const app = readFileSync(new URL('../web/build/dist/js/webapp/app.js', import.meta.url), 'utf8').replaceAll('\r\n','\n');
+    const env = {$rt_resuming: () => false, $rt_suspending: () => false, $rt_nullCheck: v => v,
+        $rt_s: String, $rt_compare: (a,b) => Math.sign(a-b), kji_Intrinsics_checkNotNullParameter() {},
+        kji_Intrinsics_areEqual: (a,b) => a === b};
+    const start = app.indexOf('\nculm_TileMap_getNeighborTileClockPosition = ');
+    assert.ok(start > 0);
+    runInNewContext(app.slice(start, app.indexOf('\n},', start) + 2), env);
+    const tile = (x,y) => ({$position2: {$x2:x, $y2:y}});
+    for (const radius of [0, 2, 3, 7, 100]) {
+        const map = {$mapParameters: {$shape: null, $mapSize: {$radius:radius}}};
+        const values = [-2147483648, 2147483647, 0, 1, -1, 1-radius, radius-1];
+        for (const origin of [0, -2147483648, 2147483647]) for (const x of values) for (const y of values)
+            assert.equal(api.hex_neighbor_clock(origin, origin, x, y, radius),
+                env.culm_TileMap_getNeighborTileClockPosition(map, tile(origin, origin), tile(x,y)));
+    }
+});

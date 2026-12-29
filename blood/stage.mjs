@@ -151,6 +151,19 @@ replaceOne(/culmp_FixedPointMovement\$Companion_fpmFromMovement_QJhfNxU = \(\$th
 // Original: core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
 // Leave TeaVM class initialization, suspend/resume and require(initialized)
 // in place. Only replace the unboxed read, retaining all 64 bits as BigInt.
+// Original: core/src/com/unciv/logic/map/TileMap.kt
+// Preserve the shape lookup and the coroutine's null checks.
+{
+    const marker = 'culm_TileMap_getNeighborTileClockPosition = ';
+    assert.equal(app.split(marker).length, 2);
+    const start = app.indexOf('        $xDifference = $x1 - $x2 | 0;', app.indexOf(marker));
+    const end = app.indexOf('    default: $rt_invalidPointer();', start);
+    assert.ok(start > 0 && end > start);
+    assert.equal(createHash('sha256').update(app.slice(start, end).replaceAll('\r\n','\n')).digest('hex'),
+        'a9ebc3a70a3ef6f188e198cba493bf33cbc8b9916e5bc6bd2f92c1dd8d7836c0');
+    app = app.slice(0, start) +
+        '        return uncivBlood.hex_neighbor_clock($x1, $y1, $x2, $y2, $radius);\n' + app.slice(end);
+}
 // Original: core/src/com/unciv/logic/map/pathingmap/PrioritizedNode.kt
 // Keep the class initialization, require checks and Kotlin error paths intact.
 {
