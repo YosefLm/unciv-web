@@ -65,6 +65,8 @@ pub fn PathingMap.create(grid: TerrainGrid, unit: PathUnit) -> PathingMap {
             if unit.military { cell.military = .Some(unit.owner) } else { cell.civilian = .Some(unit.owner) }
         }
         path.cells.push(cell)
+        let depth = hex.distance(tile.position, hex.coord(0, 0))
+        if depth > path.map.radius { path.map.radius = depth }
         path.map.tile_list.push(tile.position)
         path.nodes.push(hex.RouteNode {})
         path.expanded.push(false)

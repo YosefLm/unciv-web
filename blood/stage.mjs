@@ -152,6 +152,31 @@ replaceOne(/culmp_FixedPointMovement\$Companion_fpmFromMovement_QJhfNxU = \(\$th
 // Leave TeaVM class initialization, suspend/resume and require(initialized)
 // in place. Only replace the unboxed read, retaining all 64 bits as BigInt.
 // Original: core/src/com/unciv/logic/map/TileMap.kt
+// Keep nullable matrix access and coroutine suspension points in TeaVM.
+for (const [method, changes] of [
+    ['getOrNull', [
+        ['$x = $x - $this.$leftX | 0;', '$x = uncivBlood.hex_matrix_offset($x, $this.$leftX);'],
+        ['$x = $y - $this.$bottomY | 0;', '$x = uncivBlood.hex_matrix_offset($y, $this.$bottomY);']
+    ]],
+    ['getIfTileExistsOrNull', [
+        ['var$6 = $x + $radius | 0;\n        var$7 = $y - $radius | 0;',
+         'var$6 = uncivBlood.hex_wrap_x($x, $y, $radius, 1);\n        var$7 = uncivBlood.hex_wrap_y($x, $y, $radius, 1);'],
+        ['$x = $x - $radius | 0;\n            $y = $y + $radius | 0;',
+         'var$6 = uncivBlood.hex_wrap_x($x, $y, $radius, 0);\n            $y = uncivBlood.hex_wrap_y($x, $y, $radius, 0);\n            $x = var$6;']
+    ]]
+]) {
+    const marker = 'culm_TileMap_' + method + ' = ($this, $x, $y) => {';
+    assert.equal(app.split(marker).length, 2);
+    const start = app.indexOf(marker);
+    const end = app.indexOf('\n},', start);
+    assert.ok(end > start);
+    let body = app.slice(start, end);
+    for (const [source, replacement] of changes) {
+        assert.equal(body.split(source).length, 2, 'Unexpected tile lookup in ' + method);
+        body = body.replace(source, () => replacement);
+    }
+    app = app.slice(0, start) + body + app.slice(end);
+}
 // Preserve the shape lookup and the coroutine's null checks.
 {
     const marker = 'culm_TileMap_getNeighborTileClockPosition = ';

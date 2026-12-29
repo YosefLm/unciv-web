@@ -403,3 +403,17 @@ test('Neighbor clock matches TeaVM including radius threshold and signed overflo
                 env.culm_TileMap_getNeighborTileClockPosition(map, tile(origin, origin), tile(x,y)));
     }
 });
+
+// Original: core/src/com/unciv/logic/map/TileMap.kt
+test('Tile matrix offsets and both seam candidates preserve Kotlin Int overflow', () => {
+    const api = load('hex');
+    const values = [-2147483648, -1, 0, 1, 2147483647];
+    for (const x of values) for (const y of values) {
+        assert.equal(api.hex_matrix_offset(x,y), (x-y)|0);
+        for (const r of [0, 1, 39, 2147483647]) for (const right of [0,1]) {
+            const delta = right ? r : -r;
+            assert.equal(api.hex_wrap_x(x,y,r,right), (x+delta)|0);
+            assert.equal(api.hex_wrap_y(x,y,r,right), (y-delta)|0);
+        }
+    }
+});

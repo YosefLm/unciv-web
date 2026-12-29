@@ -138,6 +138,7 @@ pub fn p_at(index: i32) -> i32 {{
         ('blood/perlin/generated_offsets.blood', '--generate-offsets', 0),
         ('blood/hex/generated_priority.blood', '--generate-priority', 0),
         ('blood/hex/generated_neighbor.blood', '--generate-neighbor', 1),
+        ('blood/hex/generated_lookup.blood', '--generate-lookup', 3),
         ('blood/hex/generated_route.blood', '--generate-route', 0),
         ('blood/perlin/generated_interpolation.blood', '--generate-interpolation', 0),
         ('blood/hex/generated_coordinates.blood', '--generate-hex', 5),

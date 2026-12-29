@@ -6,20 +6,52 @@ namespace hex
 
 // Routing needs the tile list in map construction order. This is different
 // from HexMath.getZeroBasedIndex, which also enumerates the rings but in
-// another order. This adapter covers non-wrapping hexagonal maps.
-pub struct RouteMap { pub radius: i32 = 0, pub tile_list: Vec<HexCoord> }
+// another order. World wrap omits duplicate tiles on the outer ring.
+pub struct RouteMap {
+    pub radius: i32 = 0
+    pub world_wrap: bool = false
+    pub tile_list: Vec<HexCoord>
+}
 
 pub fn RouteMap.hexagonal(radius: i32) -> RouteMap {
     RouteMap { radius: radius, tile_list: disk(ZERO, radius, false) }
 }
 
+pub fn RouteMap.wrapped_hexagonal(radius: i32) -> RouteMap {
+    RouteMap { radius: radius, world_wrap: true, tile_list: disk(ZERO, radius, true) }
+}
+
+priv fn direct_index(map: RouteMap, p: HexCoord) -> i32 {
+    let r = map.radius
+    if r < 0 || p.x < -r || p.x > r || p.y < -r || p.y > r { return -1 }
+    let depth = distance(p, ZERO)
+    if depth > r { return -1 }
+    // Omitted seam tiles shift subsequent indexes only in the last ring.
+    if map.world_wrap && depth == r {
+        for i in tile_count(r - 1).to_u64()..map.tile_list.len() {
+            if map.tile_list[i] == p { return i.to_i32() }
+        }
+        return -1
+    }
+    let idx = redblob_index(p)
+    if idx < 0 || idx.to_u64() >= map.tile_list.len() || map.tile_list[idx.to_u64()] != p { return -1 }
+    idx
+}
+
+pub fn RouteMap.lookup(map: RouteMap, p: HexCoord) -> Option<HexCoord> {
+    if direct_index(map, p) >= 0 { return .Some(p) }
+    if !map.world_wrap { return .None }
+    let right = wrap_candidate(p.x, p.y, map.radius, true)
+    if direct_index(map, right) >= 0 { return .Some(right) }
+    let left = wrap_candidate(p.x, p.y, map.radius, false)
+    if direct_index(map, left) >= 0 { return .Some(left) }
+    .None
+}
+
 pub fn RouteMap.clock_neighbor(map: RouteMap, tile: HexCoord, hour: i32) -> Option<HexCoord> {
     let offset = clock_coord(hour)
     if offset == ZERO { return .None }
-    let neighbor = plus(tile, offset)
-    let idx = redblob_index(neighbor)
-    if idx < 0 || idx.to_u64() >= map.tile_list.len() { return .None }
-    .Some(map.tile_list[idx.to_u64()])
+    map.lookup(plus(tile, offset))
 }
 
 @derive(Copy, Eq)
@@ -56,7 +88,9 @@ pub fn RouteNode.new(
     since_stop: movement.FixedPointMovement, used: movement.FixedPointMovement,
     turns: i32, parent: HexCoord, damage: i32, damaging: bool
 ) -> RouteNode {
-    let index = redblob_index(tile).to_u64()
+    let idx = direct_index(map, tile)
+    assert idx >= 0
+    let index = idx.to_u64()
     let direction = parent_dir(map.radius, tile, parent)
     assert index < map.tile_list.len() && map.tile_list.len() <= ROUTE_TILE_IDX_LO_MASK
     assert map.tile_list[index] == tile

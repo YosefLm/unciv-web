@@ -26,6 +26,8 @@ class ConverterTest(unittest.TestCase):
 
     def test_specialized_lowering_rejects_mutations(self):
         fixtures = [
+            ('TileMap.kt','--generate-lookup','getOrNull(x + radius, y - radius)','getOrNull(x + radius, y + radius)'),
+            ('TileMap.kt','--generate-lookup','getOrNull(y - bottomY)','getOrNull(y + bottomY)'),
             ('TileMap.kt','--generate-neighbor','x1 - (x2 - radius)','x1 + (x2 - radius)'),
             ('pathingmap/PrioritizedNode.kt','--generate-priority','and RouteNode.UNDERESTIMATED_TOTAL_HI_MASK.inv()','or RouteNode.UNDERESTIMATED_TOTAL_HI_MASK.inv()'),
             ('HexMath.kt','--generate-hex','hour / 12f','hour / 6f'),

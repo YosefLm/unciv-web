@@ -126,6 +126,20 @@ function unitRoute() {
             const parentHour = culm_TileMap_getNeighborTileClockPosition(tileMap, target, from);
             if (culm_TileMap_getClockPositionNeighborTile(tileMap, target, parentHour) !== from)
                 throw Error('Route parent did not round-trip');
+            // Original: core/src/com/unciv/logic/map/TileMap.kt
+            // Keep the live matrix read-only. A large synthetic radius forces
+            // each fallback to find the same tile through a different seam.
+            const [tx, ty] = xy(target);
+            for (const rectangular of [false, true]) {
+                const probe = {$tileMatrix:tileMap.$tileMatrix, $leftX:tileMap.$leftX, $bottomY:tileMap.$bottomY,
+                    $mapParameters: {$worldWrap:1, $shape:rectangular ? $rt_s(2357) : null,
+                        $mapSize:{$radius:10000, $width6:24001}}};
+                const r = rectangular ? 12000 : 10000;
+                for (const shift of [0, r, -r, 2*r]) {
+                    const found = culm_TileMap_getIfTileExistsOrNull(probe, tx+shift, ty-shift);
+                    if (found !== (shift === 2*r ? null : target)) throw Error('Wrapped tile identity mismatch');
+                }
+            }
             return {unit: $rt_ustr(culmm_MapUnit_getName(unit)), from: xy(from), to: xy(target), steps, ridge, wrapped, priorities, parentHour};
         }
     }
@@ -135,19 +149,24 @@ function unitRoute() {
 // Read-only game query after all screenshots. Compare actual waypoints, then
 // separately require both Wasm counters to advance during this query.
 async function checkUnitRoute(page, dir) {
-    const {route, delta, ridgeCalls, wrapCalls, priorityCalls, neighborCalls} = await page.evaluate(() => {
+    const {route, delta, ridgeCalls, wrapCalls, priorityCalls, neighborCalls, lookupCalls} = await page.evaluate(() => {
         const counts = window.bloodUsage?.movement;
         const before = {...counts};
+        const beforeHex = {...window.bloodUsage?.hex};
         const beforeNeighbor = window.bloodUsage?.hex?.hex_neighbor_clock ?? 0;
         const beforePriority = window.bloodUsage?.hex?.hex_priority_pack ?? 0;
         const beforeWrap = window.bloodUsage?.perlin?.perlin_wrapped ?? 0;
         const samples = window.bloodUsage?.perlin?.perlin_ridged_noise3d;
         const route = window.parityUnitRoute();
         const delta = ['movement_plus', 'movement_minus'].map(key => counts?.[key] - before[key]);
-        return {route, delta, neighborCalls: window.bloodUsage?.hex?.hex_neighbor_clock - beforeNeighbor, priorityCalls: window.bloodUsage?.hex?.hex_priority_pack - beforePriority, wrapCalls: window.bloodUsage?.perlin?.perlin_wrapped - beforeWrap, ridgeCalls: window.bloodUsage?.perlin?.perlin_ridged_noise3d - samples};
+        const lookupCalls = ['hex_matrix_offset','hex_wrap_x','hex_wrap_y'].map(key =>
+            window.bloodUsage?.hex?.[key] - (beforeHex[key] ?? 0));
+        return {route, delta, lookupCalls, neighborCalls: window.bloodUsage?.hex?.hex_neighbor_clock - beforeNeighbor, priorityCalls: window.bloodUsage?.hex?.hex_priority_pack - beforePriority, wrapCalls: window.bloodUsage?.perlin?.perlin_wrapped - beforeWrap, ridgeCalls: window.bloodUsage?.perlin?.perlin_ridged_noise3d - samples};
     });
     if (process.env.BLOOD_EXPECT_CALLS === '1' && delta.some(n => !Number.isSafeInteger(n) || n <= 0))
         throw Error('Missing movement calls while finding path: ' + JSON.stringify(delta));
+    if (process.env.BLOOD_EXPECT_CALLS === '1' && lookupCalls.some(n => !(n >= 10)))
+        throw Error('Missing wrapped lookup calls ' + JSON.stringify(lookupCalls));
     if (![2,4,6,8,10,12].includes(route.parentHour) ||
         (process.env.BLOOD_EXPECT_CALLS === '1' && !(neighborCalls > 0)))
         throw Error('Invalid parent hour or missing Wasm call');

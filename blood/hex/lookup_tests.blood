@@ -1,0 +1,33 @@
+// Original: core/src/com/unciv/logic/map/TileMap.kt
+// Original: core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
+namespace hex
+
+test "Route lookup keeps direct tiles and tries each seam only once" {
+    let map = RouteMap.wrapped_hexagonal(3)
+    assert map.tile_list.len() == 33
+    for i in 0..map.tile_list.len() {
+        let p = map.tile_list[i]
+        assert map.lookup(p) == .Some(p)
+        assert RouteNode.root(map, p, movement.FPM_ZERO).tile_idx() == i
+    }
+    assert map.lookup(coord(-2, 1)) == .Some(coord(1, -2))
+    assert map.lookup(coord(2, -2)) == .Some(coord(-1, 1))
+    assert map.lookup(coord(6, -6)) == .None
+    assert map.lookup(coord(3, 4)) == .None
+    let plain = RouteMap.hexagonal(3)
+    assert plain.lookup(coord(-2, 1)) == .Some(coord(-2, 1))
+    assert plain.lookup(coord(2, -2)) == .None
+}
+
+test "Route lookup follows packed parent across both sides of the seam" {
+    let map = RouteMap.wrapped_hexagonal(3)
+    let a = coord(-1, 1)
+    let b = coord(1, -2)
+    let zero = movement.FPM_ZERO
+    let forward = RouteNode.new(map, a, .Favorable, zero, zero, 1, b, 0, false)
+    let reverse = RouteNode.new(map, b, .Favorable, zero, zero, 1, a, 0, false)
+    assert forward.parent_clock_dir() == 4
+    assert forward.parent_tile(map) == b
+    assert reverse.parent_clock_dir() == 10
+    assert reverse.parent_tile(map) == a
+}
