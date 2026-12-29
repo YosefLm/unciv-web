@@ -8,7 +8,7 @@ Finish the 945 original tests and port 850 Kotlin files in dependency order. Kee
 
 ## Resume
 
-At 12:15 UTC on Dec 29, 25 production files and 45 isolated packages. Both workers scored zero in four consecutive five-minute windows. Slot 0 needs Log.kt caller selection. On transport failure recheck the prior draft before incremental repair. Slot 1 needs AndroidImagePacker.kt packing behavior. Check dev1 backend switches, actual strategy.json and .turns.json before tuning. A scheduled strategy can change during a long request.
+At 12:20 UTC on Dec 29, 25 production files and 45 isolated packages. Both workers scored zero in five consecutive five-minute windows. Slot 0 needs Log.kt caller selection. On transport failure recheck the prior draft before incremental repair. Send the exact caller excerpt and declarations, then replay the entire merged file. Slot 1 needs AndroidImagePacker.kt packing behavior. Check dev1 backend switches, actual strategy.json and .turns.json before tuning. A scheduled strategy can change during a long request.
 
 - Keep both Pi nemochonk-mtp sessions visible in psmux blood-pilot-0 and blood-pilot-1 via http://10.1.0.9:4000/v1. Keep repo tool restrictions and skills. Leave converters, proposals and old 30-minute timer off.
 - Every five minutes check worker-pace.jsonl for one new verified whole file per worker. Use Codex subagents to diagnose, optimize and verify misses only. Never credit duplicate, cached or Codex work.

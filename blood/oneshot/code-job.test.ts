@@ -3,7 +3,7 @@ import {test,expect} from 'bun:test'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {out} from './worker'
-import {generationFailure,parse,exercise,replayFormatFailure,appendLogRepair} from './code-job'
+import {logRepairData,generationFailure,parse,exercise,replayFormatFailure,appendLogRepair} from './code-job'
 import {stringPort} from './string-port'
 const draft={...stringPort,before:'units > 36',after:'units >= 36',test:[
  'assert is_uuid("01234567-89ab-cdef-0123-456789abcdef")',
@@ -72,4 +72,16 @@ test('provider interruptions do not replace repair diagnostics',()=>{
   expect(generationFailure('Error: '+msg)).toBe(true)
  for(const msg of ['Log.kt incomplete','test-failed','Review: reject','Missing dependency: Pi exit 0'])
   expect(generationFailure('Error: '+msg)).toBe(false)
+})
+
+// Original: core/src/com/unciv/utils/Log.kt
+test('append-only repair receives exact caller logic, declarations and original mutation',()=>{
+ const kt='unrelated\nprivate fun getTag(): Tag {\n caller\n}\nprivate fun removeAnonymousSuffix(x:String)=x'
+ const base={abi:'Log',code:'pub struct Tag { pub name: str }\npub fn tag() -> Tag { secret }',test:'assert preserved',before:'a',after:'b'}
+ const data=logRepairData(kt,base,'missing caller')
+ expect(data.kotlinExcerpt).toBe(kt.slice(10))
+ expect(data.existingAPI).toBe('pub struct Tag { pub name: str }\npub fn tag() -> Tag')
+ expect(data.before).toBe(base.before)
+ expect(data.after).toBe(base.after)
+ expect(logRepairData('changed',base,'error').base).toEqual(base)
 })

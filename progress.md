@@ -25,3 +25,5 @@ Log.kt lacks verified caller selection. AndroidImagePacker.kt still needs the pa
 12:13 UTC. Both example baselines passed and compiled mutants failed assertions. Slot 1 loaded TimeExtensions (2,767 system characters). Slot 0 still on prior request. Both missed the third window. No new port credited.
 
 12:15 UTC. Fourth window 0 each. Fixed Pi transport errors overwriting compiler feedback. Seven tests passed. Prior Log draft passed baseline and mutation again but still lacks caller selection. Both controllers queued for boundary reload.
+
+12:20 UTC. Fifth window 0 each. Both live requests used compact mode despite scheduled diagnostic. Narrowed Log caller repair input from 23,877 to 4,233 characters on the saved draft. Eight tests passed. Full merged checks remain mandatory.
