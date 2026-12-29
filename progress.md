@@ -47,3 +47,9 @@ Log.kt lacks verified caller selection. AndroidImagePacker.kt still needs the pa
 2026-12-29T12:37:43.661Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
 
 12:40 UTC. Ninth window 0 each. Live budgets worked (1,022 and 2,046 reasoning tokens). Both returned code. Log used invalid vector syntax and Packer used forbidden struct literals in tests. Added EnumLookup example and constructor guidance. All three examples passed VM and mutation checks.
+
+2026-12-29T12:41:03.877Z ֲ· NemoChonk 0 repairing core/src/com/unciv/utils/Log.kt after attempt 10. Error: check-failed [load] rejected unbound_name: `$Companion` in a string interpolates `Companion`: write `$$` for a literal `$` (contract_tests.bloo
+
+2026-12-29T12:43:16.813Z ֲ· NemoChonk 1 repairing buildSrc/src/main/kotlin/AndroidImagePacker.kt after attempt 10. Error: Use only straight-line lets and assertions
+
+12:46 UTC. Tenth window 0 each. Latest Log VM baseline passed and mutant failed. No receipt yet. Packer repair feedback now retains the final assertions past 16k characters and explains constructor and vector constraints. Ten workflow tests passed.

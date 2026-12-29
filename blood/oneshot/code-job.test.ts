@@ -3,7 +3,7 @@ import {test,expect} from 'bun:test'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {digest,out} from './worker'
-import {unmergedRepair,logRepairData,generationFailure,parse,exercise,replayFormatFailure,appendLogRepair} from './code-job'
+import {repairFeedback,unmergedRepair,logRepairData,generationFailure,parse,exercise,replayFormatFailure,appendLogRepair} from './code-job'
 import {stringPort} from './string-port'
 const draft={...stringPort,before:'units > 36',after:'units >= 36',test:[
  'assert is_uuid("01234567-89ab-cdef-0123-456789abcdef")',
@@ -91,4 +91,15 @@ test('a rejected patch must not be counted as a merged repair',()=>{
  expect(unmergedRepair({incremental,answer:'original'})).toBe(true)
  expect(unmergedRepair({incremental,answer:'original + patch'})).toBe(false)
  expect(unmergedRepair({answer:'original'})).toBe(false)
+})
+
+// Original: buildSrc/src/main/kotlin/AndroidImagePacker.kt
+test('packer fixture repair preserves the tail of a large test and spells out the parser constraints',()=>{
+ const body='x'.repeat(19000)+'last assertion'
+ const error='Error: Use only straight-line lets and assertions'
+ const feedback=repairFeedback('buildSrc/src/main/kotlin/AndroidImagePacker.kt',body,error)
+ expect(feedback).toContain('last assertion')
+ expect(feedback).toContain('Settings and HostFile')
+ expect(feedback).toContain('No braces, multiline expressions')
+ expect(repairFeedback('other.kt',body,error)).not.toContain('HostFile')
 })

@@ -75,6 +75,14 @@ export function logRepairData(kt:string,base:Draft,error:string){
 export function unmergedRepair(prev:any){
  return !!prev?.incremental&&typeof prev.answer==='string'&&prev.incremental.baseHash===digest(prev.answer)
 }
+// Original: buildSrc/src/main/kotlin/AndroidImagePacker.kt
+export function repairFeedback(source:string,answer:string,retry:string){
+ const fixtures=source==='buildSrc/src/main/kotlin/AndroidImagePacker.kt'&&
+  /straight-line lets and assertions|Unsupported assertion syntax/.test(retry)
+ const instruction=fixtures?
+  '\nMove Settings and HostFile fixture construction into constructor functions in code. In test call constructors only. No braces, multiline expressions or struct literals. Put each let and assert on its own line. Build large vectors with a typed empty vector and separate push calls. Keep the original behavior, fixture values, negative cases and at least four distinct assertions. Return all five fields.':''
+ return '\nPrevious attempt (data):\n'+answer.slice(0,fixtures?64000:16000)+'\nFix this problem: '+retry+instruction
+}
 export function generationFailure(reason:string){return /^Error: (?:Pi exit |Pi request timed out|Native Pi closed without response)/.test(reason)}
 export async function codeJob(source:string,model:string,slot:number,group:number,replayOnly=false){
  if(dedicatedSuite(source))throw Error('Dedicated suite adapter required')
@@ -102,7 +110,7 @@ export async function codeJob(source:string,model:string,slot:number,group:numbe
    save(draft,prev)
   }else if(!prev||prev.source!==source||prev.key!==key||prev.retry){
    if(replayOnly)throw Error("No matching repair draft")
-   if(prev?.key===key&&prev?.retry)feedback='\nPrevious attempt (data):\n'+prev.answer.slice(0,16000)+'\nFix this problem: '+prev.retry
+   if(prev?.key===key&&prev?.retry)feedback=repairFeedback(source,prev.answer,prev.retry)
    prepareReads(run,source,links)
    save(join(run,'source.kt'),kt)
    save(join(run,'interfaces.txt'),prompt.split('Kotlin:')[0])
