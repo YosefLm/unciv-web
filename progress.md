@@ -43,3 +43,7 @@ Log.kt lacks verified caller selection. AndroidImagePacker.kt still needs the pa
 2026-12-29T12:34:39.168Z ֲ· Local watchdog restarted slot 0 from its checkpoint.
 
 12:35 UTC. Eighth window 0 each. Log recovered its incremental base and requested a 1,024-token budget. Count long inference time toward retry spacing to avoid the observed extra 120s wait. Outage backoff retained. Seven workflow tests passed.
+
+2026-12-29T12:37:43.661Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
+
+12:40 UTC. Ninth window 0 each. Live budgets worked (1,022 and 2,046 reasoning tokens). Both returned code. Log used invalid vector syntax and Packer used forbidden struct literals in tests. Added EnumLookup example and constructor guidance. All three examples passed VM and mutation checks.
