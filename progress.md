@@ -53,3 +53,9 @@ Log.kt lacks verified caller selection. AndroidImagePacker.kt still needs the pa
 2026-12-29T12:43:16.813Z ֲ· NemoChonk 1 repairing buildSrc/src/main/kotlin/AndroidImagePacker.kt after attempt 10. Error: Use only straight-line lets and assertions
 
 12:46 UTC. Tenth window 0 each. Latest Log VM baseline passed and mutant failed. No receipt yet. Packer repair feedback now retains the final assertions past 16k characters and explains constructor and vector constraints. Ten workflow tests passed.
+
+2026-12-29T12:47:52.507Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
+
+2026-12-29T12:51:33.196Z ֲ· Local watchdog restarted slot 0 from its checkpoint.
+
+12:51 UTC. Window 11 zero each. Manager rejected Log formatter. JDK 21 confirmed %04d accepts integer 7 and rejects string 7. Added this distinction to reviews and retained prior drafts on malformed tool replies. Packer reached compiler checks. Twelve tests passed.

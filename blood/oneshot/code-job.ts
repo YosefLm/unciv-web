@@ -75,13 +75,20 @@ export function logRepairData(kt:string,base:Draft,error:string){
 export function unmergedRepair(prev:any){
  return !!prev?.incremental&&typeof prev.answer==='string'&&prev.incremental.baseHash===digest(prev.answer)
 }
+// Original: core/src/com/unciv/utils/Log.kt (doLog)
+export function formatEvidence(source:string){
+ return source===logSource?' Kotlin doLog bypasses formatting for empty params. JDK 21 Locale.ROOT probe: %04d with integer 7 yields 0007. With string "7" it throws IllegalFormatConversionException. Preserve typed arguments, locale, indexes, flags, failure behavior and host line separators. Check the actual argument type before adopting any review example.':''
+}
 // Original: buildSrc/src/main/kotlin/AndroidImagePacker.kt
 export function repairFeedback(source:string,answer:string,retry:string){
  const fixtures=source==='buildSrc/src/main/kotlin/AndroidImagePacker.kt'&&
   /straight-line lets and assertions|Unsupported assertion syntax/.test(retry)
- const instruction=fixtures?
+ const instruction=source===logSource?formatEvidence(source):fixtures?
   '\nMove Settings and HostFile fixture construction into constructor functions in code. In test call constructors only. No braces, multiline expressions or struct literals. Put each let and assert on its own line. Build large vectors with a typed empty vector and separate push calls. Keep the original behavior, fixture values, negative cases and at least four distinct assertions. Return all five fields.':''
- return '\nPrevious attempt (data):\n'+answer.slice(0,fixtures?64000:16000)+'\nFix this problem: '+retry+instruction
+ return '\nPrevious attempt (data):\n'+answer.slice(0,fixtures||source===logSource?64000:16000)+'\nFix this problem: '+retry+instruction
+}
+export function retainDraft(answer:string,previous:any,key:string){
+ return previous?.key===key&&!!previous.retry&&['TOOL_CALLS','[TOOL_CALLS'].some(marker=>answer.trimStart().startsWith(marker))
 }
 export function generationFailure(reason:string){return /^Error: (?:Pi exit |Pi request timed out|Native Pi closed without response)/.test(reason)}
 export async function codeJob(source:string,model:string,slot:number,group:number,replayOnly=false){
@@ -138,6 +145,11 @@ export async function codeJob(source:string,model:string,slot:number,group:numbe
      generatedSlot:slot,generatedModel:model,generatedAt:repair.at}
    }else{
     const response=await generate(run,model,prompt+feedback+'\n'+guidance(mode))
+    if(retainDraft(response.answer,prev,key)){
+     save(draft,{...prev,retry:prev.retry.split('\nTOOL_CALLS')[0]+'\nTOOL_CALLS is invalid. Return only the requested JSON.'})
+     prev=null
+     throw Error('TOOL_CALLS instead of JSON. Preserved preceding draft.')
+    }
     prev={source,key,provider:model,answer:response.answer,generatedSlot:slot,generatedModel:model,generatedAt:Date.now()}
    }
    save(draft,prev)
@@ -151,7 +163,7 @@ export async function codeJob(source:string,model:string,slot:number,group:numbe
   const scope=reviewed
    ? 'Judge the entire port for integration. Two separate reviews checked the exact baseline sections. Focus on interactions across the tag/filter and backend boundary, host obligations, tests and mutation. Flag any defect anywhere. Give one decisive verdict.'
    : 'Judge the entire port against the Kotlin including edge cases and host boundaries.'
-  const verdict=await advise(source,scope+' Return ACCEPT only if correct, tests meaningfully exercise the source and mutation reflects a real bug. Otherwise return REJECT and first defect. The code field is the baseline under review. The before and after fields describe a deliberately broken mutation tested separately. Never treat after as shipped code.',evidence)
+  const verdict=await advise(source,scope+formatEvidence(source)+' Return ACCEPT only if correct, tests meaningfully exercise the source and mutation reflects a real bug. Otherwise return REJECT and first defect. The code field is the baseline under review. The before and after fields describe a deliberately broken mutation tested separately. Never treat after as shipped code.',evidence)
   if(!verdict)throw Error('No review available')
   save(join(run,'review.txt'),verdict)
   if(!/^ACCEPT[.!]?$/i.test(verdict.trim()))throw Error('Review: '+verdict.slice(0,400))

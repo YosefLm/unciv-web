@@ -3,7 +3,7 @@ import {test,expect} from 'bun:test'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {digest,out} from './worker'
-import {repairFeedback,unmergedRepair,logRepairData,generationFailure,parse,exercise,replayFormatFailure,appendLogRepair} from './code-job'
+import {retainDraft,repairFeedback,unmergedRepair,logRepairData,generationFailure,parse,exercise,replayFormatFailure,appendLogRepair} from './code-job'
 import {stringPort} from './string-port'
 const draft={...stringPort,before:'units > 36',after:'units >= 36',test:[
  'assert is_uuid("01234567-89ab-cdef-0123-456789abcdef")',
@@ -102,4 +102,18 @@ test('packer fixture repair preserves the tail of a large test and spells out th
  expect(feedback).toContain('Settings and HostFile')
  expect(feedback).toContain('No braces, multiline expressions')
  expect(repairFeedback('other.kt',body,error)).not.toContain('HostFile')
+})
+
+// Original: core/src/com/unciv/utils/Log.kt
+test('formatter repair separates integer arguments from string conversion failures',()=>{
+ const advice=repairFeedback('core/src/com/unciv/utils/Log.kt','draft','Review: REJECT formatter')
+ expect(advice).toContain('integer 7 yields 0007')
+ expect(advice).toContain('string "7" it throws IllegalFormatConversionException')
+ expect(repairFeedback('other.kt','draft','Review: REJECT')).not.toContain('Locale.ROOT')
+})
+test('malformed tool replies cannot replace a matching repair draft',()=>{
+ const prev={key:'a',retry:'Review: REJECT'}
+ expect(retainDraft('[TOOL_CALLS] name',prev,'a')).toBe(true)
+ expect(retainDraft('TOOL_CALLS name',prev,'b')).toBe(false)
+ expect(retainDraft('{"code":"TOOL_CALLS"}',prev,'a')).toBe(false)
 })
