@@ -321,6 +321,40 @@ class Index {
             out.println("@export(\"hex_" + name + "\")");
             out.println("pub fn hex_" + name + "(x: i32, y: i32) -> i32 { " + name + "(coord(x, y)) }");
         }
+        // TeaVM keeps these Kotlin Float operations in JS Number precision.
+        var projection = checkedVectorBody(obj,"hex2WorldCoords","hexCoord: HexCoord");
+        var clock = checkedVectorBody(obj,"getVectorByClockHour","hour: Int");
+        var trig = checkedVectorBody(obj,"getVectorForAngle","angle: Float");
+        if (!clock.equals(List.of("return getVectorForAngle((2 * Math.PI * (hour / 12f)).toFloat())"))
+                || !trig.equals(List.of("return Vector2(sin(angle.toDouble()).toFloat(), cos(angle.toDouble()).toFloat())"))
+                || projection.size()!=5 || !projection.get(4).equals("return xVector.add(yVector)"))
+            throw new IllegalArgumentException("Unsupported world coordinate projection");
+        var hours = new ArrayList<Integer>();
+        for (String axis : List.of("x","y")) {
+            int i = hours.size()*2;
+            String prefix = "val "+axis+"Vector = getVectorByClockHour(";
+            String value = projection.get(i);
+            if (!value.startsWith(prefix) || !value.endsWith(")")
+                    || !projection.get(i+1).equals(axis+"Vector.scl(sqrt(3.0).toFloat() * hexCoord."+axis+")"))
+                throw new IllegalArgumentException("Unexpected world axis "+axis);
+            int hour = Integer.parseInt(value.substring(prefix.length(),value.length()-1));
+            if (hour<1 || hour>12) throw new IllegalArgumentException("Invalid clock hour");
+            hours.add(hour);
+        }
+        out.println("\n@export(\"hex_world_angle\")");
+        out.println("pub fn hex_world_angle(axis: i32) -> f64 {");
+        out.println("    let hour = if axis == 0 { "+hours.get(0)+".0f64 } else { "+hours.get(1)+".0f64 }");
+        out.println("    std.f64.TAU * (hour / 12.0)\n}");
+    }
+
+    static List<String> checkedVectorBody(KtObjectDeclaration obj, String name, String parameter) {
+        var declarations = obj.getDeclarations().stream().filter(d -> name.equals(d.getName())).toList();
+        if (declarations.size()!=1 || !(declarations.get(0) instanceof KtNamedFunction f)
+                || f.getReceiverTypeReference()!=null || f.getBodyBlockExpression()==null
+                || f.getTypeReference()==null || !"Vector2".equals(f.getTypeReference().getText())
+                || !f.getValueParameters().stream().map(p -> p.getText()).toList().equals(List.of(parameter)))
+            throw new IllegalArgumentException("Unexpected vector method "+name);
+        return f.getBodyBlockExpression().getStatements().stream().map(e -> e.getText()).toList();
     }
 
     // Original: core/src/com/unciv/Constants.kt

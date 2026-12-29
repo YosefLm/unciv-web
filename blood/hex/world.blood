@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+namespace hex
+
+// TeaVM stores Vector2 components as JS Numbers. Keep both scale operations
+// separate until the final add. The host supplies sin or cos at hours 10 and 2.
+@export("hex_world_component")
+pub fn world_component(x: i32, y: i32, a: f64, b: f64) -> f64 {
+    let distance = 3.0f64.sqrt()
+    a * (distance * x.to_f64()) + b * (distance * y.to_f64())
+}
+
+test "TeaVM hex world projection retains double precision and scale order" {
+    let sine = 0.8660254037844386f64
+    let cosine = 0.5000000000000001f64
+    assert world_component(-8, -3, -sine, sine) == 7.499999999999998
+    assert world_component(-8, -3, cosine, cosine) == -9.526279441628827
+    assert world_component(127, -122, cosine, cosine) == 4.330127018922198
+    assert world_component(1, 0, -sine, sine) == -1.4999999999999998
+    assert world_component(0, 1, -sine, sine) == 1.4999999999999998
+}

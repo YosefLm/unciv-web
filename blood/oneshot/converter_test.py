@@ -26,6 +26,7 @@ class ConverterTest(unittest.TestCase):
 
     def test_specialized_lowering_rejects_mutations(self):
         fixtures = [
+            ('HexMath.kt','--generate-hex','hour / 12f','hour / 6f'),
             ('mapgenerator/MapGenerationRandomness.kt','--generate-offsets','ushr 32','ushr 31'),
             ('pathingmap/FixedPointMovement.kt','--generate-movement','bits + other.bits','bits - other.bits'),
             ('pathingmap/FixedPointMovement.kt','--generate-movement','bits.compareTo(other.bits)','other.bits.compareTo(bits)'),

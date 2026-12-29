@@ -348,3 +348,26 @@ test('Wrapped projection preserves Kotlin seed conversion and unsigned shifts', 
         }
     }
 });
+
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+test('World projection matches original TeaVM Vector2 scaling and addition', () => {
+    const api = load('hex');
+    const app = readFileSync(new URL('../web/build/dist/js/webapp/app.js', import.meta.url), 'utf8').replaceAll('\r\n','\n');
+    const env = {$rt_resuming: () => false, $rt_suspending: () => false, $rt_nullCheck: v => v,
+        $rt_s: String, cbgm_Vector2: function () {}, kji_Intrinsics_checkNotNullParameter() {},
+        kji_Intrinsics_checkNotNullExpressionValue() {}};
+    for (const name of ['jl_Math_sin','jl_Math_cos','cbgm_Vector2__init_0','cbgm_Vector2_scl',
+        'cbgm_Vector2_add','culm_HexMath_getVectorForAngle','culm_HexMath_getVectorByClockHour','culm_HexMath_hex2WorldCoords']) {
+        const start = app.indexOf('\n' + name + ' = ');
+        assert.ok(start > 0);
+        runInNewContext(app.slice(start, app.indexOf('\n},', start) + 2), env);
+    }
+    const values = [-2147483648, -500, -8, -1, 0, 1, 42, 2147483647];
+    for (const x of values) for (const y of values) {
+        const result = env.culm_HexMath_hex2WorldCoords({}, {$x2:x, $y2:y});
+        for (const [axis, trig] of [['$x', Math.sin], ['$y', Math.cos]]) {
+            assert.equal(api.hex_world_component(x, y, trig(api.hex_world_angle(0)),
+                trig(api.hex_world_angle(1))), result[axis]);
+        }
+    }
+});

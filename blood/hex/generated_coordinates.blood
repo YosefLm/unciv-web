@@ -21,3 +21,9 @@ pub fn hex_row(x: i32, y: i32) -> i32 { row(coord(x, y)) }
 pub fn column(p: HexCoord) -> i32 { (p.y - p.x) }
 @export("hex_column")
 pub fn hex_column(x: i32, y: i32) -> i32 { column(coord(x, y)) }
+
+@export("hex_world_angle")
+pub fn hex_world_angle(axis: i32) -> f64 {
+    let hour = if axis == 0 { 10.0f64 } else { 2.0f64 }
+    std.f64.TAU * (hour / 12.0)
+}

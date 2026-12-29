@@ -177,6 +177,24 @@ routeRead('EndTurnWithoutMoreDamage_impl', 'return Long_asIntN(64, Long_asIntN(6
     'return uncivBlood.hex_route_safe($arg0);');
 routeRead('DamagingTiles_impl', 'return Long_lo(Long_asIntN(64, Long_asIntN(64, $arg0 >> 61n) & 3n));',
     'return uncivBlood.hex_route_damage($arg0);');
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+{
+    const marker = 'culm_HexMath_hex2WorldCoords = ';
+    assert.equal(app.split(marker).length, 2);
+    const start = app.indexOf('        var$3 = 10;', app.indexOf(marker));
+    const end = app.indexOf('        $xVector = $rt_s(4712);', start);
+    assert.ok(start > 0 && end > start);
+    assert.equal(createHash('sha256').update(app.slice(start, end).replaceAll('\r\n','\n')).digest('hex'),
+        '65bb77677620926fe0294befa981e3e67e73bf22329683eb8852204454c89c82');
+    app = app.slice(0, start) + [
+        '        $hexCoord = $rt_nullCheck($hexCoord);',
+        '        $xVector = new cbgm_Vector2;',
+        '        cbgm_Vector2__init_0($xVector,',
+        '            uncivBlood.hex_world_x($hexCoord.$x2, $hexCoord.$y2),',
+        '            uncivBlood.hex_world_y($hexCoord.$x2, $hexCoord.$y2));',
+        '        $hexCoord = $xVector;', ''
+    ].join('\n') + app.slice(end);
+}
 // Original: core/src/com/unciv/logic/map/mapgenerator/MapGenerationRandomness.kt
 // Both callers inline getNoise. Preserve the coroutine and the planar fast path.
 for (const [caller, ridged, signature] of [
@@ -216,6 +234,12 @@ const uncivBlood = (() => {
                 };
             }
     }
+    // Cache host trigonometry once, preserving TeaVM Number precision.
+    const angles = [api.hex_world_angle(0), api.hex_world_angle(1)];
+    const [ax, bx] = angles.map(Math.sin);
+    const [ay, by] = angles.map(Math.cos);
+    api.hex_world_x = (x, y) => api.hex_world_component(x, y, ax, bx);
+    api.hex_world_y = (x, y) => api.hex_world_component(x, y, ay, by);
     return Object.freeze(api);
 })();
 `;

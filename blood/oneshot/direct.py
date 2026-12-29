@@ -138,7 +138,7 @@ pub fn p_at(index: i32) -> i32 {{
         ('blood/perlin/generated_offsets.blood', '--generate-offsets', 0),
         ('blood/hex/generated_route.blood', '--generate-route', 0),
         ('blood/perlin/generated_interpolation.blood', '--generate-interpolation', 0),
-        ('blood/hex/generated_coordinates.blood', '--generate-hex', 4),
+        ('blood/hex/generated_coordinates.blood', '--generate-hex', 5),
         ('blood/identifiers/generated_hash.blood', '--generate-hash', 1),
     ]:
         path = ROOT / target
