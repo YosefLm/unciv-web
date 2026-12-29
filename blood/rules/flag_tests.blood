@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueFlag.kt
+namespace rules
+
+test "UniqueFlag ordinals names and companion EnumSet membership" {
+    let flags: [UniqueFlag; 4] = [.HiddenToUsers, .NoConditionals, .AcceptsSpeedModifier, .AcceptsGameProgressModifier]
+    let names: [str; 4] = ["HiddenToUsers", "NoConditionals", "AcceptsSpeedModifier", "AcceptsGameProgressModifier"]
+    for i in 0..4 {
+        let flag = flags[i]
+        assert flag.ordinal() == i.to_i32()
+        assert flag.name() == names[i]
+        assert SET_OF_HIDDEN_TO_USERS.contains(flag) == (i == 0)
+        assert SET_OF_NO_CONDITIONALS.contains(flag) == (i == 1)
+        assert SET_OF_HIDDEN_NO_CONDITIONALS.contains(flag) == (i < 2)
+    }
+}

@@ -57,6 +57,7 @@ def blockers(paths,rows,rules):
             # Keep one record per real declaration, including less common getter shapes.
             if (path.endswith(('/RouteNode.kt','/PrioritizedNode.kt','/PathingMap.kt','/PathingMapAStarPathfinder.kt',
                               '/PathingMapCache.kt','/TileMap.kt','/UnitMovement.kt',
+                              '/UniqueType.kt','/UniqueTarget.kt','/TileImprovement.kt','/MapParameters.kt','/Tile.kt',
                               '/MapGenerationRandomness.kt','/MapLandmassGenerator.kt'))
                     and kind in ('FunctionExpression','FunctionBlock','Property')
                     and not (path.endswith('/RouteNode.kt') and name in {

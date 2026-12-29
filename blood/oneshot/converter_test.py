@@ -52,6 +52,8 @@ class ConverterTest(unittest.TestCase):
 
     def test_registry_and_group_guards(self):
         fixtures=[
+            ('models/ruleset/unique/UniqueFlag.kt','--generate-flags','EnumSet.of(HiddenToUsers)','EnumSet.of(Missing)'),
+            ('models/ruleset/unique/UniqueFlag.kt','--generate-flags','EnumSet.of(NoConditionals)','EnumSet.allOf(NoConditionals)'),
             ('models/UncivSound.kt','--generate-sounds','Bombard, Chimes, Choir','Chimes, Chimes, Choir'),
             ('models/UncivSound.kt','--generate-sounds','Silent = UncivSound("")','Silent = UncivSound("mute")'),
             ('Constants.kt','--generate-groups','arrayOf(forest, jungle)','arrayOf(forest, unknown)'),

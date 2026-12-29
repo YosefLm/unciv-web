@@ -28,3 +28,56 @@ pub fn ResourceType.color(v: ResourceType) -> str {
         .Bonus => "#a8c3c9"
     }
 }
+
+pub fn ResourceType.ordinal(v: ResourceType) -> i32 {
+    match v {
+        .Luxury => 0
+        .Strategic => 1
+        .Bonus => 2
+    }
+}
+
+// Color.valueOf for the enum's lowercase #rrggbb literals. LibGDX uses
+// single precision for the normalized channels and defaults alpha to opaque.
+@derive(Copy)
+pub struct Color { pub r: f32, pub g: f32, pub b: f32, pub a: f32 }
+
+priv fn resource_digit(text: str, index: u64) -> i32 {
+    let c = text.byte(index)
+    if c >= '0' && c <= '9' { return (c - '0').to_i32() }
+    assert c >= 'a' && c <= 'f'
+    (c - 'a').to_i32() + 10
+}
+
+priv fn resource_channel(text: str, index: u64) -> f32 {
+    let value = resource_digit(text, index) * 16 + resource_digit(text, index + 1)
+    value.to_f32() / 255.0
+}
+
+pub fn ResourceType.get_color(v: ResourceType) -> Color {
+    let text = v.color()
+    assert text.len() == 7 && text.byte(0) == '#'
+    Color { r: resource_channel(text, 1), g: resource_channel(text, 3),
+        b: resource_channel(text, 5), a: 1.0 }
+}
+
+test "ResourceType order and LibGDX color channels" {
+    let names = ["Luxury", "Strategic", "Bonus"]
+    let literals = ["#ffd800", "#c14d00", "#a8c3c9"]
+    let red: [i32; 3] = [255, 193, 168]
+    let green: [i32; 3] = [216, 77, 195]
+    let blue: [i32; 3] = [0, 0, 201]
+    for i in 0..3 {
+        let v = RESOURCE_TYPE_ENTRIES[i]
+        assert v.ordinal() == i.to_i32()
+        assert v.name() == names[i]
+        assert ResourceType.from_name(names[i]) == .Some(v)
+        assert v.color() == literals[i]
+        let c = v.get_color()
+        assert c.r == red[i].to_f32() / 255.0
+        assert c.g == green[i].to_f32() / 255.0
+        assert c.b == blue[i].to_f32() / 255.0
+        assert c.a == 1.0
+    }
+    assert ResourceType.from_name("bonus") == .None
+}

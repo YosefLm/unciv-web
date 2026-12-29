@@ -72,6 +72,13 @@ def classify(original, targets):
         return "test only"
     if stem in dependencies:
         return "dependency"
+    # Candidate packages alone do not establish coverage of the production API.
+    reviewed = {
+        "core/src/com/unciv/models/ruleset/tile/ResourceType.kt": {"blood/rules/resource_type.blood"},
+        "core/src/com/unciv/models/ruleset/unique/UniqueFlag.kt": {"blood/rules/generated_flags.blood", "blood/rules/flag_tests.blood"},
+    }
+    if original in reviewed and reviewed[original].issubset(targets):
+        return "standalone translation"
     if stem in standalone:
         return "standalone translation"
     return "partial or under review"
