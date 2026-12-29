@@ -151,6 +151,25 @@ replaceOne(/culmp_FixedPointMovement\$Companion_fpmFromMovement_QJhfNxU = \(\$th
 // Original: core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
 // Leave TeaVM class initialization, suspend/resume and require(initialized)
 // in place. Only replace the unboxed read, retaining all 64 bits as BigInt.
+// Original: core/src/com/unciv/logic/map/pathingmap/PrioritizedNode.kt
+// Keep the class initialization, require checks and Kotlin error paths intact.
+{
+    const marker = 'culmp_PrioritizedNode_constructor_impl = ($node, $underestimatedTotal) => {';
+    assert.equal(app.split(marker).length, 2);
+    const start = app.indexOf(marker);
+    const end = app.indexOf('\n},', start);
+    assert.ok(end > start);
+    const body = app.slice(start, end);
+    const pack = [
+        '$node = Long_asIntN(64, $node & (-2305702271725338625n));',
+        'var$3 = $rt_nullCheck(culmp_PrioritizedNode_Companion);',
+        '$node = Long_asIntN(64, $node | Long_asIntN(64, Long_fromInt($underestimatedTotal) << 47n));'
+    ].join('\n        ');
+    assert.equal(body.split(pack).length, 2);
+    app = app.slice(0, start) + body.replace(pack, () =>
+        'var$3 = $rt_nullCheck(culmp_PrioritizedNode_Companion);\n        ' +
+        '$node = uncivBlood.hex_priority_pack($node, $underestimatedTotal);') + app.slice(end);
+}
 function routeRead(getter, source, replacement) {
     const marker = 'culmp_RouteNode_get' + getter + ' = $arg0 => {';
     assert.equal(app.split(marker).length, 2, 'Missing RouteNode getter ' + getter);

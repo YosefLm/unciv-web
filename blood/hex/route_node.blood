@@ -126,15 +126,38 @@ pub fn RouteNode.no_path(map: RouteMap, tile: HexCoord, turn: i32) -> RouteNode 
 // damaging tile count but discard parent direction and the single-tile flag.
 pub fn PrioritizedNode.new(n: RouteNode, total: movement.FixedPointMovement) -> PrioritizedNode {
     assert total.bits > 0 && total.bits <= MAX_ESTIMATE_BITS
-    let keep: u64 = 0xe0007fffffffffff
-    PrioritizedNode { bits: (n.bits & keep) | (total.bits.to_u64() << ROUTE_UNDERESTIMATED_TOTAL_OFFSET) }
+    PrioritizedNode { bits: pack_priority_bits(n.bits, total.bits.to_u64()) }
 }
 
-pub fn PrioritizedNode.initialized(n: PrioritizedNode) -> bool { n.bits > 0 }
+pub fn PrioritizedNode.initialized(n: PrioritizedNode) -> bool { n.bits.to_i64() > 0 }
 pub fn PrioritizedNode.tile_idx(n: PrioritizedNode) -> u64 {
     assert n.initialized()
     n.bits & ROUTE_TILE_IDX_LO_MASK
 }
 pub fn PrioritizedNode.underestimated_total(n: PrioritizedNode) -> movement.FixedPointMovement {
-    movement.FixedPointMovement.from_bits(((n.bits >> ROUTE_UNDERESTIMATED_TOTAL_OFFSET) & ROUTE_UNDERESTIMATED_TOTAL_LO_MASK).to_i32())
+    movement.FixedPointMovement.from_bits(read_priority_bits(n.bits))
+}
+
+// The TeaVM constructor packs before its require checks. Keep those checks and
+// their Kotlin exceptions in the caller even for negative or oversized totals.
+@overflow(wrap)
+@export("hex_priority_pack")
+pub fn priority_pack(bits: i64, total: i32) -> i64 {
+    pack_priority_bits(bits.to_u64(), total.to_i64().to_u64()).to_i64()
+}
+
+@export("hex_priority_total")
+pub fn priority_total(bits: i64) -> i32 {
+    PrioritizedNode { bits: bits.to_u64() }.underestimated_total().bits
+}
+
+test "Packed priority exports preserve signed Long and invalid pre-check inputs" {
+    let bits = priority_pack(0x6007430180f20001, 8193)
+    assert bits == 0x7000c30180f20001
+    assert priority_total(bits) == 8193
+    assert priority_pack(-1, 0) == -2305702271725338625
+    assert priority_pack(0, -1) == -140737488355328
+    assert priority_pack(0, 16384) == 2305843009213693952
+    assert priority_total(-1) == 16383
+    assert !(PrioritizedNode { bits: 0xffffffffffffffff }).initialized()
 }

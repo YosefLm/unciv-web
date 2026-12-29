@@ -371,3 +371,15 @@ test('World projection matches original TeaVM Vector2 scaling and addition', () 
         }
     }
 });
+
+// Original: core/src/com/unciv/logic/map/pathingmap/PrioritizedNode.kt
+test('Priority replaces only the estimate field before Kotlin validation', () => {
+    const api = load('hex');
+    for (const node of [0n, -1n, 0x6007430180f20001n, -(1n << 63n), (1n << 63n) - 1n]) {
+        for (const total of [-2147483648, -1, 0, 1, 8193, 16383, 16384, 2147483647]) {
+            const packed = api.hex_priority_pack(node, total);
+            assert.equal(packed, BigInt.asIntN(64, (node & -2305702271725338625n) | (BigInt(total) << 47n)));
+            assert.equal(api.hex_priority_total(packed), total & 16383);
+        }
+    }
+});

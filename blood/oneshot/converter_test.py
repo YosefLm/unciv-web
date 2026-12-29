@@ -26,6 +26,7 @@ class ConverterTest(unittest.TestCase):
 
     def test_specialized_lowering_rejects_mutations(self):
         fixtures = [
+            ('pathingmap/PrioritizedNode.kt','--generate-priority','and RouteNode.UNDERESTIMATED_TOTAL_HI_MASK.inv()','or RouteNode.UNDERESTIMATED_TOTAL_HI_MASK.inv()'),
             ('HexMath.kt','--generate-hex','hour / 12f','hour / 6f'),
             ('mapgenerator/MapGenerationRandomness.kt','--generate-offsets','ushr 32','ushr 31'),
             ('pathingmap/FixedPointMovement.kt','--generate-movement','bits + other.bits','bits - other.bits'),

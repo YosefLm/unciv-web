@@ -56,6 +56,7 @@ def blockers(paths,rows,rules):
             # Prioritize unresolved logic adjacent to the live route and noise bindings.
             # Keep one record per real declaration, including less common getter shapes.
             if (path.endswith(('/RouteNode.kt','/PrioritizedNode.kt','/PathingMap.kt','/PathingMapAStarPathfinder.kt',
+                              '/PathingMapCache.kt','/TileMap.kt','/UnitMovement.kt',
                               '/MapGenerationRandomness.kt','/MapLandmassGenerator.kt'))
                     and kind in ('FunctionExpression','FunctionBlock','Property')
                     and not (path.endswith('/RouteNode.kt') and name in {
