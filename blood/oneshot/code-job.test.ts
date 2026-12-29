@@ -117,3 +117,13 @@ test('malformed tool replies cannot replace a matching repair draft',()=>{
  expect(retainDraft('TOOL_CALLS name',prev,'b')).toBe(false)
  expect(retainDraft('{"code":"TOOL_CALLS"}',prev,'a')).toBe(false)
 })
+
+test('compiler repairs retain full source and group later failing lines without carrying stale errors',()=>{
+ const log=[8,13,13].map(n=>'[check] rejected type_mismatch: expected str at candidate.blood:'+n+':2').join('\n')
+ const answer='x'.repeat(17000)+'tail'
+ const feedback=repairFeedback('A.kt',answer,'Error: check-failed',log)
+ expect(feedback).toContain('tail')
+ expect(feedback).toContain('type_mismatch expected str lines 8,13')
+ expect(feedback).not.toContain('8,13,13')
+ expect(repairFeedback('A.kt',answer,'Review: reject',log)).not.toContain('type_mismatch')
+})

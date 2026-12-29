@@ -75,3 +75,9 @@ Log.kt lacks verified caller selection. AndroidImagePacker.kt still needs the pa
 2026-12-29T12:59:39.930Z ֲ· NemoChonk 0 repairing core/src/com/unciv/utils/Log.kt after attempt 15. Error: check-failed [check] rejected cannot_mutate_immutable_borrow: this argument is a read borrow, so it cannot be passed `mut`: declare that parame
 
 13:00 UTC. Window 13 zero each. Added batched ownership repairs limited to compiler-identified lines. Replayed actual diagnostics and matched all four Log and six Packer locations. Fourteen workflow tests passed. No new candidate credit.
+
+2026-12-29T13:01:20.377Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
+
+2026-12-29T13:01:51.047Z ֲ· Local watchdog restarted slot 0 from its checkpoint.
+
+13:05 UTC. Window 14 zero each. Audit found malformed tool replies on 5/6 completed tool-enabled trials vs 0/12 compact. Use compact retries with full draft and grouped diagnostics. Fifteen workflow tests passed.

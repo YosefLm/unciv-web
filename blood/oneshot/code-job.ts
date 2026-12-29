@@ -81,12 +81,25 @@ export function formatEvidence(source:string){
  return source===logSource?' Kotlin doLog bypasses formatting for empty params. JDK 21 Locale.ROOT probe: %04d with integer 7 yields 0007. With string "7" it throws IllegalFormatConversionException. Preserve typed arguments, locale, indexes, flags, failure behavior and host line separators. Check the actual argument type before adopting any review example.':''
 }
 // Original: buildSrc/src/main/kotlin/AndroidImagePacker.kt
-export function repairFeedback(source:string,answer:string,retry:string){
+export function compilerSummary(log:string){
+ const groups=new Map<string,Set<string>>()
+ for(const line of log.split('\n')){
+  const match=/^\[\w+\] rejected (\w+): (.*?) at (candidate|contract_tests)\.blood:(\d+):\d+/.exec(line)
+  if(!match)continue
+  const label=match[3]+'.blood '+match[1]+' '+match[2].split(';')[0].slice(0,110)
+  if(!groups.has(label))groups.set(label,new Set())
+  groups.get(label)!.add(match[4])
+ }
+ return [...groups].map(([label,lines])=>label+' lines '+[...lines].join(',')).join('\n').slice(0,2400)
+}
+export function repairFeedback(source:string,answer:string,retry:string,diagnostics=''){
  const fixtures=source==='buildSrc/src/main/kotlin/AndroidImagePacker.kt'&&
   /straight-line lets and assertions|Unsupported assertion syntax/.test(retry)
  const instruction=source===logSource?formatEvidence(source):fixtures?
   '\nMove Settings and HostFile fixture construction into constructor functions in code. In test call constructors only. No braces, multiline expressions or struct literals. Put each let and assert on its own line. Build large vectors with a typed empty vector and separate push calls. Keep the original behavior, fixture values, negative cases and at least four distinct assertions. Return all five fields.':''
- return '\nPrevious attempt (data):\n'+answer.slice(0,fixtures||source===logSource?64000:16000)+'\nFix this problem: '+retry+instruction
+ const summary=retry.startsWith('Error: check-failed')?compilerSummary(diagnostics):''
+ return '\nPrevious attempt (data):\n'+answer.slice(0,64000)+'\nFix this problem: '+retry+instruction+
+  (summary?'\nAlso address related diagnostics from the same compiler run. Preserve existing checks.\n'+summary:'')
 }
 export function retainDraft(answer:string,previous:any,key:string){
  return previous?.key===key&&!!previous.retry&&['TOOL_CALLS','[TOOL_CALLS'].some(marker=>answer.trimStart().startsWith(marker))
@@ -118,14 +131,14 @@ export async function codeJob(source:string,model:string,slot:number,group:numbe
    save(draft,prev)
   }else if(!prev||prev.source!==source||prev.key!==key||prev.retry){
    if(replayOnly)throw Error("No matching repair draft")
-   if(prev?.key===key&&prev?.retry)feedback=repairFeedback(source,prev.answer,prev.retry)
+   if(prev?.key===key&&prev?.retry)feedback=repairFeedback(source,prev.answer,prev.retry,prev.diagnostics)
    prepareReads(run,source,links)
    save(join(run,'source.kt'),kt)
    save(join(run,'interfaces.txt'),prompt.split('Kotlin:')[0])
    save(join(run,'tests.txt'),links.map((f:string)=>'--- '+f+'\n'+read(join(f.startsWith('blood/')?root:join(out,'source'),f))).join('\n'))
    save(join(run,'coverage.txt'),'Construct implementation, tests and a mutation.')
    save(join(run,'coding.txt'),source)
-   const mode=prev?.retry?.includes('TOOL_CALLS')?'compact':policy(slot)
+   const mode=prev?.key===key&&prev.retry?'compact':policy(slot)
    const incremental=source===logSource&&prev?.key===key&&prev.source===source&&prev.provider===model&&
     !prev.incremental&&prev.retry?.startsWith('Error: Log.kt incomplete. Add caller selection from host frames')
    const repairable=prev?.key===key&&prev.provider===model&&prev.source===source&&
