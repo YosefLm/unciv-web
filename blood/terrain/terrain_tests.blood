@@ -100,15 +100,21 @@ test "RoadStatus upkeep, movement and remove action" {
     assert RoadStatus.remove_action(.Railroad) == .Some("Remove Railroad")
 }
 
-test "RoadStatus improvement lookup is keyed by name and null for None" {
-    assert RoadStatus.improvement_name(.None) == .None
-    assert RoadStatus.improvement_name(.Road) == .Some("Road")
-    assert RoadStatus.improvement_name(.Railroad) == .Some("Railroad")
+@derive(Eq)
+priv struct RoadFixture { name: str, turns: i32 }
 
-    assert RoadStatus.improvement(.None, .Some("Road")) == .None
-    assert RoadStatus.improvement(.None, .None) == .None
-    assert RoadStatus.improvement(.Road, .Some("Road")) == .Some("Road")
-    assert RoadStatus.improvement(.Road, .None) == .None
-    assert RoadStatus.improvement(.Railroad, .Some("Railroad")) == .Some("Railroad")
-    assert RoadStatus.improvement(.Railroad, .None) == .None
+test "RoadStatus looks up the complete typed improvement in the supplied ruleset" {
+    let entries: Map<str, RoadFixture> = Map.new()
+    assert RoadStatus.improvement(.Road, entries) == .None
+    entries.insert("road", RoadFixture { name: "lowercase", turns: 99 })
+    entries.insert("Railroad", RoadFixture { name: "Railroad", turns: 8 })
+    assert RoadStatus.improvement(.Road, entries) == .None
+    entries.insert("Road", RoadFixture { name: "Road", turns: 4 })
+    assert RoadStatus.improvement(.Road, entries) == .Some(RoadFixture { name: "Road", turns: 4 })
+    assert RoadStatus.improvement(.Railroad, entries) == .Some(RoadFixture { name: "Railroad", turns: 8 })
+    assert RoadStatus.improvement(.None, entries) == .None
+
+    // A mod can provide an explicit entry even for the None status.
+    entries.insert("None", RoadFixture { name: "None", turns: 1 })
+    assert RoadStatus.improvement(.None, entries) == .Some(RoadFixture { name: "None", turns: 1 })
 }

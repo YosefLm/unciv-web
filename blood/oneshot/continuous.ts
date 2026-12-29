@@ -85,7 +85,7 @@ async function run(slot:number){
   const [abi,test]=contracts[source]
   if(!test.trim())throw Error('Missing behavioral test')
   const reference=originalPorts.find(p=>p.source===source)
-  const ctx=context(x)+(reference?'\nPartial reference required by original tests. Implement ALL remaining Kotlin APIs as well. Use pub fn LongPriorityQueue.method_name for queue methods including operators, clone, iteration, spliterator and streams:\n'+reference.code:'')
+  const ctx=context(x)+(reference?'\nPartial reference required by original tests. Implement ALL remaining Kotlin APIs as well. Use pub fn LongPriorityQueue.method_name for queue methods including operators, duplicate (Kotlin clone is reserved in Blood), iteration, spliterator and streams:\n'+reference.code:'')
   const prior=join(previous,basename(state(source)))
   const first=async()=>{
    const drafts=join(out,'tested-drafts',model,source.slice(0,-3))

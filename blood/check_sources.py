@@ -74,6 +74,9 @@ def classify(original, targets):
         return "dependency"
     # Candidate packages alone do not establish coverage of the production API.
     reviewed = {
+        "core/src/com/unciv/logic/map/tile/RoadStatus.kt": {"blood/terrain/terrain.blood", "blood/terrain/terrain_tests.blood"},
+        "core/src/com/unciv/logic/multiplayer/ServerFeatureSet.kt": {"blood/multiplayer_config/server_features.blood"},
+        "core/src/com/unciv/ui/components/extensions/TimeExtensions.kt": {"blood/saves/time_extensions.blood"},
         "core/src/com/unciv/models/ruleset/tile/ResourceType.kt": {"blood/rules/resource_type.blood"},
         "core/src/com/unciv/models/ruleset/unique/UniqueFlag.kt": {"blood/rules/generated_flags.blood", "blood/rules/flag_tests.blood"},
     }

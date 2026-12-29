@@ -1,0 +1,42 @@
+// Original: core/src/com/unciv/ui/components/extensions/TimeExtensions.kt
+namespace saves
+
+@derive(Copy, Eq)
+pub struct Instant { pub epoch_seconds: i64, pub nanos: i32 = 0 }
+
+// Both Java time types store a nonnegative fraction of a floored second.
+// Compare fields directly to avoid overflowing at opposite signed limits.
+priv fn later(sec: i64, ns: i32, other_sec: i64, other_ns: i32) -> bool {
+    if sec != other_sec { return sec > other_sec }
+    ns > other_ns
+}
+
+pub fn Duration.is_larger_than(a: Duration, b: Duration) -> bool {
+    later(a.seconds, a.nanos, b.seconds, b.nanos)
+}
+
+pub fn Instant.is_larger_than(a: Instant, b: Instant) -> bool {
+    later(a.epoch_seconds, a.nanos, b.epoch_seconds, b.nanos)
+}
+
+test "Duration comparison is strict at negative fractions and signed limits" {
+    let zero = Duration { seconds: 0 }
+    let prior = Duration { seconds: -1, nanos: 999999999 }
+    assert !zero.is_larger_than(zero)
+    assert zero.is_larger_than(prior)
+    assert !prior.is_larger_than(zero)
+    assert prior.is_larger_than(Duration { seconds: -1, nanos: 999999998 })
+    let max = Duration { seconds: 9223372036854775807 }
+    assert max.is_larger_than(Duration { seconds: -9223372036854775807 - 1 })
+}
+
+test "Instant compares epoch seconds first and then nanoseconds" {
+    let a = Instant { epoch_seconds: -1, nanos: 999999999 }
+    let b = Instant { epoch_seconds: 0 }
+    assert !a.is_larger_than(a)
+    assert b.is_larger_than(a)
+    assert !a.is_larger_than(b)
+    let next = Instant { epoch_seconds: 0, nanos: 1 }
+    assert next.is_larger_than(b)
+    assert !b.is_larger_than(next)
+}

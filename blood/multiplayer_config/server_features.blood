@@ -1,0 +1,37 @@
+// Original: core/src/com/unciv/logic/multiplayer/ServerFeatureSet.kt
+namespace multiplayer_config
+
+@derive(Copy, Eq)
+pub struct ServerFeatureSet {
+    pub auth_version: i32 = 0
+    pub chat_version: i32 = 0
+}
+
+pub fn ServerFeatureSet.component1(s: ServerFeatureSet) -> i32 { s.auth_version }
+pub fn ServerFeatureSet.component2(s: ServerFeatureSet) -> i32 { s.chat_version }
+pub fn ServerFeatureSet.duplicate(s: ServerFeatureSet, auth_version: Option<i32> = .None,
+                              chat_version: Option<i32> = .None) -> ServerFeatureSet {
+    ServerFeatureSet { auth_version: auth_version ?? s.auth_version, chat_version: chat_version ?? s.chat_version }
+}
+
+@overflow(wrap)
+pub fn ServerFeatureSet.hash_code(s: ServerFeatureSet) -> i32 { s.auth_version * 31 + s.chat_version }
+
+pub fn ServerFeatureSet.to_string(s: ServerFeatureSet) -> str {
+    "ServerFeatureSet(authVersion=${s.auth_version}, chatVersion=${s.chat_version})"
+}
+
+test "Server feature versions default independently and preserve Kotlin data class semantics" {
+    let empty = ServerFeatureSet {}
+    assert empty.component1() == 0 && empty.component2() == 0
+    let chat = ServerFeatureSet { chat_version: 4 }
+    assert chat.auth_version == 0 && chat.chat_version == 4
+    let both = chat.duplicate(.Some(-1))
+    assert both.component1() == -1 && both.component2() == 4
+    assert both.duplicate() == both && both != chat
+    assert both.duplicate(.None, .Some(0)) == ServerFeatureSet { auth_version: -1 }
+    assert both.hash_code() == -27
+    assert both.to_string() == "ServerFeatureSet(authVersion=-1, chatVersion=4)"
+    let max = ServerFeatureSet { auth_version: 2147483647, chat_version: 31 }
+    assert max.hash_code() == -2147483647 - 1
+}

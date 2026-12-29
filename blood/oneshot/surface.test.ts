@@ -8,3 +8,9 @@ test('the passing partial queue is rejected before dependency release',()=>{
  expect(()=>queueSurface(api,'pub fn LongPriorityQueue.remove_if(p: P)\npub fn LongPriorityQueue.get(i: i32)')).not.toThrow()
  expect(()=>queueSurface(api,'// pub fn LongPriorityQueue.get(i: i32)')).toThrow()
 })
+
+test('Kotlin clone must use a legal Blood duplicate method',()=>{
+ const api='    fun clone(): LongPriorityQueue'
+ expect(()=>queueSurface(api,'pub fn LongPriorityQueue.duplicate(q: LongPriorityQueue)')).not.toThrow()
+ expect(()=>queueSurface(api,'pub fn LongPriorityQueue.clone(q: LongPriorityQueue)')).toThrow(/duplicate/)
+})

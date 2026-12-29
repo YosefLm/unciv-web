@@ -160,23 +160,9 @@ pub fn RoadStatus.remove_action(v: RoadStatus) -> Option<str> {
     }
 }
 
-// Key used to look an improvement up in a ruleset's tileImprovements map,
-// by RoadStatus.name. Null (.None) for .None.
-pub fn RoadStatus.improvement_name(v: RoadStatus) -> Option<str> {
-    match v {
-        .None => .None
-        .Road => .Some("Road")
-        .Railroad => .Some("Railroad")
-    }
-}
-
-// Ruleset is unavailable here, so the caller supplies the result of
-// ruleset.tileImprovements[v.name()] (as an improvement identifier, or .None
-// when the ruleset has no such entry). .None always yields .None, as in Kotlin.
-pub fn RoadStatus.improvement(v: RoadStatus, tile_improvement: Option<str>) -> Option<str> {
-    match v {
-        .None => .None
-        .Road => tile_improvement
-        .Railroad => tile_improvement
-    }
+// Original: core/src/com/unciv/models/ruleset/Ruleset.kt
+// Accept the typed tileImprovements map directly. Kotlin looks up every
+// status by its enum name, including "None" if a mod defines such a key.
+pub fn RoadStatus.improvement<T: std.Clone>(v: RoadStatus, tile_improvements: Map<str, T>) -> Option<T> {
+    tile_improvements.lookup(v.name())
 }
