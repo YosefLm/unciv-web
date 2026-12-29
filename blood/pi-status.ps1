@@ -15,6 +15,14 @@ if (!$Legacy -and (Test-Path "$pilot/tested/*/verified.json")) {
         $manager=Get-Content "$pilot/manager/latest.json" -Raw | ConvertFrom-Json
         Write-Host "$($manager.manager) last successful response $(([DateTimeOffset]$manager.at).LocalDateTime) for $($manager.source)"
     }
+    if (Test-Path "$pilot/pace.json") {
+        $pace=Get-Content "$pilot/pace.json" -Raw | ConvertFrom-Json
+        $window=$pace.history | Select-Object -Last 1
+        Write-Host "Throughput target 1 production file per 5 minutes | strategy $($pace.mode)"
+        if ($window) {
+            Write-Host "Last $([math]::Round($window.ms/60000,1)) minutes | $($window.files.Count) new standalone files | $($window.candidates.Count) new VM candidates"
+        }
+    }
     $sourceCount=@(Get-Content "$pilot/plan.json" -Raw | ConvertFrom-Json).Count
     $index=Join-Path $pilot '../../blood/test-index.csv'
     if(Test-Path $index){

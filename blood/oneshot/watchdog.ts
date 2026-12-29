@@ -1,4 +1,5 @@
 // Original: web/BUILDING.md
+import {measure} from './pace'
 import {online} from './warm'
 import {join} from 'node:path'
 import {existsSync,appendFileSync,readdirSync,statSync,unlinkSync,rmdirSync,mkdirSync} from 'node:fs'
@@ -128,6 +129,7 @@ export function monitor(){
  const count=existsSync(ledger)?JSON.parse(read(ledger)).length:0
  const status={time:stamp(),pid:process.pid,states,count,idleSeconds}
  save(join(out,'watchdog.json'),status)
+ try{measure()}catch(e){console.error('Pace measurement',String(e))}
  console.log(status.time,states.join(', '),count,'passing')
 }
 if(import.meta.main){

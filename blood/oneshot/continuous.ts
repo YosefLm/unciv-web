@@ -8,6 +8,8 @@ import {ports,contracts,originals,register,multiSource,dedicatedSuite} from './c
 import {advise} from './manager'
 import {fixed} from './coverage'
 import {integrate} from './integrate'
+import {queueSurface} from './surface'
+import {policy,guidance} from './pace'
 import {verifyBatch} from './gate'
 type Job={path:string,group:number,status:string,deps:string[],external:string[],bytes:number}
 const json=(file:string)=>JSON.parse(read(file))
@@ -83,7 +85,7 @@ async function run(slot:number){
   const [abi,test]=contracts[source]
   if(!test.trim())throw Error('Missing behavioral test')
   const reference=originalPorts.find(p=>p.source===source)
-  const ctx=context(x)+(reference?'\nExisting Blood API required by the original tests. Preserve every method and its behavior:\n'+reference.code:'')
+  const ctx=context(x)+(reference?'\nPartial reference required by original tests. Implement ALL remaining Kotlin APIs as well. Use pub fn LongPriorityQueue.method_name for queue methods including operators, clone, iteration, spliterator and streams:\n'+reference.code:'')
   const prior=join(previous,basename(state(source)))
   const first=async()=>{
    const drafts=join(out,'tested-drafts',model,source.slice(0,-3))
@@ -137,6 +139,7 @@ async function run(slot:number){
    let {dir,status,error}=row
    if(status==='contract-pass'){
     try{
+     if(source.endsWith('/LongPriorityQueue.kt'))queueSurface(read(join(out,'source',source)),read(join(dir,'pkg/candidate.blood')))
      const methods=await originals(source,dir)
      const sha256=digest(read(join(dir,'pkg/candidate.blood')))
      return {source,model,slot,status,sha256,dir,test,group:x.group,methods}
@@ -158,7 +161,7 @@ async function run(slot:number){
    const answer=join(dir,'answer.json')
    const draft=existsSync(answer)?json(answer).answer:''
    if(status==='infrastructure-error')await Bun.sleep(30000)
-   const advice=await advise(source,'Diagnose this failed candidate and suggest the smallest faithful fix.',status+' '+error+' '+detail+'\n'+draft)
+   const advice=policy()==='compact'?guidance('compact'):await advise(source,'Diagnose this failed candidate and suggest the smallest faithful fix.',status+' '+error+' '+detail+'\n'+draft)
    row=await translate(model,source,abi,test,join(out,'tested-drafts'),ctx+'\nLocal manager advisory, verify against Kotlin: '+advice+'\nFailed draft:\n'+draft+'\nProblem: '+status+' '+error+'\n'+detail+'\nRepair attempt '+(n+2)+' cycle '+round+(source===multiSource?'\nExisting project implementation for comparison. Preserve Kotlin behavior:\n'+read(join(root,'blood/filters/multi_filter.blood')):''),true)
   }
  }
@@ -185,6 +188,9 @@ async function run(slot:number){
     const available=eligible.filter(j=>!passed(state(j.path))&&ready(j)&&!existsSync(state(j.path)+'.lock'))
     const last=existsSync(assigned)?read(assigned).trim():''
     const resume=available.find(j=>j.path===last&&existsSync(state(j.path)+'.whole-retry'))
+    const mode=policy()
+    if(mode==='compact')available.sort((a,b)=>a.bytes-b.bytes||a.group-b.group)
+    if(mode==='diagnostic')available.sort((a,b)=>a.external.length-b.external.length||a.group-b.group)
     x=resume??available.find(j=>adapters.has(j.path))??available[0]
     if(x&&!claim(state(x.path)+'.lock'))x=undefined
    }

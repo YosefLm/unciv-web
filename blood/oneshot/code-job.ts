@@ -1,6 +1,7 @@
 // Original: tests/build.gradle.kts
 import {join} from 'node:path'
 import {existsSync,mkdtempSync,mkdirSync} from 'node:fs'
+import {guidance,policy} from './pace'
 import {context,folder} from './coding'
 import {check,read,save,digest,generate,prepareReads,root,out} from './worker'
 import {logSource,reviewLog} from './log-review'
@@ -55,7 +56,9 @@ export async function codeJob(source:string,model:string,slot:number,group:numbe
    save(join(run,'tests.txt'),links.map((f:string)=>'--- '+f+'\n'+read(join(f.startsWith('blood/')?root:join(out,'source'),f))).join('\n'))
    save(join(run,'coverage.txt'),'Construct implementation, tests and a mutation.')
    save(join(run,'coding.txt'),source)
-   const response=await generate(run,model,prompt+feedback)
+   const mode=policy()
+   save(join(run,'strategy.json'),{mode,at:Date.now()})
+   const response=await generate(run,model,prompt+feedback+'\n'+guidance(mode))
    prev={source,key,provider:model,answer:response.answer}
    save(draft,prev)
   }

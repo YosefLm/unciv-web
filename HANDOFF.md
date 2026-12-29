@@ -20,6 +20,12 @@ For each assignment preserve the entire source, API, Original header and behavio
 
 integrate.ts rechecks candidates and their original methods before publishing isolated regression packages. The ledger is separate from the standalone production count. Both workers must pause at each multiple of 50 passing candidates while gate.ts replays the batch and runs blood/run.ps1 -Verify including PNG byte and decoded pixel comparisons. A failure keeps the gate closed. Repair it and allow the next retry. Avoid overlapping full gates. Continue immediately after success without waiting for a heartbeat.
 
+## Five-minute throughput target
+
+Aim for at least one newly verified complete production file every five minutes across both workers. The watchdog samples the standalone source inventory and the hash-checked candidate ledger separately. Inspect web/build/oneshot/0e86d086/pace.json and pace.jsonl. The controller tunes ready-file selection and prompting between baseline, compact and diagnostic strategies. Production rate is primary, candidate rate only breaks ties. A strategy change takes effect on the next job or repair. Preserve dependency readiness, original tests, review, mutation checks and batch gates. Do not count a candidate as a production translation. The source index depends on reviewed production changes and refreshes, so verify the timestamps and gate evidence independently.
+
+If the target is missed, diagnose the specific blocker, implement and test an improvement, then compare the next windows. Keep improving until sustained throughput reaches the target. Prioritize production promotion of complete files with tested behavior. No credit for incomplete APIs even when all available original tests pass.
+
 ## Hourly checks
 
 1. Use subagents with separate verification and implementation scopes. Check branch, git changes, both live Pi tasks, watchdog timestamps, ledger changes and latest failed attempts. Use the commands below. Read only final outputs and test logs. Keep the worker restrictions intact.
@@ -36,7 +42,7 @@ Get-Content "$d/active-*.txt"
 Get-Content "$d/verified.json" -Raw | ConvertFrom-Json | Measure-Object
 Get-ChildItem $d -Filter '*.whole-retry'
 pwsh -NoProfile -File blood/pi-status.ps1
-bun test ./blood/oneshot/continuous.test.ts ./blood/oneshot/code-job.test.ts ./blood/oneshot/platform-queue.test.ts ./blood/oneshot/watchdog.test.ts ./blood/oneshot/original-suites.test.ts
+bun test ./blood/oneshot/pace.test.ts ./blood/oneshot/surface.test.ts ./blood/oneshot/continuous.test.ts ./blood/oneshot/code-job.test.ts ./blood/oneshot/platform-queue.test.ts ./blood/oneshot/watchdog.test.ts ./blood/oneshot/original-suites.test.ts
 ~~~
 
 The historical muse directory stores leases and receipts only. The .failure files record suite repairs. Whole-file drafts and VM trial logs are under $b/coding, suite jobs under $b/tested-drafts. To reload a controller at the next boundary write the current slot-N.lock/pid value to slot-N.reload. If the watchdog is missing, verify PID and sessions before running psmux new-session -d -s blood-watchdog -c "$PWD" bun blood/oneshot/watchdog.ts. Refresh production status with python blood/check_sources.py --index --require-all and python -B blood/oneshot/plan.py before a planned reload.
@@ -49,3 +55,9 @@ The historical muse directory stores leases and receipts only. The .failure file
 - web/build/whole-retest.log passed 17 tests with 99 assertions. The isolated psmux test used real Pi with controlled model replies. Wrong BuildConfig 1294 failed against 1293, then the corrected file passed before its dependent Conf.kt. Four suite adapters rejected deliberate mutations. Scheduler checks cover the reservation and pause at 50 and 100.
 - Starting ledger 45 candidates including two files with 21 original methods. Combined VM replay previously covered 42 distinct methods. Standalone production inventory 22/850. Next full gate at 50. No new production file or screenshot result claimed at switch.
 - Slot 1 rejected the first AndroidImagePacker response for missing libGDX TexturePacker. No pass recorded. Added host boundary guidance for the next controller reload. The external packer itself remains a runtime dependency. All 45 previous candidate digests and test bodies were present and unique by source. Final workflow retest passed 17/17 in web/build/whole-final.log.
+
+### 2026-12-29 10:52 UTC
+
+- Correction to the 10:49 queue pass. Four original methods passed but LongPriorityQueue omitted public operations including removeIf, clone and parallelStream. Preserved that package under tested/muse-glimmer-1.5-30b/partial, withdrew its receipt and queued a repair with missing method details. The ledger returned to 45. Added a queue public-method guard before acceptance. The existing partial production implementation remains excluded from standalone counts.
+- Enabled the five-minute pacing sampler on the local watchdog. Requested worker reloads at job boundaries. web/build/pace-tests.log passed 20 tests with 112 assertions including queue rejection, adaptive scoring, dependency repair and gate reservation. Initial production count 22/850. No sustained throughput claim.
+- At 10:54 UTC the first live watchdog sample covered 327 seconds and recorded zero new standalone files and zero net new candidates. It selected compact mode for the next attempts. Both live Pi requests were still active on Log.kt and AndroidImagePacker.kt. Do not interrupt a productive request to change modes.
