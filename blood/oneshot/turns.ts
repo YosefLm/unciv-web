@@ -13,3 +13,10 @@ export function boundedRequest(payload:any,mode:string){
  delete updated.parallel_tool_calls
  return updated
 }
+
+// Local oMLX accepts a separate positive reasoning allowance. Keep the
+// completion ceiling and model defaults intact. Verify usage after each run.
+export function nemoBudget(payload:any,model:string,incremental:boolean){
+ if(model!=='nemochonk-mtp'||!Array.isArray(payload?.messages)||payload.thinking_budget!=null)return payload
+ return {...payload,thinking_budget:incremental?1024:2048}
+}

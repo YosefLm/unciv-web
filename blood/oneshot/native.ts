@@ -1,5 +1,5 @@
 // Original: web/BUILDING.md
-import {boundedRequest,toolRounds} from './turns'
+import {boundedRequest,toolRounds,nemoBudget} from './turns'
 import {compactMarkdown} from './minify'
 import {modelPrefix,systemTail,hashPrefix} from './prefix'
 import {lesson} from './example'
@@ -14,7 +14,8 @@ export default function native(pi:any){
  const target=process.env.BLOOD_RESPONSE
  if(!target)throw Error('Missing native response path')
  const strategy=join(dirname(target),'strategy.json')
- const mode=existsSync(strategy)?JSON.parse(readFileSync(strategy,'utf8')).mode:'compact'
+ const settings=existsSync(strategy)?JSON.parse(readFileSync(strategy,'utf8')):{}
+ const mode=settings.mode??'compact'
  const whole=existsSync(join(dirname(target),'coding.txt'))||existsSync(join(dirname(target),'task.json'))
  const {instruction,skillHash}=bloodSkill(process.env.BLOOD_COVERAGE==='1'?'coverage':'translate')
  pi.on('before_agent_start',async(event:any,ctx:any)=>{
@@ -74,11 +75,11 @@ export default function native(pi:any){
    renameSync(temp,file)
   }catch{}
  })
- if(whole)pi.on('before_provider_request',(event:any)=>{
-  const next=boundedRequest(event.payload,mode)
+ if(whole)pi.on('before_provider_request',(event:any,ctx:any)=>{
+  const next=nemoBudget(boundedRequest(event.payload,mode),ctx.model?.id,!!settings.incremental)
   // Record counts only. Do not persist any prompt, tool output or reasoning.
   const rounds=next?.messages?.filter((m:any)=>m.role==='assistant'&&m.tool_calls?.length).length
-  writeFileSync(target+'.turns.json',JSON.stringify({at:Date.now(),rounds,mode,tools:next?.tools?.length??0}))
+  writeFileSync(target+'.turns.json',JSON.stringify({at:Date.now(),rounds,mode,budget:next?.thinking_budget,tools:next?.tools?.length??0}))
   return next
  })
  pi.on('session_start',async(_:any,ctx:any)=>{

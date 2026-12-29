@@ -35,3 +35,7 @@ Log.kt lacks verified caller selection. AndroidImagePacker.kt still needs the pa
 2026-12-29T12:23:50.736Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
 
 12:25 UTC. Sixth window 0 each. Both have now loaded verified examples. Packer exhausted its output budget. Both also returned invalid TOOL_CALLS. Preserved unmerged Log base by hash and queued compact retries. Nine workflow tests passed.
+
+2026-12-29T12:26:24.842Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
+
+12:30 UTC. Seventh window 0 each. Next Nemo requests ask oMLX for 2,048 reasoning tokens (1,024 on incremental repairs), preserving the 16,384 completion ceiling. Four tests and a Pi hook simulation passed. Server enforcement unverified.
