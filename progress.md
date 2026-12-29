@@ -27,3 +27,11 @@ Log.kt lacks verified caller selection. AndroidImagePacker.kt still needs the pa
 12:15 UTC. Fourth window 0 each. Fixed Pi transport errors overwriting compiler feedback. Seven tests passed. Prior Log draft passed baseline and mutation again but still lacks caller selection. Both controllers queued for boundary reload.
 
 12:20 UTC. Fifth window 0 each. Both live requests used compact mode despite scheduled diagnostic. Narrowed Log caller repair input from 23,877 to 4,233 characters on the saved draft. Eight tests passed. Full merged checks remain mandatory.
+
+2026-12-29T12:20:47.277Z ֲ· NemoChonk 0 repairing core/src/com/unciv/utils/Log.kt after attempt 5. Error: Log.kt incomplete. Add caller selection from host frames skipping class names containing "com.unciv.utils.Log", or an explicit first_non_log_fr
+
+2026-12-29T12:21:47.743Z ֲ· Local watchdog restarted slot 0 from its checkpoint.
+
+2026-12-29T12:23:50.736Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
+
+12:25 UTC. Sixth window 0 each. Both have now loaded verified examples. Packer exhausted its output budget. Both also returned invalid TOOL_CALLS. Preserved unmerged Log base by hash and queued compact retries. Nine workflow tests passed.

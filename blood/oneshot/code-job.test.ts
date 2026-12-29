@@ -2,8 +2,8 @@
 import {test,expect} from 'bun:test'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
-import {out} from './worker'
-import {logRepairData,generationFailure,parse,exercise,replayFormatFailure,appendLogRepair} from './code-job'
+import {digest,out} from './worker'
+import {unmergedRepair,logRepairData,generationFailure,parse,exercise,replayFormatFailure,appendLogRepair} from './code-job'
 import {stringPort} from './string-port'
 const draft={...stringPort,before:'units > 36',after:'units >= 36',test:[
  'assert is_uuid("01234567-89ab-cdef-0123-456789abcdef")',
@@ -84,4 +84,11 @@ test('append-only repair receives exact caller logic, declarations and original 
  expect(data.before).toBe(base.before)
  expect(data.after).toBe(base.after)
  expect(logRepairData('changed',base,'error').base).toEqual(base)
+})
+
+test('a rejected patch must not be counted as a merged repair',()=>{
+ const incremental={baseHash:digest('original')}
+ expect(unmergedRepair({incremental,answer:'original'})).toBe(true)
+ expect(unmergedRepair({incremental,answer:'original + patch'})).toBe(false)
+ expect(unmergedRepair({answer:'original'})).toBe(false)
 })
