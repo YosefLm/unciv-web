@@ -40,6 +40,24 @@ class ConverterTest(unittest.TestCase):
                 with self.assertRaises(subprocess.CalledProcessError):
                     run_index(Path(directory),[],mode)
 
+    def test_registry_and_group_guards(self):
+        fixtures=[
+            ('models/UncivSound.kt','--generate-sounds','Bombard, Chimes, Choir','Chimes, Chimes, Choir'),
+            ('models/UncivSound.kt','--generate-sounds','Silent = UncivSound("")','Silent = UncivSound("mute")'),
+            ('Constants.kt','--generate-groups','arrayOf(forest, jungle)','arrayOf(forest, unknown)'),
+            ('Constants.kt','--generate-groups','setOf(uppercaseAll, lowercaseAll)','setOf(uppercaseAll, uppercaseAll)'),
+        ]
+        with TemporaryDirectory() as directory:
+            for name,mode,before,after in fixtures:
+                path=Path('core/src/com/unciv') / name
+                file=Path(directory) / path
+                file.parent.mkdir(parents=True,exist_ok=True)
+                source=(ROOT/path).read_text(encoding='utf8')
+                self.assertIn(before,source)
+                file.write_text(source.replace(before,after),encoding='utf8')
+                with self.assertRaises(subprocess.CalledProcessError):
+                    run_index(Path(directory),[],mode)
+
     def test_reject_partial_features(self):
         with TemporaryDirectory() as directory:
             source = Path(directory) / 'Fixture.kt'

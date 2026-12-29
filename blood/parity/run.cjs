@@ -104,7 +104,11 @@ function unitRoute() {
             const route = tiles.$iterator(), steps = [];
             while (route.$hasNext()) steps.push(xy(route.$next()));
             if (!steps.length) continue;
-            return {unit: $rt_ustr(culmm_MapUnit_getName(unit)), from: xy(from), to: xy(target), steps};
+            // Sample the ridged map function on the actual path endpoints. The
+            // normal seed uses only regular noise during map generation.
+            const ridge = [xy(from), xy(target)].map(([x, y]) =>
+                culmm_Perlin_ridgedNoise3d(culmm_Perlin_INSTANCE, x, y, 0.375, 5, 0.7, 1.5, 10));
+            return {unit: $rt_ustr(culmm_MapUnit_getName(unit)), from: xy(from), to: xy(target), steps, ridge};
         }
     }
     throw Error('No reachable neighbor found for active military unit');
@@ -113,15 +117,19 @@ function unitRoute() {
 // Read-only game query after all screenshots. Compare actual waypoints, then
 // separately require both Wasm counters to advance during this query.
 async function checkUnitRoute(page, dir) {
-    const {route, delta} = await page.evaluate(() => {
+    const {route, delta, ridgeCalls} = await page.evaluate(() => {
         const counts = window.bloodUsage?.movement;
         const before = {...counts};
+        const samples = window.bloodUsage?.perlin?.perlin_ridged_noise3d;
         const route = window.parityUnitRoute();
         const delta = ['movement_plus', 'movement_minus'].map(key => counts?.[key] - before[key]);
-        return {route, delta};
+        return {route, delta, ridgeCalls: window.bloodUsage?.perlin?.perlin_ridged_noise3d - samples};
     });
     if (process.env.BLOOD_EXPECT_CALLS === '1' && delta.some(n => !Number.isSafeInteger(n) || n <= 0))
         throw Error('Missing movement calls while finding path: ' + JSON.stringify(delta));
+    if (route.ridge.length !== 2 || !route.ridge.every(Number.isFinite) ||
+        (process.env.BLOOD_EXPECT_CALLS === '1' && ridgeCalls !== 2))
+        throw Error('Invalid ridged noise samples or missing Wasm calls');
     const valid = point => point.length === 2 && point.every(Number.isSafeInteger);
     if (!route.unit || ![route.from, route.to, ...route.steps].every(valid) ||
         route.from.join() === route.to.join() || route.steps.at(-1).join() !== route.to.join())

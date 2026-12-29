@@ -274,9 +274,10 @@ class Index {
         String text = expr.getText();
         String type = p.getTypeReference() == null ? "" : p.getTypeReference().getText();
         String inferred = "";
+        // Both languages accept escaped double quotes in plain strings.
         if (expr instanceof KtStringTemplateExpression && text.matches("\"[ -~]*\"")
-                && text.substring(1,text.length()-1).chars().noneMatch(c -> c=='$' || c=='\\' || c=='"'))
-            inferred = "String";
+                && text.substring(1,text.length()-1).replace("\\\"","").chars()
+                    .noneMatch(c -> c=='$' || c=='\\' || c=='"')) inferred="String";
         if (negativeLiteral(expr)) {
             if (signedDecimalInt(expr)) inferred = "Int";
             else if (text.matches("-(0|[1-9][0-9]*)(\\.[0-9]+)?[fF]")) {
@@ -418,6 +419,13 @@ class Index {
             if (d instanceof KtProperty p && p.hasModifier(KtTokens.CONST_KEYWORD)) {
                 kind = literalKind(p);
                 if (!kind.equals("ConstantExpression")) payload = p.getInitializer().getText();
+                // This specific separator is only used as text in the pinned source.
+                if (path.equals("core/src/com/unciv/Constants.kt") && "stringSplitCharacter".equals(name)
+                        && p.getInitializer() instanceof KtConstantExpression literal
+                        && literal.getText().equals("'\u241F'") && !p.isVar() && p.getTypeReference()==null) {
+                    kind="String";
+                    payload="\"\u241F\"";
+                }
             } else if (d instanceof KtProperty p) {
                 boolean matrix = p.getInitializer() instanceof KtCallExpression call && simpleCall(call, "arrayOf");
                 payload = intArrayValues(p, matrix);
@@ -492,6 +500,113 @@ class Index {
         }
     }
 
+    // Original: core/src/com/unciv/Constants.kt
+    // Fixed arrays preserve encounter order for the read-only membership groups.
+    static String constantName(String name) {
+        return name.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toUpperCase(Locale.ROOT);
+    }
+
+    static String stringGroup(KtProperty p, String factory, Map<String,String> literals) {
+        if (p.isVar() || p.getModifierList()!=null || p.getTypeReference()!=null || p.hasDelegate()
+                || !p.getAccessors().isEmpty() || p.getReceiverTypeReference()!=null
+                || !(p.getInitializer() instanceof KtCallExpression call) || !simpleCall(call,factory)
+                || call.getValueArguments().size()!=2)
+            throw new IllegalArgumentException("Unexpected string group declaration: " + p.getName());
+        var entries = new StringJoiner(", ");
+        var values = new HashSet<String>();
+        for (var arg : call.getValueArguments()) {
+            if (arg.isNamed() || arg.getSpreadElement()!=null
+                    || !(arg.getArgumentExpression() instanceof KtNameReferenceExpression ref)
+                    || !literals.containsKey(ref.getReferencedName()))
+                throw new IllegalArgumentException("Expected a sibling String constant in " + p.getName());
+            // A set with equal strings would collapse to one element.
+            if (factory.equals("setOf") && !values.add(literals.get(ref.getReferencedName())))
+                throw new IllegalArgumentException("Duplicate string in fixed set " + p.getName());
+            entries.add(constantName(ref.getReferencedName()));
+        }
+        return "pub const " + constantName(p.getName()) + ": [str; 2] = [" + entries + "]";
+    }
+
+    static void generateGroups(KtPsiFactory factory, Path root, PrintWriter out) throws IOException {
+        String file = "core/src/com/unciv/Constants.kt";
+        var src = factory.createFile("Constants.kt", Files.readString(root.resolve(file)).replace("\r\n","\n"));
+        if (!src.getPackageFqName().asString().equals("com.unciv") || !src.getImportDirectives().isEmpty()
+                || org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil.findChildOfType(src,
+                    org.jetbrains.kotlin.com.intellij.psi.PsiErrorElement.class)!=null
+                || src.getDeclarations().size()!=1 || !(src.getDeclarations().get(0) instanceof KtObjectDeclaration owner)
+                || !"Constants".equals(owner.getName()) || !owner.getSuperTypeListEntries().isEmpty())
+            throw new IllegalArgumentException("Expected Constants object without imports or inherited members");
+        var groups = Map.of("all","setOf", "vegetation","arrayOf");
+        var names = new HashSet<String>();
+        var literals = new HashMap<String,String>();
+        var declarations = new ArrayList<String>();
+        for (var d : owner.getDeclarations()) {
+            if (!(d instanceof KtProperty p) || !safeName(p.getName()) || groups.containsValue(p.getName())
+                    || !names.add(constantName(p.getName())))
+                throw new IllegalArgumentException("Unexpected or ambiguous Constants declaration: " + d.getName());
+            if (groups.containsKey(p.getName()))
+                declarations.add(stringGroup(p,groups.get(p.getName()),literals));
+            else if (p.hasModifier(KtTokens.CONST_KEYWORD) && "String".equals(literalKind(p)))
+                literals.put(p.getName(),p.getInitializer().getText());
+        }
+        if (declarations.size()!=groups.size()) throw new IllegalArgumentException("Missing Constants group");
+        declarations.forEach(out::println);
+    }
+
+    // Original: core/src/com/unciv/models/UncivSound.kt
+    static void generateSounds(KtPsiFactory factory, Path root, PrintWriter out) throws IOException {
+        String file="core/src/com/unciv/models/UncivSound.kt";
+        var src=factory.createFile("UncivSound.kt", Files.readString(root.resolve(file)).replace("\r\n","\n"));
+        if (!src.getPackageFqName().asString().equals("com.unciv.models") || !src.getImportDirectives().isEmpty()
+                || src.getDeclarations().size()!=1 || !(src.getDeclarations().get(0) instanceof KtClass owner)
+                || !owner.isData() || !"UncivSound".equals(owner.getName()) || !owner.getSuperTypeListEntries().isEmpty()
+                || owner.getPrimaryConstructorParameters().size()!=1
+                || !owner.getPrimaryConstructorParameters().get(0).hasValOrVar()
+                || owner.getPrimaryConstructorParameters().get(0).isMutable()
+                || owner.getPrimaryConstructorParameters().get(0).getModifierList()!=null
+                || owner.getPrimaryConstructorParameters().get(0).hasDefaultValue()
+                || !"fileName".equals(owner.getPrimaryConstructorParameters().get(0).getName())
+                || !"String".equals(owner.getPrimaryConstructorParameters().get(0).getTypeReference().getText())
+                || owner.getDeclarations().size()!=2 || !(owner.getDeclarations().get(0) instanceof KtSecondaryConstructor ctor)
+                || !ctor.hasModifier(KtTokens.PRIVATE_KEYWORD) || !ctor.getValueParameters().isEmpty()
+                || ctor.hasBody() || !"this(\"\")".equals(ctor.getDelegationCall().getText())
+                || !(owner.getDeclarations().get(1) instanceof KtObjectDeclaration companion) || !companion.isCompanion()
+                || !companion.getSuperTypeListEntries().isEmpty()
+                || org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil.findChildOfType(src,
+                    org.jetbrains.kotlin.com.intellij.psi.PsiErrorElement.class)!=null)
+            throw new IllegalArgumentException("Unexpected UncivSound wrapper");
+        var sounds=new LinkedHashMap<String,String>();
+        var registry=new LinkedHashSet<String>();
+        for (var d:companion.getDeclarations()) {
+            if (!(d instanceof KtProperty p) || !safeName(p.getName()) || p.isVar() || p.getModifierList()!=null
+                    || p.getReceiverTypeReference()!=null || p.getTypeReference()!=null || !p.getAccessors().isEmpty()
+                    || !registry.isEmpty() || !(p.getInitializer() instanceof KtCallExpression call))
+                throw new IllegalArgumentException("Unexpected sound property");
+            boolean list=p.getName().equals("builtInSounds");
+            if (!simpleCall(call,list?"listOf":"UncivSound") || (!list && call.getValueArguments().size()!=1))
+                throw new IllegalArgumentException("Unexpected sound factory");
+            for (var arg:call.getValueArguments()) {
+                var e=arg.getArgumentExpression();
+                if (arg.isNamed() || arg.getSpreadElement()!=null) throw new IllegalArgumentException("Indirect argument");
+                if (list) {
+                    if (!(e instanceof KtNameReferenceExpression ref) || !sounds.containsKey(ref.getReferencedName())
+                            || !registry.add(ref.getReferencedName())) throw new IllegalArgumentException("Invalid registry entry");
+                } else if (!(e instanceof KtStringTemplateExpression) || !e.getText().matches("\"[a-z0-9]*\"")
+                        || p.getName().equals("Silent")!=e.getText().equals("\"\"")
+                        || sounds.putIfAbsent(p.getName(),e.getText())!=null)
+                    throw new IllegalArgumentException("Invalid sound literal");
+            }
+        }
+        if (!sounds.containsKey("Silent") || !registry.equals(sounds.keySet())
+                || sounds.keySet().stream().map(Index::constantName).distinct().count()!=sounds.size())
+            throw new IllegalArgumentException("Incomplete or ambiguous registry");
+        for (var e:sounds.entrySet())
+            out.println("pub const SOUND_"+constantName(e.getKey())+": UncivSound = UncivSound { file_name: "+e.getValue()+" }");
+        out.println("\npub const BUILT_IN_SOUNDS: [UncivSound; "+sounds.size()+"] = [");
+        for (String key:registry) out.println("    SOUND_"+constantName(key)+",");
+        out.println("]");
+    }
+
     public static void main(String[] args) throws Exception {
         var disposable = Disposer.newDisposable();
         try (var out = new PrintWriter(System.out, false, StandardCharsets.UTF_8)) {
@@ -503,7 +618,11 @@ class Index {
             var factory = new KtPsiFactory(env.getProject(), false);
             Path root = Path.of(args[0]);
             // A manifest keeps stale files in the build cache out of a pinned scan.
-            if (args.length > 1 && args[1].equals("--generate-interpolation")) {
+            if (args.length > 1 && args[1].equals("--generate-sounds")) {
+                generateSounds(factory,root,out);
+            } else if (args.length > 1 && args[1].equals("--generate-groups")) {
+                generateGroups(factory, root, out);
+            } else if (args.length > 1 && args[1].equals("--generate-interpolation")) {
                 generateInterpolation(factory, root, out);
             } else if (args.length > 1 && args[1].equals("--generate-movement")) {
                 generateMovement(factory, root, out);

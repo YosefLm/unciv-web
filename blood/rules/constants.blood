@@ -65,6 +65,8 @@ pub const WOUNDED: str = "Wounded"
 pub const REMOVE: str = "Remove "
 pub const REPAIR: str = "Repair"
 pub const CONNECT_ROAD_ACTION: str = "Connect road"
+pub const UNIQUE_OR_DELIMITER: str = "\" OR \""
+pub const STRING_SPLIT_CHARACTER: str = "␟"
 pub const SIMULATION_CIV1: str = "SimulationCiv1"
 pub const SIMULATION_CIV2: str = "SimulationCiv2"
 pub const DROPBOX_MULTIPLAYER_SERVER: str = "Dropbox"
@@ -82,8 +84,5 @@ pub const SMALLER_HEADING_FONT_SIZE: i32 = 20
 pub const UNCIV_REPO_URL: str = "https://github.com/yairm210/Unciv/"
 pub const WIKI_URL: str = "https://yairm210.github.io/Unciv/"
 pub const DEFAULT_HALF_TAP_SQUARE_SIZE: f32 = 20.0
-// Manual expressions
-pub const UNIQUE_OR_DELIMITER: str = "\" OR \""
-pub const STRING_SPLIT_CHARACTER: str = "␟"
 pub const ALL: [str; 2] = [UPPERCASE_ALL, LOWERCASE_ALL]
 pub const VEGETATION: [str; 2] = [FOREST, JUNGLE]
