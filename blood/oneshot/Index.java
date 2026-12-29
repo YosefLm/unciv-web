@@ -487,7 +487,6 @@ class Index {
                 || f.getReceiverTypeReference()!=null || f.getTypeReference()!=null || !f.getTypeParameters().isEmpty()
                 || !f.getValueParameters().stream().map(p -> p.getText()).toList().equals(params.stream().map(n -> n+": Double").toList()))
                 throw new IllegalArgumentException("Unexpected Perlin signature " + name);
-            out.println("@export(\"perlin_" + name + "\")");
             out.println("pub fn " + name + "(" + String.join(": f64, ",params) + ": f64) -> f64 { "
                 + lowerDouble(f.getBodyExpression(),Set.copyOf(params),false) + " }");
         }

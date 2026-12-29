@@ -5,10 +5,18 @@ from tempfile import TemporaryDirectory
 import unittest
 import subprocess
 from plan import ROOT
+from direct import repeated_mask
 from converter import emit, RULES, run_index, repeated_shape
 
 
 class ConverterTest(unittest.TestCase):
+    def test_repeated_mask(self):
+        source='private val p = IntArray(8) { if (it < 4) base[it] else base[it - 4] }'
+        self.assertEqual(repeated_mask(source,'base',4),3)
+        for mutant in [source.replace('- 4','- 3'),source.replace('(8)','(4)'),source.replace('base','other')]:
+            with self.assertRaises(ValueError):
+                repeated_mask(mutant,'base',4)
+
     def test_shape_ranking(self):
         self.assertEqual(repeated_shape('FunctionExpression','operator fun plus(other: Int) = bits + other'),
                          ('FunctionExpression','operator','plus'))

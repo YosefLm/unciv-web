@@ -1,0 +1,79 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
+namespace perlin
+
+// Kotlin Double.toInt saturates before masking, including for infinite floors.
+priv fn cube(value: f64) -> i32 {
+    if value != value || value <= -2147483648.0 { return 0 }
+    if value >= 2147483647.0 { return 255 }
+    value.to_i32() & 255
+}
+
+pub fn noise(x: f64, y: f64, z: f64) -> f64 {
+    let fx: f64 = x.floor()
+    let fy: f64 = y.floor()
+    let fz: f64 = z.floor()
+    let xi: i32 = cube(fx)
+    let yi: i32 = cube(fy)
+    let zi: i32 = cube(fz)
+    let xx: f64 = x - fx
+    let yy: f64 = y - fy
+    let zz: f64 = z - fz
+    let u: f64 = fade(xx)
+    let v: f64 = fade(yy)
+    let w: f64 = fade(zz)
+    let a: i32 = p_at(xi) + yi
+    let aa: i32 = p_at(a) + zi
+    let ab: i32 = p_at(a + 1) + zi
+    let b: i32 = p_at(xi + 1) + yi
+    let ba: i32 = p_at(b) + zi
+    let bb: i32 = p_at(b + 1) + zi
+    lerp(w,
+        lerp(v,
+            lerp(u, gradient(p_at(aa), xx, yy, zz), gradient(p_at(ba), xx - 1.0, yy, zz)),
+            lerp(u, gradient(p_at(ab), xx, yy - 1.0, zz), gradient(p_at(bb), xx - 1.0, yy - 1.0, zz))),
+        lerp(v,
+            lerp(u, gradient(p_at(aa + 1), xx, yy, zz - 1.0), gradient(p_at(ba + 1), xx - 1.0, yy, zz - 1.0)),
+            lerp(u, gradient(p_at(ab + 1), xx, yy - 1.0, zz - 1.0), gradient(p_at(bb + 1), xx - 1.0, yy - 1.0, zz - 1.0))))
+}
+
+pub fn noise3d(x: f64, y: f64, z: f64, n_octaves: i32, persistence: f64, lacunarity: f64, scale: f64) -> f64 {
+    let freq: f64 = 1.0
+    let amp: f64 = 1.0
+    let max: f64 = 0.0
+    let total: f64 = 0.0
+    let i: i32 = 0
+    while i < n_octaves {
+        total = total + amp * noise(x * freq / scale, y * freq / scale, z * freq / scale)
+        max = max + amp
+        freq = freq * lacunarity
+        amp = amp * persistence
+        i = i + 1
+    }
+    total / max
+}
+
+pub fn ridged_noise3d(x: f64, y: f64, z: f64, n_octaves: i32, persistence: f64, lacunarity: f64, scale: f64) -> f64 {
+    let freq: f64 = 1.0
+    let amp: f64 = 1.0
+    let max: f64 = 0.0
+    let total: f64 = 0.0
+    let i: i32 = 0
+    while i < n_octaves {
+        let value: f64 = noise(x * freq / scale, y * freq / scale, z * freq / scale).abs()
+        total = total + amp * value
+        max = max + amp
+        freq = freq * lacunarity
+        amp = amp * persistence
+        i = i + 1
+    }
+    total / max
+}
+
+// Kotlin defaults for callers that only provide coordinates.
+pub fn default_noise3d(x: f64, y: f64, z: f64) -> f64 {
+    noise3d(x, y, z, 3, 0.5, 2.0, 10.0)
+}
+
+pub fn default_ridged_noise3d(x: f64, y: f64, z: f64) -> f64 {
+    ridged_noise3d(x, y, z, 3, 0.5, 2.0, 10.0)
+}

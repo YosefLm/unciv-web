@@ -3,6 +3,7 @@
 // Original: core/src/com/unciv/logic/map/HexMath.kt
 // Original: core/src/com/unciv/ui/components/MayaCalendar.kt
 import { integrateGameplay } from './gameplay.mjs';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -119,15 +120,17 @@ replaceOne(/(var\$10 = )(cbgss_Stage_getWidth\(\$rt_nullCheck\(var\$3\.\$stage\)
 replaceOne(/990 <= var\$4 \? \(var\$4 < 1000 \? 1 : 0\) : 0/g,
     'uncivBlood.language_fraction(var$4)');
 // Original: core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
-// Match the complete generated method so an upstream semantic change fails staging.
-const gradientBody = "culmm_Perlin_grad3 = ($this, $hash, $x, $y, $z) => {\n    let $h, var$6, var$7, var$8;\n    $h = $hash & 15;\n    var$6 = ($rt_nullCheck(culmm_Perlin_grad30)).data;\n    $h = $rt_checkBounds($h, var$6);\n    var$7 = ($rt_nullCheck(var$6[$h])).data;\n    var$8 = $x * var$7[$rt_checkUpperBound(0, var$7)];\n    $h = $rt_checkUpperBound($h, var$6);\n    var$7 = ($rt_nullCheck(var$6[$h])).data;\n    $x = var$8 + $y * var$7[$rt_checkUpperBound(1, var$7)];\n    var$6 = ($rt_nullCheck(var$6[$rt_checkUpperBound($h, var$6)])).data;\n    return $x + $z * var$6[$rt_checkUpperBound(2, var$6)];\n},";
-assert.equal(app.split(gradientBody).length, 2, 'Unexpected Perlin gradient implementation');
-app = app.replace(gradientBody, () =>
-    'culmm_Perlin_grad3 = ($this, hash, x, y, z) => uncivBlood.perlin_grad3(hash, x, y, z),');
-replaceOne(/culmm_Perlin_fade = \(\$this, \$t\) => \{\s+return \$t \* \$t \* \$t \* \(\$t \* \(\$t \* 6\.0 - 15\.0\) \+ 10\.0\);\s+\},/g,
-    () => 'culmm_Perlin_fade = (_, t) => uncivBlood.perlin_fade(t),');
-replaceOne(/culmm_Perlin_lerp = \(\$this, \$t, \$a, \$b\) => \{\s+return \$a \+ \$t \* \(\$b - \$a\);\s+\},/g,
-    () => 'culmm_Perlin_lerp = (_, t, a, b) => uncivBlood.perlin_lerp(t, a, b),');
+// Verify the entire TeaVM implementation and tables before replacing them.
+// The surrounding TeaVM code still needs a non-null singleton receiver.
+const begin = app.indexOf('culmm_Perlin_noise3d = (');
+const end = app.indexOf('\n};', app.indexOf('culmm_Perlin__clinit_ = () =>', begin)) + 3;
+const original = app.slice(begin, end);
+assert.equal(createHash('sha256').update(original.replaceAll('\r\n','\n')).digest('hex'),
+    '4107e9ba562267e29233ea1aede1e0bd4af77937344c8123a4ede84e389de935', 'Unexpected TeaVM Perlin code or tables');
+app = app.slice(0, begin) + `
+culmm_Perlin_noise3d = (_, x, y, z, n, p, l, s) => uncivBlood.perlin_noise3d(x, y, z, n, p, l, s),
+culmm_Perlin_ridgedNoise3d = (_, x, y, z, n, p, l, s) => uncivBlood.perlin_ridged_noise3d(x, y, z, n, p, l, s),
+culmm_Perlin__clinit_ = () => { culmm_Perlin_INSTANCE = culmm_Perlin__init_0(); };` + app.slice(end);
 // Original: core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
 replaceOne(/culmp_FixedPointMovement_plus_MKOfCEU = \(\$arg0, \$other\) => \{\s+return \$arg0 \+ \$other \| 0;\s+\},/g,
     () => 'culmp_FixedPointMovement_plus_MKOfCEU = uncivBlood.movement_plus,');

@@ -69,17 +69,67 @@ function requireRuntimeCoverage(usage) {
     }
     const hashCalls = usage?.identifiers?.identifiers_with_hash;
     if (!Number.isSafeInteger(hashCalls) || hashCalls <= 0) throw Error('No observed Blood calls for identifiers_with_hash');
-    for (const key of ['perlin_fade','perlin_lerp']) {
-        const calls = usage?.perlin?.[key];
-        if (!Number.isSafeInteger(calls) || calls <= 0) throw Error('No observed Blood calls for ' + key);
-    }
-    const gradients = usage?.perlin?.perlin_grad3;
-    if (!Number.isSafeInteger(gradients) || gradients <= 0) throw Error('No observed Blood calls for perlin_grad3');
+    // Fade, interpolation and gradients are now internal Wasm calls.
+    const noiseCalls = usage?.perlin?.perlin_noise3d;
+    if (!Number.isSafeInteger(noiseCalls) || noiseCalls <= 0) throw Error('No observed Blood calls for perlin_noise3d');
     for (const name of ['glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'city', 'backend']) {
         if (!Object.values(usage?.[name] ?? {}).some(n => Number.isSafeInteger(n) && n > 0))
             throw Error('No observed Blood calls for ' + name);
     }
 }
+
+// Original: core/src/com/unciv/logic/map/pathingmap/PathingMap.kt
+// Original: core/src/com/unciv/logic/civilization/managers/UnitManager.kt
+// This function is installed inside the same TeaVM closure in both parity builds.
+function unitRoute() {
+    const game = cu_UncivGame_getGameInfo(cu_UncivGame_Current);
+    const player = cul_GameInfo_getCurrentPlayerCiv(game);
+    const units = culcm_UnitManager_getCivUnits(culc_Civilization_getUnits(player)).$iterator();
+    const xy = tile => {
+        const p = culmt_Tile_getPosition(tile);
+        return [culm_HexCoord_getX(p), culm_HexCoord_getY(p)];
+    };
+    while (units.$hasNext()) {
+        const unit = units.$next();
+        if (!culmm_MapUnit_isMilitary(unit)) continue;
+        const from = culmm_MapUnit_getTile(unit);
+        culmp_PathingMap_$callClinit();
+        const map = culmp_PathingMap$Companion_createUnitPathingMap$default(
+            culmp_PathingMap_Companion, unit, 1, 1, 6, null);
+        const neighbors = culmt_Tile_getNeighbors(from).$iterator();
+        while (neighbors.$hasNext()) {
+            const target = neighbors.$next();
+            const tiles = culmp_PathingMap_getShortestPath(map, target, 2);
+            if (!tiles) continue;
+            const route = tiles.$iterator(), steps = [];
+            while (route.$hasNext()) steps.push(xy(route.$next()));
+            if (!steps.length) continue;
+            return {unit: $rt_ustr(culmm_MapUnit_getName(unit)), from: xy(from), to: xy(target), steps};
+        }
+    }
+    throw Error('No reachable neighbor found for active military unit');
+}
+
+// Read-only game query after all screenshots. Compare actual waypoints, then
+// separately require both Wasm counters to advance during this query.
+async function checkUnitRoute(page, dir) {
+    const {route, delta} = await page.evaluate(() => {
+        const counts = window.bloodUsage?.movement;
+        const before = {...counts};
+        const route = window.parityUnitRoute();
+        const delta = ['movement_plus', 'movement_minus'].map(key => counts?.[key] - before[key]);
+        return {route, delta};
+    });
+    if (process.env.BLOOD_EXPECT_CALLS === '1' && delta.some(n => !Number.isSafeInteger(n) || n <= 0))
+        throw Error('Missing movement calls while finding path: ' + JSON.stringify(delta));
+    const valid = point => point.length === 2 && point.every(Number.isSafeInteger);
+    if (!route.unit || ![route.from, route.to, ...route.steps].every(valid) ||
+        route.from.join() === route.to.join() || route.steps.at(-1).join() !== route.to.join())
+        throw Error('Invalid unit path: ' + JSON.stringify(route));
+    fs.writeFileSync(path.join(dir, 'unit-route.json'), JSON.stringify(route));
+    console.log('Unit path', JSON.stringify(route), 'movement calls', delta.every(Number.isSafeInteger) ? delta : 'baseline');
+}
+
 
 async function capture(url, dir, last) {
     const { chromium } = load('playwright');
@@ -137,6 +187,9 @@ async function capture(url, dir, last) {
                 if (parts.length !== 2) throw Error('Unexpected DisplayTab FPS telemetry source');
                 fixture(label, 1, parts.join('(++window.parityFpsReads, 60)'));
             }
+            if (process.env.BLOOD_WORLD === '1' && last === '03-world')
+                fixture(/\$rt_exports\.main = \$rt_export_main;/g, 1,
+                    '$rt_exports.main = $rt_export_main; window.parityUnitRoute = ' + unitRoute.toString() + ';');
             await route.fulfill({response, body: source});
         });
         await page.addInitScript(() => {
@@ -194,6 +247,7 @@ async function capture(url, dir, last) {
             }
             if (name === '03-world' && process.env.BLOOD_WORLD === '1') {
                 await require('./world.cjs').capture(page, dir);
+                await checkUnitRoute(page, dir);
                 if (errors.length) throw Error(errors.join('\n'));
             }
             if (name === last) break;
@@ -237,8 +291,11 @@ async function main([mode, left, right, last = screens.at(-1), ...extra]) {
     }
     if (process.env.BLOOD_OPTIONS === '1' && last === '03-world')
         require('./options.cjs').compareOptions(left, right);
-    if (process.env.BLOOD_WORLD === '1' && last === '03-world')
+    if (process.env.BLOOD_WORLD === '1' && last === '03-world') {
         require('./world.cjs').verify(left, right);
+        const route = dir => fs.readFileSync(path.join(dir, 'unit-route.json'));
+        if (!route(left).equals(route(right))) throw Error('Unit paths differ');
+    }
 }
 
 module.exports = {compare, PNG, requireRuntimeCoverage};

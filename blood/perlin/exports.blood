@@ -1,0 +1,32 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
+namespace perlin
+
+@export("perlin_grad3")
+pub fn export_gradient(hash: i32, x: f64, y: f64, z: f64) -> f64 {
+    gradient(hash, x, y, z)
+}
+
+@export("perlin_fade")
+pub fn export_fade(t: f64) -> f64 {
+    fade(t)
+}
+
+@export("perlin_lerp")
+pub fn export_lerp(t: f64, a: f64, b: f64) -> f64 {
+    lerp(t, a, b)
+}
+
+@export("perlin_noise")
+pub fn export_noise(x: f64, y: f64, z: f64) -> f64 {
+    noise(x, y, z)
+}
+
+@export("perlin_noise3d")
+pub fn export_noise3d(x: f64, y: f64, z: f64, n_octaves: i32, persistence: f64, lacunarity: f64, scale: f64) -> f64 {
+    noise3d(x, y, z, n_octaves, persistence, lacunarity, scale)
+}
+
+@export("perlin_ridged_noise3d")
+pub fn export_ridged_noise3d(x: f64, y: f64, z: f64, n_octaves: i32, persistence: f64, lacunarity: f64, scale: f64) -> f64 {
+    ridged_noise3d(x, y, z, n_octaves, persistence, lacunarity, scale)
+}

@@ -2,6 +2,7 @@
 // Original: core/src/com/unciv/logic/map/HexMath.kt
 // Original: core/src/com/unciv/models/stats/Stats.kt
 // Original: core/src/com/unciv/ui/components/MayaCalendar.kt
+import { runInNewContext } from 'node:vm';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -249,5 +250,40 @@ test('Perlin interpolation keeps the Kotlin order of floating point operations',
         assert.equal(api.perlin_fade(t), t*t*t*(t*(t*6-15)+10));
         for (const a of values) for (const b of values)
             assert.equal(api.perlin_lerp(t, -a, b), -a + t*(b - -a));
+    }
+});
+
+// Original: core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
+test('Blood matches the original TeaVM noise functions and tables', () => {
+    const app = readFileSync(new URL('../web/build/dist/js/webapp/app.js', import.meta.url), 'utf8');
+    const start = app.indexOf('culmm_Perlin_noise3d = (');
+    const end = app.indexOf('\n};', app.indexOf('culmm_Perlin__clinit_ = () =>', start)) + 3;
+    assert.ok(start > 0 && end > start);
+    const index = (i, array) => {
+        assert.ok(Number.isInteger(i) && i >= 0 && i < array.length);
+        return i;
+    };
+    const env = {
+        $rt_checkBounds: index, $rt_checkUpperBound: index,
+        $rt_nullCheck: value => value,
+        $rt_doubleToInt: n => Math.max(-2147483648, Math.min(2147483647, n)) | 0,
+        $rt_createArray: (_, n) => ({data: Array(n)}),
+        $rt_createIntArray: n => ({data: new Int32Array(n)}),
+        $rt_createIntArrayFromData: data => ({data}),
+        $rt_arraycls: x => x, $rt_intcls: {},
+        culmm_Perlin__init_0: () => ({})
+    };
+    runInNewContext(app.slice(start, end) + '\nculmm_Perlin__clinit_();', env, {timeout: 1000});
+    const api = load('perlin');
+    const values = [-Infinity, -1e30, -2147483649, -256.25, -0.75, -0, 0.5, 255.875, 2147483648, Infinity, NaN];
+    for (let i = -128; i <= 128; i++) values.push(i * 0.137);
+    for (const x of values) {
+        const xyz = [x, 0.125, -3.875];
+        assert.equal(api.perlin_noise(...xyz), env.culmm_Perlin_noise(null, ...xyz));
+        for (const settings of [[3,0.5,2,10],[5,0.75,1.5,8],[0,0,1,1],[2,0.5,2,0]]) {
+            const args = [...xyz, ...settings];
+            assert.equal(api.perlin_noise3d(...args), env.culmm_Perlin_noise3d(null, ...args));
+            assert.equal(api.perlin_ridged_noise3d(...args), env.culmm_Perlin_ridgedNoise3d(null, ...args));
+        }
     }
 });
