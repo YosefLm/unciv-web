@@ -762,6 +762,79 @@ class Index {
         constants.forEach((name,value) -> out.println("pub const ROUTE_"+name+": u64 = "+value.value()));
     }
 
+    // Original: core/src/com/unciv/logic/map/mapgenerator/MapGenerationRandomness.kt
+    // Only the literal multiplier varies. Check the signed conversion, logical
+    // shift and Double operation order before passing the bits to Blood.
+    static long noiseMultiplier(KtExpression e) {
+        if (!(e instanceof KtBinaryExpression mul) || mul.getOperationToken()!=KtTokens.MUL
+                || !"maxOffset".equals(mul.getRight().getText())
+                || !(mul.getLeft() instanceof KtParenthesizedExpression outer)
+                || !(outer.getExpression() instanceof KtBinaryExpression div) || div.getOperationToken()!=KtTokens.DIV
+                || !"4294967296.0".equals(div.getRight().getText())
+                || !(div.getLeft() instanceof KtDotQualifiedExpression asDouble)
+                || !"toDouble()".equals(asDouble.getSelectorExpression().getText())
+                || !(asDouble.getReceiverExpression() instanceof KtParenthesizedExpression middle)
+                || !(middle.getExpression() instanceof KtBinaryExpression shift)
+                || !"ushr".equals(shift.getOperationReference().getText()) || !"32".equals(shift.getRight().getText())
+                || !(shift.getLeft() instanceof KtParenthesizedExpression inner)
+                || !(inner.getExpression() instanceof KtBinaryExpression product) || product.getOperationToken()!=KtTokens.MUL
+                || !"seedLong".equals(product.getLeft().getText())
+                || !(product.getRight() instanceof KtDotQualifiedExpression asLong)
+                || !"toLong()".equals(asLong.getSelectorExpression().getText())
+                || !(asLong.getReceiverExpression() instanceof KtConstantExpression hex)
+                || !hex.getText().matches("0x[0-9A-Fa-f]{16}uL"))
+            throw new IllegalArgumentException("Unsupported Kotlin map seed offset");
+        return Long.parseUnsignedLong(hex.getText().substring(2,18),16);
+    }
+
+    static void generateOffsets(KtPsiFactory factory, Path root, PrintWriter out) throws IOException {
+        String file="core/src/com/unciv/logic/map/mapgenerator/MapGenerationRandomness.kt";
+        var src=factory.createFile("MapGenerationRandomness.kt",Files.readString(root.resolve(file)).replace("\r\n","\n"));
+        if (!"com.unciv.logic.map.mapgenerator".equals(src.getPackageFqName().asString())
+                || src.getImportDirectives().stream().anyMatch(d -> d.isAllUnder() || d.getAliasName()!=null)
+                || org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil.findChildOfType(src,
+                    org.jetbrains.kotlin.com.intellij.psi.PsiErrorElement.class)!=null
+                || src.getDeclarations().size()!=1 || !(src.getDeclarations().get(0) instanceof KtClass owner)
+                || !"MapGenerationRandomness".equals(owner.getName()) || !owner.getSuperTypeListEntries().isEmpty())
+            throw new IllegalArgumentException("Unexpected map noise owner");
+        var methods=owner.getDeclarations().stream().filter(d -> "getNoise".equals(d.getName())).toList();
+        if (methods.size()!=1 || !(methods.get(0) instanceof KtNamedFunction f) || !f.hasModifier(KtTokens.INLINE_KEYWORD)
+                || f.getReceiverTypeReference()!=null || !f.getTypeParameters().isEmpty() || f.getBodyBlockExpression()==null
+                || f.getTypeReference()==null || !"Double".equals(f.getTypeReference().getText())
+                || !f.getValueParameters().stream().map(p -> p.getText()).toList().equals(List.of("tile: Tile",
+                    "seed: Double","nOctaves: Int","persistence: Double","lacunarity: Double","scale: Double",
+                    "noiseFunction: (Double, Double, Double, Int, Double, Double, Double) -> Double")))
+            throw new IllegalArgumentException("Unexpected getNoise signature");
+        var expected=List.of(
+            "val worldCoords = HexMath.hex2WorldCoords(tile.position)",
+            "val params = tile.tileMap.mapParameters",
+            "if (!params.worldWrap) return noiseFunction(worldCoords.x.toDouble(), worldCoords.y.toDouble(), seed, nOctaves, persistence, lacunarity, scale)",
+            "val radius = if (params.shape == MapShape.rectangular) { val width = params.mapSize.width val adjustedWidth = if (width % 2 != 0) width - 1 else width adjustedWidth / 2.0 } else params.mapSize.radius.toDouble()",
+            "val wrapPeriod = 3.0 * radius", "val angle = (worldCoords.x / wrapPeriod) * 2 * PI",
+            "val cylinderRadius = wrapPeriod / (2 * PI)", "val maxOffset = 256.0 * scale", "val seedLong = seed.toLong()",
+            "offsetX","offsetY","offsetZ","val nx = cylinderRadius * cos(angle) + offsetX",
+            "val ny = cylinderRadius * sin(angle) + offsetY","val nz = worldCoords.y.toDouble() + offsetZ",
+            "return noiseFunction(nx, ny, nz, nOctaves, persistence, lacunarity, scale)");
+        var statements=f.getBodyBlockExpression().getStatements();
+        if (statements.size()!=expected.size()) throw new IllegalArgumentException("Unexpected getNoise body");
+        var values=new LinkedHashMap<String,Long>();
+        for (int i=0;i<expected.size();i++) {
+            var stmt=statements.get(i);
+            String key=expected.get(i);
+            if (key.startsWith("offset")) {
+                if (!(stmt instanceof KtProperty p) || !key.equals(p.getName()) || p.isVar() || p.getTypeReference()!=null
+                        || p.getModifierList()!=null || p.hasDelegate() || p.getReceiverTypeReference()!=null)
+                    throw new IllegalArgumentException("Expected immutable "+key);
+                values.put(key.substring(6),noiseMultiplier(p.getInitializer()));
+            } else if (!key.equals(stmt.getText().replaceAll("\\s+"," ")))
+                throw new IllegalArgumentException("Unexpected getNoise statement "+i+": "+stmt.getText());
+        }
+        out.println("// Original: "+file);
+        out.println("// Generated by blood/oneshot/direct.py from Kotlin PSI.");
+        out.println("namespace perlin\n");
+        values.forEach((axis,v) -> out.println("pub const OFFSET_"+axis+": i64 = "+v));
+    }
+
     public static void main(String[] args) throws Exception {
         var disposable = Disposer.newDisposable();
         try (var out = new PrintWriter(System.out, false, StandardCharsets.UTF_8)) {
@@ -773,7 +846,9 @@ class Index {
             var factory = new KtPsiFactory(env.getProject(), false);
             Path root = Path.of(args[0]);
             // A manifest keeps stale files in the build cache out of a pinned scan.
-            if (args.length > 1 && args[1].equals("--generate-route")) {
+            if (args.length > 1 && args[1].equals("--generate-offsets")) {
+                generateOffsets(factory,root,out);
+            } else if (args.length > 1 && args[1].equals("--generate-route")) {
                 generateRoute(factory,root,out);
             } else if (args.length > 1 && args[1].equals("--generate-sounds")) {
                 generateSounds(factory,root,out);

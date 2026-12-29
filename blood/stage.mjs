@@ -177,6 +177,24 @@ routeRead('EndTurnWithoutMoreDamage_impl', 'return Long_asIntN(64, Long_asIntN(6
     'return uncivBlood.hex_route_safe($arg0);');
 routeRead('DamagingTiles_impl', 'return Long_lo(Long_asIntN(64, Long_asIntN(64, $arg0 >> 61n) & 3n));',
     'return uncivBlood.hex_route_damage($arg0);');
+// Original: core/src/com/unciv/logic/map/mapgenerator/MapGenerationRandomness.kt
+// Both callers inline getNoise. Preserve the coroutine and the planar fast path.
+for (const [caller, ridged, signature] of [
+    ['culmm_MapGenerationRandomness_getPerlinNoise$default', 0, 'aa1690ee0979da25d9e789175364d802e621703a32070f639208be84dd2dcf82'],
+    ['culmm_MapLandmassGenerator_getRidgedPerlinNoise$default', 1, 'c0b3817aefaaed4b3237c65948bd0ce4da41ca55b0b13a5d062af0748b9c8000']
+]) {
+    const start = app.indexOf('        if (var$8) {', app.indexOf(caller + ' = ('));
+    const stop = app.indexOf('    default: $rt_invalidPointer();', start);
+    assert.ok(start > 0 && stop > start && app.split(caller + ' = (').length === 2);
+    assert.equal(createHash('sha256').update(app.slice(start, stop).replaceAll('\r\n','\n')).digest('hex'),
+        signature, 'Unexpected wrapped map calculation in ' + caller);
+    app = app.slice(0,start) +
+        '        var$12 = $rt_nullCheck(var$10.$mapSize);\n' +
+        '        var$2 = $rt_nullCheck(var$2);\n' +
+        '        $rt_nullCheck(var$1);\n' +
+        '        return uncivBlood.perlin_wrapped(var$2.$x, var$2.$y, var$3, var$4, var$5, var$6, var$7, ' +
+        'var$8, var$8 ? var$12.$width6 : var$12.$radius, ' + ridged + ');\n' + app.slice(stop);
+}
 app = integrateGameplay(app);
 const boot = `
 window.bloodGlyphCalls = 0;
@@ -185,7 +203,7 @@ const uncivBlood = (() => {
     const usage = window.bloodUsage;
     for (const [name, data] of Object.entries(${JSON.stringify(modules)})) {
         const bin = Uint8Array.from(atob(data), c => c.charCodeAt(0));
-        const exports = new WebAssembly.Instance(new WebAssembly.Module(bin), {env: {battle_pow: Math.pow}}).exports;
+        const exports = new WebAssembly.Instance(new WebAssembly.Module(bin), {env: {battle_pow: Math.pow, perlin_cos: Math.cos, perlin_sin: Math.sin}}).exports;
         exports.__wasm_call_ctors?.();
         for (const [key, fn] of Object.entries(exports))
             if (/^(glyph|hex|stats|maya|language|research|battle|city|backend|calendar|identifiers|perlin|movement)_/.test(key)) {

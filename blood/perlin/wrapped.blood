@@ -1,0 +1,57 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/MapGenerationRandomness.kt
+namespace perlin
+
+// TeaVM invokes the host trigonometry routines. Keep their rounding.
+priv extern service CylinderMath {
+    fn cos(x: f64) -> f64 = "perlin_cos"
+    fn sin(x: f64) -> f64 = "perlin_sin"
+}
+
+priv fn seed_long(seed: f64) -> i64 {
+    if seed != seed { return 0 }
+    if seed >= 9223372036854775808.0 { return 9223372036854775807 }
+    if seed <= -9223372036854775808.0 { return -9223372036854775807 - 1 }
+    seed.to_i64()
+}
+
+@overflow(wrap)
+priv fn offset(seed: i64, multiplier: i64, period: f64) -> f64 {
+    let product = seed * multiplier
+    (product.to_u64() >> 32).to_f64() / 4294967296.0 * period
+}
+
+@overflow(wrap)
+priv fn wrap_radius(rectangular: i32, size: i32) -> f64 {
+    if rectangular == 0 { return size.to_f64() }
+    let width = if size % 2 != 0 { size - 1 } else { size }
+    width.to_f64() / 2.0
+}
+
+@export("perlin_wrapped")
+pub fn wrapped(x: f64, y: f64, seed: f64, octaves: i32, persistence: f64,
+               lacunarity: f64, scale: f64, rectangular: i32, size: i32,
+               ridged: i32) -> f64 needs { CylinderMath } {
+    let period = 3.0 * wrap_radius(rectangular, size)
+    let angle = (x / period) * 2.0 * 3.141592653589793
+    let radius = period / 6.283185307179586
+    let maximum = 256.0 * scale
+    let s = seed_long(seed)
+    let nx = radius * CylinderMath.cos(angle) + offset(s, OFFSET_X, maximum)
+    let ny = radius * CylinderMath.sin(angle) + offset(s, OFFSET_Y, maximum)
+    let nz = y + offset(s, OFFSET_Z, maximum)
+    if ridged != 0 { return ridged_noise3d(nx, ny, nz, octaves, persistence, lacunarity, scale) }
+    noise3d(nx, ny, nz, octaves, persistence, lacunarity, scale)
+}
+
+test "Wrapped map sizes and signed seed conversion" {
+    assert wrap_radius(1, 81) == 40.0
+    assert wrap_radius(1, 80) == 40.0
+    assert wrap_radius(0, 41) == 41.0
+    assert seed_long(-1.875) == -1
+    assert seed_long(1.875) == 1
+    assert seed_long(1e30) == 9223372036854775807
+    assert seed_long(-1e30) == -9223372036854775807 - 1
+    assert offset(1, OFFSET_X, 4294967296.0) == 2654435769.0
+    assert offset(-1, OFFSET_X, 4294967296.0) == 1640531526.0
+    assert offset(2, OFFSET_Y, 4294967296.0) == 2125500122.0
+}

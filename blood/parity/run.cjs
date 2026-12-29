@@ -108,7 +108,17 @@ function unitRoute() {
             // normal seed uses only regular noise during map generation.
             const ridge = [xy(from), xy(target)].map(([x, y]) =>
                 culmm_Perlin_ridgedNoise3d(culmm_Perlin_INSTANCE, x, y, 0.375, 5, 0.7, 1.5, 10));
-            return {unit: $rt_ustr(culmm_MapUnit_getName(unit)), from: xy(from), to: xy(target), steps, ridge};
+            // Original: core/src/com/unciv/logic/map/mapgenerator/MapGenerationRandomness.kt
+            const wrapped = [];
+            for (const rectangular of [false, true]) {
+                const tile = {$position2: from.$position2, $tileMap13: {$mapParameters: {
+                    $worldWrap: 1, $shape: rectangular ? $rt_s(2357) : null, $mapSize: {$width6: 81, $radius: 33}
+                }}};
+                const args = [{}, tile, -137.625, 5, 0.7, 1.5, 10, 0, null];
+                wrapped.push(culmm_MapGenerationRandomness_getPerlinNoise$default(...args),
+                    culmm_MapLandmassGenerator_getRidgedPerlinNoise$default(...args));
+            }
+            return {unit: $rt_ustr(culmm_MapUnit_getName(unit)), from: xy(from), to: xy(target), steps, ridge, wrapped};
         }
     }
     throw Error('No reachable neighbor found for active military unit');
@@ -117,16 +127,20 @@ function unitRoute() {
 // Read-only game query after all screenshots. Compare actual waypoints, then
 // separately require both Wasm counters to advance during this query.
 async function checkUnitRoute(page, dir) {
-    const {route, delta, ridgeCalls} = await page.evaluate(() => {
+    const {route, delta, ridgeCalls, wrapCalls} = await page.evaluate(() => {
         const counts = window.bloodUsage?.movement;
         const before = {...counts};
+        const beforeWrap = window.bloodUsage?.perlin?.perlin_wrapped ?? 0;
         const samples = window.bloodUsage?.perlin?.perlin_ridged_noise3d;
         const route = window.parityUnitRoute();
         const delta = ['movement_plus', 'movement_minus'].map(key => counts?.[key] - before[key]);
-        return {route, delta, ridgeCalls: window.bloodUsage?.perlin?.perlin_ridged_noise3d - samples};
+        return {route, delta, wrapCalls: window.bloodUsage?.perlin?.perlin_wrapped - beforeWrap, ridgeCalls: window.bloodUsage?.perlin?.perlin_ridged_noise3d - samples};
     });
     if (process.env.BLOOD_EXPECT_CALLS === '1' && delta.some(n => !Number.isSafeInteger(n) || n <= 0))
         throw Error('Missing movement calls while finding path: ' + JSON.stringify(delta));
+    if (route.wrapped.length !== 4 || !route.wrapped.every(Number.isFinite) ||
+        (process.env.BLOOD_EXPECT_CALLS === '1' && wrapCalls !== 4))
+        throw Error('Invalid wrapped noise samples or missing Wasm calls');
     if (route.ridge.length !== 2 || !route.ridge.every(Number.isFinite) ||
         (process.env.BLOOD_EXPECT_CALLS === '1' && ridgeCalls !== 2))
         throw Error('Invalid ridged noise samples or missing Wasm calls');

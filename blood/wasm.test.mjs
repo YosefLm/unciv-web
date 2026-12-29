@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 
 function load(name) {
     const bytes = readFileSync(new URL('../web/build/blood/' + name + '.wasm', import.meta.url));
-    const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes), {env: {battle_pow: Math.pow}});
+    const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes), {env: {battle_pow: Math.pow, perlin_cos: Math.cos, perlin_sin: Math.sin}});
     exports.__wasm_call_ctors?.();
     return exports;
 }
@@ -324,5 +324,27 @@ test('RouteNode reads packed 64-bit data without truncating the high fields', ()
         assert.equal(api.hex_route_direction(bits), 2*part(47n,7n));
         assert.equal(api.hex_route_safe(bits), 1-part(50n,1n));
         assert.equal(api.hex_route_damage(bits), part(61n,3n));
+    }
+});
+
+// Original: core/src/com/unciv/logic/map/mapgenerator/MapGenerationRandomness.kt
+test('Wrapped projection preserves Kotlin seed conversion and unsigned shifts', () => {
+    const api = load('perlin');
+    for (const seed of [NaN, Infinity, -Infinity, -3.25, 0, 1, 2 ** 63, 21.5]) {
+        const s = Number.isNaN(seed) ? 0n : seed >= 2 ** 63 ? 9223372036854775807n :
+            seed <= -(2 ** 63) ? -9223372036854775808n : BigInt(Math.trunc(seed));
+        const offset = m => Number(BigInt.asUintN(64, s * m) >> 32n) / 4294967296 * 2560;
+        for (const [rect, size] of [[0, 33], [1, 80], [1, 81]]) {
+            const period = 3 * (rect ? Math.floor(size / 2) : size);
+            const angle = -13 / period * 2 * Math.PI;
+            const radius = period / (2 * Math.PI);
+            const xyz = [radius * Math.cos(angle) + offset(-7046029254386353131n),
+                radius * Math.sin(angle) + offset(-4658895280553007687n), 7 + offset(-7723592293110705685n)];
+            for (const ridge of [0, 1]) {
+                const noise = ridge ? api.perlin_ridged_noise3d : api.perlin_noise3d;
+                assert.equal(api.perlin_wrapped(-13, 7, seed, 5, 0.7, 1.5, 10, rect, size, ridge),
+                    noise(...xyz, 5, 0.7, 1.5, 10));
+            }
+        }
     }
 });

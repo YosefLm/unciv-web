@@ -135,6 +135,7 @@ pub fn p_at(index: i32) -> i32 {{
             raise SystemExit('Stale generated movement operators')
         path.write_text(updated, encoding='utf8', newline='\n')
     for target, mode, exports in [
+        ('blood/perlin/generated_offsets.blood', '--generate-offsets', 0),
         ('blood/hex/generated_route.blood', '--generate-route', 0),
         ('blood/perlin/generated_interpolation.blood', '--generate-interpolation', 0),
         ('blood/hex/generated_coordinates.blood', '--generate-hex', 4),
