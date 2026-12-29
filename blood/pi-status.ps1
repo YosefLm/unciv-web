@@ -15,14 +15,6 @@ if (!$Legacy -and (Test-Path "$pilot/tested/*/verified.json")) {
         $manager=Get-Content "$pilot/manager/latest.json" -Raw | ConvertFrom-Json
         Write-Host "$($manager.manager) last successful response $(([DateTimeOffset]$manager.at).LocalDateTime) for $($manager.source)"
     }
-    if (Test-Path "$pilot/proposal-audit.json") {
-        $audit=Get-Content "$pilot/proposal-audit.json" -Raw | ConvertFrom-Json
-        $pending=@($audit.rows | Where-Object { !$_.reviewed }).Count
-        $ready=@($audit.rows | Where-Object { $_.state -eq 'runnable contract' -and !$_.waiting.Count }).Count
-        $retry=@($audit.retries | Where-Object { $_ }).Count
-        Write-Host "Audited proposals ready for translation $ready | failed coverage requests $retry"
-        Write-Host "Proposal audit $($audit.rows.Count) assessed, $pending awaiting Nemo review"
-    }
     $sourceCount=@(Get-Content "$pilot/plan.json" -Raw | ConvertFrom-Json).Count
     $index=Join-Path $pilot '../../blood/test-index.csv'
     if(Test-Path $index){
@@ -41,14 +33,18 @@ if (!$Legacy -and (Test-Path "$pilot/tested/*/verified.json")) {
         $original=@($rows | Where-Object { $_.methods.Count -gt 0 })
         $methods=@($original | ForEach-Object { $_.methods } | Sort-Object -Unique)
         $missing=@(Get-Content "$dir/needs-coverage.json" -Raw | ConvertFrom-Json)
-        Write-Host "Standalone candidate checks $($rows.Count) of $sourceCount Kotlin files (runtime integration unverified) | $($original.Count) files with $($methods.Count) original methods in ledger | source checks only $($rows.Count-$original.Count) | awaiting coverage $($missing.Count)"
+        Write-Host "Standalone candidate checks $($rows.Count) of $sourceCount Kotlin files (runtime integration unverified) | $($original.Count) files with $($methods.Count) original methods in ledger | source checks only $($rows.Count-$original.Count) | deferred inputs $($missing.Count)"
+        $gate=50*([Math]::Floor($rows.Count/50)+1)
+        if ($rows.Count -gt 0 -and $rows.Count % 50 -eq 0 -and !(Test-Path "$dir/gate-$($rows.Count).json")) { $gate=$rows.Count }
+        Write-Host "Next full verification at $gate passing candidates"
         foreach ($slot in 0,1) {
-            $state="$pilot/converter/slot-$slot/state.json"
-            $task=if(Test-Path $state){(Get-Content $state -Raw | ConvertFrom-Json).task}else{'No converter state'}
+            $state="$dir/active-$slot.txt"
+            $task=if(Test-Path $state){(Get-Content $state -Raw).Trim()}else{'Waiting for whole file'}
             $pane=psmux capture-pane -t "blood-pilot-$slot" -p 2>$null
-            $live=$pane | Where-Object { $_ -match "^(?:NemoChonk|Muse) $slot \| (Converter|Translate|Repair|Coverage|Implement) " } | Select-Object -Last 1
+            $live=$pane | Where-Object { $_ -match "^(?:NemoChonk|Muse) $slot \| (Translate|Repair|Implement) " } | Select-Object -Last 1
             if ($live) { $task=($live -split '\|')[1].Trim() }
-            [pscustomobject]@{Slot=$slot;LastAssignment=$task;VisibleTask=[bool]$live}
+            $retry=Get-ChildItem $dir -Filter '*.whole-retry' | ForEach-Object { Get-Content $_.FullName -Raw | ConvertFrom-Json } | Where-Object { $_.slot -eq $slot -and $task.EndsWith($_.source) } | Select-Object -First 1
+            [pscustomobject]@{Slot=$slot;LastAssignment=$task;VisibleTask=[bool]$live;FailedAttempts=if($retry){$retry.count}else{0}}
         }
     }
     return

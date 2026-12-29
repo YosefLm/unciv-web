@@ -10,44 +10,42 @@ Work in C:\gits\Unciv-blood on branch blood, origin https://github.com/YosefLm/u
 
 Run the 945 original test cases against their real implementations first. Convert the entire project in dependency order. Replace the TeaVM runtime and remaining Kotlin dependencies. Completion requires the standalone Blood game, original behavior, end-to-end tests and byte-identical screens. Hybrid parity and isolated VM tests alone cannot establish completion.
 
-## Every hourly run
+## Continuous whole-file workflow
 
-1. Check the branch, git status, live ledger and latest logs. Use subagents with separate scopes for independent verification and actual implementation or repairs. Avoid duplicate jobs. Keep both remote NemoChonk Pi sessions visible in Windows Terminal via psmux. Use the existing watchdog and keep worker tools scoped to the repository and assigned files. Preserve the skills.
-2. Run the commands below. Compare results with the previous checkpoint. Distinguish executable original methods, tests derived from source, VM candidates and actual runtime integration. Record completed results only. An inventory entry, draft, proposal, active process or passing type check is insufficient.
-3. Prioritize reusable converter improvements that unlock original suites and production files. Review both worker outputs, implement and validate at least one useful lowering or repair. Keep proposal generation off. Execute real assertions against the candidate, reject a deliberately broken implementation, and run affected tests after edits. Do not unlock dependents on failure. If no job is eligible, inspect the blocking dependency graph and implement the missing dependency or a tested interface. Continue work in the same run. Do not just report.
-4. Keep the existing full gate every 50 passing candidates. Run full verification after runtime changes. Check PNG bytes and decoded pixels. Update this file, append results to progress.md and commit and push verified changes to origin blood. Keep status updates short. Ask Pi for an independent yes/no completion assessment before declaring completion.
+The user switched both remote NemoChonk workers from converter rules to complete Kotlin files. Keep the two Pi sessions visible side by side in Windows Terminal through psmux. Use nemochonk-mtp at http://10.1.0.9:4000/v1. The Bun watchdog keeps blood-pilot-0 and blood-pilot-1 alive. The local manager reviews candidates. Keep converter-worker.ts, proposal generation and the old 30 minute timer off. Preserve skills and repository-scoped tools.
 
-## Verification in PowerShell
+blood/oneshot/continuous.ts loads the pinned 850-source plan and reserves distinct ready files under a shared lock. Each dependency needs a standalone translation or a passing per-source receipt. An original suite with a runnable adapter gets priority among ready jobs. Test sources, empty files and dedicated suites without an adapter are deferred. The graph contains cycles. Inspect those groups and implement missing production interfaces and original suite adapters before treating dependencies as satisfied.
+
+For each assignment preserve the entire source, API, Original header and behavior. Run the mapped original suite on the actual candidate through contracts.ts and original-suites.ts when available. Fix failures on that file before advancing. For files without a runnable original suite, code-job.ts checks the baseline, requires a compiling mutant that fails an assertion and requests local review. Keep source-derived checks distinct from original methods. A linked test excerpt is only context. Never claim test coverage or runtime integration based on a draft, review or inventory entry.
+
+integrate.ts rechecks candidates and their original methods before publishing isolated regression packages. The ledger is separate from the standalone production count. Both workers must pause at each multiple of 50 passing candidates while gate.ts replays the batch and runs blood/run.ps1 -Verify including PNG byte and decoded pixel comparisons. A failure keeps the gate closed. Repair it and allow the next retry. Avoid overlapping full gates. Continue immediately after success without waiting for a heartbeat.
+
+## Hourly checks
+
+1. Use subagents with separate verification and implementation scopes. Check branch, git changes, both live Pi tasks, watchdog timestamps, ledger changes and latest failed attempts. Use the commands below. Read only final outputs and test logs. Keep the worker restrictions intact.
+2. If progress stalls, identify the actual blocker. Improve the failing file, test adapter or dependency implementation, run original tests and negative mutations, and continue. Prioritize completed production files and pending original methods. Never replace a failed original with a generated test. Review both worker outputs before promoting candidates to production.
+3. Run affected tests on changes. Full verification runs every 50 files via the controller. Verify runtime edits before publishing. Update this checkpoint and progress.md with measured results and original bug references in bugs.md. Commit and push verified changes to origin blood. Ask Pi for an independent yes/no assessment before declaring completion.
 
 ~~~powershell
 Set-Location C:\gits\Unciv-blood
 git status --short --branch
 $b = 'web/build/oneshot/0e86d086'
+$d = "$b/tested/muse-glimmer-1.5-30b"
 Get-Content "$b/watchdog.json"
-Get-Content "$b/tested/muse*/verified.json" -Raw | ConvertFrom-Json | Measure-Object
+Get-Content "$d/active-*.txt"
+Get-Content "$d/verified.json" -Raw | ConvertFrom-Json | Measure-Object
+Get-ChildItem $d -Filter '*.whole-retry'
 pwsh -NoProfile -File blood/pi-status.ps1
-python -B blood/oneshot/converter_test.py
-python -B blood/oneshot/converter.py
-bun test ./blood/oneshot/converter-worker.test.ts ./blood/oneshot/watchdog.test.ts ./blood/oneshot/continuous.test.ts
-python blood/check_sources.py --index --require-all
-bun blood/oneshot/integrate.ts
-bun test ./blood/oneshot/original-suites.test.ts
-pwsh -NoProfile -File blood/run.ps1 -Verify
+bun test ./blood/oneshot/continuous.test.ts ./blood/oneshot/code-job.test.ts ./blood/oneshot/platform-queue.test.ts ./blood/oneshot/watchdog.test.ts ./blood/oneshot/original-suites.test.ts
 ~~~
 
-Check exit codes. The final command is the full native and hybrid browser gate. Avoid overlapping full runs. web/build/blood/test-index.csv maps individual JUnit methods. Keep disabled and ignored methods distinct. Never add suite totals together if they cover the same original methods.
-
-## Live workflow
-
-Keep both remote nemochonk-mtp slots at http://10.1.0.9:4000/v1 on converter work. The local manager and old proposal review, repair and escalation loops are off for this workflow. The Bun watchdog monitors Pi, leases and restarts. If missing after reboot, check PID and sessions before starting psmux new-session -d -s blood-watchdog -c "$PWD" bun blood/oneshot/watchdog.ts from the worktree. It restores missing blood-pilot-0 and blood-pilot-1 sessions. Confirm both attached and use blood/pi-status.ps1. The old muse directory only stores historical ledger and leases. Put a current slot PID in its slot-N.reload for boundary reloads.
-
-continuous.ts launches converter-worker.ts. web/build/oneshot/0e86d086/converter holds events.log, slot-N/state.json, local drafts, blockers.json and 100/850 reports. converter.py refreshes jobs from pinned sources. Slots partition by job digest, skip completed drafts in either slot and hold repeated failures after three attempts. Inspect .held and .attempts. Read reviewed output fields only. Treat Java drafts as untrusted input. Inspect, narrow and test against pinned examples and negative mutations before adapting in Index.java. Do not execute raw generated Java. Avoid credit for duplicate, toy or inapplicable rules. Re-run benchmarks and integrate verified rules in direct.py and production packages. Keep the full verification gate for each runtime change and at every 50 passing files. Preserve the hourly heartbeat and leave the old 30 minute timer disabled.
+The historical muse directory stores leases and receipts only. The .failure files record suite repairs. Whole-file drafts and VM trial logs are under $b/coding, suite jobs under $b/tested-drafts. To reload a controller at the next boundary write the current slot-N.lock/pid value to slot-N.reload. If the watchdog is missing, verify PID and sessions before running psmux new-session -d -s blood-watchdog -c "$PWD" bun blood/oneshot/watchdog.ts. Refresh production status with python blood/check_sources.py --index --require-all and python -B blood/oneshot/plan.py before a planned reload.
 
 ## Checkpoint and next actions
 
-### 2026-12-29 09:58 UTC
+### 2026-12-29 10:44 UTC
 
-- Reviewed standalone inventory increased from 20 to 22 of 850. ResourceType now implements getColor with single precision RGBA and ordinal. UniqueFlag now has a PSI generator for closed enums with EnumSet.of companion constants, preserving declaration order and set membership via value masks. Both production implementations passed native and VM checks. Wrong blue offset and wrong combined flag mask failed in h35resource and h35flags. This inventory tracks translated logic separately from runtime cutover.
-- Native RouteMap now constructs rectangular grids with odd width handling, inverse indexing and wrapped parent traversal. Both new tests and bitsInRouteNodeRoundTrip passed. Reversing the odd-width condition failed in h35rect. web/build/hour35full.log exited 0 with 668 native checks, 26 Wasm tests and 19 byte and pixel matches in parity-xopmpm_h. Five Python and twelve Bun checks passed. h35bench.log verified 128 declarations in 100 files and 575 in 850 on both engines.
-- Both workers advanced to MapParameters after focused job refresh, with 149 and 130 eligible. Reviewed drafts missed Sequence calls and cache clearing. VM replay remains 45 packages and 42 distinct original methods. No new original suite. 454 JUnit methods in active packages, 491 pending including 14 ignored.
-- Next prioritize whole production files and pending original pathfinding tests. Review RoadStatus.improvement against actual ruleset tileImprovements lookup and replace its preselected string adapter. Check MapParameters drafts against real Kotlin defaults. Keep the full hybrid screen gate. Standalone game and TeaVM removal remain open.
+- Switched both controllers to continuous whole files. Regenerated the dependency plan. Verified real Pi tasks for LongPriorityQueue.kt and AndroidImagePacker.kt. Four original queue methods have an adapter. The packer has no linked original suite. The old slot 1 converter request was interrupted to release the pane.
+- web/build/whole-retest.log passed 17 tests with 99 assertions. The isolated psmux test used real Pi with controlled model replies. Wrong BuildConfig 1294 failed against 1293, then the corrected file passed before its dependent Conf.kt. Four suite adapters rejected deliberate mutations. Scheduler checks cover the reservation and pause at 50 and 100.
+- Starting ledger 45 candidates including two files with 21 original methods. Combined VM replay previously covered 42 distinct methods. Standalone production inventory 22/850. Next full gate at 50. No new production file or screenshot result claimed at switch.
+- Slot 1 rejected the first AndroidImagePacker response for missing libGDX TexturePacker. No pass recorded. Added host boundary guidance for the next controller reload. The external packer itself remains a runtime dependency. All 45 previous candidate digests and test bodies were present and unique by source. Final workflow retest passed 17/17 in web/build/whole-final.log.

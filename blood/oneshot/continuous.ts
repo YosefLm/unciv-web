@@ -3,11 +3,10 @@ import {join,basename} from 'node:path'
 import {readdirSync,existsSync,mkdirSync,rmSync,appendFileSync} from 'node:fs'
 import {translator,models,root,out,log,read,save,translate,digest,check} from './worker'
 import {codeJob} from './code-job'
-import {folder} from './coding'
+import {originalPorts} from './original-suites'
 import {ports,contracts,originals,register,multiSource,dedicatedSuite} from './contracts'
 import {advise} from './manager'
-import {coverageJob,coveragePath,fixed,fixedBody} from './coverage'
-import {validateProposal} from './validate'
+import {fixed} from './coverage'
 import {integrate} from './integrate'
 import {verifyBatch} from './gate'
 type Job={path:string,group:number,status:string,deps:string[],external:string[],bytes:number}
@@ -43,6 +42,10 @@ export function consumeReload(base:string,slot:number,pid:number){
  rmSync(request)
  return true
 }
+export function batchAction(end:number,active:number,verified:boolean){
+ if(end>0&&end%50===0&&!verified)return 'verify'
+ return end+active<(Math.floor(end/50)+1)*50?'assign':'wait'
+}
 async function run(slot:number){
  const model=translator
  const plan:Job[]=json(join(out,'plan.json'))
@@ -50,17 +53,11 @@ async function run(slot:number){
  const jobs=order(plan), byPath=new Map(plan.map(x=>[x.path,x]))
  register(plan)
  const base=join(out,'tested',models[0])
- const approved=join(coveragePath(fixed),'approved.json')
- if(existsSync(approved)&&json(approved).hash===digest(fixedBody()))contracts[fixed]=['Preserve all signatures of the supplied reference.',json(approved).test]
- async function unlock(source:string){
-  if(contracts[source]||!existsSync(join(coveragePath(source),'done.json'))||dedicatedSuite(source))return false
-  const pair=await validateProposal(source)
-  if(!pair)return false
-  contracts[source]=pair
-  return true
- }
- for(const j of jobs)await unlock(j.path)
- const eligible=jobs.filter(x=>contracts[x.path]&&(!dedicatedSuite(x.path)||x.path===multiSource||x.path===fixed))
+ const index=json(join(out,'test-inputs.json'))
+ const adapters=new Set([...originalPorts.map(p=>p.source),multiSource,fixed])
+ for(const port of originalPorts)contracts[port.source]=[port.abi,port.test]
+ const eligible=jobs.filter(x=>x.bytes>0&&!x.path.startsWith('tests/')&&
+   (!dedicatedSuite(x.path,index)||adapters.has(x.path)&&!!contracts[x.path]))
  const deferred=jobs.filter(x=>!eligible.includes(x)).map(x=>x.path)
  const passed=(file:string)=>existsSync(file)&&json(file).status==='contract-pass'
  const previous=join(out,'continuous',digest(JSON.stringify([model,plan])).slice(0,12))
@@ -68,8 +65,7 @@ async function run(slot:number){
  const state=(s:string)=>join(base,digest(s).slice(0,20)+'.json')
  const refresh=()=>save(join(base,'needs-coverage.json'),deferred.filter(s=>!eligible.some(j=>j.path===s)&&!passed(state(s))))
  refresh()
- const index=json(join(out,'test-inputs.json'))
- const coding=codingQueue(jobs,index)
+
  log('Worker',slot,model,'queue',jobs.length,base)
  const ready=(x:Job)=>x.deps.every(d=>byPath.get(d)!.status==='standalone translation'||passed(state(d)))
  function context(x:Job){
@@ -86,7 +82,8 @@ async function run(slot:number){
   const source=x.path
   const [abi,test]=contracts[source]
   if(!test.trim())throw Error('Missing behavioral test')
-  const ctx=context(x)
+  const reference=originalPorts.find(p=>p.source===source)
+  const ctx=context(x)+(reference?'\nExisting Blood API required by the original tests. Preserve every method and its behavior:\n'+reference.code:'')
   const prior=join(previous,basename(state(source)))
   const first=async()=>{
    const drafts=join(out,'tested-drafts',model,source.slice(0,-3))
@@ -170,51 +167,10 @@ async function run(slot:number){
  const mutex=join(base,'scheduler.lock')
  const assigned=join(base,'active-'+slot+'.txt')
  let message=''
- let lastAudit=0
- const pending=[...(byPath.has(fixed)?[fixed]:[]),...jobs.filter(j=>j.path!==fixed&&deferred.includes(j.path)&&j.bytes>0&&!j.path.startsWith('tests/')).sort((a,b)=>a.group-b.group).map(j=>j.path)]
- async function cover(){
-  for(const source of pending){
-   if(existsSync(coveragePath(source)+'.lock'))continue
-   if(await coverageJob(source,model)){
-    if(await unlock(source)){
-     eligible.push(byPath.get(source)!)
-     eligible.sort((a,b)=>a.group-b.group)
-     refresh()
-     report('Validated proposal and rejected mutant for '+source+'. Translation queued.')
-    }
-    if(source===fixed&&existsSync(approved)&&json(approved).hash===digest(fixedBody())){
-     contracts[fixed]=['Use existing fixed point API',json(approved).test]
-     if(!eligible.some(j=>j.path===fixed))eligible.unshift(byPath.get(fixed)!)
-     refresh()
-    }
-    return true
-   }
-  }
-  return false
- }
  while(true){
   if(consumeReload(base,slot,process.pid)){
    log('Reloading worker at job boundary',slot)
    return
-  }
-  const auditFile=join(out,'proposal-audit.json')
-  if(existsSync(auditFile)){
-   const audit=json(auditFile)
-   if(Date.parse(audit.at)>lastAudit){
-    lastAudit=Date.parse(audit.at)
-    let changed=false
-    for(const entry of audit.rows){
-     if(entry.state!=='runnable contract'||!byPath.has(entry.source)||!deferred.includes(entry.source))continue
-     if(await unlock(entry.source)){
-      eligible.push(byPath.get(entry.source)!)
-      changed=true
-     }
-    }
-    if(changed){
-     eligible.sort((a,b)=>a.group-b.group)
-     refresh()
-    }
-   }
   }
   if(!claim(mutex)){await Bun.sleep(300);continue}
   let x:Job|undefined,batch:any[]|undefined,end=0
@@ -222,22 +178,14 @@ async function run(slot:number){
    const rows=existsSync(ledger)?json(ledger):[]
    const active=readdirSync(base).filter(f=>f.endsWith('.json.lock')).length
    end=rows.length
-   const nextGate=(Math.floor(end/50)+1)*50
-   if(end&&end%50===0&&!existsSync(join(base,'gate-'+end+'.json'))){
+   const action=batchAction(end,active,existsSync(join(base,'gate-'+end+'.json')))
+   if(action==='verify'){
     if(claim(join(base,'gate-'+end+'.lock')))batch=rows.slice(-50)
-   }else if(end+active<nextGate){
+   }else if(action==='assign'){
     const available=eligible.filter(j=>!passed(state(j.path))&&ready(j)&&!existsSync(state(j.path)+'.lock'))
     const last=existsSync(assigned)?read(assigned).trim():''
-    x=available.find(j=>j.path===last&&existsSync(state(j.path)+'.failure'))??available[0]
-    if(!x){
-     const choices=coding.filter(j=>{
-      const f=state(j.path)
-      return !contracts[j.path]&&!passed(f)&&!existsSync(f+'.lock')&&ready(j)&&
-       (existsSync(join(folder(j.path),"draft.json"))||existsSync(join(coveragePath(j.path),"done.json"))||!/^\s*(?:internal )?(?:const )?val [A-Z][A-Z_0-9]* = /m.test(read(join(out,"source",j.path))))&&
-       (!existsSync(f+'.retry')||json(f+'.retry').at<=Date.now())
-     })
-     x=choices.find(j=>existsSync(state(j.path)+'.retry')&&json(state(j.path)+'.retry').repaired)??choices.find(j=>j.path===last&&existsSync(state(j.path)+'.retry'))??choices.find(j=>existsSync(join(folder(j.path),'draft.json'))&&!existsSync(state(j.path)+'.retry'))??choices[0]
-    }
+    const resume=available.find(j=>j.path===last&&existsSync(state(j.path)+'.whole-retry'))
+    x=resume??available.find(j=>adapters.has(j.path))??available[0]
     if(x&&!claim(state(x.path)+'.lock'))x=undefined
    }
   }finally{rmSync(mutex,{recursive:true,force:true})}
@@ -252,15 +200,19 @@ async function run(slot:number){
    continue
   }
   if(!x){
-   if(end%50!==0||end===0||existsSync(join(base,'gate-'+end+'.json')))if(await cover())continue
    const msg='Verified '+end+' files. Waiting for runnable tests, dependencies, or the batch gate.'
    if(message!==msg){process.stdout.write('\n'+msg+'\n');message=msg}
    await Bun.sleep(5000);continue
   }
   save(assigned,x.path)
   const file=state(x.path)
+  const retry=file+'.whole-retry'
+  const count=existsSync(retry)?json(retry).count:0
+  log('Whole file',slot,x.group,x.path,'prior failures',count)
   try{
-   const row=contracts[x.path]?await attempt(x):await codeJob(x.path,model,slot,x.group)
+   // Only pinned suite adapters can bypass the full-file mutation/review path.
+   const row=adapters.has(x.path)?await attempt(x):await codeJob(x.path,model,slot,x.group)
+   if(adapters.has(x.path)&&!row.methods.length)throw Error('Missing original suite result')
    await integrate(row)
    while(!claim(mutex))await Bun.sleep(250)
    try{
@@ -269,20 +221,17 @@ async function run(slot:number){
     save(ledger,rows)
     save(file,row)
     refresh()
+    rmSync(retry,{force:true})
     rmSync(file+'.retry',{force:true})
     rmSync(file+'.failure',{force:true})
     report((row.model==='codex'?'Codex repair replayed by slot ':'NemoChonk ')+slot+' passed '+x.path+' - '+(row.methods.length?row.methods.length+' original methods':'source-derived checks only')+'. '+rows.length+' passing candidates. Saved in VM regression suite. Runtime integration pending.')
    }finally{rmSync(mutex,{recursive:true,force:true})}
   }catch(e){
-   if(!contracts[x.path]){
-    const retry=file+'.retry'
-    const count=1+(existsSync(retry)?json(retry).count:0)
-    save(retry,{count,at:count>=3?Number.MAX_SAFE_INTEGER:Date.now()+(count===1?0:Math.min(count*60000,3600000)),error:String(e).slice(0,600)})
-    report('Worker '+slot+' held '+x.path+' for repair after attempt '+count+'. '+String(e).replace(/\s+/g,' ').slice(0,150).trim())
-    continue
-   }
-   report('NemoChonk '+slot+' paused on '+x.path+' - '+String(e).slice(0,240))
-   throw e
+   const error=String(e).replace(/\s+/g,' ').slice(0,600)
+   save(retry,{source:x.path,slot,count:count+1,error,at:new Date().toISOString()})
+   log('Repair required',x.path,error)
+   if(!count||(count+1)%5===0)report('NemoChonk '+slot+' repairing '+x.path+' after attempt '+(count+1)+'. '+error.slice(0,150))
+   await Bun.sleep(Math.min(120000,3000*2**Math.min(count,6)))
   }finally{rmSync(file+'.lock',{recursive:true,force:true})}
 
  }
@@ -294,5 +243,5 @@ if(import.meta.main){
  const lease=join(out,'tested',models[0],'slot-'+slot+'.lock')
  mkdirSync(join(out,'tested',models[0]),{recursive:true})
  if(!claim(lease))throw Error('Worker slot already claimed')
- try{await (await import("./converter-worker")).runConverter(slot,()=>consumeReload(join(out,"tested",models[0]),slot,process.pid))}finally{rmSync(lease,{recursive:true,force:true})}
+ try{await run(slot)}finally{rmSync(lease,{recursive:true,force:true})}
 }

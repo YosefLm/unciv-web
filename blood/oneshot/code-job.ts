@@ -2,10 +2,10 @@
 import {join} from 'node:path'
 import {existsSync,mkdtempSync,mkdirSync} from 'node:fs'
 import {context,folder} from './coding'
-import {check,read,save,digest,generate,prepareReads} from './worker'
+import {check,read,save,digest,generate,prepareReads,root,out} from './worker'
 import {logSource,reviewLog} from './log-review'
 import {advise} from './manager'
-import {dedicatedSuite} from './contracts'
+import {dedicatedSuite,originals} from './contracts'
 type Draft={abi:string,code:string,test:string,before:string,after:string}
 export function parse(source:string,answer:string):Draft{
  const p=JSON.parse(answer.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))
@@ -39,7 +39,8 @@ export async function codeJob(source:string,model:string,slot:number,group:numbe
  if(dedicatedSuite(source))throw Error('Dedicated suite adapter required')
  const dir=folder(source)
  mkdirSync(dir,{recursive:true})
- const {prompt,kt,key,links}=context(source)
+ const {prompt,kt,key:packetKey,links}=context(source)
+ const key=digest(JSON.stringify(['whole-v1',model,packetKey,prompt]))
  const draft=join(dir,'draft.json')
  let prev=existsSync(draft)?JSON.parse(read(draft)):null
  const run=mkdtempSync(join(dir,'trial-'))
@@ -51,7 +52,7 @@ export async function codeJob(source:string,model:string,slot:number,group:numbe
    prepareReads(run,source,links)
    save(join(run,'source.kt'),kt)
    save(join(run,'interfaces.txt'),prompt.split('Kotlin:')[0])
-   save(join(run,'tests.txt'),links.join('\n'))
+   save(join(run,'tests.txt'),links.map((f:string)=>'--- '+f+'\n'+read(join(f.startsWith('blood/')?root:join(out,'source'),f))).join('\n'))
    save(join(run,'coverage.txt'),'Construct implementation, tests and a mutation.')
    save(join(run,'coding.txt'),source)
    const response=await generate(run,model,prompt+feedback)
@@ -59,8 +60,9 @@ export async function codeJob(source:string,model:string,slot:number,group:numbe
    save(draft,prev)
   }
   const p=await exercise(source,prev.answer,run)
+  const methods=await originals(source,join(run,'baseline'))
   const evidence=JSON.stringify(p)
-  if(evidence.length>22000||kt.length>18000)throw Error('Full review requires splitting')
+  if(evidence.length+kt.length>100000)throw Error('Full review requires splitting')
   const reviewed=source===logSource && await reviewLog(kt,p,(task,part)=>advise(source,task,part))
   const scope=reviewed
    ? 'Judge the entire port for integration. Two separate reviews checked the exact baseline sections. Focus on interactions across the tag/filter and backend boundary, host obligations, tests and mutation. Flag any defect anywhere. Give one decisive verdict.'
@@ -70,7 +72,7 @@ export async function codeJob(source:string,model:string,slot:number,group:numbe
   save(join(run,'review.txt'),verdict)
   if(!/^ACCEPT[.!]?$/i.test(verdict.trim()))throw Error('Review: '+verdict.slice(0,400))
   const pkg=join(run,'baseline')
-  const row={source,model:prev.provider,slot,group,dir:pkg,methods:[],test:p.test,sha256:digest(read(join(pkg,'pkg/candidate.blood'))),status:'contract-pass',evidence:'model-reviewed mutation test'}
+  const row={source,model:prev.provider,slot,group,dir:pkg,methods,test:p.test,sha256:digest(read(join(pkg,'pkg/candidate.blood'))),status:'contract-pass',evidence:'model-reviewed mutation test'}
   save(join(run,'result.json'),row)
   return row
  }catch(e){

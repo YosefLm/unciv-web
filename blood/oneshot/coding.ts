@@ -17,7 +17,11 @@ export function context(source:string){
  const kt=read(join(out,'source',source))
  const links=JSON.parse(read(join(out,'test-inputs.json')))[source]??[]
  const cached=getPacket(source,kt,links)
- return {kt,links,key:cached?.key,prompt:'// Original: '+source+'\n'+instructions+'\nKotlin:\n'+kt+'\nDependency signatures:\n'+(cached?.interfaces??'')+'\nTest excerpts:\n'+(cached?.examples??'')}
+ // Original: buildSrc/src/main/kotlin/AndroidImagePacker.kt
+ const host=source==='buildSrc/src/main/kotlin/AndroidImagePacker.kt'
+  ? 'The JVM host owns TexturePacker.process, JSON decoding and filesystem IO. Model each call with explicit inputs, ordered commands and failures. Implement all decisions in Blood including traversal, timestamps, settings overrides, mod selection and sorted atlas list writes/deletes. Do not implement the external library or claim its execution. Test the actual commands and negative paths.'
+  : ''
+ return {kt,links,key:cached?.key,prompt:'// Original: '+source+'\n'+instructions+'\n'+host+'\nKotlin:\n'+kt+'\nDependency signatures:\n'+(cached?.interfaces??'')+'\nTest excerpts:\n'+(cached?.examples??'')}
 }
 export async function codex(source:string,feedback='',docs=''){
  if(!JSON.parse(read(join(out,'plan.json'))).some((j:any)=>j.path===source)||dedicatedSuite(source))throw Error('Not an eligible plan source')

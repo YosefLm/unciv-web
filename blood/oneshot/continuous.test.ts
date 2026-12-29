@@ -15,3 +15,13 @@ test('order dependency groups and reject missing sources',()=>{
  expect(()=>order([a])).toThrow()
  expect(()=>order([a,{...b,group:2}])).toThrow()
 })
+
+import {batchAction} from './continuous'
+test('reserve the final slot, stop both at fifty and resume only after a green gate',()=>{
+ expect(batchAction(48,1,false)).toBe('assign')
+ expect(batchAction(49,1,false)).toBe('wait')
+ expect(batchAction(50,0,false)).toBe('verify')
+ expect(batchAction(50,0,true)).toBe('assign')
+ expect(batchAction(99,1,false)).toBe('wait')
+ expect(batchAction(100,0,false)).toBe('verify')
+})

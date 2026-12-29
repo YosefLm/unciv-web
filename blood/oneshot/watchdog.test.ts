@@ -54,40 +54,41 @@ test('isolated psmux restart, actual Pi, a failed VM assertion, repair and next 
  save(join(stage,trigger),read(join(root,trigger)))
  save(join(stage,'web/build/blood-docs-0.0.25.json'),{'docs/guide/testing.md':'Blood test fixture'})
  const a='buildSrc/src/main/kotlin/BuildConfig.kt'
- const b='core/src/com/unciv/Constants.kt'
  const c='core/src/com/unciv/logic/multiplayer/apiv2/Conf.kt'
  const reference=read(join(root,'blood/multiplayer_config/multiplayer_config.blood')).replace('namespace multiplayer_config','namespace candidate')
  const abi=Array.from(reference.matchAll(/pub const (\w+): (\w+) = (.*?);/g),m=>({name:m[1],type:m[2],value:JSON.parse(m[3])}))
  expect(abi.length).toBe(8)
- const proposal=JSON.stringify({abi,assertions:abi.map(x=>'assert '+x.name+' == '+JSON.stringify(x.value))})
- const jobs=Array.from({length:850},(_,i)=>({path:[a,b,c][i]??'unused'+i+'.kt',deps:i===1?[a]:[],external:[],status:i<3?'unstarted':'standalone translation',group:i,bytes:200}))
+
+ const jobs=Array.from({length:850},(_,i)=>({path:[a,c][i]??'unused'+i+'.kt',deps:i===1?[a]:[],external:[],status:i<2?'unstarted':'standalone translation',group:i,bytes:200}))
  save(join(work,'plan.json'),jobs)
  save(join(work,'test-inputs.json'),{})
- for(const source of [a,b,c])save(join(work,'source',source),read(join(out,'source',source)))
+ for(const source of [a,c])save(join(work,'source',source),read(join(out,'source',source)))
  save(join(work,'seed/answer.json'),{})
  for(const m of models)save(join(work,'bench',m,'summary.json'),jobs.slice(0,10).map(x=>({source:x.path,dir:join(work,'seed'),status:m===models[0]?'contract-pass':'check-failed'})))
  const calls:string[]=[]
  const server=Bun.serve({hostname:'127.0.0.1',port:0,async fetch(req){
   const prompt=JSON.stringify((await req.json() as any).messages)
-  const source=prompt.includes(c)?c:prompt.includes(a)?a:b
+  const source=prompt.includes(c)?c:a
   calls.push(source)
-  let answer=read(join(root,'blood/rules',source===a?'build_config.blood':'constants.blood')).replace('namespace rules','namespace candidate')
-  if(source===c)answer=prompt.includes('Return only JSON with keys abi')?proposal:reference
-  if(calls.length===1)answer=answer.replace('1293','1294')
+  const base=read(join(root,'blood/rules/build_config.blood')).replaceAll('\r\n','\n').replace('namespace rules','namespace candidate')
+  const answer=JSON.stringify(source===a?{
+   abi:'Build constants',code:calls.length===1?base.replace('1293','1294'):base,
+   test:'assert APP_NAME == "Unciv"\nassert APP_CODE_NUMBER == 1293\nassert APP_VERSION == "5.0.8"\nassert IDENTIFIER == "com.unciv.app"',
+   before:'5.0.8',after:'5.0.9'
+  }:{
+   abi:'Network constants',code:reference.replaceAll('\r\n','\n'),
+   test:abi.map(x=>'assert '+x.name+' == '+JSON.stringify(x.value)).join('\n'),
+   before:'= 32;',after:'= 33;'
+  })
   const chunk={id:'x',object:'chat.completion.chunk',created:1,model:models[0],choices:[{index:0,delta:{role:'assistant',content:answer},finish_reason:'stop'}]}
   return new Response('data: '+JSON.stringify(chunk)+'\n\ndata: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}})
  }})
- save(join(copy,'manager.ts'),'export async function advise(){return "Correct the invalid app code"}')
+ save(join(copy,'manager.ts'),'export async function advise(){return "ACCEPT"}')
  const worker=join(copy,'worker.ts')
  const mockWorker=read(worker).replace('http://10.1.0.9:4000','http://127.0.0.1:'+server.port)
  expect(mockWorker).toContain('http://127.0.0.1:'+server.port+'/v1')
  expect(mockWorker).not.toContain('127.0.0.1:8090')
  save(worker,mockWorker)
- // Exercise the legacy ledger only inside the isolated mock. Production starts the converter.
- const controller=join(copy,'continuous.ts')
- const legacy=read(controller).replace(/try\{await \(await import\("\.\/converter-worker"\).*?\}finally/, 'try{await run(slot)}finally')
- expect(legacy).toContain('try{await run(slot)}finally')
- save(controller,legacy)
  const config=join(work,'native-0')
  const bin=join(out,'native-0/bin')
  if(existsSync(bin))cpSync(bin,join(config,'bin'),{recursive:true})
@@ -98,13 +99,13 @@ test('isolated psmux restart, actual Pi, a failed VM assertion, repair and next 
   await Bun.sleep(2500)
   expect(launch(session,'bun '+relative(root,join(copy,'continuous.ts'))+' 0')).toBe(true)
   for(let i=0;i<140;i++){
-   if(existsSync(ledger)&&JSON.parse(read(ledger)).length===3)break
+   if(existsSync(ledger)&&JSON.parse(read(ledger)).length===2)break
    await Bun.sleep(1000)
   }
-  expect(calls).toEqual([a,a,b,c,c])
-  expect(readdirSync(join(stage,'blood/candidate_suite')).filter(f=>!f.startsWith('.')).length).toBe(3)
-  expect(JSON.parse(read(ledger)).map((r:any)=>r.status)).toEqual(['contract-pass','contract-pass','contract-pass'])
-  expect(read(join(stage,'progress.md'))).toContain('Validated proposal and rejected mutant')
+  expect(calls).toEqual([a,a,c])
+  expect(readdirSync(join(stage,'blood/candidate_suite')).filter(f=>!f.startsWith('.')).length).toBe(2)
+  expect(JSON.parse(read(ledger)).map((r:any)=>r.status)).toEqual(['contract-pass','contract-pass'])
+  expect(read(join(stage,'progress.md'))).toContain('2 passing candidates')
   expect(JSON.parse(read(join(work,'tested',models[0],'needs-coverage.json')))).toEqual([])
   expect(read(join(stage,'progress.md'))).toContain('test-failed')
  }finally{

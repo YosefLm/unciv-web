@@ -139,7 +139,7 @@ if(import.meta.main){
   unlinkSync(file);rmdirSync(lock);mkdirSync(lock)
  }
  save(join(lock,'pid'),String(process.pid))
- // Converter mode never schedules legacy proposal reviews or repairs.
+ // Whole-file controllers own per-file repairs. Never launch the legacy proposal loop.
  try{
   while(!existsSync(join(out,'watchdog.stop'))){
    try{monitor()}catch(e){console.error(stamp(),String(e))}

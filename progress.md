@@ -1331,3 +1331,16 @@ Dec 29 2026 03:46 UTC. Generated 32 RouteNode layout constants from guarded Kotl
 - Reviewed standalone inventory increased from 20 to 22 of 850. ResourceType now implements getColor with single precision RGBA and ordinal. UniqueFlag now has a PSI generator for closed enums with EnumSet.of companion constants, preserving declaration order and set membership via value masks. Both production implementations passed native and VM checks. Wrong blue offset and wrong combined flag mask failed in h35resource and h35flags. This inventory tracks translated logic separately from runtime cutover.
 - Native RouteMap now constructs rectangular grids with odd width handling, inverse indexing and wrapped parent traversal. Both new tests and bitsInRouteNodeRoundTrip passed. Reversing the odd-width condition failed in h35rect. web/build/hour35full.log exited 0 with 668 native checks, 26 Wasm tests and 19 byte and pixel matches in parity-xopmpm_h. Five Python and twelve Bun checks passed. h35bench.log verified 128 declarations in 100 files and 575 in 850 on both engines.
 - Both workers advanced to MapParameters after focused job refresh, with 149 and 130 eligible. Reviewed drafts missed Sequence calls and cache clearing. VM replay remains 45 packages and 42 distinct original methods. No new original suite. 454 JUnit methods in active packages, 491 pending including 14 ignored.
+
+2026-12-29T10:42:33.574Z ֲ· Local watchdog restarted slot 0 from its checkpoint.
+
+2026-12-29T10:44:06.281Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
+
+2026-12-29T10:44:54.550Z ֲ· NemoChonk 1 repairing buildSrc/src/main/kotlin/AndroidImagePacker.kt after attempt 1. Error: Missing dependency: libGDX com.badlogic.gdx.tools.texturepacker.TexturePacker.process(Settings, String, String, String): image decoding and tex
+
+### 2026-12-29 10:44 UTC
+
+- Switched both controllers to continuous whole files. Regenerated the dependency plan. Verified real Pi tasks for LongPriorityQueue.kt and AndroidImagePacker.kt. Four original queue methods have an adapter. The packer has no linked original suite. The old slot 1 converter request was interrupted to release the pane.
+- web/build/whole-retest.log passed 17 tests with 99 assertions. The isolated psmux test used real Pi with controlled model replies. Wrong BuildConfig 1294 failed against 1293, then the corrected file passed before its dependent Conf.kt. Four suite adapters rejected deliberate mutations. Scheduler checks cover the reservation and pause at 50 and 100.
+- Starting ledger 45 candidates including two files with 21 original methods. Combined VM replay previously covered 42 distinct methods. Standalone production inventory 22/850. Next full gate at 50. No new production file or screenshot result claimed at switch.
+- Slot 1 rejected the first AndroidImagePacker response for missing libGDX TexturePacker. No pass recorded. Added host boundary guidance for the next controller reload. The external packer itself remains a runtime dependency. All 45 previous candidate digests and test bodies were present and unique by source. Final workflow retest passed 17/17 in web/build/whole-final.log.
