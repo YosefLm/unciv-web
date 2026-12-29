@@ -65,3 +65,13 @@ Log.kt lacks verified caller selection. AndroidImagePacker.kt still needs the pa
 2026-12-29T12:54:38.617Z ֲ· Local watchdog restarted slot 0 from its checkpoint.
 
 12:56 UTC hourly check. Both workers 0/12 windows. Independent audit confirmed 45 receipts, 21 stored original methods and 25 production ports. All 42 workflow tests passed including the isolated Pi restart and four original suites. Single-line repair identified Log line 229. Thirteen targeted tests passed. Queued both controllers for reload.
+
+2026-12-29T12:56:39.995Z ֲ· NemoChonk 1 repairing buildSrc/src/main/kotlin/AndroidImagePacker.kt after attempt 15. Error: check-failed [load] rejected syntax_error: `var` is `let`: write `let joined = ..` (candidate.blood) at candidate.blood:302:9 --> candidate.blo
+
+2026-12-29T12:56:43.083Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
+
+2026-12-29T12:57:13.951Z ֲ· Local watchdog restarted slot 0 from its checkpoint.
+
+2026-12-29T12:59:39.930Z ֲ· NemoChonk 0 repairing core/src/com/unciv/utils/Log.kt after attempt 15. Error: check-failed [check] rejected cannot_mutate_immutable_borrow: this argument is a read borrow, so it cannot be passed `mut`: declare that parame
+
+13:00 UTC. Window 13 zero each. Added batched ownership repairs limited to compiler-identified lines. Replayed actual diagnostics and matched all four Log and six Packer locations. Fourteen workflow tests passed. No new candidate credit.

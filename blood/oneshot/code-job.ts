@@ -1,5 +1,5 @@
 // Original: tests/build.gradle.kts
-import {syntaxLine,replaceLine} from './syntax-line'
+import {syntaxLine,replaceLine,borrowTargets,applyBorrowEdits} from './syntax-line'
 import {join} from 'node:path'
 import {existsSync,mkdtempSync,mkdirSync} from 'node:fs'
 import {checkFileCoverage} from './file-coverage'
@@ -132,16 +132,18 @@ export async function codeJob(source:string,model:string,slot:number,group:numbe
     prev.generatedSlot===slot&&(prev.lineAttempts??0)<2&&prev.retry?.startsWith('Error: check-failed')
    const original=repairable?parse(source,prev.answer):null
    const line=original?syntaxLine(prev.retry,original.code):-1
-   const narrow=!!incremental||line>=0
+   const targets=original&&line<0&&prev.retry.includes('moved_read_param')?borrowTargets(prev.diagnostics??prev.retry.slice('Error: check-failed '.length),original.code):[]
+   const narrow=!!incremental||line>=0||targets.length>0
    save(join(run,'strategy.json'),{mode:narrow?'compact':mode,incremental:narrow,line,at:Date.now()})
-   if(original&&line>=0){
+   if(original&&(line>=0||targets.length)){
     const lines=original.code.split('\n')
-    const task='// Original: '+source+'\nSingle-line compiler repair. Override the full example format. Return only {"replacement":"one corrected complete Blood line"}. Preserve behavior and names. No comments. The host rechecks the entire package and tests. Data:\n'+JSON.stringify({error:prev.retry,target:lines[line],context:lines.slice(Math.max(0,line-12),line+13),abi:original.abi})
+    const task=targets.length?'// Original: '+source+'\nRepair all listed moved_read_param diagnostics. Return only {"edits":[{"n":1,"replacement":"one complete corrected line"}]} using the supplied line numbers. Preserve all fields. Clone borrowed values when supported. Do not change signatures or tests. Data:\n'+JSON.stringify(targets):
+    '// Original: '+source+'\nSingle-line compiler repair. Override the full example format. Return only {"replacement":"one corrected complete Blood line"}. Preserve behavior and names. No comments. The host rechecks the entire package and tests. Data:\n'+JSON.stringify({error:prev.retry,target:lines[line],context:lines.slice(Math.max(0,line-12),line+13),abi:original.abi})
     const response=await generate(run,model,task,true)
     const lineAttempts=(prev.lineAttempts??0)+1
     let answer:string
     try{
-     answer=JSON.stringify({...original,code:replaceLine(original.code,line,response.answer)})
+     answer=JSON.stringify({...original,code:targets.length?applyBorrowEdits(original.code,targets,response.answer):replaceLine(original.code,line,response.answer)})
      parse(source,answer)
     }catch(error){
      save(draft,{...prev,lineAttempts})
@@ -199,6 +201,9 @@ export async function codeJob(source:string,model:string,slot:number,group:numbe
   return row
  }catch(e){
   const reason=String(e).slice(0,1600)
+  const diagnosticFile=join(run,'baseline','check.log')
+  if(prev&&reason.startsWith('Error: check-failed')&&existsSync(diagnosticFile))
+   prev={...prev,diagnostics:read(diagnosticFile).slice(0,32000)}
   if(prev&&prev.key===key&&!generationFailure(reason)&&!reason.includes('No review available'))save(draft,{...prev,retry:reason})
   save(join(run,'error.json'),{source,reason})
   throw e
