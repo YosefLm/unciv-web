@@ -52,7 +52,6 @@ pub const MAX_VALID_TURNS: i32 = 62
 pub const MAX_DAMAGING_TILES: i32 = 3
 pub const MAX_MOVE_BITS: i32 = 511
 pub const MAX_ESTIMATE_BITS: i32 = 16383
-priv const TILE_MASK: u64 = 0xfffff
 
 pub fn RouteNode.new(
     map: RouteMap, tile: HexCoord, relationship: RelationshipLevel,
@@ -61,7 +60,7 @@ pub fn RouteNode.new(
 ) -> RouteNode {
     let index = redblob_index(tile).to_u64()
     let direction = parent_dir(tile, parent)
-    assert index < map.tile_list.len() && map.tile_list.len() <= TILE_MASK
+    assert index < map.tile_list.len() && map.tile_list.len() <= ROUTE_TILE_IDX_LO_MASK
     assert map.tile_list[index] == tile
     assert since_stop.bits >= 0 && since_stop.bits <= MAX_MOVE_BITS
     assert used.bits >= 0 && used.bits <= MAX_MOVE_BITS
@@ -69,10 +68,10 @@ pub fn RouteNode.new(
     assert direction > 0
     assert damage >= 0 && damage <= MAX_DAMAGING_TILES
     let flag: u64 = if damaging { 1 } else { 0 }
-    let bits = index | (priority(relationship) << 20)
-        | (since_stop.bits.to_u64() << 23) | (used.bits.to_u64() << 32)
-        | (turns.to_u64() << 41) | (direction << 47)
-        | (flag << 50) | (damage.to_u64() << 61)
+    let bits = index | (priority(relationship) << ROUTE_RELATIONSHIP_LEVEL_OFFSET)
+        | (since_stop.bits.to_u64() << ROUTE_MOVE_SINCE_STOPPABLE_OFFSET) | (used.bits.to_u64() << ROUTE_MOVE_THIS_TURN_OFFSET)
+        | (turns.to_u64() << ROUTE_TURNS_OFFSET) | (direction << ROUTE_PARENT_TILE_OFFSET)
+        | (flag << ROUTE_DAMAGING_OFFSET) | (damage.to_u64() << ROUTE_DAMAGE_TILES_OFFSET)
     RouteNode { bits }
 }
 
@@ -83,9 +82,9 @@ priv fn packed(n: RouteNode) -> u64 {
     n.bits
 }
 
-pub fn RouteNode.tile_idx(n: RouteNode) -> u64 { packed(n) & TILE_MASK }
+pub fn RouteNode.tile_idx(n: RouteNode) -> u64 { packed(n) & ROUTE_TILE_IDX_LO_MASK }
 pub fn RouteNode.tile(n: RouteNode, map: RouteMap) -> HexCoord { map.tile_list[n.tile_idx()] }
-pub fn RouteNode.parent_clock_dir(n: RouteNode) -> i32 { ((packed(n) >> 47) & 7).to_i32() * 2 }
+pub fn RouteNode.parent_clock_dir(n: RouteNode) -> i32 { ((packed(n) >> ROUTE_PARENT_TILE_OFFSET) & ROUTE_PARENT_TILE_LO_MASK).to_i32() * 2 }
 
 pub fn RouteNode.parent_tile(n: RouteNode, map: RouteMap) -> HexCoord {
     let hour = n.parent_clock_dir()
@@ -97,21 +96,21 @@ pub fn RouteNode.parent_tile(n: RouteNode, map: RouteMap) -> HexCoord {
 }
 
 pub fn RouteNode.relationship_level(n: RouteNode) -> RelationshipLevel {
-    RELATIONSHIPS[7 - ((packed(n) >> 20) & 7)]
+    RELATIONSHIPS[7 - ((packed(n) >> ROUTE_RELATIONSHIP_LEVEL_OFFSET) & ROUTE_RELATIONSHIP_LEVEL_LO_MASK)]
 }
 
 pub fn RouteNode.move_since_stoppable(n: RouteNode) -> movement.FixedPointMovement {
-    movement.FixedPointMovement.from_bits(((packed(n) >> 23) & 511).to_i32())
+    movement.FixedPointMovement.from_bits(((packed(n) >> ROUTE_MOVE_SINCE_STOPPABLE_OFFSET) & ROUTE_MOVE_SINCE_STOPPABLE_LO_MASK).to_i32())
 }
 
 pub fn RouteNode.move_used_this_turn(n: RouteNode) -> movement.FixedPointMovement {
-    movement.FixedPointMovement.from_bits(((packed(n) >> 32) & 511).to_i32())
+    movement.FixedPointMovement.from_bits(((packed(n) >> ROUTE_MOVE_THIS_TURN_OFFSET) & ROUTE_MOVE_THIS_TURN_LO_MASK).to_i32())
 }
 
-pub fn RouteNode.turns(n: RouteNode) -> i32 { ((packed(n) >> 41) & 63).to_i32() }
+pub fn RouteNode.turns(n: RouteNode) -> i32 { ((packed(n) >> ROUTE_TURNS_OFFSET) & ROUTE_TURNS_LO_MASK).to_i32() }
 pub fn RouteNode.can_stop_on(n: RouteNode) -> bool { n.move_since_stoppable() == movement.FPM_ZERO }
-pub fn RouteNode.end_turn_without_more_damage(n: RouteNode) -> bool { ((packed(n) >> 50) & 1) == 0 }
-pub fn RouteNode.damaging_tiles(n: RouteNode) -> i32 { ((packed(n) >> 61) & 3).to_i32() }
+pub fn RouteNode.end_turn_without_more_damage(n: RouteNode) -> bool { ((packed(n) >> ROUTE_DAMAGING_OFFSET) & 1) == 0 }
+pub fn RouteNode.damaging_tiles(n: RouteNode) -> i32 { ((packed(n) >> ROUTE_DAMAGE_TILES_OFFSET) & ROUTE_DAMAGE_TILES_LO_MASK).to_i32() }
 pub fn RouteNode.is_no_pathing_node(n: RouteNode) -> bool { n.move_since_stoppable().bits == MAX_MOVE_BITS }
 
 pub fn RouteNode.root(map: RouteMap, tile: HexCoord, used: movement.FixedPointMovement) -> RouteNode {
@@ -128,14 +127,14 @@ pub fn RouteNode.no_path(map: RouteMap, tile: HexCoord, turn: i32) -> RouteNode 
 pub fn PrioritizedNode.new(n: RouteNode, total: movement.FixedPointMovement) -> PrioritizedNode {
     assert total.bits > 0 && total.bits <= MAX_ESTIMATE_BITS
     let keep: u64 = 0xe0007fffffffffff
-    PrioritizedNode { bits: (n.bits & keep) | (total.bits.to_u64() << 47) }
+    PrioritizedNode { bits: (n.bits & keep) | (total.bits.to_u64() << ROUTE_UNDERESTIMATED_TOTAL_OFFSET) }
 }
 
 pub fn PrioritizedNode.initialized(n: PrioritizedNode) -> bool { n.bits > 0 }
 pub fn PrioritizedNode.tile_idx(n: PrioritizedNode) -> u64 {
     assert n.initialized()
-    n.bits & TILE_MASK
+    n.bits & ROUTE_TILE_IDX_LO_MASK
 }
 pub fn PrioritizedNode.underestimated_total(n: PrioritizedNode) -> movement.FixedPointMovement {
-    movement.FixedPointMovement.from_bits(((n.bits >> 47) & 16383).to_i32())
+    movement.FixedPointMovement.from_bits(((n.bits >> ROUTE_UNDERESTIMATED_TOTAL_OFFSET) & ROUTE_UNDERESTIMATED_TOTAL_LO_MASK).to_i32())
 }

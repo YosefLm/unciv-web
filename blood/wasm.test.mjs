@@ -308,3 +308,21 @@ test('Movement comparisons, clamping and conversions preserve TeaVM Number seman
         assert.equal(api.movement_web_bits(value),(n >> 1)+(n & 1));
     }
 });
+
+// Original: core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
+test('RouteNode reads packed 64-bit data without truncating the high fields', () => {
+    const api = load('hex');
+    assert.equal(api.hex_route_initialized(0n), 0);
+    const vectors = [1n, -1n, 1n << 63n, 0x7fffffffffffffffn, 0x6aa5fe0180800123n];
+    for (let i=0n; i<64n; ++i) vectors.push(1n << i, ~(1n << i));
+    for (const bits of vectors) {
+        const part = (shift, mask) => Number((bits >> shift) & mask);
+        assert.equal(api.hex_route_initialized(bits), 1);
+        assert.equal(api.hex_route_since_stop(bits), part(23n,511n));
+        assert.equal(api.hex_route_used(bits), part(32n,511n));
+        assert.equal(api.hex_route_turns(bits), part(41n,63n));
+        assert.equal(api.hex_route_direction(bits), 2*part(47n,7n));
+        assert.equal(api.hex_route_safe(bits), 1-part(50n,1n));
+        assert.equal(api.hex_route_damage(bits), part(61n,3n));
+    }
+});

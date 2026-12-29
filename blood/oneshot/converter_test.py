@@ -29,6 +29,8 @@ class ConverterTest(unittest.TestCase):
             ('pathingmap/FixedPointMovement.kt','--generate-movement','bits + other.bits','bits - other.bits'),
             ('pathingmap/FixedPointMovement.kt','--generate-movement','bits.compareTo(other.bits)','other.bits.compareTo(bits)'),
             ('pathingmap/FixedPointMovement.kt','--generate-movement','bits.coerceAtMost(max.bits)','bits.coerceAtLeast(max.bits)'),
+            ('pathingmap/RouteNode.kt','--generate-route','TURNS_BIT_COUNT = 6','TURNS_BIT_COUNT = 7'),
+            ('pathingmap/RouteNode.kt','--generate-route','TILE_IDX_OFFSET = 0','TILE_IDX_OFFSET = missing'),
             ('mapgenerator/Perlin.kt','--generate-interpolation','t * 6 - 15','t * (6 - 15)'),
         ]
         with TemporaryDirectory() as directory:

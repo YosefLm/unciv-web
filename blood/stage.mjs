@@ -148,6 +148,35 @@ replaceOne(/culmp_FixedPointMovement_toFloat_impl = \$arg0 => \{\s+return \$arg0
     () => 'culmp_FixedPointMovement_toFloat_impl = uncivBlood.movement_web_value,');
 replaceOne(/culmp_FixedPointMovement\$Companion_fpmFromMovement_QJhfNxU = \(\$this, \$move\) => \{\s+let \$plusOneBit;\s+\$plusOneBit = \$rt_doubleToInt\(\$move \* 60\.0\);\s+return \(\$plusOneBit >> 1\) \+ \(\$plusOneBit & 1\) \| 0;\s+\},/g,
     () => 'culmp_FixedPointMovement$Companion_fpmFromMovement_QJhfNxU = (_, move) => uncivBlood.movement_web_bits(move),');
+// Original: core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
+// Leave TeaVM class initialization, suspend/resume and require(initialized)
+// in place. Only replace the unboxed read, retaining all 64 bits as BigInt.
+function routeRead(getter, source, replacement) {
+    const marker = 'culmp_RouteNode_get' + getter + ' = $arg0 => {';
+    assert.equal(app.split(marker).length, 2, 'Missing RouteNode getter ' + getter);
+    const start = app.indexOf(marker);
+    const end = app.indexOf('\n},', start);
+    assert.ok(end > start);
+    const body = app.slice(start, end);
+    assert.equal(body.split(source).length, 2, 'Unexpected RouteNode read ' + getter);
+    app = app.slice(0, start) + body.replace(source, () => replacement) + app.slice(end);
+}
+routeRead('Initialized_impl', 'return $arg0 !== 0n ? 1 : 0;', 'return uncivBlood.hex_route_initialized($arg0);');
+for (const [getter, offset, symbol] of [
+    ['MoveSinceStoppable_hrXod6w', 23, 'since_stop'],
+    ['MoveUsedThisTurn_hrXod6w', 32, 'used']
+]) {
+    routeRead(getter, '$bits = Long_asIntN(64, Long_asIntN(64, $arg0 >> ' + offset + 'n) & 511n);',
+        '$bits = BigInt(uncivBlood.hex_route_' + symbol + '($arg0));');
+}
+routeRead('Turns_impl', 'return Long_lo(Long_asIntN(64, Long_asIntN(64, $arg0 >> 41n) & 63n));',
+    'return uncivBlood.hex_route_turns($arg0);');
+routeRead('ParentClockDir_impl', 'return Long_lo(Long_asIntN(64, Long_asIntN(64, Long_asIntN(64, $arg0 >> 47n) & 7n) * 2n));',
+    'return uncivBlood.hex_route_direction($arg0);');
+routeRead('EndTurnWithoutMoreDamage_impl', 'return Long_asIntN(64, Long_asIntN(64, $arg0 >> 50n) & 1n) === 0n ? 1 : 0;',
+    'return uncivBlood.hex_route_safe($arg0);');
+routeRead('DamagingTiles_impl', 'return Long_lo(Long_asIntN(64, Long_asIntN(64, $arg0 >> 61n) & 3n));',
+    'return uncivBlood.hex_route_damage($arg0);');
 app = integrateGameplay(app);
 const boot = `
 window.bloodGlyphCalls = 0;

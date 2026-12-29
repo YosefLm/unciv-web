@@ -63,7 +63,7 @@ function requireRuntimeCoverage(usage) {
         usage.glyph.glyph_valid_bounds !== usage.glyph.glyph_clip_warning ||
         usage.glyph.glyph_clip_warning !== usage.glyph.glyph_left)
         throw Error('Incomplete Blood glyph path');
-    for (const key of ['hex_latitude', 'hex_longitude', 'hex_column']) {
+    for (const key of ['hex_latitude', 'hex_longitude', 'hex_column', 'hex_route_initialized']) {
         const n = usage?.hex?.[key];
         if (!Number.isSafeInteger(n) || n <= 0) throw Error('No observed Blood calls for ' + key);
     }

@@ -1,0 +1,37 @@
+// Original: core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
+namespace hex
+
+@export("hex_route_initialized")
+pub fn route_initialized(bits: u64) -> i32 {
+    if (RouteNode { bits }).initialized() { 1 } else { 0 }
+}
+
+@export("hex_route_since_stop")
+pub fn route_since_stop(bits: u64) -> i32 {
+    RouteNode { bits }.move_since_stoppable().bits
+}
+
+@export("hex_route_used")
+pub fn route_used(bits: u64) -> i32 {
+    RouteNode { bits }.move_used_this_turn().bits
+}
+
+@export("hex_route_turns")
+pub fn route_turns(bits: u64) -> i32 {
+    RouteNode { bits }.turns()
+}
+
+@export("hex_route_direction")
+pub fn route_direction(bits: u64) -> i32 {
+    RouteNode { bits }.parent_clock_dir()
+}
+
+@export("hex_route_safe")
+pub fn route_safe(bits: u64) -> i32 {
+    if (RouteNode { bits }).end_turn_without_more_damage() { 1 } else { 0 }
+}
+
+@export("hex_route_damage")
+pub fn route_damage(bits: u64) -> i32 {
+    RouteNode { bits }.damaging_tiles()
+}

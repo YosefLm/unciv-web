@@ -665,6 +665,103 @@ class Index {
         out.println("]");
     }
 
+    // Original: core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
+    // Only accept nonnegative Int/Long layout expressions whose mathematical
+    // result fits the Kotlin type. Never approximate a wrapped shift or cast.
+    record LayoutValue(long value, boolean wide) {
+        LayoutValue {
+            if (value < 0 || (!wide && value > Integer.MAX_VALUE))
+                throw new IllegalArgumentException("Out-of-range layout value " + value);
+        }
+    }
+
+    static LayoutValue layoutValue(KtExpression e, Map<String,LayoutValue> siblings) {
+        if (e instanceof KtParenthesizedExpression group) return layoutValue(group.getExpression(),siblings);
+        if (e instanceof KtNameReferenceExpression name && siblings.containsKey(name.getReferencedName()))
+            return siblings.get(name.getReferencedName());
+        if (e instanceof KtConstantExpression && e.getText().matches("(0|[1-9][0-9]*|0x[0-9a-fA-F]+)L?")) {
+            String literal = e.getText();
+            return new LayoutValue(Long.decode(literal.replace("L","")),literal.endsWith("L"));
+        }
+        if (e instanceof KtDotQualifiedExpression q && q.getSelectorExpression() instanceof KtCallExpression call
+                && call.getText().equals("toInt()"))
+            return new LayoutValue(layoutValue(q.getReceiverExpression(),siblings).value(),false);
+        if (e instanceof KtBinaryExpression op) {
+            var a = layoutValue(op.getLeft(),siblings);
+            var b = layoutValue(op.getRight(),siblings);
+            if (op.getOperationToken()==KtTokens.PLUS)
+                return new LayoutValue(Math.addExact(a.value(),b.value()),a.wide() || b.wide());
+            if (op.getOperationToken()==KtTokens.MINUS)
+                return new LayoutValue(Math.subtractExact(a.value(),b.value()),a.wide() || b.wide());
+            if (op.getOperationReference().getText().equals("shl") && !b.wide()
+                    && b.value() < (a.wide() ? 63 : 31))
+                return new LayoutValue(Math.multiplyExact(a.value(),1L << b.value()),a.wide());
+        }
+        throw new IllegalArgumentException("Unsupported layout constant or unresolved sibling: " + e);
+    }
+
+    static void generateRoute(KtPsiFactory factory, Path root, PrintWriter out) throws IOException {
+        String file = "core/src/com/unciv/logic/map/pathingmap/RouteNode.kt";
+        var src = factory.createFile("RouteNode.kt", Files.readString(root.resolve(file)).replace("\r\n","\n"));
+        if (!src.getPackageFqName().asString().equals("com.unciv.logic.map.pathingmap")
+                || src.getImportDirectives().stream().anyMatch(d -> d.isAllUnder() || d.getAliasName()!=null)
+                || org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil.findChildOfType(src,
+                    org.jetbrains.kotlin.com.intellij.psi.PsiErrorElement.class)!=null
+                || src.getDeclarations().size()!=1 || !(src.getDeclarations().get(0) instanceof KtClass owner)
+                || !owner.isValue() || !"RouteNode".equals(owner.getName()) || !owner.getSuperTypeListEntries().isEmpty()
+                || owner.getPrimaryConstructorParameters().size()!=1
+                || !owner.getPrimaryConstructorParameters().get(0).getText().matches("val\\s+bits\\s*:\\s*Long\\s*=\\s*0L")
+                || owner.getCompanionObjects().size()!=1)
+            throw new IllegalArgumentException("Expected RouteNode value class");
+        var companion = owner.getCompanionObjects().get(0);
+        if (!companion.getSuperTypeListEntries().isEmpty()) throw new IllegalArgumentException("Inherited layout");
+        var constants = new LinkedHashMap<String,LayoutValue>();
+        for (var d : companion.getDeclarations()) {
+            if (!(d instanceof KtProperty p) || !p.hasModifier(KtTokens.CONST_KEYWORD)) continue;
+            if (!safeName(p.getName()) || p.isVar() || p.getTypeReference()!=null || p.hasDelegate()
+                    || !p.getAccessors().isEmpty() || p.getReceiverTypeReference()!=null
+                    || constants.putIfAbsent(p.getName(),layoutValue(p.getInitializer(),constants))!=null)
+                throw new IllegalArgumentException("Unexpected route constant " + p.getName());
+        }
+        // Ensure all fields still fit the packed 63-bit ABI. Parent and damaging
+        // share the priority field with PrioritizedNode, not extra storage.
+        var expected = new LinkedHashMap<String,Long>();
+        long cursor=0;
+        for (String field : List.of("TILE_IDX","RELATIONSHIP_LEVEL","MOVE_SINCE_STOPPABLE",
+                "MOVE_THIS_TURN","TURNS","UNDERESTIMATED_TOTAL","DAMAGE_TILES","PARENT_TILE")) {
+            if (field.equals("PARENT_TILE")) cursor=expected.get("UNDERESTIMATED_TOTAL_OFFSET");
+            var width = constants.get(field+"_BIT_COUNT");
+            if (width==null || width.wide() || width.value()<1 || width.value()>31 || cursor+width.value()>63)
+                throw new IllegalArgumentException("Invalid route field width " + field);
+            expected.put(field+"_OFFSET",cursor);
+            expected.put(field+"_BIT_COUNT",width.value());
+            expected.put(field+"_LO_MASK",(1L << width.value())-1);
+            cursor+=width.value();
+        }
+        expected.put("DAMAGING_OFFSET",cursor);
+        expected.put("MAX_RELATIONSHIP_LEVEL",expected.get("RELATIONSHIP_LEVEL_LO_MASK"));
+        expected.put("MAX_TURNS",expected.get("TURNS_LO_MASK"));
+        expected.put("MAX_VALID_TURNS",expected.get("MAX_TURNS")-1);
+        expected.put("MAX_DAMAGING_TILES",expected.get("DAMAGE_TILES_LO_MASK"));
+        expected.put("NO_PARENT_TILE_BITS",7L);
+        expected.put("NO_PARENT_TILE_VALUE",14L);
+        expected.put("UNDERESTIMATED_TOTAL_HI_MASK",expected.get("UNDERESTIMATED_TOTAL_LO_MASK")
+            << expected.get("UNDERESTIMATED_TOTAL_OFFSET"));
+        if (!expected.keySet().equals(constants.keySet()) || cursor>=expected.get("DAMAGE_TILES_OFFSET")
+                || expected.get("PARENT_TILE_LO_MASK")!=7L
+                || expected.get("DAMAGE_TILES_OFFSET")+expected.get("DAMAGE_TILES_BIT_COUNT")!=63)
+            throw new IllegalArgumentException("Unexpected route layout");
+        for (var key : expected.keySet()) {
+            boolean wide = key.endsWith("_MASK") || key.equals("NO_PARENT_TILE_BITS");
+            if (!constants.get(key).equals(new LayoutValue(expected.get(key),wide)))
+                throw new IllegalArgumentException("Inconsistent route constant " + key);
+        }
+        out.println("// Original: " + file);
+        out.println("// Generated by blood/oneshot/direct.py from Kotlin PSI.");
+        out.println("namespace hex\n");
+        constants.forEach((name,value) -> out.println("pub const ROUTE_"+name+": u64 = "+value.value()));
+    }
+
     public static void main(String[] args) throws Exception {
         var disposable = Disposer.newDisposable();
         try (var out = new PrintWriter(System.out, false, StandardCharsets.UTF_8)) {
@@ -676,7 +773,9 @@ class Index {
             var factory = new KtPsiFactory(env.getProject(), false);
             Path root = Path.of(args[0]);
             // A manifest keeps stale files in the build cache out of a pinned scan.
-            if (args.length > 1 && args[1].equals("--generate-sounds")) {
+            if (args.length > 1 && args[1].equals("--generate-route")) {
+                generateRoute(factory,root,out);
+            } else if (args.length > 1 && args[1].equals("--generate-sounds")) {
                 generateSounds(factory,root,out);
             } else if (args.length > 1 && args[1].equals("--generate-groups")) {
                 generateGroups(factory, root, out);

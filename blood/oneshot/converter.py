@@ -45,6 +45,7 @@ def repeated_shape(kind, line):
 def blockers(paths,rows,rules):
     groups = defaultdict(list)
     repeated = defaultdict(list)
+    route_jobs = []
     for path in paths:
         if not path.startswith('core/src/'): continue
         lines = (WORK/'source'/path).read_text(encoding='utf-8-sig').splitlines()
@@ -52,6 +53,15 @@ def blockers(paths,rows,rules):
             if kind in rules or not name: continue
             shape = (kind,lines[line-1].strip().split(' ',1)[0][:30])
             groups[shape].append(dict(path=path,kind=kind,line=line,source='\n'.join(lines[line-1:line+15])))
+            # Prioritize unresolved logic adjacent to the live route and noise bindings.
+            # Keep one record per real declaration, including less common getter shapes.
+            if (path.endswith(('/RouteNode.kt','/PrioritizedNode.kt','/PathingMap.kt','/PathingMapAStarPathfinder.kt',
+                              '/MapGenerationRandomness.kt','/MapLandmassGenerator.kt'))
+                    and kind in ('FunctionExpression','FunctionBlock','Property')
+                    and not (path.endswith('/RouteNode.kt') and name in {
+                        'initialized','moveSinceStoppable','moveUsedThisTurn','parentClockDir',
+                        'turns','endTurnWithoutMoreDamage','damagingTiles'})):
+                route_jobs.append(groups[shape][-1])
             syntax=repeated_shape(kind,lines[line-1])
             if syntax: repeated[syntax].append(groups[shape][-1])
     jobs = [entries[0] for entries in sorted(groups.values(),key=len,reverse=True) if len(entries)>1]
@@ -59,6 +69,15 @@ def blockers(paths,rows,rules):
         if len(entries)<2: continue
         example=next((e for e in entries if e not in jobs),None)
         if example: jobs.append(example)
+    # Retain the exact existing JSON objects so digest-based assignments stay stable.
+    seen=set()
+    ordered=[]
+    for job in route_jobs+jobs:
+        key=job['path'],job['line']
+        if key not in seen:
+            ordered.append(job)
+            seen.add(key)
+    jobs=ordered
     write_atomic(WORK/'blockers.json',json.dumps(jobs,indent=2))
 
 def constant(template,kind,name,value):
