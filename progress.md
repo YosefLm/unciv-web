@@ -59,3 +59,9 @@ Log.kt lacks verified caller selection. AndroidImagePacker.kt still needs the pa
 2026-12-29T12:51:33.196Z ֲ· Local watchdog restarted slot 0 from its checkpoint.
 
 12:51 UTC. Window 11 zero each. Manager rejected Log formatter. JDK 21 confirmed %04d accepts integer 7 and rejects string 7. Added this distinction to reviews and retained prior drafts on malformed tool replies. Packer reached compiler checks. Twelve tests passed.
+
+2026-12-29T12:53:05.647Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
+
+2026-12-29T12:54:38.617Z ֲ· Local watchdog restarted slot 0 from its checkpoint.
+
+12:56 UTC hourly check. Both workers 0/12 windows. Independent audit confirmed 45 receipts, 21 stored original methods and 25 production ports. All 42 workflow tests passed including the isolated Pi restart and four original suites. Single-line repair identified Log line 229. Thirteen targeted tests passed. Queued both controllers for reload.
