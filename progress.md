@@ -23,3 +23,5 @@ Log.kt lacks verified caller selection. AndroidImagePacker.kt still needs the pa
 2026-12-29T12:12:31.960Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
 
 12:13 UTC. Both example baselines passed and compiled mutants failed assertions. Slot 1 loaded TimeExtensions (2,767 system characters). Slot 0 still on prior request. Both missed the third window. No new port credited.
+
+12:15 UTC. Fourth window 0 each. Fixed Pi transport errors overwriting compiler feedback. Seven tests passed. Prior Log draft passed baseline and mutation again but still lacks caller selection. Both controllers queued for boundary reload.

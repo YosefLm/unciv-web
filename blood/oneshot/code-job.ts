@@ -64,6 +64,7 @@ export async function exercise(source:string,answer:string,run:string){
  if(broken!=='test-failed'||!read(join(mutant,'test.log')).includes('assertion_failed'))throw Error('Mutation must compile and fail an assertion. Got '+broken)
  return p
 }
+export function generationFailure(reason:string){return /^Error: (?:Pi exit |Pi request timed out|Native Pi closed without response)/.test(reason)}
 export async function codeJob(source:string,model:string,slot:number,group:number,replayOnly=false){
  if(dedicatedSuite(source))throw Error('Dedicated suite adapter required')
  const dir=folder(source)
@@ -75,6 +76,15 @@ export async function codeJob(source:string,model:string,slot:number,group:numbe
  const run=mkdtempSync(join(dir,'trial-'))
  let feedback=''
  try{
+  // Recover diagnostics overwritten by older controllers before incremental repair.
+  if(source===logSource&&prev?.key===key&&prev.provider===model&&prev.source===source&&
+    !prev.incremental&&generationFailure(prev.retry)){
+   const base=await exercise(source,prev.answer,join(run,'recover'))
+   try{checkFileCoverage(source,base.code)}catch(error){
+    prev={...prev,retry:String(error)}
+    save(draft,prev)
+   }
+  }
   if(replayFormatFailure(source,model,key,prev)){
    save(join(run,'strategy.json'),{mode:'replay-format',at:Date.now(),answerHash:digest(prev.answer)})
    prev={...prev,retry:undefined}
@@ -129,7 +139,7 @@ export async function codeJob(source:string,model:string,slot:number,group:numbe
   return row
  }catch(e){
   const reason=String(e).slice(0,1600)
-  if(prev&&prev.key===key&&!reason.includes('No review available'))save(draft,{...prev,retry:reason})
+  if(prev&&prev.key===key&&!generationFailure(reason)&&!reason.includes('No review available'))save(draft,{...prev,retry:reason})
   save(join(run,'error.json'),{source,reason})
   throw e
  }

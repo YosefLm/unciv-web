@@ -3,7 +3,7 @@ import {test,expect} from 'bun:test'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {out} from './worker'
-import {parse,exercise,replayFormatFailure,appendLogRepair} from './code-job'
+import {generationFailure,parse,exercise,replayFormatFailure,appendLogRepair} from './code-job'
 import {stringPort} from './string-port'
 const draft={...stringPort,before:'units > 36',after:'units >= 36',test:[
  'assert is_uuid("01234567-89ab-cdef-0123-456789abcdef")',
@@ -65,4 +65,11 @@ test('a bounded same-source repair preserves all old assertions and the chosen m
    expect(()=>appendLogRepair(file,base,JSON.stringify({...patch,...problem}))).toThrow()
  }
  expect(()=>appendLogRepair(source,base,JSON.stringify(patch))).toThrow()
+})
+
+test('provider interruptions do not replace repair diagnostics',()=>{
+ for(const msg of ['Pi exit 0 length','Pi exit 0 error Connection error','Pi request timed out after 30 minutes','Native Pi closed without response, exit 1'])
+  expect(generationFailure('Error: '+msg)).toBe(true)
+ for(const msg of ['Log.kt incomplete','test-failed','Review: reject','Missing dependency: Pi exit 0'])
+  expect(generationFailure('Error: '+msg)).toBe(false)
 })
