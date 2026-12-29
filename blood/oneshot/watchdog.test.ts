@@ -55,7 +55,7 @@ test('isolated psmux restart, actual Pi, a failed VM assertion, repair and next 
  save(join(stage,'web/build/blood-docs-0.0.25.json'),{'docs/guide/testing.md':'Blood test fixture'})
  const a='buildSrc/src/main/kotlin/BuildConfig.kt'
  const c='core/src/com/unciv/logic/multiplayer/apiv2/Conf.kt'
- const reference=read(join(root,'blood/multiplayer_config/multiplayer_config.blood')).replace('namespace multiplayer_config','namespace candidate')
+ const reference=read(join(root,'blood/candidate_suite/Conf-d51f49311feb1756/candidate.blood'))
  const abi=Array.from(reference.matchAll(/pub const (\w+): (\w+) = (.*?);/g),m=>({name:m[1],type:m[2],value:JSON.parse(m[3])}))
  expect(abi.length).toBe(8)
 

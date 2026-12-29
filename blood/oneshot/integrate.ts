@@ -75,6 +75,17 @@ function existing(dir:string):Entry{
  return entry
 }
 
+// Reuse the exact replay audit for the throughput meter. Source, code,
+// tests, manifest and the original method list must all match the receipt.
+export function verifiedReceipt(row:Row){
+ try{
+  if(row.status!=='contract-pass'||!row.test?.trim()||!Array.isArray(row.methods))return false
+  const entry=existing(join(suite,directory(row.source)))
+  return entry.source===row.source&&digest(entry.code)===row.sha256&&entry.test===row.test&&
+   JSON.stringify(entry.methods)===JSON.stringify(row.methods)
+ }catch{return false}
+}
+
 export async function integrate(row:Row){
  if(row.status!=='contract-pass'||!row.test?.trim()||!Array.isArray(row.methods))throw Error('Unverified ledger row')
  validateSource(row.source)

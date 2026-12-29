@@ -62,7 +62,7 @@ export async function generate(dir:string,model:string,prompt:string,repair=fals
   if(!existsSync(target))throw Error('Native Pi closed without response, exit '+exit)
   const response=JSON.parse(read(target))
   if(response.reason!=='stop'||!response.answer.trim())throw Error('Pi exit '+exit+' '+response.reason+' '+(response.error??'').slice(0,180))
-  return {answer:response.answer,usage:response.usage,skillHash:response.skillHash}
+  return {answer:response.answer,usage:response.usage,skillHash:response.skillHash,generatedAt:Date.now(),generatedModel:model,generatedSlot:Number(process.env.BLOOD_NATIVE)}
  }
  const tools=repair?['--no-builtin-tools','-e',join(import.meta.dir,'tools.ts')]:['--no-tools']
  const instructions=repair?system.replace('No tools.', 'This is a real Blood compiler and VM. Read the assigned tests with read_input part tests. Run blood_test on your implementation before returning. Use compiler feedback to fix failures, up to 3 checks. Do not speculate about scoring or invent APIs. Example callback syntax: pub fn apply(input: str, predicate: str -> bool) -> bool { predicate(input) }'):system

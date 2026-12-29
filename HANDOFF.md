@@ -20,11 +20,11 @@ For each assignment preserve the entire source, API, Original header and behavio
 
 integrate.ts rechecks candidates and their original methods before publishing isolated regression packages. The ledger is separate from the standalone production count. Both workers must pause at each multiple of 50 passing candidates while gate.ts replays the batch and runs blood/run.ps1 -Verify including PNG byte and decoded pixel comparisons. A failure keeps the gate closed. Repair it and allow the next retry. Avoid overlapping full gates. Continue immediately after success without waiting for a heartbeat.
 
-## Five-minute throughput target
+## Five-minute work cycle
 
-Aim for at least one newly verified complete production file every five minutes across both workers. The watchdog samples the standalone source inventory and the hash-checked candidate ledger separately. Inspect web/build/oneshot/0e86d086/pace.json and pace.jsonl. The controller tunes ready-file selection and prompting between baseline, compact and diagnostic strategies. Production rate is primary, candidate rate only breaks ties. A strategy change takes effect on the next job or repair. Preserve dependency readiness, original tests, review, mutation checks and batch gates. Do not count a candidate as a production translation. The source index depends on reviewed production changes and refreshes, so verify the timestamps and gate evidence independently.
+The goal applies independently to each remote NemoChonk worker. Each must finish at least one correct whole file every five minutes, 12 per hour each. Codex manages. Codex subagents investigate bottlenecks, improve tooling and independently test the two workers. Do not substitute Codex translations. Check web/build/oneshot/0e86d086/worker-pace.json and worker-pace.jsonl per slot. The old combined pace.json is retired. Count only first accepted whole-file receipts attributable to the worker that produced the result. Separate tested candidate acceptance from runtime integration and source-derived checks from original methods.
 
-If the target is missed, diagnose the specific blocker, implement and test an improvement, then compare the next windows. Keep improving until sustained throughput reaches the target. Prioritize production promotion of complete files with tested behavior. No credit for incomplete APIs even when all available original tests pass.
+On a miss inspect actual request duration, tool rounds, compiler output and review failures. Assign a scoped diagnostic or workflow fix to subagents and verify on real files. Tune the bottleneck without weakening acceptance checks. Use compact reports, preserve work in progress, keep both worker sessions running, and avoid duplicate gate runs. The manager heartbeat runs every five minutes. Run the broader checks below once per hour and after relevant changes.
 
 ## Hourly checks
 
@@ -42,16 +42,18 @@ Get-Content "$d/active-*.txt"
 Get-Content "$d/verified.json" -Raw | ConvertFrom-Json | Measure-Object
 Get-ChildItem $d -Filter '*.whole-retry'
 pwsh -NoProfile -File blood/pi-status.ps1
-bun test ./blood/oneshot/pace.test.ts ./blood/oneshot/surface.test.ts ./blood/oneshot/continuous.test.ts ./blood/oneshot/code-job.test.ts ./blood/oneshot/platform-queue.test.ts ./blood/oneshot/watchdog.test.ts ./blood/oneshot/original-suites.test.ts
+bun test ./blood/oneshot/turns.test.ts ./blood/oneshot/file-coverage.test.ts ./blood/oneshot/pace.test.ts ./blood/oneshot/surface.test.ts ./blood/oneshot/continuous.test.ts ./blood/oneshot/code-job.test.ts ./blood/oneshot/platform-queue.test.ts ./blood/oneshot/watchdog.test.ts ./blood/oneshot/original-suites.test.ts
 ~~~
 
 The historical muse directory stores leases and receipts only. The .failure files record suite repairs. Whole-file drafts and VM trial logs are under $b/coding, suite jobs under $b/tested-drafts. To reload a controller at the next boundary write the current slot-N.lock/pid value to slot-N.reload. If the watchdog is missing, verify PID and sessions before running psmux new-session -d -s blood-watchdog -c "$PWD" bun blood/oneshot/watchdog.ts. Refresh production status with python blood/check_sources.py --index --require-all and python -B blood/oneshot/plan.py before a planned reload.
 
 ## Checkpoint and next actions
 
-### 2026-12-29 11:00 UTC
+### 2026-12-29 11:57 UTC
 
-- Standalone production inventory rose from 22 to 25 of 850. Completed RoadStatus through typed improvement lookup by enum name, ServerFeatureSet including defaults and data class behavior, and TimeExtensions through strict seconds and nanoseconds comparisons. Native package checks passed for terrain (6), multiplayer_config (2) and saves (26). VM checks passed and wrong lookup key, hash multiplier and equality mutations all failed. See web/build/h36road and h36verify. These checks are source-derived. Original method inventory remains 454 active and 491 pending. No browser change or full gate this hour.
-- Fixed the queue guard and prompt to require duplicate for Kotlin clone because Blood reserves clone and copy. web/build/h36workflow.log passed 21 tests and 114 assertions. Source index and dependency plan refreshed. Both Pi controllers remained on Log and AndroidImagePacker with boundary reloads pending. The ledger remains at 45 with the next full gate at 50.
-- Watchdog observed three production additions in 314 seconds following zero in 327 seconds. These came from the hourly work and subagent, not the still-running Pi requests. This is one passing interval, with no evidence yet of sustained worker throughput.
-- Next verify both controller reloads, inspect actual failure logs and repair blocked jobs. Keep the incomplete LongPriorityQueue quarantined until all public APIs and original methods pass. Separate agent throughput from hourly production additions in pace scoring. Review DurationSerializer and Conf for missing typed duration behavior. Continue with complete files and original tests.
+- The user clarified that each NemoChonk agent must meet the target individually. Separated worker attribution, removed credit for combined production additions and switched both sessions to bounded tool rounds. An old Log job used 50 document reads and 1,703 seconds. Both older requests were interrupted to deploy the changes. PIDs 33712 and 4480 resumed Log.kt and AndroidImagePacker.kt at 11:54 UTC. No new pass claimed.
+- Prior Log answers passed isolated VM and mutation replay after allowing the specific string clone callback. They still missed caller selection. The new guard holds them for repair. Code-job can ask the same model for a narrow append-only repair. Keep the prior queue failure quarantined. The 45 published receipts revalidated, 25 production files were previously reviewed. Direct Codex work begun before the clarification is preserved separately in local stash c5fbde9f and excluded from the worker inventory.
+
+### 2026-12-29 12:01 UTC worker verification
+
+Both attached NemoChonk workers missed the first measured five-minute window (0 each). Log.kt and AndroidImagePacker.kt remain open. Shared dev1 switched backends between tool calls. Compact mode now sends the supplied context in one request with host-side checks. Diagnostic and baseline allow one tool round. New settings apply on the next request. The watchdog reloaded with receipt validation. All 31 workflow tests passed including four standalone suites replaying 21 original methods. These are prior ports and give neither worker new credit. Check worker-pace.jsonl and the per-request .turns.json files on the next cycle. The next full checkpoint remains 50 stored candidates.

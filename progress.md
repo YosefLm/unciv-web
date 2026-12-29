@@ -1358,3 +1358,22 @@ Dec 29 2026 03:46 UTC. Generated 32 RouteNode layout constants from guarded Kotl
 - Standalone production inventory rose from 22 to 25 of 850. Completed RoadStatus through typed improvement lookup by enum name, ServerFeatureSet including defaults and data class behavior, and TimeExtensions through strict seconds and nanoseconds comparisons. Native package checks passed for terrain (6), multiplayer_config (2) and saves (26). VM checks passed and wrong lookup key, hash multiplier and equality mutations all failed. See web/build/h36road and h36verify. These checks are source-derived. Original method inventory remains 454 active and 491 pending. No browser change or full gate this hour.
 - Fixed the queue guard and prompt to require duplicate for Kotlin clone because Blood reserves clone and copy. web/build/h36workflow.log passed 21 tests and 114 assertions. Source index and dependency plan refreshed. Both Pi controllers remained on Log and AndroidImagePacker with boundary reloads pending. The ledger remains at 45 with the next full gate at 50.
 - Watchdog observed three production additions in 314 seconds following zero in 327 seconds. These came from the hourly work and subagent, not the still-running Pi requests. This is one passing interval, with no evidence yet of sustained worker throughput.
+
+2026-12-29T11:15:33.193Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
+
+2026-12-29T11:19:34.594Z ֲ· NemoChonk 0 repairing core/src/com/unciv/utils/Log.kt after attempt 1. Error: Pi request timed out after 30 minutes
+
+2026-12-29T11:19:39.754Z ֲ· Local watchdog restarted slot 0 from its checkpoint.
+
+2026-12-29T11:54:35.536Z ֲ· Local watchdog restarted slot 0 from its checkpoint.
+
+2026-12-29T11:54:35.904Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
+
+### 2026-12-29 11:57 UTC
+
+- The user clarified that each NemoChonk agent must meet the target individually. Separated worker attribution, removed credit for combined production additions and switched both sessions to bounded tool rounds. An old Log job used 50 document reads and 1,703 seconds. Both older requests were interrupted to deploy the changes. PIDs 33712 and 4480 resumed Log.kt and AndroidImagePacker.kt at 11:54 UTC. No new pass claimed.
+- Prior Log answers passed isolated VM and mutation replay after allowing the specific string clone callback. They still missed caller selection. The new guard holds them for repair. Code-job can ask the same model for a narrow append-only repair. Keep the prior queue failure quarantined. The 45 published receipts revalidated, 25 production files were previously reviewed. Direct Codex work begun before the clarification is preserved separately in local stash c5fbde9f and excluded from the worker inventory.
+
+### 2026-12-29 12:01 UTC worker verification
+
+Both attached NemoChonk workers missed the first measured five-minute window (0 each). Log.kt and AndroidImagePacker.kt remain open. Shared dev1 switched backends between tool calls. Compact mode now sends the supplied context in one request with host-side checks. Diagnostic and baseline allow one tool round. New settings apply on the next request. The watchdog reloaded with receipt validation. All 31 workflow tests passed including four standalone suites replaying 21 original methods. These are prior ports and give neither worker new credit. Check worker-pace.jsonl and the per-request .turns.json files on the next cycle. The next full checkpoint remains 50 stored candidates.

@@ -142,7 +142,8 @@ async function run(slot:number){
      if(source.endsWith('/LongPriorityQueue.kt'))queueSurface(read(join(out,'source',source)),read(join(dir,'pkg/candidate.blood')))
      const methods=await originals(source,dir)
      const sha256=digest(read(join(dir,'pkg/candidate.blood')))
-     return {source,model,slot,status,sha256,dir,test,group:x.group,methods}
+     const {generatedAt,generatedModel,generatedSlot}=json(join(dir,'answer.json'))
+     return {source,model,slot,status,sha256,dir,test,group:x.group,methods,generatedAt,generatedModel,generatedSlot}
     }catch(e){status='original-failed';error=String(e)}
    }
    if(row!==priorFailure){
@@ -223,7 +224,7 @@ async function run(slot:number){
    while(!claim(mutex))await Bun.sleep(250)
    try{
     const rows=existsSync(ledger)?json(ledger):[]
-    if(!rows.some((r:any)=>r.source===row.source))rows.push(row)
+    if(!rows.some((r:any)=>r.source===row.source))rows.push({...row,acceptedAt:Date.now()})
     save(ledger,rows)
     save(file,row)
     refresh()

@@ -97,3 +97,7 @@ Source links refer to the original [fork revision](https://github.com/YosefLm/un
 [LongPriorityQueue.addAll(Collection)](core/src/com/unciv/utils/LongPriorityQueue.kt#L103) bubbles indices in reverse through the former last index. In the compiled Kotlin class, adding 4, 3, 2, 1 to an empty queue produces [1, 4, 2, 3], leaving 4 above 3. Adding an empty collection then changes it to [1, 3, 2, 4]. Both calls return false. The [Blood regression](blood/queue/comparator_tests.blood) preserves these results. The LongArray overload walks forward.
 
 [Constants.stringSplitCharacter](core/src/com/unciv/Constants.kt#L112) is U+241F, although its source comment says U+241. The [Blood assertion](blood/rules/constant_values_tests.blood#L73) checks the actual character.
+
+[LongPriorityQueue.clone](core/src/com/unciv/utils/LongPriorityQueue.kt#L271) passes size as the source start index to copyInto. It copies the unused tail and can exceed the destination capacity.
+
+[LongPriorityQueue.Iterator](core/src/com/unciv/utils/LongPriorityQueue.kt#L311) starts at index -1 with removal enabled. A remove before next can call fillHole(-1). next checks the previous index before advancing, so calling it after the last element can access the first unused slot or exceed the array bounds.

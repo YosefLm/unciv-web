@@ -1,55 +1,60 @@
 // Original: web/BUILDING.md
 import {existsSync,appendFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {read,save,out,root,models,digest} from './worker'
+import {verifiedReceipt} from './integrate'
+import {read,save,out,models,translator} from './worker'
 
 export const interval=300_000
-export const modes=['baseline','compact','diagnostic'] as const
+export const modes=['compact','diagnostic','baseline'] as const
 export type Mode=typeof modes[number]
-type Window={end:number,ms:number,mode:Mode,files:string[],candidates:string[]}
-type State={at:number,mode:Mode,seen:string[],ledger:string[],history:Window[]}
-const path=join(out,'pace.json')
-export function policy():Mode{
- if(!existsSync(path))return 'baseline'
- const mode=JSON.parse(read(path)).mode
- return modes.includes(mode)?mode:'baseline'
+type Window={end:number,mode:Mode,files:string[]}
+type Meter={mode:Mode,history:Window[]}
+type State={at:number,seen:string[],slots:Meter[]}
+const path=join(out,'worker-pace.json')
+export function policy(slot=Number(process.env.BLOOD_NATIVE)):Mode{
+ if(!existsSync(path))return 'compact'
+ const mode=JSON.parse(read(path)).slots[slot]?.mode
+ return modes.includes(mode)?mode:'compact'
 }
-export function advance(prev:State|undefined,now:number,files:string[],ledger:string[]):State{
- if(!prev)return {at:now,mode:'baseline',seen:files,ledger,history:[]}
- if(now-prev.at<interval)return prev
- const unique=(xs:string[],old:string[])=>[...new Set(xs)].filter(x=>!old.includes(x))
- const w={end:now,ms:now-prev.at,mode:prev.mode,files:unique(files,prev.seen),candidates:unique(ledger,prev.ledger)}
- const history=[...prev.history,w].slice(-36)
- // Retain successful settings. On a miss explore a different setting.
- // Rank by production throughput, using candidate throughput only as a tie break.
- const stats=modes.map(mode=>{
-  const runs=history.filter(x=>x.mode===mode)
-  const ms=runs.reduce((n,x)=>n+x.ms,0)||1
-  return {mode,n:runs.length,rate:runs.reduce((n,x)=>n+x.files.length,0)/ms,
-    trials:runs.reduce((n,x)=>n+x.candidates.length,0)/ms}
- })
- const choices=stats.filter(x=>x.mode!==prev.mode)
- const best=choices.find(x=>!x.n)??choices.sort((a,b)=>b.rate-a.rate||b.trials-a.trials||a.n-b.n)[0]
- const mode=w.files.length*interval>=w.ms?prev.mode:best.mode
- return {at:now,mode,history,seen:[...new Set([...prev.seen,...files])],ledger:[...new Set([...prev.ledger,...ledger])]}
+export function advance(prev:State|undefined,now:number,ledger:any[]):State{
+ if(!prev)return {at:now,seen:ledger.map(r=>r.source),slots:[0,1].map(()=>({mode:'compact',history:[]}))}
+ const seen=new Set(prev.seen)
+ let at=prev.at,slots=prev.slots
+ // Wall-clock intervals never borrow a pass from the next period or another worker.
+ while(at+interval<=now){
+  const end=at+interval
+  slots=slots.map(({mode,history},slot)=>{
+   const files:string[]=[]
+   for(const r of ledger){
+    if(r.slot!==slot||r.generatedSlot!==slot||r.model!==translator||r.generatedModel!==translator||
+       !Number.isFinite(r.generatedAt)||!Number.isFinite(r.acceptedAt)||r.generatedAt>r.acceptedAt||
+       r.acceptedAt<=at||r.acceptedAt>end||seen.has(r.source))continue
+    files.push(r.source);seen.add(r.source)
+   }
+   const runs=[...history,{end,mode,files}].slice(-36)
+   // Explore less-tested alternatives and prefer those with the best hit rate.
+   const score=(m:Mode)=>{
+    const samples=runs.filter(w=>w.mode===m)
+    return (1+samples.filter(w=>w.files.length).length)/(1+samples.length)
+   }
+   const next=files.length?mode:modes.filter(m=>m!==mode).sort((a,b)=>score(b)-score(a))[0]
+   return {mode:next,history:runs}
+  })
+  at=end
+ }
+ return {at,slots,seen:[...seen]}
 }
 export function measure(now=Date.now()){
  const prev:State|undefined=existsSync(path)?JSON.parse(read(path)):undefined
  if(prev&&now-prev.at<interval)return
- const index=join(root,'web/build/blood/source-index.csv')
- const rows=read(index).trim().split(/\r?\n/).slice(1)
- if(rows.length!==850)throw Error('Incomplete source inventory')
- const files=rows.filter(line=>line.includes(',standalone translation,')).map(line=>line.split(',')[0])
- const ledger=JSON.parse(read(join(out,'tested',models[0],'verified.json')))
- const accepted=ledger.filter((r:any)=>r.status==='contract-pass'&&r.test?.trim()&&Array.isArray(r.methods)&&
-  existsSync(join(r.dir,'pkg/candidate.blood'))&&digest(read(join(r.dir,'pkg/candidate.blood')))===r.sha256)
- const state=advance(prev,now,files,accepted.map((r:any)=>r.source))
+ const rows=JSON.parse(read(join(out,'tested',models[0],'verified.json')))
+ const valid=rows.filter((r:any)=>!prev||r.acceptedAt&&verifiedReceipt(r))
+ const state=advance(prev,now,valid)
  save(path,state)
- const w=state.history.at(-1)
- if(w)appendFileSync(join(out,'pace.jsonl'),JSON.stringify({...w,next:state.mode})+'\n')
+ if(prev)appendFileSync(join(out,'worker-pace.jsonl'),JSON.stringify(state.slots.map((m,slot)=>({slot,...m.history.at(-1),next:m.mode})))+'\n')
 }
 export function guidance(mode:Mode){
  if(mode==='compact')return 'Use the smallest complete implementation. Avoid redundant helpers and prose. Preserve every public operation and every failure path.'
- if(mode==='diagnostic')return 'Check compiler diagnostics and original tests first. Reuse working sections unchanged. Verify the repaired implementation with the available Blood tools before returning.'
+ if(mode==='diagnostic')return 'Check compiler diagnostics and original tests first. Reuse working sections unchanged. Fix the first root cause and return the entire requested answer.'
  return ''
 }

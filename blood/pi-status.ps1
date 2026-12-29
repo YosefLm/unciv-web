@@ -15,12 +15,14 @@ if (!$Legacy -and (Test-Path "$pilot/tested/*/verified.json")) {
         $manager=Get-Content "$pilot/manager/latest.json" -Raw | ConvertFrom-Json
         Write-Host "$($manager.manager) last successful response $(([DateTimeOffset]$manager.at).LocalDateTime) for $($manager.source)"
     }
-    if (Test-Path "$pilot/pace.json") {
-        $pace=Get-Content "$pilot/pace.json" -Raw | ConvertFrom-Json
-        $window=$pace.history | Select-Object -Last 1
-        Write-Host "Throughput target 1 production file per 5 minutes | strategy $($pace.mode)"
-        if ($window) {
-            Write-Host "Last $([math]::Round($window.ms/60000,1)) minutes | $($window.files.Count) new standalone files | $($window.candidates.Count) new VM candidates"
+    if (Test-Path "$pilot/worker-pace.json") {
+        $pace=Get-Content "$pilot/worker-pace.json" -Raw | ConvertFrom-Json
+        Write-Host "Target per NemoChonk worker is one new verified whole file every five minutes"
+        foreach ($slot in 0,1) {
+            $meter=$pace.slots[$slot]
+            $window=$meter.history | Select-Object -Last 1
+            $hits=if($window){$window.files.Count}else{'pending'}
+            Write-Host "Worker $slot last window $hits | next strategy $($meter.mode)"
         }
     }
     $sourceCount=@(Get-Content "$pilot/plan.json" -Raw | ConvertFrom-Json).Count

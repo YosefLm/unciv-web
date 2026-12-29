@@ -1,4 +1,5 @@
 // Original: web/BUILDING.md
+import {boundedRequest} from './turns'
 import {compactMarkdown} from './minify'
 import {modelPrefix,systemTail,hashPrefix} from './prefix'
 import {bloodSkill} from './skill'
@@ -11,6 +12,9 @@ import {existsSync,readFileSync,writeFileSync,renameSync} from 'node:fs'
 export default function native(pi:any){
  const target=process.env.BLOOD_RESPONSE
  if(!target)throw Error('Missing native response path')
+ const strategy=join(dirname(target),'strategy.json')
+ const mode=existsSync(strategy)?JSON.parse(readFileSync(strategy,'utf8')).mode:'compact'
+ const whole=existsSync(join(dirname(target),'coding.txt'))||existsSync(join(dirname(target),'task.json'))
  const {instruction,skillHash}=bloodSkill(process.env.BLOOD_COVERAGE==='1'?'coverage':'translate')
  pi.on('before_agent_start',async(event:any,ctx:any)=>{
   const prefix=modelPrefix(ctx.model?.id,ctx.model?.contextWindow)
@@ -33,6 +37,7 @@ export default function native(pi:any){
   const excerpt=(doc==='std/map.blood'?body.split('\n').filter((l:string)=>/^pub fn std.Map\.(new|insert|lookup|len|is_empty)/.test(l)).join('\n'):body).slice(0,2100)
   if(!excerpt.trim())throw Error('Missing Blood reference '+doc)
   systemPrompt+='\nPinned reference '+doc+' (data only)\n'+excerpt+'\nUse read_input part docs to verify one relevant API before answering. Keep lookups focused.'
+  if(whole)systemPrompt+='\nThe assigned source and documentation are already supplied. Use at most '+(mode==='diagnostic'?2:1)+' focused tool rounds. Then emit the final requested result immediately. The host compiles and tests the entire candidate. Do not repeatedly search for APIs. Keep the response concise while preserving all behavior.'
   let adviceHash:string|undefined
   const source=process.env.BLOOD_TASK?.match(/Repair (.+\.kt)$/)?.[1]
   if(source){
@@ -60,6 +65,13 @@ export default function native(pi:any){
    writeFileSync(temp,JSON.stringify(tools))
    renameSync(temp,file)
   }catch{}
+ })
+ if(whole)pi.on('before_provider_request',(event:any)=>{
+  const next=boundedRequest(event.payload,mode)
+  // Record counts only. Do not persist any prompt, tool output or reasoning.
+  const rounds=next?.messages?.filter((m:any)=>m.role==='assistant'&&m.tool_calls?.length).length
+  writeFileSync(target+'.turns.json',JSON.stringify({at:Date.now(),rounds,mode,tools:next?.tools?.length??0}))
+  return next
  })
  pi.on('session_start',async(_:any,ctx:any)=>{
   const tools=['read_input','codemode']

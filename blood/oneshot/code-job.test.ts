@@ -3,7 +3,7 @@ import {test,expect} from 'bun:test'
 import {mkdtempSync} from 'node:fs'
 import {join} from 'node:path'
 import {out} from './worker'
-import {parse,exercise} from './code-job'
+import {parse,exercise,replayFormatFailure,appendLogRepair} from './code-job'
 import {stringPort} from './string-port'
 const draft={...stringPort,before:'units > 36',after:'units >= 36',test:[
  'assert is_uuid("01234567-89ab-cdef-0123-456789abcdef")',
@@ -24,4 +24,45 @@ test('quoted test domains and header names are data, declarations remain forbidd
  const value={...draft,test:'let host = "example.test"\nlet header = "X-Test"\n'+draft.test}
  expect(parse(source,JSON.stringify(value)).test).toContain('example.test')
  expect(()=>parse(source,JSON.stringify({...value,test:value.test+'\ntest "escape" {}'}))).toThrow()
+})
+
+// Original: core/src/com/unciv/utils/Log.kt
+test('lazy resolver clone argument is preserved exactly and no block is permitted',()=>{
+ const callback='let result = Log.errorf(log, tag, msg, args, { key => key.clone() }, "main", "now")'
+ const encode=(line:string)=>JSON.stringify({...draft,test:line+'\n'+draft.test})
+ expect(parse(source,encode(callback)).test).toBe(callback+'\n'+draft.test)
+ for(const body of ['key => other.clone()', 'key => key.clone(); return', 'key => { key.clone() }',
+          'key => fail()', 'key => key.clone() } test "escape" {', 'key => key.clone()\nreturn'])
+  expect(()=>parse(source,encode(callback.replace('key => key.clone()',body)))).toThrow()
+ expect(()=>parse(source,JSON.stringify({...draft,test:callback}))).toThrow()
+})
+test('only matching parser refusals may reuse a newly accepted response',()=>{
+ const prev={source,key:'k',provider:'nemo',answer:JSON.stringify(draft),retry:'Error: Use only straight-line lets and assertions'}
+ expect(replayFormatFailure(source,'nemo','k',prev)).toBe(true)
+ for(const patch of [{retry:'Error: test-failed'},{retry:'Error: Review: REJECT'},{key:'changed'},
+     {source:'other'},{provider:'another'},{answer:'not JSON'}])
+  expect(replayFormatFailure(source,'nemo','k',{...prev,...patch})).toBe(false)
+})
+
+test('a bounded same-source repair preserves all old assertions and the chosen mutation',()=>{
+ const file='core/src/com/unciv/utils/Log.kt'
+ // Synthetic surface for exercising patch assembly only. The job runs both VM builds.
+ const base={abi:'surface fixture',code:[
+  '// Original: '+file,'namespace candidate',
+  'pub fn should_log(release: bool, only_log: str) -> bool { !release }',
+  'pub fn debug(lazy: str) {}','pub fn error_throwable(stack_trace: str) {}',
+  'pub fn soft_require() {}','pub fn system_info() {}','pub fn suffix() {}',
+  'pub const FILTERS: str = "Battle Music Sounds Translations WorkerAutomation assignRegions RoadBetweenCitiesAutomation StageMouseOverDebug DiplomacyAutomation"',
+ ].join('\n'),test:draft.test,before:'!release',after:'release'}
+ const patch={abi:'caller',code:'pub fn caller(first_non_log_frame: str) -> str { first_non_log_frame.clone() }',
+  test:'assert caller("A") == "A"',before:base.before,after:base.after}
+ const merged=JSON.parse(appendLogRepair(file,base,JSON.stringify(patch)))
+ expect(merged.code).toBe(base.code+'\n\n'+patch.code)
+ expect(merged.test).toBe(base.test+'\n'+patch.test)
+ expect(merged.before).toBe(base.before)
+ for(const problem of [{before:'other'},{after:'other'},{code:'pub fn unrelated() {}'},
+   {test:'assert true\nreturn'},{code:patch.code.repeat(100)}]){
+   expect(()=>appendLogRepair(file,base,JSON.stringify({...patch,...problem}))).toThrow()
+ }
+ expect(()=>appendLogRepair(source,base,JSON.stringify(patch))).toThrow()
 })
