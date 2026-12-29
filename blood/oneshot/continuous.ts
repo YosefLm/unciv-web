@@ -48,6 +48,12 @@ export function batchAction(end:number,active:number,verified:boolean){
  if(end>0&&end%50===0&&!verified)return 'verify'
  return end+active<(Math.floor(end/50)+1)*50?'assign':'wait'
 }
+// Limit the rate of rapid failures without adding two idle minutes to a long inference.
+export function retryWait(count:number,elapsedMs:number,error:string){
+ const spacing=Math.min(120000,3000*2**Math.min(count,6))
+ if(/429|rate.?limit|retry.after|ECONN|unavailable|overload/i.test(error))return spacing
+ return Math.max(0,spacing-Math.max(0,elapsedMs))
+}
 async function run(slot:number){
  const model=translator
  const plan:Job[]=json(join(out,'plan.json'))
@@ -215,6 +221,7 @@ async function run(slot:number){
   const file=state(x.path)
   const retry=file+'.whole-retry'
   const count=existsSync(retry)?json(retry).count:0
+  const started=performance.now()
   log('Whole file',slot,x.group,x.path,'prior failures',count)
   try{
    // Only pinned suite adapters can bypass the full-file mutation/review path.
@@ -238,7 +245,7 @@ async function run(slot:number){
    save(retry,{source:x.path,slot,count:count+1,error,at:new Date().toISOString()})
    log('Repair required',x.path,error)
    if(!count||(count+1)%5===0)report('NemoChonk '+slot+' repairing '+x.path+' after attempt '+(count+1)+'. '+error.slice(0,150))
-   await Bun.sleep(Math.min(120000,3000*2**Math.min(count,6)))
+   await Bun.sleep(retryWait(count,performance.now()-started,error))
   }finally{rmSync(file+'.lock',{recursive:true,force:true})}
 
  }
