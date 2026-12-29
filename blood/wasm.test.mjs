@@ -287,3 +287,24 @@ test('Blood matches the original TeaVM noise functions and tables', () => {
         }
     }
 });
+
+// Original: core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
+test('Movement comparisons, clamping and conversions preserve TeaVM Number semantics', () => {
+    const api = load('movement');
+    const bits = [-2147483648,-100000001,-1,0,1,15,30,16383,2147483647];
+    const compare = (a,b) => a < b ? -1 : a > b ? 1 : 0;
+    for (const a of bits) for (const b of bits) {
+        assert.equal(api.movement_compare(a,b),compare(a,b));
+        assert.equal(api.movement_compare_int(a,b),compare(a,Math.imul(b,30)));
+        assert.equal(api.movement_equal(a,b),Number(a===b));
+        assert.equal(api.movement_limit(a,b),Math.min(a,b));
+    }
+    for (let i=0; i<16384; ++i) {
+        assert.equal(api.movement_web_value(i),i/30);
+        assert.equal(api.movement_web_bits(i/30),i);
+    }
+    for (const value of [NaN,-Infinity,Infinity,-0.05,0.05,-1/60,1/60,0.04999999999,2147483647/60,-2147483648/60]) {
+        const n = Math.max(-2147483648,Math.min(2147483647,value*60)) | 0;
+        assert.equal(api.movement_web_bits(value),(n >> 1)+(n & 1));
+    }
+});

@@ -163,7 +163,7 @@ class Index {
     // Original: core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
     // Select one member by declared operand type. The other overloads have
     // distinct scaling and rounding rules and cannot share this lowering.
-    static String movementMethod(KtClass owner, String method, String operand, String operator) {
+    static KtNamedFunction movementOverload(KtClass owner, String method, String operand) {
         String type = owner.getName();
         var matches = owner.getDeclarations().stream()
             .filter(KtNamedFunction.class::isInstance).map(KtNamedFunction.class::cast)
@@ -175,14 +175,24 @@ class Index {
         if (matches.size()!=1) throw new IllegalArgumentException("Expected unique " + method + "(" + operand + ")");
         var fn = matches.get(0);
         var param = fn.getValueParameters().get(0);
+        String result = method.equals("compareTo") ? "Int" : type;
+        String modifiers = method.equals("coerceAtMost") ? "@Pure" : "@Pure\\s+operator";
         if (fn.getReceiverTypeReference()!=null || !fn.getTypeParameters().isEmpty() || fn.hasBlockBody()
-                || fn.getModifierList()==null || !fn.getModifierList().getText().matches("@Pure\\s+operator")
-                || (fn.getTypeReference()!=null && !type.equals(fn.getTypeReference().getText()))
-                || !safeName(param.getName()) || Set.of("bits",type).contains(param.getName())
-                || param.getModifierList()!=null || param.hasDefaultValue()
-                || !(fn.getBodyExpression() instanceof KtCallExpression call)
-                || !simpleCall(call,type) || call.getValueArguments().size()!=1)
+                || fn.getModifierList()==null || !fn.getModifierList().getText().matches(modifiers)
+                || (fn.getTypeReference()!=null && !result.equals(fn.getTypeReference().getText()))
+                || !safeName(param.getName()) || Set.of("bits",type,"MOVE_SPEED_BASE").contains(param.getName())
+                || param.getModifierList()!=null || param.hasDefaultValue())
             throw new IllegalArgumentException("Unsupported movement declaration: " + method);
+        return fn;
+    }
+
+    static String movementMethod(KtClass owner, String method, String operand, String operator) {
+        String type = owner.getName();
+        var fn = movementOverload(owner, method, operand);
+        var param = fn.getValueParameters().get(0);
+        if (!(fn.getBodyExpression() instanceof KtCallExpression call)
+                || !simpleCall(call,type) || call.getValueArguments().size()!=1)
+            throw new IllegalArgumentException("Unsupported movement constructor: " + method);
         var arg = call.getValueArguments().get(0);
         if (arg.isNamed() || arg.getSpreadElement()!=null
                 || !(arg.getArgumentExpression() instanceof KtBinaryExpression op)
@@ -203,6 +213,44 @@ class Index {
         return "@overflow(wrap)\npub fn " + type + "." + method + (scalar ? "_int" : "") + "(m: " + type
             + ", " + (scalar ? "value: i32" : "other: " + type) + ") -> " + type + " {\n    " + type
             + ".from_bits(m.bits " + op.getOperationReference().getText() + (scalar ? " value" : " other.bits") + ")\n}";
+    }
+
+    static KtExpression movementArgument(KtExpression expression, String name) {
+        if (expression instanceof KtCallExpression call && simpleCall(call,name) && call.getValueArguments().size()==1) {
+            var arg = call.getValueArguments().get(0);
+            if (!arg.isNamed() && arg.getSpreadElement()==null && arg.getArgumentExpression()!=null)
+                return arg.getArgumentExpression();
+        }
+        throw new IllegalArgumentException("Expected a single positional argument to " + name);
+    }
+
+    static String movementComparison(KtClass owner, String method, String operand) {
+        String type = owner.getName();
+        var fn = movementOverload(owner,method,operand);
+        String param = fn.getValueParameters().get(0).getName();
+        boolean clamp = method.equals("coerceAtMost");
+        var expr = clamp ? movementArgument(fn.getBodyExpression(),type) : fn.getBodyExpression();
+        if (!(expr instanceof KtDotQualifiedExpression dot) || !"bits".equals(dot.getReceiverExpression().getText()))
+            throw new IllegalArgumentException("Expected raw movement bits receiver for " + method);
+        var rhs = movementArgument(dot.getSelectorExpression(),method);
+        String prefix = "pub fn " + type + ".";
+        if (operand.equals("Int")) {
+            while (rhs instanceof KtParenthesizedExpression paren) rhs = paren.getExpression();
+            if (!(rhs instanceof KtBinaryExpression mul) || mul.getOperationToken()!=KtTokens.MUL
+                    || !(mul.getLeft() instanceof KtNameReferenceExpression lhs) || !param.equals(lhs.getReferencedName())
+                    || !(mul.getRight() instanceof KtNameReferenceExpression scale)
+                    || !"MOVE_SPEED_BASE".equals(scale.getReferencedName()))
+                throw new IllegalArgumentException("Expected scaled Int movement comparison");
+            return prefix + "compare_int(m: " + type + ", value: i32) -> i32 {\n    m.compare(" + type + ".from_int(value))\n}";
+        }
+        if (!(rhs instanceof KtDotQualifiedExpression access) || !(access.getReceiverExpression() instanceof KtNameReferenceExpression obj)
+                || !param.equals(obj.getReferencedName()) || !(access.getSelectorExpression() instanceof KtNameReferenceExpression field)
+                || !"bits".equals(field.getReferencedName()))
+            throw new IllegalArgumentException("Expected movement argument field for " + method);
+        if (clamp) return prefix + "coerce_at_most(m: " + type + ", high: " + type + ") -> " + type
+            + " {\n    if m.bits > high.bits { high } else { m }\n}";
+        return prefix + "compare(m: " + type + ", other: " + type
+            + ") -> i32 {\n    if m.bits < other.bits { -1 } else if m.bits > other.bits { 1 } else { 0 }\n}";
     }
 
     static void generateMovement(KtPsiFactory factory, Path root, PrintWriter out) throws IOException {
@@ -226,8 +274,18 @@ class Index {
                     || d instanceof KtSecondaryConstructor || d instanceof KtClassOrObject && d.getName()!=null
                     && !d.getName().equals("Companion") || type.equals(d.getName()) || "bits".equals(d.getName())))
             throw new IllegalArgumentException("Expected @JvmInline FixedPointMovement with private Int constructor");
+        var companions = owner.getCompanionObjects();
+        if (companions.size()!=1 || !companions.get(0).getSuperTypeListEntries().isEmpty()
+                || owner.getDeclarations().stream().anyMatch(d -> "MOVE_SPEED_BASE".equals(d.getName())
+                    || (d instanceof KtNamedFunction f && f.getReceiverTypeReference()!=null)))
+            throw new IllegalArgumentException("Expected unshadowed movement base and standard Int operations");
+        var bases = companions.get(0).getDeclarations().stream().filter(d -> "MOVE_SPEED_BASE".equals(d.getName())).toList();
+        if (bases.size()!=1 || !(bases.get(0) instanceof KtProperty base) || !base.hasModifier(KtTokens.CONST_KEYWORD)
+                || !"Int".equals(literalKind(base)) || !"30".equals(base.getInitializer().getText()))
+            throw new IllegalArgumentException("Expected a constant movement base of 30");
         var methods = List.of(movementMethod(owner,"plus",type,"+"), movementMethod(owner,"minus",type,"-"),
-            movementMethod(owner,"times","Int","*"));
+            movementMethod(owner,"times","Int","*"), movementComparison(owner,"compareTo",type),
+            movementComparison(owner,"compareTo","Int"), movementComparison(owner,"coerceAtMost",type));
         out.println("// Original: " + file);
         out.println("// Generated by blood/oneshot/direct.py from Kotlin PSI.");
         out.println("namespace movement\n");

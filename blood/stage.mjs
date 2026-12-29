@@ -136,6 +136,18 @@ replaceOne(/culmp_FixedPointMovement_plus_MKOfCEU = \(\$arg0, \$other\) => \{\s+
     () => 'culmp_FixedPointMovement_plus_MKOfCEU = uncivBlood.movement_plus,');
 replaceOne(/culmp_FixedPointMovement_minus_MKOfCEU = \(\$arg0, \$other\) => \{\s+return \$arg0 - \$other \| 0;\s+\},/g,
     () => 'culmp_FixedPointMovement_minus_MKOfCEU = uncivBlood.movement_minus,');
+replaceOne(/culmp_FixedPointMovement_compareTo_qOO9JR8 = \(\$arg0, \$other\) => \{\s+return kji_Intrinsics_compare\(\$arg0, \$other\);\s+\},/g,
+    () => 'culmp_FixedPointMovement_compareTo_qOO9JR8 = uncivBlood.movement_compare,');
+replaceOne(/culmp_FixedPointMovement_compareTo_impl = \(\$arg0, \$other\) => \{\s+return kji_Intrinsics_compare\(\$arg0, \$other \* 30 \| 0\);\s+\},/g,
+    () => 'culmp_FixedPointMovement_compareTo_impl = uncivBlood.movement_compare_int,');
+replaceOne(/culmp_FixedPointMovement_coerceAtMost_MKOfCEU = \(\$arg0, \$max\) => \{\s+return kr_RangesKt___RangesKt_coerceAtMost\(\$arg0, \$max\);\s+\},/g,
+    () => 'culmp_FixedPointMovement_coerceAtMost_MKOfCEU = uncivBlood.movement_limit,');
+replaceOne(/culmp_FixedPointMovement_equals_impl0 = \(\$p1, \$p2\) => \{\s+return \$p1 == \$p2 \? 1 : 0;\s+\},/g,
+    () => 'culmp_FixedPointMovement_equals_impl0 = uncivBlood.movement_equal,');
+replaceOne(/culmp_FixedPointMovement_toFloat_impl = \$arg0 => \{\s+return \$arg0 \/ 30\.0;\s+\},/g,
+    () => 'culmp_FixedPointMovement_toFloat_impl = uncivBlood.movement_web_value,');
+replaceOne(/culmp_FixedPointMovement\$Companion_fpmFromMovement_QJhfNxU = \(\$this, \$move\) => \{\s+let \$plusOneBit;\s+\$plusOneBit = \$rt_doubleToInt\(\$move \* 60\.0\);\s+return \(\$plusOneBit >> 1\) \+ \(\$plusOneBit & 1\) \| 0;\s+\},/g,
+    () => 'culmp_FixedPointMovement$Companion_fpmFromMovement_QJhfNxU = (_, move) => uncivBlood.movement_web_bits(move),');
 app = integrateGameplay(app);
 const boot = `
 window.bloodGlyphCalls = 0;

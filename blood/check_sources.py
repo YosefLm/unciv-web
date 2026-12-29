@@ -57,7 +57,7 @@ print(f"Verified original references in {len(added)} files at {BASE}")
 # Reviewed by source file. This tracks translated logic separately from runtime cutover.
 # Never count a helper's reference to a Kotlin dependency as a port of that dependency.
 standalone = {
-    "Perlin", "Constants",
+    "Perlin", "Constants", "FixedPointMovement",
     "BattleConstants", "BuildConfig", "PlayerType", "CityStatePersonality", "DiplomaticStatus",
     "NeighborDirection", "BaseRuleset", "TerrainType", "GameResource", "INamed",
     "MapResourceSetting", "TradeOfferType", "UncivSound", "Counter", "NamedStats", "SubStat", "YearTextUtil",

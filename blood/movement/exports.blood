@@ -17,3 +17,77 @@ test "Movement arithmetic wraps at both signed boundaries" {
     assert subtract_bits(min, 1) == 2147483647
     assert FixedPointMovement.from_bits(2147483647).times_int(2).bits == -2
 }
+
+@export("movement_compare")
+pub fn compare_bits(a: i32, b: i32) -> i32 {
+    FixedPointMovement.from_bits(a).compare(FixedPointMovement.from_bits(b))
+}
+
+@export("movement_compare_int")
+pub fn compare_whole(a: i32, b: i32) -> i32 {
+    FixedPointMovement.from_bits(a).compare_int(b)
+}
+
+@export("movement_limit")
+pub fn limit_bits(a: i32, high: i32) -> i32 {
+    FixedPointMovement.from_bits(a).coerce_at_most(FixedPointMovement.from_bits(high)).bits
+}
+
+@export("movement_equal")
+pub fn equal_bits(a: i32, b: i32) -> i32 {
+    if FixedPointMovement.from_bits(a) == FixedPointMovement.from_bits(b) { 1 } else { 0 }
+}
+
+// TeaVM uses JS Number for Float arithmetic. Keep the intermediate in f64
+// here, while native callers use Kotlin f32 rounding in fixed_point.blood.
+@export("movement_web_bits")
+pub fn web_bits(amount: f64) -> i32 {
+    let extra = amount * 60.0
+    if extra != extra { return 0 }
+    if extra >= 2147483647.0 { return 1073741824 }
+    if extra <= -2147483648.0 { return -1073741824 }
+    let n = extra.to_i32()
+    (n >> 1) + (n & 1)
+}
+
+@export("movement_web_value")
+pub fn web_value(bits: i32) -> f64 { bits.to_f64() / 30.0 }
+
+test "Wide intermediates narrow with Kotlin signed Int semantics" {
+    let min: i32 = -2147483647 - 1
+    let m = FixedPointMovement.from_bits(min)
+    assert m.divide_int(-1).bits == min
+    assert m.times(FixedPointMovement.from_bits(60)).bits == 0
+    assert m.divide(FixedPointMovement.from_bits(1)).bits == 0
+    assert compare_whole(0, 2147483647) == 1
+    assert limit_bits(17, 15) == 15
+    assert compare_bits(min, 2147483647) == -1
+    assert equal_bits(1, 2) == 0
+    assert web_bits(-0.05) == -1
+    assert web_value(15) == 0.5
+}
+
+test "All movement overloads agree on ordinary signed values" {
+    let m = FixedPointMovement.from_bits(75)
+    let n = FixedPointMovement.from_bits(15)
+    assert m.plus(n).bits == 90
+    assert m.plus_int(-1).bits == 45
+    assert m.plus_float(-0.5).bits == 60
+    assert m.minus(n).bits == 60
+    assert m.minus_int(-1).bits == 105
+    assert m.minus_float(-0.5).bits == 90
+    assert m.times(n).bits == 37
+    assert m.times_int(-2).bits == -150
+    assert m.times_float(0.5).bits == 1125
+    assert m.divide(n).bits == 150
+    assert m.divide_int(-2).bits == -37
+    assert m.divide_float(2.0).bits == 1125
+    assert m.compare(n) == 1
+    assert m.compare_int(3) == -1
+    assert m.compare_float(2.5) == 0
+    assert n.coerce_at_most(m) == n
+    assert n.coerce_at_least(m) == m
+    assert m.coerce_in(FPM_ZERO, FPM_ONE) == FPM_ONE
+    assert m.to_float() == 2.5
+    assert m.to_string() == "FPM{75/30=2.5}"
+}

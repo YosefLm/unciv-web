@@ -122,8 +122,10 @@ pub fn p_at(index: i32) -> i32 {{
     current = path.read_text(encoding='utf8')
     code = run_index(ROOT, [], '--generate-movement').replace('\r\n', '\n')
     updated = current
-    for method in ('plus', 'minus', 'times_int'):
-        pattern = r'@overflow\(wrap\)\npub fn FixedPointMovement\.' + method + r'\([^}]+\n}'
+    wrapped = ('plus','minus','times_int')
+    for method in (*wrapped, 'compare', 'compare_int', 'coerce_at_most'):
+        prefix = r'@overflow\(wrap\)\n' if method in wrapped else ''
+        pattern = r'(?ms)^' + prefix + r'pub fn FixedPointMovement\.' + method + r'\(.*?^}'
         bodies = re.findall(pattern, code)
         if len(bodies)!=1 or len(re.findall(pattern,current))!=1:
             raise SystemExit(f'Invalid movement overload {method}')
