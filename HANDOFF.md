@@ -27,3 +27,5 @@ Get-ChildItem "$d/*.whole-retry"
 ~~~
 
 Inspect verified.json and .failure files in $d, drafts in $b/coding and $b/tested-drafts. Reload at a boundary by copying slot-N.lock/pid to slot-N.reload in $d. Before a planned production refresh run python blood/check_sources.py --index --require-all then python -B blood/oneshot/plan.py. If watchdog is absent verify PID and sessions first, then run psmux new-session -d -s blood-watchdog -c "$PWD" bun blood/oneshot/watchdog.ts.
+
+NemoChonk whole-file prompts use one VM-checked Kotlin/Blood pair plus short skill rules. Verify exampleHash in native-*.skill.json. Rerun bun test ./blood/oneshot/example.test.ts before changing pinned examples.

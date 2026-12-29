@@ -2,6 +2,7 @@
 import {boundedRequest,toolRounds} from './turns'
 import {compactMarkdown} from './minify'
 import {modelPrefix,systemTail,hashPrefix} from './prefix'
+import {lesson} from './example'
 import {bloodSkill} from './skill'
 import {dirname,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -17,6 +18,13 @@ export default function native(pi:any){
  const whole=existsSync(join(dirname(target),'coding.txt'))||existsSync(join(dirname(target),'task.json'))
  const {instruction,skillHash}=bloodSkill(process.env.BLOOD_COVERAGE==='1'?'coverage':'translate')
  pi.on('before_agent_start',async(event:any,ctx:any)=>{
+  const coding=join(dirname(target),'coding.txt')
+  if(ctx.model?.id==='nemochonk-mtp'&&existsSync(coding)&&!process.env.BLOOD_CONVERTER){
+   const demo=lesson(readFileSync(coding,'utf8').trim(),instruction)
+   const systemPrompt=demo.prompt+(toolRounds(mode)?' At most one focused lookup if essential.':' No tools on this request.')
+   writeFileSync(target+'.skill.json',JSON.stringify({model:ctx.model.id,skill:'unciv-kt-to-blood',skillHash,prefixHash:hashPrefix(systemPrompt),prefixChars:systemPrompt.length,example:demo.original,exampleHash:demo.hash,tools:pi.getActiveTools(),pid:process.pid,task:process.env.BLOOD_TASK}))
+   return {systemPrompt}
+  }
   const prefix=modelPrefix(ctx.model?.id,ctx.model?.contextWindow)
   if(process.env.BLOOD_CONVERTER){
    writeFileSync(target+'.skill.json',JSON.stringify({model:ctx.model?.id,task:process.env.BLOOD_TASK,pid:process.pid,skillHash,prefixHash:hashPrefix(prefix)}))

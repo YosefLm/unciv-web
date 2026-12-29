@@ -15,3 +15,11 @@ Updated 2026-12-29 12:07 UTC. **Incomplete.** The game still depends on Kotlin a
 Log.kt lacks verified caller selection. AndroidImagePacker.kt still needs the packing workflow. Shared dev1 switched models between tool calls. Bounded lookups and independent receipt checks are deployed. All 31 workflow tests passed, then 4 focused checks and the Pi extension build passed after prompt alignment. Next full gate at 50 candidates.
 
 [Original Kotlin](https://github.com/YosefLm/unciv-web/tree/0e86d0865585e269b1a9498ce88ea579792104a1) · [Detailed history before compaction](https://github.com/YosefLm/unciv-web/blob/d5f3d1db7a2c7fb6bdcffe1ce95d57f5b172336e/progress.md)
+
+2026-12-29T12:11:16.847Z ֲ· NemoChonk 1 repairing buildSrc/src/main/kotlin/AndroidImagePacker.kt after attempt 5. Error: Pi exit 0 error Connection error.: connect ECONNREFUSED 10.1.0.9:4000
+
+2026-12-29T12:11:30.182Z ֲ· Local watchdog restarted slot 0 from its checkpoint.
+
+2026-12-29T12:12:31.960Z ֲ· Local watchdog restarted slot 1 from its checkpoint.
+
+12:13 UTC. Both example baselines passed and compiled mutants failed assertions. Slot 1 loaded TimeExtensions (2,767 system characters). Slot 0 still on prior request. Both missed the third window. No new port credited.
