@@ -1,0 +1,130 @@
+// Original: core/src/com/unciv/logic/map/AStar.kt
+namespace a_star
+
+pub trait Graph {
+    fn neighbors(graph: Self, tile: u64) -> Vec<u64> from {}
+    fn allowed(graph: Self, tile: u64) -> bool
+    fn cost(graph: Self, source: u64, target: u64) -> f32
+    fn heuristic(graph: Self, source: u64, target: u64) -> f32
+}
+
+@derive(Copy, Eq, Hash)
+priv struct Edge { source: u64, target: u64 }
+
+pub struct AStar {
+    pub starting_point: u64,
+    pub max_size: i32,
+    priv cost_cache: Map<Edge, f32>,
+    priv frontier: Vec<TilePriority>,
+    priv parents: Map<u64, u64>,
+    priv costs: Map<u64, f32>
+}
+
+@derive(Copy)
+pub struct TilePriority { pub id: u64, pub priority: f32 }
+
+priv fn enqueue(mut heap: Vec<TilePriority>, entry: TilePriority) {
+    let i = heap.len()
+    heap.push(entry)
+    while i > 0 {
+        let parent = (i - 1) / 2
+        if heap[parent].priority <= entry.priority { break }
+        heap[i] = heap[parent]
+        i = parent
+    }
+    heap[i] = entry
+}
+
+priv fn dequeue(mut heap: Vec<TilePriority>) -> u64 {
+    let id = heap[0].id
+    let last = heap.pop() ?? return id
+    if heap.is_empty() { return id }
+    let i = 0u64
+    while i < heap.len() / 2 {
+        let child = 2 * i + 1
+        if child + 1 < heap.len() && heap[child + 1].priority < heap[child].priority { child += 1 }
+        if last.priority <= heap[child].priority { break }
+        heap[i] = heap[child]
+        i = child
+    }
+    heap[i] = last
+    id
+}
+
+pub fn AStar.new(start: u64) -> AStar {
+    let parents: Map<u64, u64> = Map.new()
+    parents.insert(start, start)
+    let costs: Map<u64, f32> = Map.new()
+    costs.insert(start, 0.0)
+    AStar {
+        starting_point: start, max_size: 2147483647, cost_cache: Map.new(),
+        frontier: [TilePriority { id: start, priority: 0.0 }], parents, costs
+    }
+}
+
+pub fn AStar.has_ended(s: AStar) -> bool { s.frontier.is_empty() }
+pub fn AStar.has_reached_tile(s: AStar, tile: u64) -> bool { s.parents.contains(tile) }
+pub fn AStar.get_reached_tiles(s: AStar) -> [u64] { s.parents.keys_view() }
+pub fn AStar.size(s: AStar) -> i32 { s.parents.len().to_i32() }
+
+pub fn AStar.next_step<G: Graph>(mut s: AStar, graph: G) {
+    if s.size() >= s.max_size { s.frontier.clear(); return }
+    if s.has_ended() { return }
+    let current = dequeue(mut s.frontier)
+    for neighbor in graph.neighbors(current) {
+        let edge = Edge { source: current, target: neighbor }
+        let cost = 0.0f32
+        if s.cost_cache.lookup(edge) is .Some(cached) { cost = cached }
+        else {
+            cost = graph.cost(current, neighbor)
+            s.cost_cache.insert(edge, cost)
+        }
+        let new_cost = (s.costs.lookup(current) ?? 0.0) + cost
+        if !graph.allowed(neighbor) { continue }
+        if s.costs.lookup(neighbor) is .Some(old) {
+            if !(new_cost < old) { continue }
+        }
+        s.costs.insert(neighbor, new_cost)
+        // Preserve the original heuristic arguments: current tile and neighbor.
+        let priority = new_cost + graph.heuristic(current, neighbor)
+        enqueue(mut s.frontier, TilePriority { id: neighbor, priority })
+        s.parents.insert(neighbor, current)
+    }
+}
+
+pub fn AStar.step_to_end<G: Graph>(mut s: AStar, graph: G) {
+    while !s.has_ended() { s.next_step(graph) }
+}
+
+pub fn AStar.step_until_destination<G: Graph>(mut s: AStar, graph: G, destination: u64) {
+    while !s.has_reached_tile(destination) && !s.has_ended() { s.next_step(graph) }
+}
+
+// Destination first, including the starting tile. Unreached destinations yield no tiles.
+pub fn AStar.get_path_to(s: AStar, destination: u64) -> Vec<u64> {
+    let path: Vec<u64> = []
+    let cursor = destination
+    while true {
+        let parent = s.parents.lookup(cursor) ?? break
+        path.push(cursor)
+        if cursor == s.starting_point { break }
+        cursor = parent
+    }
+    path
+}
+
+priv struct DraftGraph {}
+impl Graph for DraftGraph {
+    fn neighbors(graph: Self, tile: u64) -> Vec<u64> { if tile < 3 { [tile + 1] } else { [] } }
+    fn allowed(graph: Self, tile: u64) -> bool { true }
+    fn cost(graph: Self, source: u64, target: u64) -> f32 { 1.0 }
+    fn heuristic(graph: Self, source: u64, target: u64) -> f32 { 0.0 }
+}
+
+pub fn main() {
+    let graph = DraftGraph {}
+    let search = AStar.new(0)
+    search.step_until_destination(graph, 2)
+    let _ = search.get_path_to(2)
+    search.step_to_end(graph)
+}

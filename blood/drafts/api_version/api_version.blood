@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/logic/multiplayer/ApiVersion.kt
+namespace api_version
+
+pub fn detect(dropbox: bool, ok1: bool, legacy: bool, feature_set: bool, ok2: bool, valid2: bool) -> i32 {
+    if dropbox { return 0 }
+    if ok1 && (legacy || feature_set) { return 1 }
+    if ok2 && valid2 { return 2 }
+    -1
+}
+pub fn normalize(url: str, trailing_slash: bool) -> str {
+    if trailing_slash { return url.clone() }
+    "${url}/"
+}
+
+pub fn main() {
+    let _ = detect(false, false, false, false, true, true)
+}

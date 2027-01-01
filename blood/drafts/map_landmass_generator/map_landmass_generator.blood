@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/MapLandmassGenerator.kt
+namespace map_landmass_generator
+
+pub fn terrain(elevation: f64, threshold: f64, water: str, land: str) -> str {
+    if elevation < threshold { return water.clone() }
+    land.clone()
+}
+pub fn retry(attempt: i32, threshold: f64, accepted: bool) -> bool {
+    attempt < 30 && threshold >= -1.0 && !accepted
+}
+pub fn lower(threshold: f64, water_fraction: f32, sqrt_attempt: f32) -> f64 {
+    let factor = water_fraction / 0.7
+    if factor < 1.0 { factor = 1.0 }
+    threshold - 0.02 * factor.to_f64() * sqrt_attempt.to_f64()
+}
+
+pub fn main() {
+    let _ = retry(3, 0.2, false)
+}

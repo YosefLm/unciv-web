@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/InputDisabling.kt
+Package { name: "input_disabling", entry: "input_disabling.main", caps: [] }

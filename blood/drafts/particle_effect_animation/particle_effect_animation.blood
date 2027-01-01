@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/components/ParticleEffectAnimation.kt
+namespace particle_effect_animation
+
+pub fn enabled(continuous: bool, atlas: bool) -> bool { continuous && atlas }
+pub fn position(start: f32, end: f32, interpolated: f32) -> f32 { start + interpolated * (end - start) }
+pub fn max_duration(durations: Vec<f32>, delays: Vec<f32>, active: Vec<bool>) -> f32 {
+    let longest: f32 = 0.0
+    for i in 0..durations.len() {
+        let duration = durations[i]
+        if active[i] { duration += delays[i] }
+        if duration > longest { longest = duration }
+    }
+    longest
+}
+
+pub fn main() {
+    let _ = max_duration([2.0], [1.0], [true])
+}

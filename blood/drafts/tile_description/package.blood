@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/TileDescription.kt
+Package { name: "tile_description", caps: [], entry: "tile_description.main" }

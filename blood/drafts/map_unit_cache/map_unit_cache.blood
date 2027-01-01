@@ -1,0 +1,126 @@
+// Original: core/src/com/unciv/logic/map/mapunit/MapUnitCache.kt
+namespace map_unit_cache
+
+@derive(Copy, Eq)
+pub enum TerrainTarget { Feature, Base, Hill, Filter }
+pub struct DoubleMovement { pub target: TerrainTarget, pub unique: i32 }
+pub struct Terrain { pub hill: bool, pub feature: bool, pub base: bool }
+pub struct Rule { pub name: str, pub unique: i32, pub terrain: Option<Terrain> }
+
+// Host resolves matching uniques including civilization effects for costs
+// and double movement. Supply double movement without checking conditionals.
+pub struct UnitInput {
+    pub context: i32, pub movement: i32, pub ignore_hills: bool,
+    pub doubles: Vec<Rule>, pub embark: Vec<f32>, pub disembark: Vec<f32>,
+    pub instant_improvements: Vec<str>,
+    pub has: fn(i32, str, bool) -> bool,
+    pub takes_tiles: fn(str) -> bool
+}
+
+pub struct MapUnitCache {
+    pub state: Option<i32> = .None
+    pub double_movement: Map<str, DoubleMovement>,
+    pub paradrop_filters: Map<str, i32>,
+    pub cost_to_embark: Option<f32> = .None
+    pub cost_to_disembark: Option<f32> = .None
+    pub all_tiles_cost_one: bool = false
+    pub can_pass_impassable: bool = false
+    pub ignores_terrain_cost: bool = false
+    pub ignores_zoc: bool = false
+    pub rough_terrain_penalty: bool = false
+    pub cannot_move: bool = false
+    pub can_move_on_water: bool = false
+    pub no_terrain_movement_uniques: bool = false
+    pub no_base_or_hill: bool = false
+    pub no_filtered: bool = false
+    pub can_enter_ice: bool = false
+    pub cannot_embark: bool = false
+    pub cannot_enter_ocean: bool = false
+    pub build_improvements: bool = false
+    pub create_water_improvements: bool = false
+    pub can_enter_foreign: bool = false
+    pub can_enter_city_states: bool = false
+    pub strength_in_radius: bool = false
+    pub citadel_placement: bool = false
+}
+
+pub fn MapUnitCache.new() -> MapUnitCache {
+    MapUnitCache { double_movement: Map.new(), paradrop_filters: Map.new() }
+}
+
+priv fn classify(terrain: Option<Terrain>) -> TerrainTarget {
+    let .Some(t) = terrain else { return .Filter }
+    if t.hill { return .Hill }
+    if t.feature { return .Feature }
+    if t.base { return .Base }
+    .Filter
+}
+
+priv fn minimum(costs: [f32]) -> Option<f32> {
+    if costs.len() == 0 { return .None }
+    let best = costs[0]
+    for cost in costs { if cost < best || cost != cost { best = cost } }
+    .Some(best)
+}
+
+pub fn MapUnitCache.update_uniques(mut c: MapUnitCache, unit: UnitInput) {
+    let state = unit.context
+    c.state = .Some(state)
+    let has = unit.has
+    c.all_tiles_cost_one = has(state, "AllTilesCost1Move", false)
+    c.can_pass_impassable = has(state, "CanPassImpassable", false)
+    c.ignores_terrain_cost = has(state, "IgnoresTerrainCost", false)
+    c.ignores_zoc = has(state, "IgnoresZOC", false)
+    c.rough_terrain_penalty = has(state, "RoughTerrainPenalty", false)
+    c.cannot_move = has(state, "CannotMove", false) || unit.movement == 0
+    c.can_move_on_water = has(state, "CanMoveOnWater", false)
+    c.double_movement.clear()
+    for rule in unit.doubles {
+        c.double_movement.insert(rule.name.clone(), DoubleMovement { target: classify(rule.terrain), unique: rule.unique })
+    }
+    c.no_terrain_movement_uniques = c.double_movement.is_empty() && !c.rough_terrain_penalty && !unit.ignore_hills
+    c.no_base_or_hill = true
+    c.no_filtered = true
+    for item in c.double_movement.values_view() {
+        if item.target != .Feature { c.no_base_or_hill = false }
+        if item.target == .Filter { c.no_filtered = false }
+    }
+    c.cost_to_embark = minimum(unit.embark)
+    c.cost_to_disembark = minimum(unit.disembark)
+    c.can_enter_ice = has(state, "CanEnterIceTiles", false)
+    c.cannot_embark = has(state, "CannotEmbark", false)
+    c.cannot_enter_ocean = has(state, "CannotEnterOcean", false)
+    c.build_improvements = has(state, "BuildImprovements", false)
+    c.create_water_improvements = has(state, "CreateWaterImprovements", false)
+    c.can_enter_foreign = has(state, "CanEnterForeignTiles", false) || has(state, "CanEnterForeignTilesButLosesReligiousStrength", false)
+    c.can_enter_city_states = has(state, "CanTradeWithCityStateForGoldAndInfluence", false) || has(state, "OneTimeUnitTakeOverCityState", false)
+    c.strength_in_radius = has(state, "StrengthBonusInRadius", true)
+    c.citadel_placement = false
+    let takes_tiles = unit.takes_tiles
+    for name in unit.instant_improvements {
+        if takes_tiles(name) { c.citadel_placement = true; break }
+    }
+}
+
+pub fn is_movement_unique(name: str) -> bool {
+    for key in ["AllTilesCost1Move", "CanPassImpassable", "IgnoresTerrainCost", "IgnoresZOC",
+        "RoughTerrainPenalty", "CannotMove", "CanMoveOnWater", "DoubleMovementOnTerrain",
+        "ReducedDisembarkCost", "ReducedEmbarkCost", "CanEnterIceTiles", "CanEnterForeignTiles",
+        "CanEnterForeignTilesButLosesReligiousStrength", "ForestsAndJunglesAreRoads",
+        "IgnoreHillMovementCost", "DamagesContainingUnits", "LandUnitEmbarkation",
+        "LandUnitsCrossTerrainAfterUnitGained", "EnemyUnitsSpendExtraMovement"] {
+        if key == name { return true }
+    }
+    false
+}
+
+priv fn demo_has(state: i32, key: str, ignore: bool) -> bool { key == "IgnoresZOC" }
+priv fn demo_takes(name: str) -> bool { name == "Citadel" }
+pub fn main() {
+    let cache = MapUnitCache.new()
+    let unit = UnitInput { context: 1, movement: 2, ignore_hills: false,
+        doubles: [Rule { name: "Land", unique: 1, terrain: .None }], embark: [1.0], disembark: [],
+        instant_improvements: ["Citadel"], has: demo_has, takes_tiles: demo_takes }
+    cache.update_uniques(unit)
+    let _ = is_movement_unique("IgnoresZOC")
+}

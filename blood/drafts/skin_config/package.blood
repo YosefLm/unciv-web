@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/skins/SkinConfig.kt
+Package { name: "skin_config", caps: [], entry: "skin_config.main" }

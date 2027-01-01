@@ -1,0 +1,270 @@
+// Original: core/src/com/unciv/logic/event/EventBus.kt
+namespace event_bus
+
+pub struct Event {
+    pub kind: str,
+    pub parents: Vec<str>,
+    pub payload: str
+}
+
+pub fn Event.new(kind: str, parents: Vec<str>, payload: str) -> Event {
+    Event { kind: kind.clone(), parents: parents.clone(), payload: payload.clone() }
+}
+
+@derive(Eq)
+pub enum Command { Filter(str), Handle(str) }
+
+priv struct Listener {
+    kind: str,
+    handler: str,
+    filter: Option<str>,
+    alive: bool
+}
+
+priv struct Registration {
+    kind: str,
+    handler: str
+}
+
+pub struct EventBus {
+    priv listeners: Vec<Listener>
+}
+
+pub struct EventReceiver {
+    priv registrations: Vec<Registration>,
+    priv filters: Vec<str>
+}
+
+pub struct Dispatch {
+    pub event: Event,
+    priv snapshot: Vec<Listener>,
+    priv position: u64,
+    priv waiting: bool,
+    priv passed: bool
+}
+
+pub fn EventBus.new() -> EventBus {
+    let listeners: Vec<Listener> = []
+    EventBus { listeners }
+}
+
+pub fn EventReceiver.new() -> EventReceiver {
+    let registrations: Vec<Registration> = []
+    let filters: Vec<str> = []
+    EventReceiver { registrations, filters }
+}
+
+pub fn EventBus.receive(mut bus: EventBus, kind: str, handler: str, filter: Option<str>) -> u64 {
+    bus.listeners.push(Listener { kind: kind.clone(), handler: handler.clone(), filter: filter.clone(), alive: true })
+    bus.listeners.len()
+}
+
+pub fn EventReceiver.receive(mut receiver: EventReceiver, mut bus: EventBus, kind: str, handler: str, filter: Option<str>) -> u64 {
+    if filter is .Some(id) { receiver.filters.push(id.clone()) }
+    receiver.registrations.push(Registration { kind: kind.clone(), handler: handler.clone() })
+    bus.receive(kind, handler, filter)
+}
+
+pub fn EventReceiver.active_count(receiver: EventReceiver) -> u64 {
+    receiver.registrations.len()
+}
+
+pub fn EventBus.active_count(bus: EventBus) -> u64 {
+    let count: u64 = 0
+    for listener in bus.listeners {
+        if listener.alive { count = count + 1 }
+    }
+    count
+}
+
+pub fn EventBus.registration_count(bus: EventBus) -> u64 {
+    bus.listeners.len()
+}
+
+// The host reports collection only after strong references have been released.
+pub fn EventBus.expire(mut bus: EventBus, kind: str, handler: str) -> u64 {
+    let count: u64 = 0
+    for listener in mut bus.listeners {
+        if listener.kind == kind && listener.handler == handler && listener.alive {
+            listener.alive = false
+            count = count + 1
+        }
+    }
+    count
+}
+
+pub fn EventBus.expire_filter(mut bus: EventBus, kind: str, handler: str) -> u64 {
+    let count: u64 = 0
+    for listener in mut bus.listeners {
+        if listener.kind == kind && listener.handler == handler && listener.filter is .Some(_) {
+            listener.filter = .None
+            count = count + 1
+        }
+    }
+    count
+}
+
+pub fn EventBus.collect_filter(mut bus: EventBus, id: str) -> u64 {
+    let count: u64 = 0
+    for listener in mut bus.listeners {
+        let matches = match listener.filter {
+            .Some(value) => value == id,
+            .None => false
+        }
+        if matches {
+            listener.filter = .None
+            count = count + 1
+        }
+    }
+    count
+}
+
+pub fn EventBus.collect_handler(mut bus: EventBus, id: str) -> u64 {
+    let count: u64 = 0
+    for listener in mut bus.listeners {
+        if listener.alive && listener.handler == id {
+            listener.alive = false
+            count = count + 1
+        }
+    }
+    count
+}
+
+priv fn collect_class(mut bus: EventBus, kind: str, mut snapshot: Vec<Listener>) {
+    let kept: Vec<Listener> = []
+    for listener in bus.listeners {
+        if listener.kind == kind {
+            if listener.alive {
+                // Kotlin creates a fresh identity-based EventListener on each visit.
+                snapshot.push(listener.clone())
+                kept.push(listener.clone())
+            }
+        } else {
+            kept.push(listener.clone())
+        }
+    }
+    bus.listeners = kept
+}
+
+pub fn EventBus.send(mut bus: EventBus, event: Event) -> Dispatch {
+    let snapshot: Vec<Listener> = []
+    for parent in event.parents {
+        if parent != "Any" && parent != "kotlin.Any" {
+            collect_class(mut bus, parent, mut snapshot)
+        }
+    }
+    collect_class(mut bus, event.kind, mut snapshot)
+    Dispatch { event: event.clone(), snapshot, position: 0, waiting: false, passed: false }
+}
+
+pub fn Dispatch.remaining(dispatch: Dispatch) -> u64 {
+    dispatch.snapshot.len() - dispatch.position
+}
+
+pub fn Dispatch.awaiting_filter(dispatch: Dispatch) -> bool {
+    dispatch.waiting
+}
+
+// A filter must be resolved before requesting the next callback.
+// Host callback exceptions terminate processing by abandoning this dispatch.
+pub fn Dispatch.next_command(mut dispatch: Dispatch) -> Option<Command> {
+    if dispatch.waiting || dispatch.position >= dispatch.snapshot.len() { return .None }
+    let index = dispatch.position
+    if !dispatch.passed {
+        if dispatch.snapshot[index].filter is .Some(id) {
+            let command = Command.Filter(id.clone())
+            dispatch.waiting = true
+            return .Some(command)
+        }
+    }
+    let command = Command.Handle(dispatch.snapshot[index].handler.clone())
+    dispatch.position = index + 1
+    dispatch.passed = false
+    .Some(command)
+}
+
+pub fn Dispatch.resolve(mut dispatch: Dispatch, accepted: bool) -> bool {
+    if !dispatch.waiting { return false }
+    dispatch.waiting = false
+    dispatch.passed = accepted
+    if !accepted { dispatch.position = dispatch.position + 1 }
+    true
+}
+
+pub fn EventReceiver.stop_receiving(mut receiver: EventReceiver, mut bus: EventBus) -> u64 {
+    let kept: Vec<Listener> = []
+    let removed: u64 = 0
+    for listener in bus.listeners {
+        let remove = false
+        for registration in receiver.registrations {
+            if registration.kind == listener.kind {
+                if !listener.alive || registration.handler == listener.handler {
+                    remove = true
+                    break
+                }
+            }
+        }
+        if remove {
+            removed = removed + 1
+        } else {
+            kept.push(listener.clone())
+        }
+    }
+    bus.listeners = kept
+    let registrations: Vec<Registration> = []
+    let filters: Vec<str> = []
+    receiver.registrations = registrations
+    receiver.filters = filters
+    removed
+}
+
+
+// The host exposes direct supertypes in reflection order. Preserve each path
+// in a diamond, as the Kotlin recursion visits shared ancestors repeatedly.
+priv fn ancestors(kind: str, direct: fn(str) -> Vec<str>, mut result: Vec<str>) {
+    for parent in direct(kind) {
+        if parent != "Any" && parent != "kotlin.Any" {
+            ancestors(parent, direct, mut result)
+            result.push(parent.clone())
+        }
+    }
+}
+
+// Synchronous render-thread adapter. Callbacks operate on the fixed snapshot.
+pub fn deliver(bus_dispatch: Dispatch, filter: fn(str, Event) -> bool, handle: fn(str, Event) -> bool) -> bool {
+    let pending = bus_dispatch.clone()
+    while pending.remaining() > 0 {
+        let cmd = pending.next_command() ?? return false
+        match cmd {
+            .Filter(id) => {
+                let accepted = filter(id, pending.event)
+                if !pending.resolve(accepted) { return false }
+            },
+            .Handle(id) => {
+                if !handle(id, pending.event) { return false }
+            }
+        }
+    }
+    true
+}
+
+pub fn prepare(mut bus: EventBus, kind: str, payload: str, direct: fn(str) -> Vec<str>) -> Dispatch {
+    let parents: Vec<str> = []
+    ancestors(kind, direct, mut parents)
+    bus.send(Event.new(kind, parents, payload))
+}
+
+priv fn roots(kind: str) -> Vec<str> {
+    if kind == "Child" { return ["Event"] }
+    []
+}
+
+pub fn main() {
+    let bus = EventBus.new()
+    let receiver = EventReceiver.new()
+    let _ = receiver.receive(mut bus, "Event", "listener", .Some("guard"))
+    let pending = prepare(mut bus, "Child", "", roots)
+    let _ = pending.remaining()
+    let _ = receiver.stop_receiving(mut bus)
+    let dispatch: fn(Dispatch, fn(str, Event) -> bool, fn(str, Event) -> bool) -> bool = deliver
+}

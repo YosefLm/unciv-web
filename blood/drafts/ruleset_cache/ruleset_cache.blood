@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/models/ruleset/RulesetCache.kt
+namespace ruleset_cache
+
+pub fn mod_folder(no_mods: bool, name: str, directory: bool) -> bool {
+    !no_mods && directory && !name.starts_with(".")
+}
+pub fn file_source(console: bool) -> str {
+    if console { return "FileHandle" }
+    "internal"
+}
+
+pub fn main() {
+    let _ = mod_folder(false, "Vanilla", true)
+}

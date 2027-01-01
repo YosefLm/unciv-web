@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/input/ClickableCircle.kt
+Package { name: "clickable_circle", caps: [], entry: "clickable_circle.main" }

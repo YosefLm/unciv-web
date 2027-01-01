@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/CivilopediaHistoryMenu.kt
+namespace civilopedia_history_menu
+
+pub struct Entry { pub category: str, pub title: str, pub valid: bool }
+pub struct Row { pub index: u64, pub label: str, pub disabled: bool, pub forest: bool }
+pub fn rows(entries: [Entry], current: u64) -> Vec<Row> {
+    let result: Vec<Row> = Vec.new()
+    for offset in 0..entries.len() {
+        let index = entries.len() - 1 - offset
+        let category = entries[index].category
+        let title = entries[index].title
+        result.push(Row { index, label: "{${category}} - {${title}}", disabled: index == current || !entries[index].valid, forest: index == current })
+    }
+    result
+}
+pub fn navigate(row: Row, action: fn(u64) -> ()) { if !row.disabled { action(row.index) } }
+
+pub fn main() {
+    let _ = rows([Entry { category: "Units", title: "Scout", valid: true }], 0)
+}

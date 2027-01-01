@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/ResourceDescriptions.kt
+Package { name: "resource_descriptions", caps: [], entry: "resource_descriptions.main" }

@@ -1,0 +1,212 @@
+// Original: core/src/com/unciv/logic/GameInfo.kt
+namespace game_info
+
+pub struct Civ {
+    pub id: str
+    pub player_id: str
+    pub human: bool
+    pub major: bool
+    pub city_state: bool
+    pub spectator: bool
+    pub barbarian: bool
+    pub alive: bool
+    pub defeated: bool
+    pub remaining_minutes: i32
+    pub locale_rank: i32
+    pub passes_filter: bool = true
+}
+
+pub struct Game {
+    pub turns: i32
+    pub current: u64
+    pub started_ms: i64
+    pub online: bool
+    pub max_minutes: i32
+    pub recovered_minutes: i32
+    pub last_unit_id: i32 = 0
+    pub simulate_until_turn: i32 = 0
+    pub simulate_until_win: bool = false
+    pub max_turns: i32 = 1000
+    pub one_more_turn: bool = false
+    pub votes_processed: bool = false
+}
+
+// Host returns current civilization state by index after each turn operation.
+pub trait World {
+    fn count(h: Self) -> u64
+    fn civ(h: Self, index: u64) -> Civ
+    fn add_human_spectator(mut h: Self, user: str, minutes: i32) -> u64
+    fn initialize_spectator(mut h: Self, index: u64)
+    fn now_ms(h: Self) -> i64
+    fn record_human_turn(mut h: Self, index: u64, seconds: i32)
+    fn remaining(mut h: Self, index: u64, minutes: i32)
+    fn reset_might(mut h: Self, index: u64)
+    fn record_ranking(mut h: Self, index: u64)
+    fn set_turn(mut h: Self, turns: i32)
+    fn start(mut h: Self, index: u64)
+    fn automate(mut h: Self, index: u64)
+    fn end(mut h: Self, index: u64)
+    fn won(h: Self, index: u64) -> bool
+    fn autoplay(h: Self) -> bool
+    fn stop_autoplay(mut h: Self)
+    fn set_current(mut h: Self, index: u64, started_ms: i64)
+    fn clear_alerts(mut h: Self, index: u64)
+    fn next_turn_music_if_available(mut h: Self, index: u64)
+    fn notify_enemies(mut h: Self, index: u64)
+    fn snapshot_notification_count(mut h: Self, index: u64)
+    fn enough_votes(h: Self, index: u64) -> bool
+    fn record_vote_win(mut h: Self, index: u64)
+    fn victory_recorded(h: Self) -> bool
+    fn update_winner(mut h: Self, index: u64)
+}
+
+pub fn ensure_last_id(mut g: Game, ids: [i32]) {
+    if g.last_unit_id != 0 { return }
+    for id in ids { if id > g.last_unit_id { g.last_unit_id = id } }
+}
+
+pub fn next_unit_id(mut g: Game) -> i32 {
+    g.last_unit_id += 1
+    g.last_unit_id
+}
+
+pub fn viewer<H: World>(g: Game, mut h: H, user: str) -> u64 {
+    if !g.online { return g.current }
+    let count = h.count()
+    for offset in 0..count {
+        let i = (g.current + offset) % count
+        if h.civ(i).player_id == user { return i }
+    }
+    let spectator = h.add_human_spectator(user, g.max_minutes)
+    h.initialize_spectator(spectator)
+    spectator
+}
+
+priv fn before(a: Civ, b: Civ, first: Option<str>) -> bool {
+    if first is .Some(id) {
+        if a.id == id { return true }
+        if b.id == id { return false }
+    }
+    if a.major != b.major { return a.major }
+    a.locale_rank < b.locale_rank
+}
+
+pub fn sorted_civs(civs: [Civ], states: bool, defeated: bool, first: Option<str>) -> Vec<u64> {
+    let order: Vec<u64> = []
+    for i in 0..civs.len() {
+        let c = civs[i]
+        if c.barbarian || c.spectator || !c.passes_filter { continue }
+        if (!defeated && c.defeated) || (!states && c.city_state) { continue }
+        let j = order.len()
+        order.push(i)
+        while j > 0 && before(c, civs[order[j - 1]], first) {
+            order[j] = order[j - 1]
+            j -= 1
+        }
+        order[j] = i
+    }
+    order
+}
+
+pub fn time_left(g: Game, player: Civ, elapsed_ms: i64, regain: bool) -> i32 {
+    let minutes = player.remaining_minutes - (elapsed_ms / 60000).to_i32()
+    if regain { minutes += g.recovered_minutes }
+    if minutes < 0 { return 0 }
+    if minutes > g.max_minutes { return g.max_minutes }
+    minutes
+}
+
+priv fn advance<H: World>(mut g: Game, mut h: H, index: u64) -> u64 {
+    let next = (index + 1) % h.count()
+    if next == 0 {
+        for i in 0..h.count() {
+            let c = h.civ(i)
+            if c.major && c.alive {
+                h.reset_might(i)
+                h.record_ranking(i)
+            }
+        }
+        g.turns += 1
+        h.set_turn(g.turns)
+    }
+    next
+}
+
+priv fn automatic<H: World>(g: Game, h: H, index: u64) -> bool {
+    let player = h.civ(index)
+    if g.turns < g.simulate_until_turn || !player.human || (g.online && player.spectator) { return true }
+    if !player.defeated { return false }
+    let first: Option<u64> = .None
+    for i in 0..h.count() {
+        let c = h.civ(i)
+        if !c.human { continue }
+        if c.alive { return true }
+        if first is .None { first = .Some(i) }
+    }
+    first != .Some(index)
+}
+
+priv fn any_major<H: World>(h: H) -> bool {
+    for i in 0..h.count() {
+        let c = h.civ(i)
+        if c.major && c.alive { return true }
+    }
+    false
+}
+
+// A normal game needs a human stopping point or an active simulation limit.
+pub fn next_turn<H: World>(mut g: Game, mut h: H, regain: bool) {
+    let index = g.current
+    let player = h.civ(index)
+    let elapsed = h.now_ms() - g.started_ms
+    if player.human && player.alive { h.record_human_turn(index, (elapsed / 1000).to_i32()) }
+    if g.online { h.remaining(index, time_left(g, player, elapsed, regain)) }
+    if player.human {
+        h.end(index)
+        index = advance(mut g, mut h, index)
+    }
+    while automatic(g, h, index) {
+        h.start(index)
+        h.automate(index)
+        if g.simulate_until_win && (h.won(index) || (g.max_turns >= 1 && g.max_turns <= g.turns) || !any_major(h)) {
+            g.simulate_until_win = false
+            g.max_turns = 0
+            h.stop_autoplay()
+            break
+        }
+        if h.autoplay() && h.won(index) && !g.one_more_turn { h.stop_autoplay() }
+        h.end(index)
+        index = advance(mut g, mut h, index)
+    }
+    if g.turns == g.simulate_until_turn { g.simulate_until_turn = 0 }
+    g.started_ms = h.now_ms()
+    g.current = index
+    h.set_current(index, g.started_ms)
+    h.start(index)
+    if h.civ(index).spectator { h.clear_alerts(index) }
+    if g.turns % 10 == 0 { h.next_turn_music_if_available(index) }
+    h.notify_enemies(index)
+    h.snapshot_notification_count(index)
+}
+
+pub fn diplomatic_victory<H: World>(mut g: Game, mut h: H) {
+    if g.votes_processed { return }
+    for i in 0..h.count() { if h.enough_votes(i) { h.record_vote_win(i) } }
+    g.votes_processed = true
+}
+
+pub fn check_victory<H: World>(mut h: H) -> bool {
+    if h.victory_recorded() { return true }
+    for i in 0..h.count() {
+        h.update_winner(i)
+        if h.victory_recorded() { return true }
+    }
+    false
+}
+
+pub fn main() {
+    let g = Game { turns: 0, current: 0, started_ms: 0, online: false, max_minutes: 0, recovered_minutes: 0 }
+    let ids: Vec<i32> = [3, 8, 5]
+    ensure_last_id(mut g, ids)
+    let id = next_unit_id(mut g)
+}

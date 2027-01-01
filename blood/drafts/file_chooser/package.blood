@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/files/FileChooser.kt
+Package { name: "file_chooser", caps: [], entry: "file_chooser.main" }

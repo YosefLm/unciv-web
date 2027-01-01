@@ -1,0 +1,172 @@
+// Original: tests/src/com/unciv/testing/TestGame.kt
+// Original: core/src/com/unciv/models/ruleset/Policy.kt
+namespace test_game
+
+pub struct Fixture { pub created: i32 = 0 }
+pub enum Shape { Hex(i32), Rectangle(i32, i32) }
+pub struct Combat { pub kind: str, pub movement: i32, pub strength: i32, pub ranged: i32, pub reach: i32 }
+
+// One host per fixture owns the cloned ruleset, map, game and object handles.
+pub trait Host {
+    fn install_muted_game(mut h: Self)
+    fn ensure_base_rulesets(mut h: Self)
+    fn clone_gnk(mut h: Self, globals: [str])
+    fn install_image_ruleset(mut h: Self)
+    fn difficulty(mut h: Self, name: str)
+    fn simulation_speed(mut h: Self)
+    fn speed(mut h: Self, name: str)
+    fn global_transients(mut h: Self)
+    fn placeholder_player(mut h: Self)
+    fn bind_units_and_publish_game(mut h: Self)
+    fn world_wrap(h: Self) -> bool
+    fn allocate_map(mut h: Self, shape: Shape, wrap: bool) -> u64
+    fn current_tiles(h: Self) -> Vec<u64>
+    fn install_map(mut h: Self, map: u64)
+    fn base(mut h: Self, tile: u64, terrain: str)
+    fn clear_features(mut h: Self, tile: u64)
+    fn add_feature(mut h: Self, tile: u64, name: str)
+    fn terrain_transients(mut h: Self, tile: u64)
+    fn register(mut h: Self, kind: str, name: str, uniques: [str])
+    fn configure_nation(mut h: Self, name: str, capital: str, state: Option<str>)
+    fn new_civ(mut h: Self, name: str, human: bool) -> u64
+    fn update_state(mut h: Self, civ: u64)
+    fn append_civ(mut h: Self, civ: u64)
+    fn civ_transients(mut h: Self, civ: u64)
+    fn grant_earliest_tech(mut h: Self, civ: u64)
+    fn initialize_city_state(mut h: Self, civ: u64, era: str)
+    fn found_city(mut h: Self, civ: u64, tile: u64) -> u64
+    fn population_delta(mut h: Self, city: u64, delta: i32)
+    fn city_count(h: Self, civ: u64) -> u64
+    fn capital_unique(h: Self) -> str
+    fn remove_building(mut h: Self, city: u64, name: str)
+    fn add_building(mut h: Self, city: u64, name: str)
+    fn combat_stats(mut h: Self, name: str, stats: Combat)
+    fn new_unit(mut h: Self, name: str, civ: u64) -> u64
+    fn append_unit(mut h: Self, civ: u64, unit: u64)
+    fn put_in_tile(mut h: Self, unit: u64, tile: u64)
+    fn restore_movement(mut h: Self, unit: u64)
+    fn register_branch_as_policy(mut h: Self, branch: str)
+    fn link_policy(mut h: Self, branch: str, policy: str)
+    fn register_religion(mut h: Self, name: str, founder: u64)
+}
+
+pub fn setup<H: Host>(mut h: H, ui: bool, globals: [str]) -> Fixture {
+    if !ui { h.install_muted_game() }
+    h.ensure_base_rulesets()
+    h.clone_gnk(globals)
+    if ui { h.install_image_ruleset() }
+    h.difficulty("Prince")
+    h.simulation_speed()
+    h.global_transients()
+    h.placeholder_player()
+    let map = h.allocate_map(.Hex(0), false)
+    h.install_map(map)
+    h.bind_units_and_publish_game()
+    Fixture {}
+}
+
+pub fn configure<H: Host>(mut h: H, difficulty: Option<str>, speed: Option<str>) {
+    if difficulty is .Some(d) { h.difficulty(d); h.global_transients() }
+    if speed is .Some(s) { h.speed(s); h.global_transients() }
+}
+
+pub fn make_map<H: Host>(mut h: H, shape: Shape, terrain: str) {
+    let wrap = false
+    if shape is .Rectangle(_, _) { wrap = h.world_wrap() }
+    let map = h.allocate_map(shape, wrap)
+    // Kotlin iterates tileMap before assigning newTileMap.
+    let old = h.current_tiles()
+    for tile in old { h.base(tile, terrain) }
+    h.install_map(map)
+}
+
+pub fn set_tile<H: Host>(mut h: H, tile: u64, terrain: str, features: [str]) {
+    h.base(tile, terrain)
+    h.terrain_transients(tile)
+    h.clear_features(tile)
+    for feature in features { h.add_feature(tile, feature) }
+    h.terrain_transients(tile)
+}
+
+pub fn next_name(mut f: Fixture, kind: str) -> str {
+    let n = f.created
+    f.created += 1
+    "$kind-$n"
+}
+
+pub fn create<H: Host>(mut f: Fixture, mut h: H, kind: str, uniques: [str]) -> str {
+    let name = next_name(mut f, kind)
+    h.register(kind, name, uniques)
+    name
+}
+
+pub fn add_civ<H: Host>(mut f: Fixture, mut h: H, uniques: [str], human: bool, state: Option<str>) -> u64 {
+    let name = create(mut f, mut h, "Nation", uniques)
+    h.configure_nation(name, "The Capital", state)
+    let civ = h.new_civ(name, human)
+    h.update_state(civ)
+    h.append_civ(civ)
+    h.civ_transients(civ)
+    h.grant_earliest_tech(civ)
+    if state is .Some(_) { h.initialize_city_state(civ, "Ancient era") }
+    civ
+}
+
+pub fn barbarians<H: Host>(mut h: H) -> u64 {
+    let civ = h.new_civ("Barbarians", false)
+    h.update_state(civ)
+    h.append_civ(civ)
+    civ
+}
+
+pub fn add_city<H: Host>(mut f: Fixture, mut h: H, civ: u64, tile: u64, population: i32, replace_palace: bool) -> u64 {
+    let city = h.found_city(civ, tile)
+    h.population_delta(city, population - 1)
+    if replace_palace && h.city_count(civ) == 1 {
+        let uniques: Vec<str> = [h.capital_unique()]
+        let palace = create(mut f, mut h, "Building", uniques)
+        h.remove_building(city, "Palace")
+        h.add_building(city, palace)
+    }
+    city
+}
+
+pub fn add_unit<H: Host>(mut h: H, name: str, civ: u64, tile: Option<u64>) -> u64 {
+    let unit = h.new_unit(name, civ)
+    h.append_unit(civ, unit)
+    if tile is .Some(pos) { h.put_in_tile(unit, pos); h.restore_movement(unit) }
+    unit
+}
+
+pub fn combat_unit<H: Host>(mut f: Fixture, mut h: H, civ: u64, tile: u64, ranged: bool, uniques: [str]) -> u64 {
+    let name = create(mut f, mut h, "BaseUnit", uniques)
+    let stats = if ranged {
+        Combat { kind: "Archery", movement: 2, strength: 5, ranged: 7, reach: 2 }
+    } else {
+        Combat { kind: "Sword", movement: 2, strength: 8, ranged: 0, reach: 1 }
+    }
+    h.combat_stats(name, stats)
+    add_unit(mut h, name, civ, .Some(tile))
+}
+
+pub fn branch<H: Host>(mut f: Fixture, mut h: H, uniques: [str], policy: Option<str>) -> str {
+    let name = create(mut f, mut h, "PolicyBranch", uniques)
+    h.register_branch_as_policy(name)
+    if policy is .Some(p) { h.link_policy(name, p) }
+    let complete = "$name Complete"
+    let empty: Vec<str> = []
+    h.register("Policy", complete, empty)
+    h.link_policy(name, complete)
+    name
+}
+
+pub fn religion<H: Host>(mut f: Fixture, mut h: H, founder: u64) -> str {
+    let name = next_name(mut f, "Religion")
+    h.register_religion(name, founder)
+    name
+}
+
+pub fn main() {
+    let fixture = Fixture {}
+    let name = next_name(mut fixture, "Nation")
+}

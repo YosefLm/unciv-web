@@ -1,0 +1,11 @@
+// Original: tests/src/com/unciv/ui/components/fonts/ModFontsTests.kt
+namespace mod_fonts_tests
+
+pub fn scan(plain_folder: bool, exists: bool, names: Vec<str>, files_valid: bool) -> bool {
+    if !plain_folder || !exists { return names.len() == 0 }
+    files_valid && names.len() == 2 && ((names[0] == "MyFont (Font Mod)" && names[1] == "Other (Font Mod)") || (names[1] == "MyFont (Font Mod)" && names[0] == "Other (Font Mod)"))
+}
+
+pub fn main() {
+    let _ = scan(false, false, [], false)
+}

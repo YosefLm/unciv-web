@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/TechPickerScreen.kt
+namespace tech_picker_screen
+
+pub fn allowed(researched: bool, future: bool, free_pick: bool, available: bool) -> bool {
+    (!researched || future) && (!free_pick || available)
+}
+pub fn columns(input: Vec<i32>) -> Vec<i32> {
+    let result: Vec<i32> = []
+    for i in 0..input.len() {
+        let seen = false
+        for j in 0..i { if input[i] == input[j] { seen = true } }
+        if !seen { result.push(input[i]) }
+    }
+    result
+}
+pub fn caption(free_pick: bool) -> str { if free_pick { "Pick a free tech" } else { "Pick a tech" } }
+
+pub fn main() {
+    let _ = columns([1, 2, 2])
+}

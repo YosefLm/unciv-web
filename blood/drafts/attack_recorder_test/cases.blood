@@ -1,0 +1,307 @@
+// Original: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt
+namespace attack_recorder_test
+
+// Reset builds radius 4, Archer (0,0) and enemy Warrior (1,0).
+// Deal reports then applies damage. Raw only applies it. Report never applies it.
+// Inspect reads the retained event alongside current world and recorder state.
+pub enum Op { Reset, DefenderHp60, Start, Snapshot, DealTarget10, Mark, Heal80, DealTarget7, Finish, DefenderHp5, ReportTarget5, RawTarget500, ReportDestruction, Destroy, Heal50, AttackerHp60, DealSelfZero, DealSelfNegative9, DealTargetZero, DealSelf2, StartInner, InnerDealSelf3, DealSelf5, RawSelf7, RawTarget11, FinishInner, DealSelf11, CloneWithSameIdsAnd60Hp, ForeignStart, ForeignZero, ForeignNegative9, Foreign9, ForeignMark, ForeignDestruction, ForeignSnapshot, ForeignWithdrawal, DealSelf7, ReportSelfZero, ReportSelfNegative3, ReportSelf3, MarkSelf, ReportSelfDestruction, Withdrawal, Incomplete, Inspect, FinishNull, ReportTarget3, AttackerHp63, NameOriginalArchers, DealSelf4, FreeCompositeBowman, RenameNewCompositeBowmen, RawSuccessor9, ReportSelf7, Capture, AddWarrior20, StartWithdrawal, Move21, FinishWithdrawn }
+@derive(std.Eq)
+pub enum Failure { None, IllegalArgument, IllegalState }
+@derive(std.Eq)
+pub enum Outcome { Survived, Destroyed, Captured, Withdrew }
+pub struct State {
+    pub before: i32
+    pub after: i32
+    pub damage: i32
+    pub targets: i32
+    pub defender_hp: i32
+    pub attacker_hp: i32
+    pub attacker_before: i32
+    pub attacker_after: i32
+    pub loss: i32
+    pub inner_loss: i32
+    pub inner_after: i32
+    pub inner_targets: i32
+    pub foreign_hp: i32
+    pub attacks: i32
+    pub participants: i32
+    pub capture_loss: i32
+    pub same_id: bool
+    pub destroyed: bool
+    pub registered: bool
+    pub same_ids: bool
+    pub foreign_registered: bool
+    pub foreign_at_source: bool
+    pub attacker_live: bool
+    pub event_null: bool
+    pub game_null: bool
+    pub null_resolution: bool
+    pub replaced: bool
+    pub same_attacker_id: bool
+    pub original_tiles: bool
+    pub capture_original_owner: bool
+    pub capture_same_id: bool
+    pub withdrawn_resolution: bool
+    pub original_position: bool
+    pub successor: str
+    pub name: str
+    pub instance: str
+    pub outcome: Outcome
+    pub attacker_outcome: Outcome
+    pub capture_outcome: Outcome
+    pub failure: Failure
+}
+pub struct Host { pub step: fn(Op) -> State }
+
+fn released(s: State) -> bool {
+    s.event_null && s.game_null && s.participants == 0
+}
+fn target(s: State, before: i32, after: i32, damage: i32, outcome: Outcome) -> bool {
+    s.targets == 1 && s.same_id && s.before == before && s.after == after &&
+        s.damage == damage && s.outcome == outcome
+}
+
+pub fn cumulative_loss(h: Host) -> bool {
+    let step: fn(Op) -> State = h.step
+    if step(Op.Reset).failure != Failure.None { return false }
+    if step(Op.DefenderHp60).failure != Failure.None { return false }
+    if step(Op.Start).failure != Failure.None { return false }
+    if step(Op.Snapshot).failure != Failure.None { return false }
+    if step(Op.DealTarget10).failure != Failure.None { return false }
+    if step(Op.Mark).failure != Failure.None { return false }
+    if step(Op.Heal80).failure != Failure.None { return false }
+    if step(Op.DealTarget7).failure != Failure.None { return false }
+    let s = step(Op.Finish)
+    s.failure == Failure.None && target(s, 60, 93, 17, Outcome.Survived) &&
+        s.defender_hp == 93
+}
+
+pub fn overkill(h: Host) -> bool {
+    let step: fn(Op) -> State = h.step
+    if step(Op.Reset).failure != Failure.None { return false }
+    if step(Op.DefenderHp5).failure != Failure.None { return false }
+    if step(Op.Start).failure != Failure.None { return false }
+    if step(Op.ReportTarget5).failure != Failure.None { return false }
+    if step(Op.RawTarget500).failure != Failure.None { return false }
+    let s = step(Op.Finish)
+    s.failure == Failure.None && target(s, 5, 0, 5, Outcome.Destroyed) &&
+        s.destroyed &&
+        !s.registered
+}
+
+pub fn destruction(h: Host) -> bool {
+    let step: fn(Op) -> State = h.step
+    if step(Op.Reset).failure != Failure.None { return false }
+    if step(Op.DefenderHp60).failure != Failure.None { return false }
+    if step(Op.Start).failure != Failure.None { return false }
+    if step(Op.ReportDestruction).failure != Failure.None { return false }
+    if step(Op.Destroy).failure != Failure.None { return false }
+    let s = step(Op.Finish)
+    s.failure == Failure.None && target(s, 60, 60, 0, Outcome.Destroyed) &&
+        s.destroyed
+}
+
+pub fn healing(h: Host) -> bool {
+    let step: fn(Op) -> State = h.step
+    if step(Op.Reset).failure != Failure.None { return false }
+    if step(Op.DefenderHp60).failure != Failure.None { return false }
+    if step(Op.Start).failure != Failure.None { return false }
+    if step(Op.Mark).failure != Failure.None { return false }
+    if step(Op.Heal50).failure != Failure.None { return false }
+    let s = step(Op.Finish)
+    s.failure == Failure.None && target(s, 60, 100, 0, Outcome.Survived)
+}
+
+pub fn nonpositive(h: Host) -> bool {
+    let step: fn(Op) -> State = h.step
+    if step(Op.Reset).failure != Failure.None { return false }
+    if step(Op.AttackerHp60).failure != Failure.None { return false }
+    if step(Op.Start).failure != Failure.None { return false }
+    if step(Op.DealSelfZero).failure != Failure.None { return false }
+    if step(Op.DealSelfNegative9).failure != Failure.None { return false }
+    if step(Op.DealTargetZero).failure != Failure.None { return false }
+    let s = step(Op.Finish)
+    s.failure == Failure.None && s.attacker_after == 69 &&
+        s.loss == 0 &&
+        s.targets == 0
+}
+
+pub fn overlap(h: Host) -> bool {
+    let step: fn(Op) -> State = h.step
+    if step(Op.Reset).failure != Failure.None { return false }
+    if step(Op.Start).failure != Failure.None { return false }
+    if step(Op.DealSelf2).failure != Failure.None { return false }
+    if step(Op.StartInner).failure != Failure.None { return false }
+    if step(Op.InnerDealSelf3).failure != Failure.None { return false }
+    if step(Op.DealSelf5).failure != Failure.None { return false }
+    if step(Op.RawSelf7).failure != Failure.None { return false }
+    if step(Op.RawTarget11).failure != Failure.None { return false }
+    if step(Op.FinishInner).failure != Failure.None { return false }
+    if step(Op.DealSelf11).failure != Failure.None { return false }
+    let s = step(Op.Finish)
+    s.failure == Failure.None && s.inner_loss == 3 &&
+        s.inner_after == 83 &&
+        s.inner_targets == 0 &&
+        s.loss == 18 &&
+        s.attacker_after == 72 &&
+        s.targets == 0 &&
+        s.defender_hp == 89
+}
+
+pub fn deduplicate(h: Host) -> bool {
+    let step: fn(Op) -> State = h.step
+    if step(Op.Reset).failure != Failure.None { return false }
+    if step(Op.Start).failure != Failure.None { return false }
+    if step(Op.Snapshot).failure != Failure.None { return false }
+    if step(Op.Snapshot).failure != Failure.None { return false }
+    let s = step(Op.Finish)
+    s.failure == Failure.None && target(s, 100, 100, 0, Outcome.Survived)
+}
+
+pub fn foreign_game(h: Host) -> bool {
+    let step: fn(Op) -> State = h.step
+    if step(Op.Reset).failure != Failure.None { return false }
+    if step(Op.CloneWithSameIdsAnd60Hp).failure != Failure.None { return false }
+    if step(Op.Start).failure != Failure.None { return false }
+    if step(Op.ForeignStart).failure != Failure.IllegalArgument { return false }
+    if step(Op.ForeignZero).failure != Failure.IllegalArgument { return false }
+    if step(Op.ForeignNegative9).failure != Failure.IllegalArgument { return false }
+    if step(Op.Foreign9).failure != Failure.IllegalArgument { return false }
+    if step(Op.ForeignMark).failure != Failure.IllegalArgument { return false }
+    if step(Op.ForeignDestruction).failure != Failure.IllegalArgument { return false }
+    if step(Op.ForeignSnapshot).failure != Failure.IllegalArgument { return false }
+    if step(Op.ForeignWithdrawal).failure != Failure.IllegalArgument { return false }
+    if step(Op.DealSelf2).failure != Failure.None { return false }
+    let s = step(Op.Finish)
+    s.failure == Failure.None && s.same_ids &&
+        s.foreign_hp == 60 &&
+        s.foreign_registered &&
+        s.foreign_at_source &&
+        s.loss == 2 &&
+        s.targets == 0
+}
+
+pub fn reject_reuse(h: Host) -> bool {
+    let step: fn(Op) -> State = h.step
+    if step(Op.Reset).failure != Failure.None { return false }
+    if step(Op.Start).failure != Failure.None { return false }
+    if step(Op.DealSelf7).failure != Failure.None { return false }
+    if step(Op.Finish).failure != Failure.None { return false }
+    if step(Op.ReportSelfZero).failure != Failure.IllegalState { return false }
+    if step(Op.ReportSelfNegative3).failure != Failure.IllegalState { return false }
+    if step(Op.ReportSelf3).failure != Failure.IllegalState { return false }
+    if step(Op.MarkSelf).failure != Failure.IllegalState { return false }
+    if step(Op.ReportSelfDestruction).failure != Failure.IllegalState { return false }
+    if step(Op.Snapshot).failure != Failure.IllegalState { return false }
+    if step(Op.Withdrawal).failure != Failure.IllegalState { return false }
+    if step(Op.Finish).failure != Failure.IllegalState { return false }
+    if step(Op.Incomplete).failure != Failure.IllegalState { return false }
+    let s = step(Op.Inspect)
+    s.failure == Failure.None && s.attacker_hp == 93 &&
+        s.attacker_live &&
+        s.attacker_after == 93 &&
+        s.loss == 7 &&
+        released(s)
+}
+
+pub fn partial(h: Host) -> bool {
+    let step: fn(Op) -> State = h.step
+    if step(Op.Reset).failure != Failure.None { return false }
+    if step(Op.Start).failure != Failure.None { return false }
+    if step(Op.Snapshot).failure != Failure.None { return false }
+    if step(Op.DealTarget7).failure != Failure.None { return false }
+    if step(Op.FinishNull).failure != Failure.IllegalArgument { return false }
+    if step(Op.Incomplete).failure != Failure.None { return false }
+    if step(Op.ReportTarget3).failure != Failure.IllegalState { return false }
+    if step(Op.RawTarget11).failure != Failure.None { return false }
+    let s = step(Op.Inspect)
+    s.failure == Failure.None && s.defender_hp == 82 &&
+        s.null_resolution &&
+        target(s, 100, 93, 7, Outcome.Survived) &&
+        released(s)
+}
+
+pub fn upgrade(h: Host) -> bool {
+    let step: fn(Op) -> State = h.step
+    if step(Op.Reset).failure != Failure.None { return false }
+    if step(Op.AttackerHp63).failure != Failure.None { return false }
+    if step(Op.NameOriginalArchers).failure != Failure.None { return false }
+    if step(Op.Start).failure != Failure.None { return false }
+    if step(Op.DealSelf4).failure != Failure.None { return false }
+    if step(Op.FreeCompositeBowman).failure != Failure.None { return false }
+    if step(Op.RenameNewCompositeBowmen).failure != Failure.None { return false }
+    if step(Op.RawSuccessor9).failure != Failure.None { return false }
+    let s = step(Op.Finish)
+    s.failure == Failure.None && s.replaced &&
+        s.successor == "Composite Bowman" &&
+        s.same_attacker_id &&
+        s.name == "Archer" &&
+        s.instance == "Original archers" &&
+        s.attacker_before == 63 &&
+        s.attacker_after == 50 &&
+        s.loss == 4 &&
+        s.attacker_outcome == Outcome.Survived
+}
+
+pub fn passive(h: Host) -> bool {
+    let step: fn(Op) -> State = h.step
+    if step(Op.Reset).failure != Failure.None { return false }
+    if step(Op.DefenderHp60).failure != Failure.None { return false }
+    if step(Op.Start).failure != Failure.None { return false }
+    if step(Op.Snapshot).failure != Failure.None { return false }
+    if step(Op.ReportSelf7).failure != Failure.None { return false }
+    if step(Op.Mark).failure != Failure.None { return false }
+    if step(Op.ReportDestruction).failure != Failure.None { return false }
+    let s = step(Op.Finish)
+    s.failure == Failure.None && s.attacker_hp == 100 &&
+        s.defender_hp == 60 &&
+        !s.destroyed &&
+        s.registered &&
+        s.original_tiles &&
+        s.attacks == 0 &&
+        s.loss == 7 &&
+        s.attacker_after == 100 &&
+        s.targets == 1 &&
+        s.outcome == Outcome.Survived
+}
+
+pub fn capture_and_withdraw(h: Host) -> bool {
+    let step: fn(Op) -> State = h.step
+    if step(Op.Reset).failure != Failure.None { return false }
+    if step(Op.Start).failure != Failure.None { return false }
+    if step(Op.Snapshot).failure != Failure.None { return false }
+    if step(Op.Capture).failure != Failure.None { return false }
+    if step(Op.Finish).failure != Failure.None { return false }
+    if step(Op.AddWarrior20).failure != Failure.None { return false }
+    if step(Op.StartWithdrawal).failure != Failure.None { return false }
+    if step(Op.Snapshot).failure != Failure.None { return false }
+    if step(Op.Move21).failure != Failure.None { return false }
+    if step(Op.Withdrawal).failure != Failure.None { return false }
+    let s = step(Op.FinishWithdrawn)
+    s.failure == Failure.None && s.capture_original_owner &&
+        s.capture_same_id &&
+        s.capture_outcome == Outcome.Captured &&
+        s.capture_loss == 0 &&
+        s.withdrawn_resolution &&
+        s.original_position &&
+        s.targets == 1 &&
+        s.outcome == Outcome.Withdrew &&
+        s.damage == 0
+}
+
+pub fn main() {
+    let check_cumulative_loss: fn(Host) -> bool = cumulative_loss
+    let check_overkill: fn(Host) -> bool = overkill
+    let check_destruction: fn(Host) -> bool = destruction
+    let check_healing: fn(Host) -> bool = healing
+    let check_nonpositive: fn(Host) -> bool = nonpositive
+    let check_overlap: fn(Host) -> bool = overlap
+    let check_deduplicate: fn(Host) -> bool = deduplicate
+    let check_foreign_game: fn(Host) -> bool = foreign_game
+    let check_reject_reuse: fn(Host) -> bool = reject_reuse
+    let check_partial: fn(Host) -> bool = partial
+    let check_upgrade: fn(Host) -> bool = upgrade
+    let check_passive: fn(Host) -> bool = passive
+    let check_capture_and_withdraw: fn(Host) -> bool = capture_and_withdraw
+}
+

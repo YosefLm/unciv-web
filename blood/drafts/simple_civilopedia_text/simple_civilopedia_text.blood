@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/SimpleCivilopediaText.kt
+namespace simple_civilopedia_text
+
+pub struct FormattedLine { pub text: str }
+pub struct SimpleCivilopediaText { pub lines: Vec<FormattedLine> }
+pub fn append_lines(mut doc: SimpleCivilopediaText, strings: [str]) {
+    for s in strings { doc.lines.push(FormattedLine { text: s.clone() }) }
+}
+pub fn from_strings(strings: [str]) -> SimpleCivilopediaText {
+    let doc = SimpleCivilopediaText { lines: Vec.new<FormattedLine>() }
+    append_lines(mut doc, strings)
+    move doc
+}
+pub fn make_link() -> str { "" }
+
+pub fn main() {
+    let _ = from_strings(["a", "b"])
+}

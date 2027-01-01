@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/logic/civilization/diplomacy/CityStateTributeTests.kt
+namespace city_state_tribute_tests
+
+pub fn protected_city(protector: i32, rank: i32, nearby: i32) -> bool {
+    protector == -20 && rank == 25 && nearby == 150
+}
+
+pub fn recent_payment(recent: i32, rank: i32, nearby: i32) -> bool {
+    recent == -300 && rank == 400 && nearby == 50
+}
+
+pub fn main() {
+    let _ = recent_payment(-300, 400, 50)
+}

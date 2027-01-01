@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/tile/Terrain.kt
+Package { name: "terrain", caps: [], entry: "terrain.main" }

@@ -1,0 +1,2 @@
+// Original: web/src/test/kotlin/com/unciv/app/web/WebFontTest.kt
+Package { name: "web_font_test", entry: "web_font_test.main", caps: [] }

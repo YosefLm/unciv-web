@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/models/translations/TranslationEntry.kt
+namespace translation_entry
+
+pub struct TranslationEntry { pub entry: str, pub languages: Vec<str>, pub translations: Vec<str> }
+pub fn lookup(item: TranslationEntry, language: str) -> Option<str> {
+    if item.languages.len() != item.translations.len() { return .None }
+    let i = item.languages.len()
+    while i > 0 {
+        i -= 1
+        if item.languages[i] == language { return .Some(item.translations[i].clone()) }
+    }
+    .None
+}
+
+pub fn main() {
+    let run: fn(TranslationEntry, str) -> Option<str> = lookup
+}
+

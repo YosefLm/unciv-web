@@ -1,0 +1,165 @@
+// Original: core/src/com/unciv/logic/map/mapunit/actions/UnitActions.kt
+namespace unit_actions
+
+@derive(Copy, Eq)
+pub enum Kind {
+    Paradrop, AirSweep, SetUp, Guard, FoundCity, Repair,
+    HurryResearch, HurryPolicy, HurryWonder, HurryBuilding, ConductTradeMission,
+    FoundReligion, EnhanceReligion, SpreadReligion, RemoveHeresy, AddInCapital,
+    GiftUnit, Pillage, Transform, CreateImprovement, TriggerUnique,
+    Automate, StopMovement, StopExploration, StopAutomation, Upgrade,
+    Sleep, SleepUntilHealed, Fortify, FortifyUntilHealed, Explore, Skip,
+    EscortFormation, StopEscortFormation
+}
+
+pub struct Action {
+    pub kind: Kind
+    pub enabled: bool
+    pub current: bool = false
+    pub fortification_percent: Option<i32> = .None
+    pub id: Option<str> = .None
+    pub callback: Option<u64> = .None
+}
+
+pub struct Unit {
+    pub movement: bool
+    pub automated: bool = false
+    pub moving: bool = false
+    pub exploring: bool = false
+    pub air: bool = false
+    pub escort_available: bool = false
+    pub escorting: bool = false
+    pub due: bool = true
+    pub fortified: bool = false
+    pub fortification_turns: i32 = 0
+    pub until_healed: bool = false
+    pub can_fortify: bool = false
+    pub fortifying_until_healed: bool = false
+    pub guarding: bool = false
+    pub can_continue_improvement: bool = false
+    pub sleeping: bool = false
+    pub sleeping_until_healed: bool = false
+    pub health: i32 = 100
+    pub healing: i32 = 0
+    pub military: bool = false
+    pub transported: bool = false
+    pub great_person: bool = false
+}
+
+pub struct Recipient {
+    pub current_player: bool
+    pub city_state: bool
+    pub enemy: bool
+    pub friendly_territory: bool
+    pub first_matching_influence: Option<f32>
+}
+
+pub struct Gift {
+    pub enabled: bool
+    pub influence_adjustment: Option<f32>
+    pub influence: f32
+    pub gave_us_units: f32
+    pub destroy: bool
+}
+
+// On invocation apply the optional adjustment before adding base influence.
+pub fn gift(u: Unit, r: Recipient) -> Option<Gift> {
+    if r.current_player || u.transported { return .None }
+    let adjustment: Option<f32> = .None
+    if r.city_state {
+        if r.enemy || (!u.military && r.first_matching_influence is .None) { return .None }
+        if r.first_matching_influence is .Some(value) { adjustment = .Some(value - 5.0) }
+    } else if !r.friendly_territory { return .None }
+    .Some(Gift {
+        enabled: u.movement, influence_adjustment: adjustment,
+        influence: if r.city_state { 5.0 } else { 0.0 },
+        gave_us_units: if r.city_state { 0.0 } else { 5.0 },
+        destroy: r.city_state && u.great_person
+    })
+}
+
+priv fn action(kind: Kind, enabled: bool) -> Action { Action { kind: kind, enabled: enabled } }
+
+pub fn unmapped(u: Unit, upgrades: [Action]) -> Vec<Action> {
+    let out: Vec<Action> = []
+    if !u.automated { out.push(action(.Automate, u.movement)) }
+    if u.moving { out.push(action(.StopMovement, true)) }
+    if u.exploring { out.push(action(.StopExploration, true)) }
+    if u.automated { out.push(action(.StopAutomation, true)) }
+    for upgrade in upgrades { out.push(upgrade.clone()) }
+    if !u.fortified && !u.can_fortify && !u.guarding && u.movement && !u.can_continue_improvement {
+        out.push(action(.Sleep, !u.sleeping || u.sleeping_until_healed))
+        if u.health != 100 {
+            out.push(action(.SleepUntilHealed, !u.sleeping_until_healed && u.healing > 0))
+        }
+    }
+    if u.fortified {
+        let kind: Kind = if u.until_healed { .FortifyUntilHealed } else { .Fortify }
+        out.push(Action { kind: kind, enabled: false, current: true,
+            fortification_percent: .Some(u.fortification_turns * 20) })
+    } else if u.can_fortify && u.movement {
+        out.push(action(.Fortify, true))
+        if u.health != 100 {
+            out.push(action(.FortifyUntilHealed, !u.fortifying_until_healed && u.healing > 0))
+        }
+    }
+    if !u.air && !u.exploring { out.push(action(.Explore, true)) }
+    out.push(Action { kind: .Skip, enabled: u.movement, current: !u.due })
+    if !u.air && u.escort_available {
+        if u.escorting { out.push(action(.StopEscortFormation, true)) }
+        else { out.push(action(.EscortFormation, true)) }
+    }
+    out
+}
+
+// Mapped actions are supplied by their specialized providers in original unique order.
+pub fn actions(u: Unit, recipient: Option<Recipient>, mapped: [Action], upgrades: [Action],
+    requested: Option<Kind>) -> Vec<Action> {
+    let order: Vec<Kind> = [
+        .Paradrop, .AirSweep, .SetUp, .Guard, .FoundCity, .Repair,
+        .HurryResearch, .HurryPolicy, .HurryWonder, .HurryBuilding, .ConductTradeMission,
+        .FoundReligion, .EnhanceReligion, .SpreadReligion, .RemoveHeresy, .AddInCapital,
+        .GiftUnit, .Pillage, .Transform, .CreateImprovement, .TriggerUnique
+    ]
+    let out: Vec<Action> = []
+    for k in order {
+        if requested is .Some(filter) { if filter != k { continue } }
+        if k == .GiftUnit {
+            if recipient is .Some(r) {
+                if gift(u, r) is .Some(plan) { out.push(action(.GiftUnit, plan.enabled)) }
+            }
+        } else {
+            for a in mapped {
+                if a.kind != k { continue }
+                out.push(a.clone())
+                if k != .Transform && k != .CreateImprovement && k != .TriggerUnique { break }
+            }
+        }
+        if requested is .Some(_) { return out }
+    }
+    for a in unmapped(u, upgrades) {
+        if requested is .Some(filter) { if a.kind != filter { continue } }
+        out.push(a.clone())
+    }
+    out
+}
+
+pub trait Host {
+    fn execute(mut h: Self, selected: Action)
+}
+
+pub fn invoke<H: Host>(mut h: H, choices: [Action], kind: Kind, id: Option<str>) -> bool {
+    for a in choices {
+        if a.kind != kind || !a.enabled { continue }
+        if id is .Some(_) { if a.id != id { continue } }
+        h.execute(a.clone())
+        return true
+    }
+    false
+}
+
+pub fn main() {
+    let unit = Unit { movement: true, health: 60, healing: 10, can_fortify: true }
+    let upgrades: Vec<Action> = []
+    let available = unmapped(unit, upgrades)
+}

@@ -1,0 +1,19 @@
+// Original: tests/src/com/unciv/ui/components/LineChartTests.kt
+namespace line_chart_tests
+
+pub fn scenario(labels: fn(Vec<i32>) -> Vec<i32>) -> bool {
+    let negative = labels([0,-2,-6])
+    let mixed = labels([-5,2,6])
+    if negative.len() != 11 || mixed.len() != 21 { return false }
+    let i: u64 = 0
+    while i < 21 {
+        if mixed[i] != i.to_i32() - 10 { return false }
+        if i < 11 && negative[i] != mixed[i] { return false }
+        i += 1
+    }
+    true
+}
+
+pub fn main() {
+    let run: fn(fn(Vec<i32>) -> Vec<i32>) -> bool = scenario
+}

@@ -1,0 +1,15 @@
+// Original: tests/src/com/unciv/ui/ModFontsTest.kt
+namespace mod_fonts_test
+
+pub struct Font { pub label: str, pub invariant: str, pub path: str }
+pub fn expected(folder: str) -> Font {
+    .{ label: "Display (${folder})", invariant: "Display", path: "mods/${folder}/fonts/Display.ttf" }
+}
+pub fn matches(found: Font, folder: str) -> bool {
+    let item = expected(folder)
+    found.label == item.label && found.invariant == item.invariant && found.path == item.path
+}
+
+pub fn main() {
+    let _ = expected("Example")
+}

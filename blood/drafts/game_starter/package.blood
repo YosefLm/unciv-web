@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/GameStarter.kt
+Package { name: "game_starter", entry: "game_starter.main", caps: [] }

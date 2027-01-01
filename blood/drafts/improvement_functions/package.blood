@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/managers/ImprovementFunctions.kt
+Package { name: "improvement_functions", caps: [], entry: "improvement_functions.main" }

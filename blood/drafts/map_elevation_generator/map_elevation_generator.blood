@@ -1,0 +1,181 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/MapElevationGenerator.kt
+namespace map_elevation_generator
+
+@derive(Copy, Eq)
+pub enum Level { Flat, Hill, Mountain }
+@derive(Copy)
+pub struct Terrain {
+    pub id: i32, pub land: bool, pub feature: bool, pub rare: bool, pub impassable: bool,
+    pub rough: bool, pub groups: bool, pub chains: bool
+}
+pub struct Choices { pub flats: Vec<Terrain>, pub hills: Vec<Terrain>, pub mountains: Vec<Terrain> }
+pub struct Tile { pub id: i32, pub neighbors: Vec<i32> }
+// Hill and mountain flags include both base and feature uniques. The named
+// mountain flag checks only the filtered list of eligible mountain terrains.
+pub struct State {
+    pub water: bool, pub mountain: bool, pub hill: bool,
+    pub named_mountain: bool, pub impassable_base: bool
+}
+pub struct Host {
+    pub state: fn(i32) -> State,
+    pub seed: fn() -> i32,
+    pub next: fn(u64) -> u64,
+    pub noise: fn(i32, f64, f64) -> f64,
+    pub power: fn(f64, f64) -> f64,
+    pub matches: fn(i32, i32) -> bool,
+    pub occurs: fn(i32, i32) -> bool,
+    pub climate: fn(i32, i32) -> bool,
+    pub drop_first_elevated: fn(i32) -> (),
+    pub set_base: fn(i32, i32) -> (),
+    pub add_feature: fn(i32, i32) -> (),
+    pub initialize: fn() -> (),
+    pub refresh: fn(i32) -> ()
+}
+
+pub fn classify(terrains: [Terrain]) -> Choices {
+    let c = Choices { flats: [], hills: [], mountains: [] }
+    for t in terrains {
+        if t.rare || !(t.land || t.feature) { continue }
+        if t.land && !t.impassable && !t.rough { c.flats.push(t) }
+        if t.groups { c.hills.push(t) }
+        if t.chains { c.mountains.push(t) }
+    }
+    c
+}
+
+priv fn apply(h: Host, id: i32, options: [Terrain], flats: [Terrain]) {
+    let matches = h.matches
+    let next = h.next
+    let valid: Vec<Terrain> = []
+    for t in options { if matches(id, t.id) { valid.push(t) } }
+    let desired = if valid.is_empty() { options[next(options.len())] } else { valid[next(valid.len())] }
+    let drop_first = h.drop_first_elevated
+    let set_base = h.set_base
+    drop_first(id)
+    if desired.land { set_base(id, desired.id); return }
+    let occurs = h.occurs
+    let climate = h.climate
+    let add_feature = h.add_feature
+    let allowed: Vec<i32> = []
+    let preferred: Vec<i32> = []
+    for flat in flats {
+        if !occurs(desired.id, flat.id) { continue }
+        allowed.push(flat.id)
+        if climate(id, flat.id) { preferred.push(flat.id) }
+    }
+    if allowed.is_empty() { return }
+    let base = if preferred.is_empty() { allowed[next(allowed.len())] } else { preferred[next(preferred.len())] }
+    set_base(id, base)
+    add_feature(id, desired.id)
+}
+
+priv fn count(h: Host, tiles: [Tile], mountains: bool) -> i32 {
+    let state = h.state
+    let n = 0i32
+    for tile in tiles {
+        let s = state(tile.id)
+        if mountains && s.mountain { n += 2 }
+        if !mountains && s.hill { n += 1 }
+    }
+    n
+}
+
+priv fn change(h: Host, tile: Tile, mountains: bool) -> i32 {
+    let state = h.state
+    let next = h.next
+    let s = state(tile.id)
+    if s.water || (!mountains && s.named_mountain) { return 0 }
+    let m = 0i32
+    let hills = 0i32
+    let blocked = 0i32
+    for id in tile.neighbors {
+        let adj = state(id)
+        if adj.mountain { m += 1 }
+        if adj.hill { hills += 1 }
+        if adj.impassable_base { blocked += 1 }
+    }
+    if mountains {
+        if m == 0 {
+            if s.mountain && next(4) == 0 { return -1 }
+        } else if m == 1 {
+            if !s.mountain && next(10) == 0 { return 1 }
+        } else if blocked == 3 {
+            if s.mountain && next(2) == 0 { return -1 }
+        } else if blocked > 3 && s.mountain { return -1 }
+    } else {
+        if (hills <= 1 || hills > 3) && m == 0 && s.hill && next(2) == 0 { return -1 }
+        if hills + m >= 2 && hills + m <= 3 && !s.hill && next(2) == 0 { return 1 }
+    }
+    0
+}
+
+// Defer all writes until the neighborhood scan finishes. Mountain counts
+// start doubled each round but change by one for each accepted mutation.
+priv fn cellular(h: Host, tiles: [Tile], elevated: [Terrain], flats: [Terrain], mountains: bool) {
+    if elevated.len() == 0 { return }
+    let target = count(h, tiles, mountains)
+    for pass in 0..5 {
+        let total = count(h, tiles, mountains)
+        let marks: Vec<i32> = []
+        for tile in tiles { marks.push(change(h, tile, mountains)) }
+        for i in 0..tiles.len() {
+            if marks[i] == 1 {
+                if mountains && total >= target { continue }
+                if !mountains && pass != 0 && total > target { continue }
+                total += 1
+                apply(h, tiles[i].id, elevated, flats)
+            } else if marks[i] == -1 {
+                if mountains && total * 2 <= target { continue }
+                if !mountains && pass != 0 && total.to_f32() < target.to_f32() * 0.9 { continue }
+                total -= 1
+                apply(h, tiles[i].id, flats, flats)
+            }
+        }
+    }
+}
+
+pub fn raise_mountains_and_hills(h: Host, tiles: [Tile], c: Choices, elevation_exponent: f32, boreal: bool) {
+    if c.flats.is_empty() { return }
+    let seed = h.seed
+    let elevation_seed = seed().to_f64()
+    let offset = if boreal { 0.03f64 } else { 0.0f64 }
+    let exponent = 1.0 - elevation_exponent.to_f64() - offset
+    let initialize = h.initialize
+    let state = h.state
+    let noise = h.noise
+    let power = h.power
+    let refresh = h.refresh
+    initialize()
+    for tile in tiles {
+        if state(tile.id).water { continue }
+        let value = noise(tile.id, elevation_seed, 2.0)
+        let elevation = if value > 0.0 { power(value, exponent) } else { value }
+        if elevation > 0.7 && !c.mountains.is_empty() { apply(h, tile.id, c.mountains, c.flats) }
+        else if elevation > 0.5 && !c.hills.is_empty() { apply(h, tile.id, c.hills, c.flats) }
+        else { apply(h, tile.id, c.flats, c.flats) }
+    }
+    cellular(h, tiles, c.mountains, c.flats, true)
+    cellular(h, tiles, c.hills, c.flats, false)
+    for tile in tiles { refresh(tile.id) }
+}
+
+priv fn flat(id: i32) -> State {
+    State { water: false, mountain: false, hill: false, named_mountain: false, impassable_base: false }
+}
+priv fn seed() -> i32 { 1 }
+priv fn first(bound: u64) -> u64 { 0 }
+priv fn noise(id: i32, seed_value: f64, scale: f64) -> f64 { 0.0 }
+priv fn power(base: f64, exp: f64) -> f64 { base }
+priv fn yes(id: i32, terrain: i32) -> bool { true }
+priv fn update(id: i32, terrain: i32) {}
+priv fn touch(id: i32) {}
+priv fn initialize() {}
+
+pub fn main() {
+    let host = Host { state: flat, seed, next: first, noise, power, matches: yes, occurs: yes,
+        climate: yes, drop_first_elevated: touch, set_base: update, add_feature: update, initialize, refresh: touch }
+    let tiles = [Tile { id: 0, neighbors: [] }]
+    let terrains = [Terrain { id: 0, land: true, feature: false, rare: false, impassable: false,
+        rough: false, groups: false, chains: false }]
+    raise_mountains_and_hills(host, tiles, classify(terrains), 0.0, false)
+}

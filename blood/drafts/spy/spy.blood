@@ -1,0 +1,143 @@
+// Original: core/src/com/unciv/models/Spy.kt
+namespace spy
+
+@derive(Copy, Eq)
+pub enum SpyAction { None, Moving, EstablishNetwork, Surveillance, StealingTech, RiggingElections, Coup, CounterIntelligence, Dead }
+@derive(Copy, Eq)
+pub enum Outcome { Quiet, Recruited, Exhausted, Undetected, Detected, Identified, Killed, CoupWon, CoupLost }
+
+pub struct Spy {
+    pub name: str, pub rank: i32, pub location: Option<u64>,
+    pub action: SpyAction, pub turns: i32, pub progress: i32
+}
+
+// The game supplies filtered modifiers, scaled maximum tech cost and seeded rolls.
+// Outcome tells the caller which diplomacy, technology and notification effects to apply.
+pub struct Mission {
+    pub own: bool, pub minor: bool, pub major: bool, pub allied: bool,
+    pub election: Option<i32>, pub tech_available: bool, pub science: f32,
+    pub steal_bonus: f32, pub efficiency: f32, pub cost: f32,
+    pub defender_rank: i32, pub skill_bonus: i32, pub catch_percent: i32,
+    pub roll: i32, pub coup_roll: f32, pub influence_gap: f32,
+    pub effective_rank: i32, pub max_rank: i32, pub recruit: str, pub starting_rank: i32
+}
+
+pub fn Spy.set_action(mut s: Spy, action: SpyAction, turns: i32) {
+    s.action = action
+    s.turns = turns
+}
+pub fn Spy.move_to(mut s: Spy, city: Option<u64>) {
+    s.location = city
+    if city.is_none() { s.set_action(.None, 0) }
+    else { s.set_action(.Moving, 1) }
+}
+pub fn Spy.can_move_to(s: Spy, city: u64, agreement: bool, tech_gap: f32, explored: bool, occupied: bool) -> bool {
+    if agreement && tech_gap <= 10.0f32 { return false }
+    if s.location is .Some(id) { if id == city { return true } }
+    explored && !occupied
+}
+pub fn Spy.is_set_up(s: Spy) -> bool {
+    s.action != .None && s.action != .Moving && s.action != .EstablishNetwork && s.action != .Dead
+}
+pub fn Spy.is_doing_work(s: Spy, war: bool) -> bool {
+    if s.action == .RiggingElections { return !war }
+    if s.action == .CounterIntelligence { return s.turns > 0 }
+    s.action == .Moving || s.action == .EstablishNetwork || s.action == .StealingTech || s.action == .Coup
+}
+pub fn Spy.kill(mut s: Spy) {
+    s.move_to(.None)
+    s.set_action(.Dead, 5)
+    s.rank = 1
+}
+pub fn Mission.coup_chance(m: Mission, reveal: bool) -> f32 {
+    let defender = if reveal { m.defender_rank } else { 0i32 }
+    let skill = (m.effective_rank - defender) * m.skill_bonus
+    let pct = 50.0f32 - m.influence_gap / 2.0f32 + skill.to_f32() / 2.0f32
+    if pct <= 0.0f32 { return 0.0f32 }
+    if pct >= 85.0f32 { return 0.85f32 }
+    pct / 100.0f32
+}
+pub fn Spy.steal(mut s: Spy, m: Mission) -> Outcome {
+    let defended = m.defender_rank > 0
+    let roll = m.roll
+    if defended { roll += (m.defender_rank - 1) * m.skill_bonus }
+    roll = roll * (100 + m.catch_percent) / 100
+    if defended && roll >= 200 {
+        s.kill()
+        return .Killed
+    }
+    if s.rank < m.max_rank { s.rank += 1 }
+    s.progress = 0
+    if roll >= 200 || (defended && roll >= 100) { return .Identified }
+    if defended || roll >= 100 { return .Detected }
+    .Undetected
+}
+pub fn Spy.end_turn(mut s: Spy, m: Mission) -> Outcome {
+    if s.action == .Moving || s.action == .EstablishNetwork || s.action == .Dead {
+        s.turns -= 1
+        if s.turns > 0 { return .Quiet }
+    }
+    match s.action {
+        .None => {}
+        .Moving => {
+            if m.own { s.set_action(.CounterIntelligence, 10) }
+            else { s.set_action(.EstablishNetwork, 3) }
+        }
+        .EstablishNetwork => {
+            if m.minor { s.set_action(.RiggingElections, (m.election ?? 1) - 1) }
+            else if m.own { s.set_action(.CounterIntelligence, 10) }
+            else {
+                s.progress = 0
+                s.set_action(.StealingTech, 0)
+            }
+        }
+        .Surveillance => {
+            if m.major && m.tech_available && m.science > 0.0f32 { s.set_action(.StealingTech, 0) }
+        }
+        .StealingTech => {
+            if !m.tech_available || m.science <= 0.0f32 {
+                s.set_action(.Surveillance, 0)
+                if !m.tech_available { return .Exhausted }
+                return .Quiet
+            }
+            let gain = m.science * ((s.rank.to_f32() * m.steal_bonus + 75.0f32) / 100.0f32) * m.efficiency
+            s.progress += gain.to_i32()
+            let left = m.cost - s.progress.to_f32()
+            if left <= 0.0f32 {
+                s.turns = 0
+                return s.steal(m)
+            }
+            s.turns = 2147483647
+            if gain > 0.0f32 {
+                let estimate = left / gain
+                if estimate < 2147483648.0f32 {
+                    s.turns = estimate.to_i32()
+                    if s.turns.to_f32() < estimate { s.turns += 1 }
+                }
+            }
+        }
+        .RiggingElections => { s.turns = (m.election ?? 0) - 1 }
+        .CounterIntelligence => { s.turns -= 1 }
+        .Coup => {
+            let allowed = !s.location.is_none() && m.minor && !m.allied
+            s.set_action(.RiggingElections, 10)
+            if allowed {
+                if m.coup_roll <= m.coup_chance(true) { return .CoupWon }
+                s.kill()
+                return .CoupLost
+            }
+        }
+        .Dead => {
+            s.name = m.recruit.clone()
+            s.rank = m.starting_rank
+            s.set_action(.None, 0)
+            return .Recruited
+        }
+    }
+    .Quiet
+}
+
+pub fn main() {
+    let agent = Spy { name: "Scout", rank: 1, location: .None, action: .None, turns: 0, progress: 0 }
+    agent.move_to(.Some(1u64))
+}

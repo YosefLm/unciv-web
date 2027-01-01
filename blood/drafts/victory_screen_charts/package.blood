@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/VictoryScreenCharts.kt
+Package { name: "victory_screen_charts", caps: [], entry: "victory_screen_charts.main" }

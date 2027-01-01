@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/metadata/GameSettingsMigrations.kt
+Package { name: "game_settings_migrations", caps: [], entry: "game_settings_migrations.main" }

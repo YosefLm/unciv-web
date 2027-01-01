@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/simulation/MutableInt.kt
+Package { name: "mutable_int", caps: [], entry: "mutable_int.main" }

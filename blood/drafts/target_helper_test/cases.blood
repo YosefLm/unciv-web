@@ -1,0 +1,146 @@
+// Original: tests/src/com/unciv/logic/battle/TargetHelperTest.kt
+namespace target_helper_test
+
+@derive(Copy, Eq)
+pub struct Hex { pub x: i32, pub y: i32 }
+fn at(x: i32, y: i32) -> Hex { return Hex { x, y } }
+pub struct Attack { pub origin: Hex, pub target: Hex, pub movement: f32, pub combatant: i32 }
+pub enum Step {
+    ResetAStar(i32), MeetAndDeclareWar, City(bool, Hex), Warrior(bool, Hex),
+    OwnedCoast(Hex), EnemySubmarine(Hex), Hill(Hex),
+    Attacker(str, Hex, Option<f32>), DefaultMelee(str, Option<f32>)
+}
+// True denotes the attacking civilization. Attacks use the selected attacker's
+// distance map. The host retains the last enemy warrior for identity checks.
+pub struct Host {
+    pub apply: fn(Step)
+    pub bombardable: fn() -> Vec<Hex>
+    pub attacks: fn() -> Vec<Attack>
+    pub enemy_id: fn() -> i32
+}
+fn setup(h: Host) {
+    let apply = h.apply
+    apply(.ResetAStar(6))
+    apply(.MeetAndDeclareWar)
+}
+pub fn bombard(h: Host) -> bool {
+    setup(h)
+    let apply = h.apply
+    apply(.City(true, at(0,0)))
+    apply(.Warrior(true, at(0,0)))
+    apply(.Warrior(true, at(1,0)))
+    apply(.Warrior(true, at(3,3)))
+    apply(.Warrior(false, at(1,1)))
+    apply(.Warrior(false, at(-3,-3)))
+    apply(.OwnedCoast(at(-2,-1)))
+    apply(.EnemySubmarine(at(-2,-1)))
+    let query = h.bombardable
+    let tiles = query()
+    return tiles.len() == 1 && tiles[0] == at(1,1)
+}
+fn duel(h: Host, name: str, x: i32, dest: i32, ally: bool, spotter: bool) -> Vec<Attack> {
+    let apply = h.apply
+    let query = h.attacks
+    apply(.Attacker(name.clone(), at(x,0), .Some(2.0)))
+    if spotter { apply(.Warrior(true, at(0,1))) }
+    apply(.Warrior(ally, at(dest,0)))
+    return query().clone()
+}
+fn matches(a: Attack, origin: Hex, dest: i32, movement: f32) -> bool {
+    return a.origin == origin && a.target == at(dest,0) && a.movement == movement
+}
+pub fn adjacent_melee(h: Host) -> bool {
+    setup(h)
+    let a = duel(h,"Warrior",0,1,false,false)
+    return a.len() == 1 && matches(a[0],at(0,0),1,2.0)
+}
+pub fn adjacent_ally(h: Host) -> bool {
+    setup(h)
+    return duel(h,"Warrior",0,1,true,false).is_empty()
+}
+pub fn reachable_melee(h: Host) -> bool {
+    setup(h)
+    let a = duel(h,"Warrior",0,2,false,false)
+    return a.len() == 1 && matches(a[0],at(1,0),2,1.0)
+}
+pub fn distant_melee(h: Host) -> bool {
+    setup(h)
+    return duel(h,"Warrior",0,3,false,false).is_empty()
+}
+pub fn ranged_zoc(h: Host) -> bool {
+    setup(h)
+    let a = duel(h,"Archer",0,1,false,false)
+    if a.len() != 4 { return false }
+    return matches(a[0],at(0,0),1,2.0) && matches(a[1],at(-1,-1),1,1.0)
+        && matches(a[2],at(0,1),1,1.0) && matches(a[3],at(-1,0),1,1.0)
+}
+pub fn ranged_ready(h: Host) -> bool {
+    setup(h)
+    let a = duel(h,"Archer",-1,1,false,false)
+    let enemy = h.enemy_id
+    if a.len() != 4 || !matches(a[0],at(-1,0),1,2.0) || a[0].combatant != enemy() { return false }
+    let origins: Vec<Hex> = [at(0,1),at(-1,-1),at(0,0)]
+    for origin in origins {
+        let found = false
+        for entry in a {
+            if matches(entry,origin,1,1.0) && entry.combatant == enemy() { found = true }
+        }
+        if !found { return false }
+    }
+    return true
+}
+pub fn move_and_fire(h: Host) -> bool {
+    setup(h)
+    let a = duel(h,"Archer",-2,1,false,true)
+    return a.len() == 1 && matches(a[0],at(-1,0),1,1.0)
+}
+pub fn unseen(h: Host) -> bool {
+    setup(h)
+    return duel(h,"Archer",-2,1,false,false).is_empty()
+}
+pub fn hills(h: Host) -> bool {
+    setup(h)
+    let apply = h.apply
+    apply(.Hill(at(0,0)))
+    apply(.Hill(at(1,1)))
+    apply(.Hill(at(0,-1)))
+    return duel(h,"Archer",-1,1,false,false).is_empty()
+}
+pub fn cannot_attack(h: Host) -> bool {
+    setup(h)
+    let apply = h.apply
+    let query = h.attacks
+    apply(.DefaultMelee("Cannot attack", .Some(2.0)))
+    apply(.Warrior(false, at(1,0)))
+    return query().is_empty()
+}
+fn territory(h: Host, own: bool, rule: str) -> bool {
+    setup(h)
+    let apply = h.apply
+    let query = h.attacks
+    if own { apply(.City(true, at(0,0))) } else { apply(.City(false, at(2,0))) }
+    apply(.DefaultMelee(rule.clone(), .None))
+    apply(.Warrior(false, at(1,0)))
+    let a = query()
+    if !own { return a.is_empty() }
+    return a.len() == 1 && a[0].origin == at(0,0) && a[0].target == at(1,0)
+}
+pub fn own_tiles(h: Host) -> bool { return territory(h,true,"Can only attack [your] tiles") }
+pub fn friendly_tiles(h: Host) -> bool { return territory(h,true,"Can only attack [Friendly] tiles") }
+pub fn enemy_tiles(h: Host) -> bool { return territory(h,false,"Can only attack [your] tiles") }
+pub fn main() {
+    let case_bombard: fn(Host) -> bool = bombard
+    let case_adjacent_melee: fn(Host) -> bool = adjacent_melee
+    let case_adjacent_ally: fn(Host) -> bool = adjacent_ally
+    let case_reachable_melee: fn(Host) -> bool = reachable_melee
+    let case_distant_melee: fn(Host) -> bool = distant_melee
+    let case_ranged_zoc: fn(Host) -> bool = ranged_zoc
+    let case_ranged_ready: fn(Host) -> bool = ranged_ready
+    let case_move_and_fire: fn(Host) -> bool = move_and_fire
+    let case_unseen: fn(Host) -> bool = unseen
+    let case_hills: fn(Host) -> bool = hills
+    let case_cannot_attack: fn(Host) -> bool = cannot_attack
+    let case_own_tiles: fn(Host) -> bool = own_tiles
+    let case_friendly_tiles: fn(Host) -> bool = friendly_tiles
+    let case_enemy_tiles: fn(Host) -> bool = enemy_tiles
+}

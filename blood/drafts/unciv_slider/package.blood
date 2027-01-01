@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/widgets/UncivSlider.kt
+Package { name: "unciv_slider", caps: [], entry: "unciv_slider.main" }

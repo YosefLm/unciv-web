@@ -1,0 +1,117 @@
+// Original: core/src/com/unciv/ui/components/input/ActivationTypes.kt
+namespace rules
+
+@derive(Copy, Eq)
+pub enum ActivationTypes {
+    Keystroke, Tap, Doubletap, Tripletap, RightClick, DoubleRightClick, Longpress
+}
+
+pub const ACTIVATION_TYPES_ENTRIES: [ActivationTypes; 7] = [
+    .Keystroke, .Tap, .Doubletap, .Tripletap, .RightClick, .DoubleRightClick, .Longpress
+]
+
+pub fn ActivationTypes.name(v: ActivationTypes) -> str {
+    match v {
+        .Keystroke => "Keystroke"
+        .Tap => "Tap"
+        .Doubletap => "Doubletap"
+        .Tripletap => "Tripletap"
+        .RightClick => "RightClick"
+        .DoubleRightClick => "DoubleRightClick"
+        .Longpress => "Longpress"
+    }
+}
+
+pub fn ActivationTypes.from_name(name: str) -> Option<ActivationTypes> {
+    for v in ACTIVATION_TYPES_ENTRIES {
+        if v.name() == name { return .Some(v) }
+    }
+    .None
+}
+
+pub fn ActivationTypes.ordinal(v: ActivationTypes) -> i32 {
+    for i in 0..ACTIVATION_TYPES_ENTRIES.len() {
+        if ACTIVATION_TYPES_ENTRIES[i] == v { return i.to_i32() }
+    }
+    -1
+}
+
+pub fn ActivationTypes.tap_count(v: ActivationTypes) -> i32 {
+    match v {
+        .Keystroke | .Longpress => 0
+        // Kotlin assigns both right-click variants a tap count of one.
+        .Tap | .RightClick | .DoubleRightClick => 1
+        .Doubletap => 2
+        .Tripletap => 3
+    }
+}
+
+pub fn ActivationTypes.button(v: ActivationTypes) -> i32 {
+    if v == .RightClick || v == .DoubleRightClick { 1 } else { 0 }
+}
+
+pub fn ActivationTypes.is_gesture(v: ActivationTypes) -> bool { v != .Keystroke }
+
+priv fn equivalent_to(v: ActivationTypes) -> Option<ActivationTypes> {
+    match v {
+        .Tap => .Some(.Keystroke)
+        .Longpress => .Some(.RightClick)
+        _ => .None
+    }
+}
+
+pub fn ActivationTypes.is_equivalent(v: ActivationTypes, other: ActivationTypes) -> bool {
+    equivalent_to(other) == .Some(v) || equivalent_to(v) == .Some(other)
+}
+
+pub fn ActivationTypes.equivalent_values(v: ActivationTypes) -> Vec<ActivationTypes> {
+    let result: Vec<ActivationTypes> = []
+    for entry in ACTIVATION_TYPES_ENTRIES {
+        if entry.is_equivalent(v) { result.push(entry) }
+    }
+    result
+}
+
+pub fn ActivationTypes.gestures() -> Vec<ActivationTypes> {
+    let result: Vec<ActivationTypes> = []
+    for entry in ACTIVATION_TYPES_ENTRIES {
+        if entry.is_gesture() { result.push(entry) }
+    }
+    result
+}
+
+test "activation metadata and gesture order match Kotlin entries" {
+    let names = ["Keystroke", "Tap", "Doubletap", "Tripletap", "RightClick", "DoubleRightClick", "Longpress"]
+    let taps = [0i32, 1, 2, 3, 1, 1, 0]
+    let buttons = [0i32, 0, 0, 0, 1, 1, 0]
+    let gestures = ActivationTypes.gestures()
+    assert gestures.len() == 6
+    for i in 0..ACTIVATION_TYPES_ENTRIES.len() {
+        let v = ACTIVATION_TYPES_ENTRIES[i]
+        assert v.ordinal() == i.to_i32()
+        assert v.name() == names[i]
+        assert ActivationTypes.from_name(names[i]) == .Some(v)
+        assert v.tap_count() == taps[i]
+        assert v.button() == buttons[i]
+        assert v.is_gesture() == (i != 0)
+        if i != 0 { assert gestures[i - 1] == v }
+    }
+    assert ActivationTypes.from_name("tap") == .None
+}
+
+test "activation equivalence includes exactly two symmetric pairs and no self matches" {
+    let partner = [1i32, 0, -1, -1, 6, -1, 4]
+    for i in 0..ACTIVATION_TYPES_ENTRIES.len() {
+        let v = ACTIVATION_TYPES_ENTRIES[i]
+        let matches = ActivationTypes.equivalent_values(v)
+        if partner[i] < 0 {
+            assert matches.len() == 0
+        } else {
+            assert matches.len() == 1
+            assert matches[0].ordinal() == partner[i]
+        }
+        for other in ACTIVATION_TYPES_ENTRIES {
+            assert v.is_equivalent(other) == (partner[i] == other.ordinal())
+        }
+    }
+}

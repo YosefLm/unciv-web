@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/stats/Stat.kt
+Package { name: "stat", caps: [], entry: "stat.main" }

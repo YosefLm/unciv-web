@@ -1,0 +1,76 @@
+// Original: core/src/com/unciv/ui/images/ImageGetter.kt
+namespace image_getter
+
+pub const WHITE_DOT: str = "OtherIcons/whiteDot"
+pub const CIRCLE: str = "OtherIcons/Circle"
+pub const CHARCOAL: u32 = 0x111111ff
+pub struct Image { pub name: str, pub tint: Option<u32>, pub zero_minimum: bool = false }
+pub struct Catalog { pub regions: Vec<str>, pub patches: Vec<str> }
+
+pub fn atlas_key(owner: str, name: str) -> str {
+    if owner == "" { return name.clone() }
+    if name == "game" { return owner.clone() }
+    return "${owner}/${name}"
+}
+pub fn atlas_names(owner: str, names: Vec<str>) -> Vec<str> {
+    let result: Vec<str> = []
+    for name in names {
+        if !result.contains(name) { result.push(name.clone()) }
+    }
+    if owner != "" && !result.contains("game") { result.push("game") }
+    return result
+}
+pub fn drawable_or_null(c: Catalog, name: Option<str>) -> Option<str> {
+    let .Some(key) = name else { return .None }
+    if c.regions.contains(key) { return .Some(key.clone()) }
+    return .None
+}
+pub fn image(c: Catalog, name: Option<str>, tint: Option<u32>) -> Image {
+    if drawable_or_null(c, name) is .Some(key) { return Image { name: key, tint } }
+    return Image { name: WHITE_DOT, tint }
+}
+pub fn nine_patch(c: Catalog, name: Option<str>, tint: Option<u32>) -> Image {
+    if name is .Some(key) {
+        if c.patches.contains(key) { return Image { name: key.clone(), tint } }
+    }
+    return Image { name: WHITE_DOT, tint, zero_minimum: true }
+}
+pub fn layers(c: Catalog, base: str, colors: Vec<Option<u32>>) -> Vec<Image> {
+    let result: Vec<Image> = []
+    let name = base.clone()
+    while c.regions.contains(name) {
+        let i = result.len()
+        let tint: Option<u32> = if i < colors.len() { colors[i] } else { .None }
+        result.push(Image { name: name.clone(), tint })
+        let next = i + 1
+        name = "${base}-${next}"
+    }
+    return result
+}
+pub fn available_sets(c: Catalog, units: bool) -> Vec<str> {
+    let result: Vec<str> = []
+    for key in c.regions {
+        if !key.starts_with("TileSets") || key.contains("/Units/") != units { continue }
+        let parts = key.split("/")
+        if parts.len() > 1 && !result.contains(parts[1]) { result.push(parts[1].clone()) }
+    }
+    return result
+}
+
+// Renderer owns atlas handles and schedules font setup separately from GL work.
+pub enum Step { StartFonts, LoadAtlasFolder(str), AssembleTiles, AssembleSkins, AwaitFonts, SetSkin, AddIcons }
+pub fn reload(visual: Vec<str>, mods: Vec<str>, apply: fn(Step)) {
+    apply(.StartFonts)
+    apply(.LoadAtlasFolder(""))
+    for name in visual { apply(.LoadAtlasFolder(name.clone())) }
+    for name in mods { apply(.LoadAtlasFolder(name.clone())) }
+    apply(.AssembleTiles)
+    apply(.AssembleSkins)
+    apply(.AwaitFonts)
+    apply(.SetSkin)
+    apply(.AddIcons)
+}
+pub fn main() {
+    let catalog = Catalog { regions: [WHITE_DOT], patches: [] }
+    let dot = image(catalog, .None, .Some(CHARCOAL))
+}

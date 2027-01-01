@@ -1,0 +1,15 @@
+// Original: tests/src/com/unciv/ui/screens/victoryscreen/RankingTypeTests.kt
+namespace ranking_type_tests
+
+pub fn unique_ids(ids: Vec<str>) -> bool {
+    for id in ids {
+        let count: i32 = 0
+        for other in ids { if other == id { count += 1 } }
+        if count != 1 { return false }
+    }
+    true
+}
+
+pub fn main() {
+    let _ = unique_ids(["S","N","C"])
+}

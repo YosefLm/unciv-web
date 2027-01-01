@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/DevConsoleCommand.kt
+namespace dev_console_command
+
+pub fn autocomplete_slot(format_count: i32, supplied: i32) -> i32 {
+    if format_count == 0 || supplied > format_count { return -1 }
+    if supplied == 0 { return 0 }
+    supplied - 1
+}
+pub fn completion(has_last: bool, subcommand: str, result: str) -> str {
+    if has_last { return result.clone() }
+    "${subcommand} ${result}"
+}
+
+pub fn main() {
+    let _ = autocomplete_slot(2, 1)
+}

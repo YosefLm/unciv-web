@@ -1,0 +1,70 @@
+// Original: core/src/com/unciv/models/ruleset/unique/expressions/Expressions.kt
+namespace expressions
+
+pub struct ParsingError { pub message: str, pub position: i32 }
+pub enum ParseResult { Node(u64), Failed(ParsingError) }
+pub enum Severity { RulesetInvariant, PossibleFilteringUnique }
+
+// Share one cache per parser arena. The adapter owns stable node handles.
+// Only parsing is cached. Ruleset diagnostics and context values can change.
+pub struct Cache { pub entries: Map<str, ParseResult> }
+pub fn cache() -> Cache { Cache { entries: Map.new() } }
+
+pub trait Parser {
+    fn parse_text(mut h: Self, text: str) -> ParseResult
+    fn errors(h: Self, node: u64, ruleset: u64) -> Vec<str>
+    fn evaluate(h: Self, node: u64, context: u64) -> f64
+}
+
+priv fn parse<H: Parser>(mut c: Cache, mut h: H, text: str) -> ParseResult {
+    if c.entries.lookup_str(text) is .Some(saved) { return saved.clone() }
+    let result = h.parse_text(text)
+    c.entries.insert(text.clone(), result.clone())
+    result
+}
+
+pub fn error_severity<H: Parser>(mut c: Cache, mut h: H, text: str, ruleset: u64) -> Option<Severity> {
+    let result = parse(mut c, mut h, text)
+    if result is .Node(id) {
+        if h.errors(id, ruleset).len() > 0 { return .Some(.PossibleFilteringUnique) }
+        return .None
+    }
+    .Some(.RulesetInvariant)
+}
+
+pub fn matches<H: Parser>(mut c: Cache, mut h: H, text: str, ruleset: u64) -> bool {
+    error_severity(mut c, mut h, text, ruleset) is .None
+}
+
+pub fn rounded(n: f64) -> Option<i32> {
+    if n != n { return .None }
+    if n >= 2147483647.0 { return .Some(2147483647) }
+    if n <= -2147483648.0 { return .Some(-2147483647 - 1) }
+    let lower = n.floor()
+    if n - lower >= 0.5 { return .Some(lower.to_i32() + 1) }
+    .Some(lower.to_i32())
+}
+
+pub fn eval<H: Parser>(mut c: Cache, mut h: H, text: str, context: u64) -> Option<i32> {
+    let result = parse(mut c, mut h, text)
+    if result is .Node(id) { return rounded(h.evaluate(id, context)) }
+    .None
+}
+
+pub fn parsing_error<H: Parser>(mut c: Cache, mut h: H, text: str) -> Option<ParsingError> {
+    let result = parse(mut c, mut h, text)
+    if result is .Failed(reason) { return .Some(reason.clone()) }
+    .None
+}
+
+pub fn countable_errors<H: Parser>(mut c: Cache, mut h: H, text: str, ruleset: u64) -> Vec<str> {
+    let result = parse(mut c, mut h, text)
+    if result is .Node(id) { return h.errors(id, ruleset) }
+    []
+}
+
+pub fn main() {
+    let storage = cache()
+    let value = rounded(-1.5)
+}
+

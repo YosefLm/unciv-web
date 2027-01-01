@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/trade/TradeLogic.kt
+Package { name: "trade_logic", caps: [], entry: "trade_logic.main" }

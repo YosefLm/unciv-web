@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/widgets/ExpanderTab.kt
+Package { name: "expander_tab", caps: [], entry: "expander_tab.main" }

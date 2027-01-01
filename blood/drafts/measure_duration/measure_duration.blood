@@ -1,0 +1,12 @@
+// Original: tests/src/com/unciv/testing/MeasureDuration.kt
+namespace measure_duration
+
+// Runtime metadata is supplied by the host test registry.
+pub struct MeasureDuration { pub class_marker: bool, pub function_marker: bool }
+pub fn enabled(marker: MeasureDuration) -> bool {
+    marker.class_marker || marker.function_marker
+}
+
+pub fn main() {
+    let _ = enabled(MeasureDuration { class_marker: false, function_marker: true })
+}

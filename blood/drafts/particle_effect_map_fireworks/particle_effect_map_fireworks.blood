@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/components/ParticleEffectMapFireworks.kt
+namespace particle_effect_map_fireworks
+
+pub struct Rect { pub x: f32, pub y: f32, pub w: f32, pub h: f32 }
+pub fn bounds(tile: Rect, hex_width: f32) -> Rect {
+    .{ x: tile.x + (tile.w - hex_width) / 2.0, y: tile.y + tile.h / 4.0, w: hex_width, h: tile.h * 1.667 }
+}
+pub fn scale(zoom: f32) -> f32 { zoom * 0.667 }
+pub fn target(actor: Rect, viewport: Rect, zoom: f32) -> Rect {
+    .{ x: (actor.x - viewport.x) * zoom, y: (actor.y - viewport.y) * zoom, w: actor.w * zoom, h: actor.h * zoom }
+}
+
+pub fn main() {
+    let r = Rect { x: 2.0, y: 3.0, w: 64.0, h: 48.0 }
+    let _ = target(bounds(r, 40.0), r, 1.5)
+}

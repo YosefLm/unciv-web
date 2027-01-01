@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/city/managers/CityReligionManager.kt
+Package { name: "city_religion_manager", entry: "city_religion_manager.main", caps: [] }

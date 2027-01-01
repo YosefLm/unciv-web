@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/view/PathingMapView.kt
+Package { name: "pathing_map_view", entry: "pathing_map_view.main", caps: [] }

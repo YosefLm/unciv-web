@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/modmanager/ModUIData.kt
+Package { name: "mod_ui_data", entry: "mod_ui_data.main", caps: [] }

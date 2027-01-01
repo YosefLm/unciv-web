@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/MapGenerationRandomness.kt
+namespace map_generation_randomness
+
+pub fn wrap_period(rectangular: bool, width: i32, radius: i32) -> f64 {
+    if rectangular { return (width - width % 2).to_f64() * 1.5 }
+    radius.to_f64() * 3.0
+}
+pub fn angle(x: f64, period: f64) -> f64 { x / period * 2.0 * 3.141592653589793 }
+
+pub fn main() {
+    let _ = angle(1.0, wrap_period(true, 33, 15))
+}

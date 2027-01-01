@@ -1,0 +1,2 @@
+// Original: web/src/main/kotlin/com/unciv/app/web/FetchHttpClientEngine.kt
+Package { name: "fetch_http_client_engine", caps: [], entry: "fetch_http_client_engine.main" }

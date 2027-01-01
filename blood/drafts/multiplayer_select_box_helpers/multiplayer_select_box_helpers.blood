@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/popups/options/MultiplayerSelectBoxHelpers.kt
+namespace multiplayer_select_box_helpers
+
+pub fn options(custom: bool, extra: Vec<i32>, dropbox: Vec<i32>) -> Vec<i32> {
+    let items: Vec<i32> = []
+    if custom {
+        for i in 0..extra.len() { items.push(extra[i]) }
+    }
+    for i in 0..dropbox.len() { items.push(dropbox[i]) }
+    items
+}
+pub fn refresh(previous_count: i32, new_count: i32) -> bool { previous_count != new_count }
+pub fn durations(seconds: i32, values: Vec<i32>) -> Vec<i32> {
+    let result: Vec<i32> = []
+    for i in 0..values.len() { result.push(values[i] * seconds) }
+    result
+}
+
+pub fn main() {
+    let _ = options(true, [5], [30, 60])
+}

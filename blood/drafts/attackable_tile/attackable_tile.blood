@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/logic/battle/AttackableTile.kt
+namespace attackable_tile
+
+// Tile and combatant references are stable host IDs.
+pub struct AttackableTile { pub from_tile: i32, pub target: i32, pub remaining: f32, pub combatant: Option<i32> }
+pub fn attack(from_tile: i32, target: i32, remaining: f32, combatant: Option<i32>) -> AttackableTile {
+    AttackableTile { from_tile: from_tile, target: target, remaining: remaining, combatant: combatant }
+}
+
+pub fn main() {
+    let _ = attack(0, 1, 1.0, .None)
+}

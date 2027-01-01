@@ -1,0 +1,121 @@
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueMap.kt
+namespace unique_map
+
+// IDs retain host object identity. Types use Kotlin enum ordinals.
+pub struct Modifier { pub id: i32, pub kind: i32 }
+pub struct Unique {
+    pub id: i32, pub tag: str, pub kind: Option<i32>
+    pub timed: bool = false
+    pub modifiers: Vec<Modifier> = []
+}
+pub enum Lookup { Tag(str), Type(i32) }
+pub struct UniqueMap {
+    priv tags: Map<str, u64>
+    priv types: Map<i32, u64>
+    priv buckets: Vec<Vec<Unique>>
+    priv limit: i32 = 0
+}
+pub fn create() -> UniqueMap {
+    return UniqueMap { tags: Map.new(), types: Map.new(), buckets: [] }
+}
+pub fn add(mut m: UniqueMap, item: Unique) {
+    let index = m.tags.lookup(item.tag) ?? m.buckets.len()
+    if index == m.buckets.len() {
+        m.tags.insert(item.tag.clone(), index)
+        m.buckets.push([])
+    }
+    m.buckets[index].push(item.clone())
+    if item.kind is .Some(kind) {
+        if m.types.lookup(kind).is_none() { m.types.insert(kind, index) }
+        if kind >= m.limit { m.limit = kind + 1 }
+    }
+}
+pub fn add_all(mut m: UniqueMap, items: Vec<Unique>) {
+    for item in items { add(mut m, item) }
+}
+// Keep empty buckets indexed, as Kotlin removes only the first matching item.
+pub fn remove(mut m: UniqueMap, item: Unique) {
+    let index = m.tags.lookup(item.tag) ?? return
+    for i in 0..m.buckets[index].len() {
+        if m.buckets[index][i].id == item.id {
+            let _ = m.buckets[index].remove(i) ?? return
+            return
+        }
+    }
+}
+pub fn clear(mut m: UniqueMap) {
+    m.tags = Map.new()
+    m.types = Map.new()
+    m.buckets = []
+    m.limit = 0
+}
+pub fn is_empty(m: UniqueMap) -> bool { return m.buckets.len() == 0 }
+pub fn has_tag(m: UniqueMap, tag: str) -> bool { return m.tags.lookup(tag).is_some() }
+fn bucket(m: UniqueMap, key: Lookup) -> Option<u64> {
+    match key {
+        .Tag(tag) => m.tags.lookup(tag)
+        .Type(kind) => m.types.lookup(kind)
+    }
+}
+
+pub struct Context {
+    pub applies: fn(i32) -> bool
+    pub multiplier: fn(i32) -> i32
+}
+pub fn has(m: UniqueMap, key: Lookup, ctx: Context) -> bool {
+    let index = bucket(m, key) ?? return false
+    let applies = ctx.applies
+    for item in m.buckets[index] {
+        if !item.timed && applies(item.id) { return true }
+    }
+    return false
+}
+pub fn each(m: UniqueMap, key: Lookup, op: fn(i32)) {
+    let index = bucket(m, key) ?? return
+    for item in m.buckets[index] { op(item.id) }
+}
+pub fn each_all(m: UniqueMap, accept: fn(i32) -> bool, op: fn(i32)) {
+    for items in m.buckets {
+        for item in items { if accept(item.id) { op(item.id) } }
+    }
+}
+fn emit(id: i32, ctx: Context, op: fn(i32)) {
+    let applies = ctx.applies
+    if !applies(id) { return }
+    let multiplier = ctx.multiplier
+    let remaining = multiplier(id)
+    while remaining > 0 {
+        op(id)
+        remaining -= 1
+    }
+}
+pub fn matching(m: UniqueMap, key: Lookup, ctx: Context, accept: fn(i32) -> bool, op: fn(i32)) {
+    let index = bucket(m, key) ?? return
+    for item in m.buckets[index] {
+        if !item.timed && accept(item.id) { emit(item.id, ctx, op) }
+    }
+}
+// Trigger filters apply to modifier IDs. Timed entries remain eligible here.
+pub fn triggered(m: UniqueMap, trigger: i32, ctx: Context, accept: fn(i32) -> bool, op: fn(i32)) {
+    let kind: i32 = 0
+    while kind < m.limit {
+        let found = m.types.lookup(kind)
+        kind += 1
+        let .Some(index) = found else { continue }
+        for item in m.buckets[index] {
+            for modifier in item.modifiers {
+                if modifier.kind == trigger && accept(modifier.id) {
+                    emit(item.id, ctx, op)
+                    break
+                }
+            }
+        }
+    }
+}
+pub fn main() {
+    let m = create()
+    let item = Unique { id: 1, tag: "Example", kind: .Some(0) }
+    add(mut m, item)
+    remove(mut m, item)
+    clear(mut m)
+}

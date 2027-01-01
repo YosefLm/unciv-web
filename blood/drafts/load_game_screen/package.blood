@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/savescreens/LoadGameScreen.kt
+Package { name: "load_game_screen", caps: [], entry: "load_game_screen.main" }

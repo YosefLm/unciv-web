@@ -1,0 +1,92 @@
+// Original: core/src/com/unciv/logic/multiplayer/FriendList.kt
+namespace friend_list
+
+@derive(Copy, Eq)
+pub enum ErrorType { NOERROR, NAME, ID, NONAME, NOID, YOURSELF, ALREADYINLIST }
+
+@derive(Eq, std.Json)
+pub struct Friend { pub name: str, pub playerID: str }
+pub fn Friend.empty() -> Friend { Friend { name: "", playerID: "" } }
+
+pub struct FriendList { pub list_of_friends: Vec<Friend> }
+pub trait Settings {
+    fn user_id(h: Self) -> str from {}
+    fn friends(h: Self) -> Vec<Friend> from {}
+    fn save(mut h: Self, friends: Vec<Friend>)
+}
+pub fn load<H: Settings>(h: H) -> FriendList {
+    FriendList { list_of_friends: h.friends() }
+}
+pub fn FriendList.validate(s: FriendList, name: str, id: str, user: str) -> ErrorType {
+    // The earliest conflicting entry wins, with name first within one entry.
+    for friend in s.list_of_friends {
+        if friend.name == name { return .NAME }
+        if friend.playerID == id { return .ID }
+    }
+    if name == "" { return .NONAME }
+    if id == "" { return .NOID }
+    if id == user { return .YOURSELF }
+    .NOERROR
+}
+pub fn FriendList.add<H: Settings>(mut s: FriendList, mut h: H, name: str, id: str) -> ErrorType {
+    let result = s.validate(name, id, h.user_id())
+    if result != .NOERROR { return result }
+    s.list_of_friends.push(Friend { name: name.clone(), playerID: id.clone() })
+    h.save(s.list_of_friends)
+    .NOERROR
+}
+priv fn FriendList.remove_first(mut s: FriendList, friend: Friend) {
+    for i in 0..s.list_of_friends.len() {
+        if s.list_of_friends[i] == friend {
+            let _ = s.list_of_friends.remove(i) ?? return
+            return
+        }
+    }
+}
+// Kotlin edit appends without revalidating, even if the old entry was absent.
+pub fn FriendList.edit<H: Settings>(mut s: FriendList, mut h: H, friend: Friend, name: str, id: str) {
+    s.remove_first(friend)
+    s.list_of_friends.push(Friend { name: name.clone(), playerID: id.clone() })
+    h.save(s.list_of_friends)
+}
+pub fn FriendList.delete<H: Settings>(mut s: FriendList, mut h: H, friend: Friend) {
+    s.remove_first(friend)
+    h.save(s.list_of_friends)
+}
+pub fn FriendList.get_friends_list(s: FriendList) -> Vec<Friend> { s.list_of_friends.clone() }
+pub fn FriendList.get_friend_by_id(s: FriendList, id: str) -> Option<Friend> {
+    for f in s.list_of_friends { if f.playerID == id { return .Some(f.clone()) } }
+    .None
+}
+pub fn FriendList.get_friend_by_name(s: FriendList, name: str) -> Option<Friend> {
+    for f in s.list_of_friends { if f.name == name { return .Some(f.clone()) } }
+    .None
+}
+pub fn FriendList.is_friend_name_in_friend_list(s: FriendList, name: str) -> ErrorType {
+    if s.get_friend_by_name(name).is_none() { return .NOERROR }
+    .ALREADYINLIST
+}
+pub fn FriendList.is_friend_id_in_friend_list(s: FriendList, id: str) -> ErrorType {
+    if s.get_friend_by_id(id).is_none() { return .NOERROR }
+    .ALREADYINLIST
+}
+
+priv struct MemorySettings { friends_data: Vec<Friend> }
+impl Settings for MemorySettings {
+    fn user_id(h: Self) -> str { "local" }
+    fn friends(h: Self) -> Vec<Friend> { h.friends_data.clone() }
+    fn save(mut h: Self, friends: Vec<Friend>) { h.friends_data = friends.clone() }
+}
+pub fn main() {
+    let settings = MemorySettings { friends_data: [] }
+    let list = load(settings)
+    let _ = list.add(mut settings, "Example", "remote")
+    if list.get_friend_by_id("remote") is .Some(friend) {
+        list.edit(mut settings, friend, "Updated", "remote")
+    }
+    if list.get_friend_by_name("Updated") is .Some(friend) {
+        list.delete(mut settings, friend)
+    }
+}
+
+

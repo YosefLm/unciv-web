@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/multiplayerscreens/AddFriendScreen.kt
+Package { name: "add_friend_screen", caps: [], entry: "add_friend_screen.main" }

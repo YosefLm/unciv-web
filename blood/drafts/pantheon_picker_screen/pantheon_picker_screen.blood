@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/PantheonPickerScreen.kt
+namespace pantheon_picker_screen
+
+pub struct Belief { pub id: i32, pub name: str, pub pantheon: bool, pub taken: bool, pub unavailable: bool, pub requirements: Vec<bool> }
+pub fn allowed(b: Belief) -> bool {
+    for condition in b.requirements { if !condition { return false } }
+    !b.unavailable
+}
+pub fn pick(b: Belief) -> Option<str> {
+    if !b.pantheon || b.taken || !allowed(b) { return .None }
+    let name = b.name
+    .Some("Follow [${name}]")
+}
+pub fn confirm(id: i32, free: bool, choose: fn(i32, bool) -> ()) { choose(id, free) }
+
+pub fn main() {
+    let _ = pick(Belief { id: 1, name: "Sky", pantheon: true, taken: false, unavailable: false, requirements: Vec.new<bool>() })
+}

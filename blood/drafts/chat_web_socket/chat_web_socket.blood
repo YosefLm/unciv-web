@@ -1,0 +1,105 @@
+// Original: core/src/com/unciv/logic/multiplayer/chat/ChatWebSocket.kt
+namespace chat_web_socket
+
+@derive(std.Json)
+pub struct Chat { pub type: str, pub civName: str, pub message: str, pub gameId: str }
+@derive(std.Json)
+pub struct Rooms { pub type: str, pub gameIds: Vec<str> }
+pub enum Message { ChatLine(Chat), Join(Vec<str>), Leave(Vec<str>) }
+pub enum Response { ChatLine(str, str, Option<str>), JoinSuccess(Vec<str>), Error(str) }
+pub fn encode(message: Message) -> str {
+    match message {
+        .ChatLine(line) => std.json.encode(Chat { type: "chat", civName: line.civName.clone(), message: line.message.clone(), gameId: line.gameId.clone() })
+        .Join(ids) => std.json.encode(Rooms { type: "join", gameIds: ids.clone() })
+        .Leave(ids) => std.json.encode(Rooms { type: "leave", gameIds: ids.clone() })
+    }
+}
+// Effects describe operations to the host. No transport is opened here.
+pub enum Effect {
+    Open, CancelAndOpen, ClearAndStop, Schedule(i64), PollThenSend(str, i64, i64),
+    Send(str), Global(str), Server(str), Relay(str, str, Option<str>)
+}
+pub struct Socket { pub started: bool, pub last_retry_ms: i64, pub attempts: i32, pub delay_ms: i64 }
+pub fn Socket.new(now: i64) -> Socket {
+    Socket { started: false, last_retry_ms: now, attempts: 0, delay_ms: 1000 }
+}
+pub fn Socket.reset(mut s: Socket, now: i64) {
+    s.last_retry_ms = now
+    s.attempts = 0
+    s.delay_ms = 1000
+}
+// Host supplies parsed authority/path, preserves query and sets authorization,
+// Chat user agent and 30-second ping interval when opening the connection.
+pub fn endpoint(secure: bool, authority_path: str) -> str {
+    let scheme = if secure { "wss" } else { "ws" }
+    if authority_path.ends_with("/") { return "${scheme}://${authority_path}chat" }
+    "${scheme}://${authority_path}/chat"
+}
+pub fn Socket.request(mut s: Socket, message: Message) -> Vec<Effect> {
+    let actions: Vec<Effect> = []
+    if !s.started {
+        s.started = true
+        actions.push(.Open)
+    }
+    // Poll for a session every 100 ms for up to 5 seconds. Only relay on echo.
+    actions.push(.PollThenSend(encode(message), 100, 5000))
+    actions
+}
+pub fn Socket.connected(mut s: Socket, now: i64, stored: Vec<str>, previews: Vec<Option<str>>) -> Vec<Effect> {
+    s.reset(now)
+    let actions: Vec<Effect> = []
+    actions.push(.Global("Successfully connected to WebSocket server!"))
+    let ids: Vec<str> = []
+    for id in stored { if !ids.contains(id) { ids.push(id.clone()) } }
+    for preview in previews {
+        if preview is .Some(id) {
+            if !ids.contains(id) { ids.push(id.clone()) }
+        }
+    }
+    actions.push(.Send(encode(.Join(ids))))
+    actions
+}
+pub fn receive(response: Response) -> Option<Effect> {
+    match response {
+        .ChatLine(civ, text, id) => .Some(.Relay(civ.clone(), text.clone(), id.clone()))
+        .JoinSuccess(_) => .None
+        .Error(message) => .Some(.Server("Error: [${message}]"))
+    }
+}
+pub fn Socket.stop(mut s: Socket) -> Effect {
+    s.started = false
+    .ClearAndStop
+}
+// Jitter is a host-supplied uniform integer from 0 through 999 milliseconds.
+pub fn Socket.restart(mut s: Socket, now: i64, error: bool, force: bool, jitter: i64) -> Option<Effect> {
+    if !s.started { return .None }
+    if error {
+        s.attempts += 1
+        if s.attempts > 100 { return .None }
+    } else { s.reset(now) }
+    if force { return .Some(.CancelAndOpen) }
+    .Some(.Schedule(s.delay_ms + jitter))
+}
+pub fn Socket.timer_fired(mut s: Socket, active: bool) -> Option<Effect> {
+    if !s.started { return .None }
+    s.delay_ms *= 2
+    if s.delay_ms > 64000 { s.delay_ms = 64000 }
+    if active { return .None }
+    .Some(.CancelAndOpen)
+}
+pub fn Socket.failed(mut s: Socket, now: i64, message: str, cause: str, jitter: i64) -> Vec<Effect> {
+    let actions: Vec<Effect> = []
+    if s.attempts == 0 {
+        actions.push(.Global("WebSocket connection closed. Cause: [${cause}]"))
+        if message.contains("401") {
+            actions.push(.Global("Authentication issue detected! You have to set a password to use Chat."))
+        }
+    }
+    s.last_retry_ms = now
+    if s.restart(now, true, false, jitter) is .Some(action) { actions.push(action.clone()) }
+    actions
+}
+pub fn main() {
+    let ids: Vec<str> = ["example"]
+    let frame = encode(.Join(ids))
+}

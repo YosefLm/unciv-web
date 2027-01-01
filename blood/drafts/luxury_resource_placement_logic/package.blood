@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/resourceplacement/LuxuryResourcePlacementLogic.kt
+Package { name: "luxury_resource_placement_logic", entry: "luxury_resource_placement_logic.main", caps: [] }

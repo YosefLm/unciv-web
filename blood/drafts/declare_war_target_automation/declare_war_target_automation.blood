@@ -1,0 +1,100 @@
+// Original: core/src/com/unciv/logic/automation/civilization/DeclareWarTargetAutomation.kt
+namespace declare_war_target_automation
+
+@derive(Copy)
+pub struct Ally {
+    pub id: u64, pub force: i32, pub major: bool, pub declined_join_war: bool,
+    pub at_least_neutral: bool, pub at_least_favorable: bool, pub at_war_with_target: bool
+}
+
+pub struct Target {
+    pub id: u64, pub score: i32, pub motivation: f32, pub city_state: bool,
+    pub common_known_civs: Vec<Ally>
+}
+
+@derive(Copy)
+pub enum Plan { Team(u64), Join(u64), Declare, Prepare }
+
+// The host binds the acting civilization, current speed and plan evaluator.
+// Offers are expressed from the recipient's perspective after reversing trade.
+pub trait Diplomacy {
+    fn evaluate(host: Self, target: u64, motivation: f32, plan: Plan) -> f32
+    fn send_offer(mut host: Self, recipient: u64, target: u64, recipient_declares: bool, sender_declares: bool)
+    fn declare_war(mut host: Self, target: u64)
+    fn set_wary_of(mut host: Self, target: u64, value: i32)
+}
+
+@derive(Copy)
+priv struct Ranked { index: u64, rank: i32 }
+
+// Insert after equal scores to preserve the input order.
+priv fn insert_ranked(mut order: Vec<Ranked>, index: u64, rank: i32) {
+    let entry = Ranked { index, rank }
+    let at = order.len()
+    order.push(entry)
+    while at > 0 && order[at - 1].rank < rank {
+        order[at] = order[at - 1]
+        at -= 1
+    }
+    order[at] = entry
+}
+
+priv fn try_ally<H: Diplomacy>(mut host: H, target: Target, joining: bool) -> bool {
+    let order: Vec<Ranked> = []
+    for i in 0..target.common_known_civs.len() {
+        let ally = target.common_known_civs[i]
+        if !ally.major || ally.declined_join_war || ally.at_war_with_target != joining { continue }
+        if joining && !ally.at_least_favorable { continue }
+        if !joining && !ally.at_least_neutral { continue }
+        insert_ranked(mut order, i, ally.force)
+    }
+    for entry in order {
+        let ally = target.common_known_civs[entry.index]
+        let plan: Plan = if joining { .Join(ally.id) } else { .Team(ally.id) }
+        if host.evaluate(target.id, target.motivation, plan) <= 0.0 { continue }
+        host.send_offer(ally.id, target.id, !joining, true)
+        return true
+    }
+    false
+}
+
+priv fn try_plan<H: Diplomacy>(mut host: H, target: Target) -> bool {
+    let motivation = target.motivation
+    if !target.city_state {
+        if motivation > 5.0 && try_ally(mut host, target, false) { return true }
+        if motivation >= 15.0 && try_ally(mut host, target, true) { return true }
+    }
+    if motivation >= 20.0 && host.evaluate(target.id, motivation, .Declare) > 0.0 {
+        host.declare_war(target.id)
+        return true
+    }
+    if motivation >= 15.0 && host.evaluate(target.id, motivation, .Prepare) > 0.0 {
+        host.set_wary_of(target.id, -1)
+        return true
+    }
+    false
+}
+
+pub fn choose_declare_war_target<H: Diplomacy>(mut host: H, targets: [Target]) {
+    let order: Vec<Ranked> = []
+    for i in 0..targets.len() { insert_ranked(mut order, i, targets[i].score) }
+    for entry in order {
+        if try_plan(mut host, targets[entry.index]) { return }
+    }
+}
+
+priv struct DraftHost { selected: Option<u64> }
+impl Diplomacy for DraftHost {
+    fn evaluate(host: Self, target: u64, motivation: f32, plan: Plan) -> f32 { motivation }
+    fn send_offer(mut host: Self, recipient: u64, target: u64, recipient_declares: bool, sender_declares: bool) {
+        host.selected = .Some(target)
+    }
+    fn declare_war(mut host: Self, target: u64) { host.selected = .Some(target) }
+    fn set_wary_of(mut host: Self, target: u64, value: i32) { host.selected = .Some(target) }
+}
+
+pub fn main() {
+    let host = DraftHost { selected: .None }
+    let targets = [Target { id: 1, score: 100, motivation: 16.0, city_state: false, common_known_civs: [] }]
+    choose_declare_war_target(mut host, targets)
+}

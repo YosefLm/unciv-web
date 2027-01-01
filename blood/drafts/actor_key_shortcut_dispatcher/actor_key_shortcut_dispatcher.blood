@@ -1,0 +1,65 @@
+// Original: core/src/com/unciv/ui/components/input/ActorKeyShortcutDispatcher.kt
+namespace actor_key_shortcut_dispatcher
+
+// The host resolves handles for actors, shortcuts, bindings and KeyCharAndCode.
+// Keep each overload distinct so the base dispatcher can normalize the key,
+// replace duplicates and resolve priority using the current keyboard settings.
+@derive(Copy, Eq)
+pub enum Shortcut {
+    Existing(i32),
+    Binding(i32, i32),
+    Key(i32),
+    Character(u16),
+    KeyCode(i32)
+}
+
+pub struct ActorKeyShortcutDispatcher {
+    pub actor: i32,
+    priv register: fn(i32, Shortcut, fn(i32) -> ()) -> (),
+    pub action: fn(i32) -> (),
+    priv active: fn(i32) -> bool
+}
+
+pub fn ActorKeyShortcutDispatcher.new(actor: i32,
+        register: fn(i32, Shortcut, fn(i32) -> ()) -> (),
+        activate_keystroke: fn(i32) -> (), active: fn(i32) -> bool) -> ActorKeyShortcutDispatcher {
+    ActorKeyShortcutDispatcher { actor, register, action: activate_keystroke, active }
+}
+
+pub fn ActorKeyShortcutDispatcher.is_active(d: ActorKeyShortcutDispatcher) -> bool {
+    let active = d.active; active(d.actor)
+}
+
+pub fn ActorKeyShortcutDispatcher.add(d: ActorKeyShortcutDispatcher, shortcut: Option<i32>) {
+    if shortcut is .Some(s) { let register = d.register; register(d.actor, .Existing(s), d.action) }
+}
+
+pub fn ActorKeyShortcutDispatcher.add_binding(d: ActorKeyShortcutDispatcher, binding: i32, priority: i32 = 1) {
+    let register = d.register; register(d.actor, .Binding(binding, priority), d.action)
+}
+
+pub fn ActorKeyShortcutDispatcher.add_key(d: ActorKeyShortcutDispatcher, key: Option<i32>) {
+    if key is .Some(k) { let register = d.register; register(d.actor, .Key(k), d.action) }
+}
+
+pub fn ActorKeyShortcutDispatcher.add_char(d: ActorKeyShortcutDispatcher, character: Option<u16>) {
+    if character is .Some(c) { let register = d.register; register(d.actor, .Character(c), d.action) }
+}
+
+pub fn ActorKeyShortcutDispatcher.add_key_code(d: ActorKeyShortcutDispatcher, code: Option<i32>) {
+    if code is .Some(k) { let register = d.register; register(d.actor, .KeyCode(k), d.action) }
+}
+
+priv fn demo_active(actor: i32) -> bool { actor > 0 }
+priv fn demo_activate(actor: i32) {}
+priv fn demo_register(actor: i32, shortcut: Shortcut, action: fn(i32) -> ()) {}
+
+pub fn main() {
+    let dispatcher = ActorKeyShortcutDispatcher.new(1, demo_register, demo_activate, demo_active)
+    dispatcher.add_binding(3)
+    dispatcher.add_char(.Some(65))
+    dispatcher.add_key_code(.Some(66))
+    dispatcher.add_key(.Some(4))
+    dispatcher.add(.None)
+    if dispatcher.is_active() { let action = dispatcher.action; action(dispatcher.actor) }
+}

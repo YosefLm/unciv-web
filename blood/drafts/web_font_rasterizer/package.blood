@@ -1,0 +1,2 @@
+// Original: web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt
+Package { name: "web_font_rasterizer", entry: "web_font_rasterizer.main", caps: [] }

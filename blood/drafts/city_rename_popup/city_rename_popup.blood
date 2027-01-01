@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/CityRenamePopup.kt
+namespace city_rename_popup
+
+pub struct Prompt { pub label: str, pub default_text: str }
+pub fn prompt(translated_without_icons: str) -> Prompt {
+    .{ label: "Please enter a new name for your city", default_text: translated_without_icons.clone() }
+}
+pub fn submit(text: str, rename: fn(str) -> (), close: fn() -> ()) -> bool {
+    if text == "" { return false }
+    rename(text)
+    close()
+    true
+}
+
+pub fn main() {
+    let _ = prompt("Rome")
+}

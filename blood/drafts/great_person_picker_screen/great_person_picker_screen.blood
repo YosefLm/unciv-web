@@ -1,0 +1,121 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/GreatPersonPickerScreen.kt
+namespace great_person_picker_screen
+
+// Host builds icon rows from these options in order, with 10px padding.
+// Enabled reflects initial unit membership. Confirmation rechecks current names.
+pub struct UnitOption {
+    pub name: str
+    pub enabled: bool
+    pub short_description: str
+    pub link: str
+}
+
+pub enum PickerAction {
+    StopAutoPlay,
+    Defer(bool),
+    InstallDefaultClose,
+    PlayChoir,
+    OpenCivilopedia(str),
+    PopScreen
+}
+
+pub struct GreatPersonPickerScreen {
+    pub options: Vec<UnitOption>
+    pub chosen: Option<u64> = .None
+    pub close_visible: bool = false
+    pub confirm_enabled: bool = false
+    pub confirm_text: str = "Choose a free great person"
+    pub description: str = ""
+    pub actions: Vec<PickerAction>
+}
+
+// The UI translates button and status templates before display.
+pub fn GreatPersonPickerScreen.new(move options: Vec<UnitOption>) -> GreatPersonPickerScreen {
+    let screen = GreatPersonPickerScreen { options: move options, actions: [.StopAutoPlay] }
+    for unit in screen.options {
+        if unit.enabled { return screen }
+    }
+    screen.description = "Unavailable"
+    screen.allow_close()
+    screen
+}
+
+priv fn GreatPersonPickerScreen.allow_close(mut screen: GreatPersonPickerScreen) {
+    if screen.close_visible { return }
+    screen.actions.push(.Defer(true))
+    screen.close_visible = true
+    screen.actions.push(.InstallDefaultClose)
+}
+
+pub fn GreatPersonPickerScreen.click(mut screen: GreatPersonPickerScreen, index: u64) {
+    if index >= screen.options.len() || !screen.options[index].enabled { return }
+    screen.chosen = .Some(index)
+    screen.confirm_enabled = true
+    screen.confirm_text = "Get [${screen.options[index].name}]"
+    screen.description = screen.options[index].short_description.clone()
+}
+
+// Both description activation and the Civilopedia binding use this handler.
+pub fn GreatPersonPickerScreen.open_civilopedia(mut screen: GreatPersonPickerScreen) {
+    let link = match screen.chosen {
+        .Some(i) => screen.options[i].link.clone()
+        .None => ""
+    }
+    screen.actions.push(.OpenCivilopedia(link))
+}
+
+pub trait GreatPeopleHost {
+    fn current_names(host: Self) -> Vec<str>
+    fn has_pending(host: Self) -> bool
+    fn choose(mut host: Self, name: str) -> bool
+}
+
+// Called by the right-side button or after an enabled row's click on double click.
+pub fn GreatPersonPickerScreen.confirm<H: GreatPeopleHost>(mut screen: GreatPersonPickerScreen, mut host: H) {
+    let index = screen.chosen ?? return
+    screen.actions.push(.PlayChoir)
+    let current = host.current_names()
+    let available = false
+    for name in current {
+        if name == screen.options[index].name { available = true; break }
+    }
+    if !available {
+        screen.description = "Unavailable"
+        if current.is_empty() {
+            screen.actions.push(.Defer(host.has_pending()))
+            screen.actions.push(.PopScreen)
+        } else {
+            screen.chosen = .None
+            screen.confirm_enabled = false
+            screen.allow_close()
+        }
+        return
+    }
+    if !host.choose(screen.options[index].name) {
+        screen.description = "No space to place this unit"
+        screen.allow_close()
+        return
+    }
+    screen.actions.push(.Defer(false))
+    screen.actions.push(.PopScreen)
+}
+
+priv struct LocalPeople { pending: bool = true }
+impl GreatPeopleHost for LocalPeople {
+    fn current_names(host: LocalPeople) -> Vec<str> { ["Great Scientist"] }
+    fn has_pending(host: LocalPeople) -> bool { host.pending }
+    fn choose(mut host: LocalPeople, name: str) -> bool {
+        host.pending = false
+        true
+    }
+}
+
+pub fn main() {
+    let host = LocalPeople {}
+    let screen = GreatPersonPickerScreen.new([UnitOption {
+        name: "Great Scientist", enabled: true, short_description: "Science", link: "Unit/Great Scientist"
+    }])
+    screen.click(0)
+    screen.open_civilopedia()
+    screen.confirm(mut host)
+}

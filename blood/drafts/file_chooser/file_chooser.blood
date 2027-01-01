@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/logic/files/FileChooser.kt
+namespace file_chooser
+
+pub fn load_enabled(exists: bool, folder: bool, allow_folder: bool) -> bool { exists && (allow_folder || !folder) }
+pub fn save_enabled(directory_exists: bool, allow_folder: bool, valid_name: bool) -> bool {
+    directory_exists && (allow_folder || valid_name)
+}
+pub fn compare(left_folder: bool, right_folder: bool, name_order: i32) -> i32 {
+    if left_folder == right_folder { return name_order }
+    if left_folder { -1 } else { 1 }
+}
+
+pub fn main() {
+    let _ = compare(true, false, 1)
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/tilesets/TileSet.kt
+Package { name: "tile_set", entry: "tile_set.main", caps: [] }

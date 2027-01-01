@@ -1,0 +1,2 @@
+// Original: desktop/src/com/unciv/app/desktop/UncivWindowListener.kt
+Package { name: "unciv_window_listener", entry: "unciv_window_listener.main", caps: [] }

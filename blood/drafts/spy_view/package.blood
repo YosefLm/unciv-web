@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/view/SpyView.kt
+Package { name: "spy_view", caps: [], entry: "spy_view.main" }

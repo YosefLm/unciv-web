@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/CityScreen.kt
+namespace city_screen
+
+pub fn placement(marked: bool, allowed: bool, valuable: bool, improved: bool, turns: i32) -> str {
+    if marked { return "BROWN" }
+    if !allowed { return "RED" }
+    if valuable { return "ORANGE" }
+    if improved || turns > 0 { return "YELLOW" }
+    "GREEN"
+}
+pub fn offset(portrait: bool, cramped: bool, tile: bool, construction: bool, tile_width: f32, construction_width: f32, edge: f32) -> f32 {
+    if !portrait || cramped { return 0.0 }
+    if tile { return tile_width }
+    if construction { return construction_width }
+    edge
+}
+
+pub fn main() {
+    let _ = placement(false, true, true, false, 0)
+}

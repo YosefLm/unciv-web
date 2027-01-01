@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/input/KeyShortcutListener.kt
+Package { name: "key_shortcut_listener", entry: "key_shortcut_listener.main", caps: [] }

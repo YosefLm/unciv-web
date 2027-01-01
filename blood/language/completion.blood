@@ -13,24 +13,80 @@ pub fn CompletionPercentage.of(translated: i32, total: i32) -> CompletionPercent
     CompletionPercentage { tenths: (translated.to_i64() * 1000 / total.to_i64()).to_i32() }
 }
 
-pub fn CompletionPercentage.parse(text: str) -> Option<CompletionPercentage> {
-    let t = text.trim()
-    let dot = t.find(".") ?? t.len()
-    let whole = std.num.parse_i32(t[0..dot]) ?? return .None
-    if whole < 0 || whole > 100 { return .None }
-    let fraction = 0i32
-    if dot < t.len() {
-        if dot + 1 == t.len() { return .None }
-        let c = t.byte(dot + 1)
-        if c < '0' || c > '9' { return .None }
-        fraction = c.to_i32() - 48
+// Kotlin/JVM parses decimal digits one UTF-16 Char at a time. Supplementary
+// digits are surrogate pairs, so only BMP decimal blocks are accepted.
+priv fn completion_digit(c: u32) -> Option<i32> {
+    if c < 128 {
+        if c >= 48 && c <= 57 { return .Some((c - 48).to_i32()) }
+        return .None
     }
-    let tenths = whole * 10 + fraction
+    let zeros = [
+        0x0660u32, 0x06f0, 0x07c0, 0x0966, 0x09e6, 0x0a66, 0x0ae6, 0x0b66,
+        0x0be6, 0x0c66, 0x0ce6, 0x0d66, 0x0de6, 0x0e50, 0x0ed0, 0x0f20,
+        0x1040, 0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90,
+        0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0,
+        0xa9f0, 0xaa50, 0xabf0, 0xff10
+    ]
+    for zero in zeros {
+        if c >= zero && c < zero + 10 { return .Some((c - zero).to_i32()) }
+    }
+    .None
+}
+
+priv fn completion_space(c: u32) -> bool {
+    (c >= 9 && c <= 13) || (c >= 28 && c <= 32) || c == 160 || c == 0x1680 ||
+        (c >= 0x2000 && c <= 0x200a) || c == 0x2028 || c == 0x2029 ||
+        c == 0x202f || c == 0x205f || c == 0x3000
+}
+
+// Match Kotlin Int arithmetic even for malformed, very large percentages.
+@overflow(wrap)
+pub fn CompletionPercentage.parse(text: str) -> Option<CompletionPercentage> {
+    let whole = 0i64
+    let fraction = 0i32
+    let signed = false
+    let negative = false
+    let digits = false
+    let trailing = false
+    let dot = false
+    for c: u32 in text.chars() {
+        if dot {
+            // Kotlin takes only the first character after the decimal point.
+            fraction = completion_digit(c) ?? return .None
+            dot = false
+            break
+        }
+        if completion_space(c) {
+            if signed && !digits { return .None }
+            if digits { trailing = true }
+            continue
+        }
+        if trailing { return .None }
+        if !signed && !digits && (c == 43 || c == 45) {
+            signed = true
+            negative = c == 45
+            continue
+        }
+        if c == 46 {
+            dot = true
+            continue
+        }
+        let digit = completion_digit(c) ?? return .None
+        digits = true
+        whole = whole * 10 + digit.to_i64()
+        if whole > 2147483647 { return .None }
+    }
+    if !digits || dot || (negative && whole != 0) { return .None }
+    let tenths = whole.to_i32() * 10 + fraction
     if tenths > 1000 { return .None }
     .Some(CompletionPercentage { tenths })
 }
 
 pub fn CompletionPercentage.whole(p: CompletionPercentage) -> i32 { p.tenths / 10 }
+pub fn CompletionPercentage.compare_to(p: CompletionPercentage, other: CompletionPercentage) -> i32 {
+    if p.tenths < other.tenths { -1 } else if p.tenths > other.tenths { 1 } else { 0 }
+}
+pub fn CompletionPercentage.to_string(p: CompletionPercentage) -> str { p.file() }
 pub fn CompletionPercentage.file(p: CompletionPercentage) -> str { "${p.whole()}.${p.tenths % 10}" }
 pub fn CompletionPercentage.display(p: CompletionPercentage) -> str {
     if show_fraction(p.tenths) { p.file() } else { "${p.whole()}" }
@@ -46,6 +102,31 @@ test "Completion never rounds a missing translation up to 100 percent" {
     assert CompletionPercentage.parse("100.1") == .None
     assert CompletionPercentage.parse("10.") == .None
     assert CompletionPercentage.parse("99.中") == .None
+}
+
+test "Completion compares tenths and uses the file format for toString" {
+    let a = CompletionPercentage.of(1, 3)
+    let b = CompletionPercentage.of(334, 1000)
+    assert a.display() == b.display() && a.to_string() == "33.3"
+    assert a.compare_to(b) == -1 && b.compare_to(a) == 1
+    assert a.compare_to(CompletionPercentage.of(333, 1000)) == 0
+    assert CompletionPercentage.of(2147483646, 2147483647).file() == "99.9"
+    assert CompletionPercentage.of(-1, 0) == COMPLETE
+    assert CompletionPercentage.of(-1, 2) == ZERO
+    for i in 0..1001 {
+        let p = CompletionPercentage.of(i.to_i32(), 1000)
+        assert CompletionPercentage.parse(p.file()) == .Some(p)
+    }
+}
+
+test "Completion parsing follows Kotlin signs, decimal digits and truncation" {
+    assert CompletionPercentage.parse(" +９８.٢x") == .Some(CompletionPercentage.of(982, 1000))
+    assert CompletionPercentage.parse("-0.1") == .Some(CompletionPercentage.of(1, 1000))
+    assert CompletionPercentage.parse("100.0junk") == .Some(COMPLETE)
+    assert CompletionPercentage.parse("429496730") == .Some(CompletionPercentage.of(4, 1000))
+    for invalid in ["", ".", ".2", "+", "-1", "1 .0", "+ 2", "1.𝟚", "101", "2147483648"] {
+        assert CompletionPercentage.parse(invalid) == .None
+    }
 }
 
 @export("language_fraction")

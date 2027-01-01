@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/managers/quests/QuestManager.kt
+Package { name: "quest_manager", entry: "quest_manager.main", caps: [] }

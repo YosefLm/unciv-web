@@ -1,0 +1,23 @@
+// Original: tests/src/com/unciv/dev/IFasterUITester.kt
+namespace i_faster_u_i_tester
+
+pub trait FasterUiTester {
+    fn label(t: Self) -> Option<str>
+    fn create_example(t: Self, screen: i32) -> i32
+    fn after_add(t: Self)
+    fn launch_screen(t: Self) -> Option<i32>
+}
+pub struct Example { pub create: fn(i32) -> i32 }
+impl FasterUiTester for Example {
+    fn label(t: Self) -> Option<str> { .None }
+    fn create_example(t: Self, screen: i32) -> i32 { let create = t.create; create(screen) }
+    fn after_add(t: Self) {}
+    fn launch_screen(t: Self) -> Option<i32> { .None }
+}
+priv fn sample(screen: i32) -> i32 { screen + 1 }
+
+pub fn main() {
+    let t = Example { create: sample }
+    let _ = t.create_example(2)
+    t.after_add()
+}

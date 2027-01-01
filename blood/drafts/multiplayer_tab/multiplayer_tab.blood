@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/ui/popups/options/MultiplayerTab.kt
+namespace multiplayer_tab
+
+pub fn scheme_allowed(scheme: str) -> bool { scheme == "http" || scheme == "https" }
+pub fn accept_character(code: i32) -> bool {
+    code != 32 && code != 13 && code != 10 && code != 9 && code != 92
+}
+pub fn authentication(connected: bool, version: i32) -> bool { connected && version > 0 }
+
+pub fn main() {
+    let _ = accept_character(92)
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/ConstructionInfoTable.kt
+Package { name: "construction_info_table", caps: [], entry: "construction_info_table.main" }

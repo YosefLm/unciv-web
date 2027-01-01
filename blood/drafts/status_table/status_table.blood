@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/citybutton/StatusTable.kt
+namespace status_table
+
+pub struct City { pub own: bool, pub blockade: bool, pub capital: bool, pub connected: bool,
+    pub resistance: bool, pub puppet: bool, pub razed: bool, pub celebration: bool }
+pub struct Status { pub icons: Vec<str>, pub tutorial: bool, pub size: f32 }
+pub fn status(c: City, size: f32) -> Status {
+    let icons: Vec<str> = Vec.new()
+    if c.own {
+        if c.blockade { icons.push("OtherIcons/Blockade") }
+        else if !c.capital && c.connected { icons.push("StatIcons/CityConnection") }
+    }
+    if c.resistance { icons.push("StatIcons/Resistance") }
+    if c.puppet { icons.push("OtherIcons/Puppet") }
+    if c.razed { icons.push("OtherIcons/Fire") }
+    if c.own && c.celebration { icons.push("OtherIcons/WLTKD") }
+    .{ icons: move icons, tutorial: c.own && c.blockade, size }
+}
+
+pub fn main() {
+    let _ = status(City { own: true, blockade: false, capital: false, connected: true, resistance: false, puppet: false, razed: false, celebration: true }, 18.0)
+}

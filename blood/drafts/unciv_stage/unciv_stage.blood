@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/ui/screens/basescreen/UncivStage.kt
+namespace unciv_stage
+
+pub fn batch(alternative: bool, lod_failed: bool) -> str {
+    if alternative || lod_failed { "SpriteBatch" } else { "FontLodBiasBatch" }
+}
+pub fn defer_key(android: bool, text_field: bool) -> bool { android && text_field }
+pub fn handled(deferred: bool, failed: bool, consumed: bool) -> bool {
+    deferred || failed || consumed
+}
+
+pub fn main() {
+    let _ = batch(false, true)
+}

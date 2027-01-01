@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/logic/github/Github.kt
+namespace github
+
+pub fn progress(callback: bool, bytes: i64, total: i64) -> i32 {
+    if !callback || total <= 0 { return -1 }
+    let amount = bytes * 100 / total
+    if amount >= 100 { return 100 }
+    if amount < 0 { return 0 }
+    amount.to_i32()
+}
+
+pub fn main() {
+    let _ = progress(true, 120, 200)
+}

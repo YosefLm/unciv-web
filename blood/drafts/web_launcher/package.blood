@@ -1,0 +1,2 @@
+// Original: web/src/main/kotlin/com/unciv/app/web/WebLauncher.kt
+Package { name: "web_launcher", entry: "web_launcher.main", caps: [] }

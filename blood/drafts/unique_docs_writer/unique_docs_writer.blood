@@ -1,0 +1,22 @@
+// Original: desktop/src/com/unciv/app/desktop/UniqueDocsWriter.kt
+namespace unique_docs_writer
+
+pub fn escape(token: str, code: bool, indent: str) -> str {
+    if token == "&" { return "&amp;" }
+    if token == "<" && !code { return "&lt;" }
+    if token == ">" && !code { return "&gt;" }
+    if token == "\n" { return "\n\n${indent}" }
+    token.clone()
+}
+pub fn anchor(lower_words: Vec<str>) -> str {
+    let result: str = "#"
+    for i in 0..lower_words.len() {
+        let word = lower_words[i].clone()
+        if i == 0 { result = "#${word}" } else { result = "${result}-${word}" }
+    }
+    result
+}
+
+pub fn main() {
+    let _ = anchor(["tile", "filter"])
+}

@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt
+Package { name: "golden_age_manager_test", caps: [], entry: "golden_age_manager_test.main" }

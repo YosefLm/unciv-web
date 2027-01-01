@@ -1,0 +1,109 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/EndpointImplementations.kt
+namespace endpoint_implementations
+
+// Offline route and response policy. The caller supplies serialized bodies and UUIDs.
+pub enum Method { Get, Post, Put, Delete }
+pub enum Endpoint {
+    Account,
+    AccountById,
+    Lookup,
+    UpdateAccount,
+    DeleteAccount,
+    SetPassword,
+    Register,
+    Login,
+    Logout,
+    Chats,
+    Chat,
+    SendChat,
+    Friends,
+    AddFriend,
+    AnswerFriend,
+    DeleteFriend,
+    Games,
+    Game,
+    Upload,
+    Invites,
+    Invite,
+    RejectInvite,
+    Lobbies,
+    Lobby,
+    Open,
+    Kick,
+    Close,
+    Join,
+    Leave,
+    Start
+}
+pub struct Route { pub method: Method, pub path: str, pub cacheable: bool = false }
+pub fn route(endpoint: Endpoint, id: str, player: str) -> Route {
+    match endpoint {
+        .Account => Route { method: .Get, path: "api/v2/accounts/me", cacheable: true }
+        .AccountById => Route { method: .Get, path: "api/v2/accounts/$id", cacheable: true }
+        .Lookup => Route { method: .Post, path: "api/v2/accounts/lookup" }
+        .UpdateAccount => Route { method: .Put, path: "api/v2/accounts/me" }
+        .DeleteAccount => Route { method: .Delete, path: "api/v2/accounts/me" }
+        .SetPassword => Route { method: .Post, path: "api/v2/accounts/setPassword" }
+        .Register => Route { method: .Post, path: "api/v2/accounts/register" }
+        .Login => Route { method: .Post, path: "api/v2/auth/login" }
+        .Logout => Route { method: .Get, path: "api/v2/auth/logout" }
+        .Chats => Route { method: .Get, path: "api/v2/chats" }
+        .Chat => Route { method: .Get, path: "api/v2/chats/$id" }
+        .SendChat => Route { method: .Post, path: "api/v2/chats/$id" }
+        .Friends => Route { method: .Get, path: "api/v2/friends" }
+        .AddFriend => Route { method: .Post, path: "api/v2/friends" }
+        .AnswerFriend => Route { method: .Put, path: "api/v2/friends/$id" }
+        .DeleteFriend => Route { method: .Delete, path: "api/v2/friends/$id" }
+        .Games => Route { method: .Get, path: "api/v2/games" }
+        .Game => Route { method: .Get, path: "api/v2/games/$id", cacheable: true }
+        .Upload => Route { method: .Put, path: "api/v2/games/$id" }
+        .Invites => Route { method: .Get, path: "api/v2/invites" }
+        .Invite => Route { method: .Post, path: "api/v2/invites" }
+        .RejectInvite => Route { method: .Delete, path: "api/v2/invites/$id" }
+        .Lobbies => Route { method: .Get, path: "api/v2/lobbies" }
+        .Lobby => Route { method: .Get, path: "api/v2/lobbies/$id" }
+        .Open => Route { method: .Post, path: "api/v2/lobbies" }
+        .Kick => Route { method: .Delete, path: "api/v2/lobbies/$id/$player" }
+        .Close => Route { method: .Delete, path: "api/v2/lobbies/$id" }
+        .Join => Route { method: .Post, path: "api/v2/lobbies/$id/join" }
+        .Leave => Route { method: .Post, path: "api/v2/lobbies/$id/leave" }
+        .Start => Route { method: .Post, path: "api/v2/lobbies/$id/start" }
+    }
+}
+pub struct Cached { pub path: str, pub stored_ms: i64, pub body: str }
+pub fn cached_body(request: Route, enabled: bool, now_ms: i64, entries: Vec<Cached>) -> Option<str> {
+    if !enabled || !request.cacheable { return .None }
+    for entry in entries {
+        if entry.path == request.path && now_ms - entry.stored_ms < 60000 { return .Some(entry.body.clone()) }
+    }
+    return .None
+}
+// Game head uses the first matching game in the overview list.
+pub fn head_index(games: Vec<str>, id: str) -> Option<u64> {
+    for i in 0..games.len() {
+        if games[i] == id { return .Some(i) }
+    }
+    return .None
+}
+
+pub enum Outcome { Success, RetryWithoutCallback, Suppressed, NetworkError, ApiError(i32) }
+// Status zero represents an I/O or address resolution failure. A missing code
+// for HTTP 400/500 indicates an undecodable API error. Retry is single-use.
+pub fn response(status: i32, code: Option<i32>, suppress: bool, retry: fn() -> bool) -> Outcome {
+    if status >= 200 && status < 300 { return .Success }
+    if status == 400 || status == 500 {
+        if code is .Some(value) {
+            if value == 1000 && retry() { return .RetryWithoutCallback }
+            if suppress { return .Suppressed }
+            return .ApiError(value)
+        }
+    }
+    if (status == 0 || status == 400 || status == 500) && retry() { return .RetryWithoutCallback }
+    if suppress { return .Suppressed }
+    return .NetworkError
+}
+fn no_retry() -> bool { return false }
+pub fn main() {
+    let request = route(.Games, "", "")
+    let result = response(200, .None, false, no_retry)
+}

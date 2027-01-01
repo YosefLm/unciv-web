@@ -1,0 +1,123 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/TileSetStrings.kt
+// Original: core/src/com/unciv/ui/images/ImageAttempter.kt
+namespace tile_set_strings
+
+pub struct Atlas {
+    pub tiles: str
+    pub units: str
+    pub fallback: Option<str>
+    pub images: Map<str, bool>
+}
+
+pub fn root(name: str) -> str { "TileSets/${name}/" }
+
+pub fn atlas(tiles: str, units: Option<str>, fallback: Option<str>, depth: i32, names: [str]) -> Atlas {
+    let images: Map<str, bool> = Map.new()
+    for name in names { images.insert(name.clone(), true) }
+    let backup: Option<str> = .None
+    if depth > 0 {
+        if fallback is .Some(other) { backup = .Some(root(other)) }
+    }
+    let unit_root = root(units ?? "null")
+    Atlas { tiles: root(tiles), units: "${unit_root}Units/", fallback: backup, images: images }
+}
+
+priv fn exists(a: Atlas, name: str) -> bool { a.images.lookup_str(name) ?? false }
+
+pub fn tile(a: Atlas, name: str) -> str { "${a.tiles}Tiles/${name}" }
+pub fn border(a: Atlas, shape: str, side: str) -> str { "${a.tiles}Borders/${shape}${side}" }
+
+// Relative paths include root icons, Tiles/River-Bottom and other river sprites.
+pub fn or_fallback(a: Atlas, relative: str) -> str {
+    let path = "${a.tiles}${relative}"
+    if exists(a, path) { return path }
+    if a.fallback is .Some(other) { return "${other}${relative}" }
+    path
+}
+
+pub struct Edge {
+    pub file: str
+    pub origin: str
+    pub destination: str
+    pub clock: i32
+}
+
+pub fn edge(a: Atlas, file: str) -> Option<Edge> {
+    if !file.starts_with("${a.tiles}Edges/") { return .None }
+    let parts = file.split("/")
+    let fields = parts[parts.len() - 1].split("-")
+    if fields.len() != 4 { return .None }
+    let direction: i32 = match fields[3] {
+        "TopRight" => 2, "BottomRight" => 4, "Bottom" => 6,
+        "BottomLeft" => 8, "TopLeft" => 10, "Top" => 12,
+        _ => return .None
+    }
+    .Some(Edge { file: file.clone(), origin: fields[1].clone(), destination: fields[2].clone(), clock: direction })
+}
+
+// Supply eras from current to oldest. Each prefix exhausts all eras before
+// the next prefix is tried, so a historical civ sprite beats a current style.
+priv fn era_image(a: Atlas, prefix: str, eras: [str]) -> Option<str> {
+    for era in eras {
+        let path = "${prefix}-${era}"
+        if exists(a, path) { return .Some(path) }
+    }
+    .None
+}
+
+pub fn owned_tile(a: Atlas, base: str, style_or_civ: str, eras: [str]) -> str {
+    let styled = "${base}-${style_or_civ}"
+    if era_image(a, styled, eras) is .Some(path) { return path }
+    if era_image(a, base, eras) is .Some(path) { return path }
+    if exists(a, styled) { return styled }
+    base.clone()
+}
+
+pub struct Unit {
+    pub name: str
+    pub civ: str
+    pub style: str
+    pub embarked: bool
+    pub civilian: bool
+    pub military: bool
+    pub replaces: Option<str>
+}
+
+priv fn resolve(a: Atlas, folder: str, unit: Unit, eras: [str]) -> Option<str> {
+    let base = "${folder}${unit.name}"
+    if unit.embarked {
+        let specific = "${folder}EmbarkedUnit-${unit.name}"
+        let civilian = "${folder}EmbarkedUnit-Civilian"
+        let military = "${folder}EmbarkedUnit-Military"
+        if exists(a, specific) { base = specific }
+        else if unit.civilian && exists(a, civilian) { base = civilian }
+        else if unit.military && exists(a, military) { base = military }
+    }
+    let national = "${base}-${unit.civ}"
+    let styled = "${base}-${unit.style}"
+    if era_image(a, national, eras) is .Some(path) { return .Some(path) }
+    if unit.style != "" {
+        if era_image(a, styled, eras) is .Some(path) { return .Some(path) }
+    }
+    if era_image(a, base, eras) is .Some(path) { return .Some(path) }
+    if exists(a, national) { return .Some(national) }
+    if unit.style != "" && exists(a, styled) { return .Some(styled) }
+    if exists(a, base) { return .Some(base) }
+    if unit.replaces is .Some(original) {
+        let replacement = "${folder}${original}"
+        if exists(a, replacement) { return .Some(replacement) }
+    }
+    .None
+}
+
+pub fn unit_image(a: Atlas, unit: Unit, eras: [str]) -> str {
+    if resolve(a, a.units, unit, eras) is .Some(path) { return path }
+    if a.fallback is .Some(other) { return resolve(a, "${other}Units/", unit, eras) ?? "" }
+    ""
+}
+
+pub fn main() {
+    let names: Vec<str> = ["TileSets/Default/Hexagon"]
+    let assets = atlas("Custom", .None, .Some("Default"), 1, names)
+    let hexagon = or_fallback(assets, "Hexagon")
+}

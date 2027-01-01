@@ -1,0 +1,127 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/bottombar/BattleTableHelpers.kt
+namespace battle_table_helpers
+
+pub const MOVE_TIME: f32 = 0.3
+pub const FLASH_TIME: f32 = 0.2
+pub const FRAME_TIME: f32 = 0.1
+pub const LABEL_TIME: f32 = 1.2
+pub const LABEL_SIZE: i32 = 40
+
+@derive(Copy)
+pub struct Point { pub x: f32, pub y: f32 }
+pub struct Combatant {
+    pub name: str, pub unit_type: str, pub city: bool, pub air: bool,
+    pub tile: i32, pub defeated: bool, pub damage: i32,
+    pub actors: Vec<i32>
+}
+
+// Host provides city improvement icon or sprite children, projected world
+// delta, original actor colors and the current tileset's units prefix.
+pub enum Effect {
+    MoveSine(i32, Point, f32, f32),
+    FlashRedAndBack(i32, f32, f32),
+    FrameOnParent(i32, str, f32, f32),
+    DamageLabel(i32, i32, f32, f32)
+}
+
+pub fn label_state(start: Point, progress: f32) -> (Point, f32) {
+    let t = 1.0f32 - progress
+    let alpha = t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+    (Point { x: start.x, y: start.y + progress * 90.0 }, alpha)
+}
+
+priv fn has_actors(c: Combatant) -> bool { (c.city || !c.air) && !c.actors.is_empty() }
+
+priv fn frames(source: Combatant, target: Combatant, prefix: str,
+        exists: fn(str) -> bool, emit: fn(Effect) -> ()) {
+    if target.damage == 0 || !has_actors(target) { return }
+    let name = source.name.clone()
+    let kind = source.unit_type.clone()
+    let path = if !source.city && exists("${prefix}${name}-attack-1") {
+        "${prefix}${name}-attack-"
+    } else { "${prefix}${kind}-attack-" }
+    let i = 1i32
+    let start = MOVE_TIME
+    while true {
+        let file = "${path}${i}"
+        if !exists(file) { break }
+        emit(.FrameOnParent(target.actors[0], file, start, FRAME_TIME))
+        i += 1
+        start += FRAME_TIME
+    }
+}
+
+priv fn flash(c: Combatant, mut seen: Map<i32, bool>, emit: fn(Effect) -> ()) {
+    if c.damage == 0 || !has_actors(c) { return }
+    for actor in c.actors {
+        if seen.contains(actor) { continue }
+        seen.insert(actor, true)
+        emit(.FlashRedAndBack(actor, MOVE_TIME, FLASH_TIME))
+    }
+}
+
+// Run on the GL thread. Times are relative to the start of the animation.
+// Labels are localized, red, centered at the right edge and removed at end.
+@overflow(wrap)
+pub fn battle_animation(a: Combatant, d: Combatant, delta: Point, prefix: str,
+        exists: fn(str) -> bool, emit: fn(Effect) -> ()) {
+    let length = (delta.x * delta.x + delta.y * delta.y).sqrt()
+    let scale = if length == 0.0 { 0.0f32 } else { 10.0f32 / length }
+    let dx = delta.x * scale
+    let dy = delta.y * scale
+    if has_actors(a) {
+        for id in a.actors {
+            emit(.MoveSine(id, Point { x: dx, y: dy }, 0.0, MOVE_TIME))
+            emit(.MoveSine(id, Point { x: -dx, y: -dy }, MOVE_TIME, MOVE_TIME))
+        }
+    }
+    if a.damage != 0 { emit(.DamageLabel(a.tile, -a.damage, MOVE_TIME, LABEL_TIME)) }
+    if d.damage != 0 && !(d.defeated && a.tile == d.tile) {
+        emit(.DamageLabel(d.tile, -d.damage, MOVE_TIME, LABEL_TIME))
+    }
+    frames(a, d, prefix, exists, emit)
+    frames(d, a, prefix, exists, emit)
+    let seen: Map<i32, bool> = Map.new()
+    flash(d, mut seen, emit)
+    flash(a, mut seen, emit)
+}
+
+@derive(Copy)
+pub enum Color { Green, Orange, Firebrick, Charcoal }
+@derive(Copy)
+pub struct Segment { pub color: Color, pub width: f32 }
+pub struct HealthBar {
+    pub segments: Vec<Segment>, pub height: f32 = 4.0
+    pub shrink: f32, pub shift: f32, pub duration: f32 = 0.5
+    pub pulse_seconds: Option<f32>
+}
+
+priv fn segment(color: Color, amount: i32, maximum: i32) -> Segment {
+    let width = 120.0f32 * amount.to_f32() / maximum.to_f32()
+    Segment { color, width: if width < 0.0 { 0.0 } else if width > 120.0 { 120.0 } else { width } }
+}
+
+// Draw green in front, initially extended by shrink and shifted left by
+// shift. Orange alternates with firebrick when rendering continuously.
+@overflow(wrap)
+pub fn health_bar(maximum: i32, current: i32, high: i32, low: i32, continuous: bool, defender: bool = false) -> HealthBar {
+    let green = segment(.Green, low, maximum)
+    let orange = segment(.Orange, high - low, maximum)
+    let red = segment(.Firebrick, current - high, maximum)
+    let missing = segment(.Charcoal, maximum - current, maximum)
+    let segments: Vec<Segment> = if defender { [missing, red, orange, green] } else { [green, orange, red, missing] }
+    let shrink = (current - low).to_f32() * 120.0 / 100.0
+    HealthBar { segments, shrink, shift: if defender { shrink } else { 0.0 },
+        pulse_seconds: if continuous { .Some(0.7) } else { .None } }
+}
+
+priv fn exists(file: str) -> bool { false }
+priv fn emit(effect: Effect) {}
+pub fn main() {
+    let a = Combatant { name: "Scout", unit_type: "Recon", city: false, air: false,
+        tile: 1, defeated: false, damage: 5, actors: [1] }
+    let d = Combatant { name: "Rome", unit_type: "City", city: true, air: false,
+        tile: 2, defeated: false, damage: 10, actors: [2] }
+    battle_animation(a, d, Point { x: 1.0, y: 1.0 }, "Units/", exists, emit)
+    let _ = health_bar(100, 90, 80, 70, true)
+}

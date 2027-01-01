@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/logic/trade/TradeLogic.kt
+namespace trade_logic
+
+pub struct Embassy { pub receiver: str, pub sender: str, pub received_value: f32, pub sent_value: f32, pub replace: bool }
+pub fn embassy(established: bool) -> Embassy {
+    if established { return Embassy { receiver: "SharedEmbassies", sender: "SharedEmbassies", received_value: 3.0, sent_value: 3.0, replace: true } }
+    Embassy { receiver: "ReceivedEmbassy", sender: "EstablishedEmbassy", received_value: 1.0, sent_value: 2.0, replace: false }
+}
+
+pub fn main() {
+    let _ = embassy(true)
+}

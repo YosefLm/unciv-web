@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/GameInfo.kt
+Package { name: "game_info", entry: "game_info.main", caps: [] }

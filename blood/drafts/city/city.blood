@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/logic/city/City.kt
+namespace city
+
+pub fn bombard(range: i32, attacked: bool, resistance: bool) -> bool {
+    range > 0 && !attacked && !resistance
+}
+pub fn naval(water: bool, coastal: bool) -> bool { water || coastal }
+pub fn workable(owner_ids: Vec<i32>, civ: i32) -> Vec<i32> {
+    let indices: Vec<i32> = []
+    let index: i32 = 0
+    for owner in owner_ids {
+        if owner == civ { indices.push(index) }
+        index += 1
+    }
+    indices
+}
+
+pub fn main() {
+    let _ = workable([1, 2, 1], 1)
+}

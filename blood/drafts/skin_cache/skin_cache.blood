@@ -1,0 +1,80 @@
+// Original: core/src/com/unciv/models/skins/SkinCache.kt
+namespace skin_cache
+
+// The host enumerates console or internal files and mod folders. Empty
+// mod_name identifies built-ins. Config handles refer to host SkinConfigs.
+pub struct ConfigFile {
+    pub mod_name: str, pub stem: str, pub file: i32,
+    pub directory: bool = true
+    pub exists: bool = true
+}
+priv struct Source { skin: str, mod_name: str, config: i32 }
+pub struct SkinCache {
+    priv sources: Vec<Source>,
+    pub active: Map<str, i32>
+}
+
+pub fn SkinCache.new() -> SkinCache { SkinCache { sources: [], active: Map.new() } }
+
+pub fn SkinCache.assemble_skin_configs(mut cache: SkinCache, initialized: bool, visual: [str],
+        rules: [str], copy_config: fn(i32) -> i32, update: fn(i32, i32) -> ()) {
+    let mods: Vec<str> = [""]
+    if initialized {
+        for name in visual { mods.push(name.clone()) }
+    }
+    for name in rules { mods.push(name.clone()) }
+    cache.active.clear()
+    let seen: Map<str, bool> = Map.new()
+    for name in mods {
+        if seen.contains(name) { continue }
+        seen.insert(name.clone(), true)
+        for source in cache.sources {
+            if source.mod_name != name { continue }
+            if cache.active.lookup_str(source.skin) is .Some(previous) {
+                update(previous, source.config)
+            } else {
+                cache.active.insert(source.skin.clone(), copy_config(source.config))
+            }
+        }
+    }
+}
+
+// parse returns None after reporting a file error, so other skins still load.
+pub fn SkinCache.load_skin_configs(mut cache: SkinCache, initialized: bool, visual: [str],
+        enumerate_files: fn(bool) -> Vec<ConfigFile>, parse: fn(i32) -> Option<i32>,
+        copy_config: fn(i32) -> i32, update: fn(i32, i32) -> (), console_mode: bool = false) {
+    cache.sources.clear()
+    for file in enumerate_files(console_mode) {
+        if file.mod_name.is_empty() {
+            if !console_mode && !file.exists { continue }
+        } else if file.mod_name.starts_with(".") || !file.directory { continue }
+        let .Some(config) = parse(file.file) else { continue }
+        let skin = if file.stem.ends_with("Config") {
+            file.stem[0..file.stem.len() - 6].clone()
+        } else { file.stem.clone() }
+        let replaced = false
+        for i in 0..cache.sources.len() {
+            if cache.sources[i].skin == skin && cache.sources[i].mod_name == file.mod_name {
+                cache.sources[i].config = config
+                replaced = true
+                break
+            }
+        }
+        if !replaced { cache.sources.push(Source { skin, mod_name: file.mod_name.clone(), config }) }
+    }
+    let rules: Vec<str> = []
+    cache.assemble_skin_configs(initialized, visual, rules, copy_config, update)
+}
+
+priv fn demo_files(console: bool) -> Vec<ConfigFile> {
+    [ConfigFile { mod_name: "", stem: "DefaultConfig", file: 1 },
+     ConfigFile { mod_name: "Theme", stem: "Default", file: 2 }]
+}
+priv fn demo_parse(file: i32) -> Option<i32> { .Some(file) }
+priv fn demo_copy(config: i32) -> i32 { config + 10 }
+priv fn demo_update(previous: i32, config: i32) {}
+pub fn main() {
+    let cache = SkinCache.new()
+    let visual = ["Theme"]
+    cache.load_skin_configs(true, visual, demo_files, demo_parse, demo_copy, demo_update)
+}

@@ -1,0 +1,11 @@
+// Original: core/src/com/unciv/ui/screens/GameStartScreen.kt
+namespace game_start_screen
+
+pub struct Logo { pub external_image: str, pub x: f32, pub y: f32 }
+pub fn stage_logo(stage_w: f32, stage_h: f32, image_w: f32, image_h: f32) -> Logo {
+    .{ external_image: "banner.png", x: (stage_w-image_w)*0.5, y: (stage_h-image_h)*0.5 }
+}
+
+pub fn main() {
+    let _ = stage_logo(1280.0, 720.0, 400.0, 200.0)
+}

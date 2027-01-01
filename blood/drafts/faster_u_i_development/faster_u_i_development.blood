@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/dev/FasterUIDevelopment.kt
+namespace faster_u_i_development
+
+pub fn screen(count: i32) -> str {
+    if count == 0 { return "NoTestsAvailable" }
+    if count == 1 { return "UIDevScreen" }
+    "UIDevTestPicker"
+}
+pub fn platform(simulate_android: bool) -> str { if simulate_android { "Android" } else { "Desktop" } }
+pub fn needs_size(width: f32, height: f32) -> bool { width == 0.0 || height == 0.0 }
+
+pub fn main() {
+    let _ = screen(2)
+}

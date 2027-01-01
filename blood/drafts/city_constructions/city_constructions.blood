@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/logic/city/CityConstructions.kt
+namespace city_constructions
+
+pub fn current(snapshot: Vec<str>) -> str {
+    if snapshot.len() == 0 { return "" }
+    snapshot[0].clone()
+}
+// Publish the replacement under the host queue lock.
+pub fn replace(snapshot: Vec<str>, value: str) -> Vec<str> {
+    let updated: Vec<str> = [value.clone()]
+    let first = true
+    for entry in snapshot {
+        if !first { updated.push(entry.clone()) }
+        first = false
+    }
+    updated
+}
+
+pub fn main() {
+    let _ = replace(["Scout", "Warrior"], "Worker")
+}

@@ -1,0 +1,67 @@
+// Original: core/src/com/unciv/models/metadata/LocaleCode.kt
+namespace locale_code
+
+pub fn tag(language: str) -> str {
+    if language == "Afrikaans" { return "af-ZA" }
+    if language == "Arabic" { return "ar-IQ" }
+    if language == "Bangla" { return "bn-BD" }
+    if language == "Belarusian" { return "be-BY" }
+    if language == "Bosnian" { return "bs-BA" }
+    if language == "Brazilian_Portuguese" { return "pt-BR" }
+    if language == "Bulgarian" { return "bg-BG" }
+    if language == "Catalan" { return "ca-ES" }
+    if language == "Croatian" { return "hr-HR" }
+    if language == "Czech" { return "cs-CZ" }
+    if language == "Danish" { return "da-DK" }
+    if language == "Dutch" { return "nl-NL" }
+    if language == "English" { return "en-US" }
+    if language == "Esperanto" { return "eo" }
+    if language == "Estonian" { return "et-EE" }
+    if language == "Filipino" { return "fil-PH-u-co-search" }
+    if language == "Finnish" { return "fi-FI" }
+    if language == "French" { return "fr-FR" }
+    if language == "Galician" { return "gl-ES" }
+    if language == "German" { return "de-DE" }
+    if language == "Greek" { return "el-GR" }
+    if language == "Hindi" { return "hi-IN" }
+    if language == "Hungarian" { return "hu-HU" }
+    if language == "Indonesian" { return "in-ID" }
+    if language == "Italian" { return "it-IT" }
+    if language == "Japanese" { return "ja-JP" }
+    if language == "Korean" { return "ko-KR" }
+    if language == "Latin" { return "la-IT" }
+    if language == "Latvian" { return "lv-LV" }
+    if language == "Lithuanian" { return "lt-LT" }
+    if language == "Malay" { return "ms-MY" }
+    if language == "Maltese" { return "mt-MT" }
+    if language == "Navajo" { return "nv-US" }
+    if language == "Norwegian" { return "no-NO" }
+    if language == "NorwegianNynorsk" { return "nn-NO" }
+    if language == "Persian_(Pinglish-DIN)" { return "fa-IR" }
+    if language == "Persian_(Pinglish-UN)" { return "fa-IR" }
+    if language == "Polish" { return "pl-PL" }
+    if language == "Portuguese" { return "pt-PT" }
+    if language == "Romanian" { return "ro-RO" }
+    if language == "Russian" { return "ru-RU" }
+    if language == "Rusyn" { return "rue-SK-u-kr-cyrl-latn-digit" }
+    if language == "Serbian" { return "sr-RS" }
+    if language == "Simplified_Chinese" { return "zh-CN" }
+    if language == "Slovak" { return "sk-SK" }
+    if language == "Spanish" { return "es-ES" }
+    if language == "Swedish" { return "sv-SE" }
+    if language == "Thai" { return "th-TH" }
+    if language == "Toki_Pona" { return "tok" }
+    if language == "Traditional_Chinese" { return "zh-TW" }
+    if language == "Turkish" { return "tr-TR" }
+    if language == "Ukrainian" { return "uk-UA" }
+    if language == "Vietnamese" { return "vi-VN" }
+    if language == "Zulu" { return "zu-ZA" }
+    ""
+}
+pub fn soft_match(language: str, country: str, other_language: str, other_country: str, unused: bool) -> bool {
+    !unused && language == other_language && country == other_country
+}
+
+pub fn main() {
+    let _ = tag("English")
+}

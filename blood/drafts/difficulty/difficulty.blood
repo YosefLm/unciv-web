@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/models/ruleset/nation/Difficulty.kt
+namespace difficulty
+
+pub fn link(name: str) -> str { "Difficulty/${name}" }
+pub fn percent(modifier: f32) -> i32 { (modifier * 100.0).to_i32() }
+pub fn unit_line(name: str, count: i32) -> str {
+    if count == 1 { return "[${name}]" }
+    "${count} [${name}]"
+}
+pub fn order(names: Vec<str>, name: str) -> i32 {
+    let index: i32 = 0
+    for item in names { if item == name { return index }
+        index += 1
+    }
+    -1
+}
+
+pub fn main() {
+    let _ = unit_line("Warrior", 2)
+}

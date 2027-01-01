@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/AutoPlayStatusButton.kt
+Package { name: "auto_play_status_button", caps: [], entry: "auto_play_status_button.main" }

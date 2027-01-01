@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/trade/TradeEvaluation.kt
+Package { name: "trade_evaluation", caps: [], entry: "trade_evaluation.main" }

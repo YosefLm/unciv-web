@@ -1,0 +1,15 @@
+// Original: desktop/src/com/unciv/app/desktop/AwtClipboard.kt
+namespace awt_clipboard
+
+pub fn apply(write: bool, content: Option<str>, supports_text: fn() -> bool, read_text: fn() -> str, set_text: fn(Option<str>)) -> Option<str> {
+    if write {
+        set_text(content)
+        return .None
+    }
+    if !supports_text() { return .None }
+    .Some(read_text())
+}
+
+pub fn main() {
+    let run: fn(bool, Option<str>, fn() -> bool, fn() -> str, fn(Option<str>)) -> Option<str> = apply
+}

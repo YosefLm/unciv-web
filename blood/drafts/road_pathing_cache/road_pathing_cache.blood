@@ -1,0 +1,25 @@
+// Original: core/src/com/unciv/view/RoadPathingCache.kt
+namespace road_pathing_cache
+
+// A host handle identifies each TileView and PathingMapView. Create a fresh
+// cache per automation round so that changed roads cannot reuse stale maps.
+pub struct RoadPathingCache { priv pathing_maps: Map<i32, i32> }
+
+pub fn RoadPathingCache.new() -> RoadPathingCache {
+    RoadPathingCache { pathing_maps: Map.new() }
+}
+
+pub fn RoadPathingCache.get_or_put(mut cache: RoadPathingCache, start: i32, create: fn() -> i32) -> i32 {
+    if cache.pathing_maps.lookup(start) is .Some(handle) { return handle }
+    let handle = create()
+    cache.pathing_maps.insert(start, handle)
+    handle
+}
+
+priv fn create_map_handle() -> i32 { 1 }
+
+pub fn main() {
+    let cache = RoadPathingCache.new()
+    let _ = cache.get_or_put(0, create_map_handle)
+    let _ = cache.get_or_put(0, create_map_handle)
+}

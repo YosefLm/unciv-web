@@ -1,0 +1,25 @@
+// Original: desktop/src/com/unciv/app/desktop/UiElementDocsWriter.kt
+namespace ui_element_docs_writer
+
+pub fn replace_table(lines: Vec<str>, generated: Vec<str>) -> Vec<str> {
+    let result: Vec<str> = []
+    let inside = false
+    let inserted = false
+    for i in 0..lines.len() {
+        if lines[i] == "<!--- DO NOT REMOVE OR MODIFY THIS LINE UI_ELEMENT_TABLE_REGION -->" {
+            inside = true
+            inserted = true
+            for j in 0..generated.len() { result.push(generated[j].clone()) }
+        } else if lines[i] == "<!--- DO NOT REMOVE OR MODIFY THIS LINE UI_ELEMENT_TABLE_REGION_END -->" {
+            inside = false
+        } else if !inside { result.push(lines[i].clone()) }
+    }
+    if !inserted {
+        for j in 0..generated.len() { result.push(generated[j].clone()) }
+    }
+    result
+}
+
+pub fn main() {
+    let _ = replace_table(["Heading"], ["Table"])
+}

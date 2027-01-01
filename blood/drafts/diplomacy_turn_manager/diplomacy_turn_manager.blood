@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyTurnManager.kt
+namespace diplomacy_turn_manager
+
+pub struct Settlement { pub own: i32, pub other: i32, pub own_counter: i32, pub other_counter: i32 }
+pub fn settle(own: i32, other: i32, a: i32, b: i32) -> Settlement {
+    let bonus = a
+    if b < a { bonus = b }
+    Settlement { own: own + bonus, other: other + bonus, own_counter: 0, other_counter: 0 }
+}
+pub fn tick(duration: i32) -> i32 {
+    if duration > 0 { return duration - 1 }
+    duration
+}
+
+pub fn main() {
+    let _ = settle(0, 0, 10, 15)
+}

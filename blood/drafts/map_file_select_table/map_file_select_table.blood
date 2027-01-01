@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/MapFileSelectTable.kt
+namespace map_file_select_table
+
+pub fn preselect(files: Vec<str>, mod_name: str, saved_name: str) -> i32 {
+    if files.len() == 0 { return -1 }
+    for i in 0..files.len() { if files[i] == mod_name { return i.to_i32() } }
+    for i in 0..files.len() { if files[i] == saved_name { return i.to_i32() } }
+    0
+}
+
+pub fn main() {
+    let _ = preselect(["Earth", "Islands"], "Islands", "Earth")
+}

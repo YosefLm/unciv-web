@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/transients/CapitalConnectionsFinder.kt
+Package { name: "capital_connections_finder", caps: [], entry: "capital_connections_finder.main" }

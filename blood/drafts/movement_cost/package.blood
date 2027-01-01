@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapunit/movement/MovementCost.kt
+Package { name: "movement_cost", caps: [], entry: "movement_cost.main" }

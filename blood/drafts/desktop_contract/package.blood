@@ -1,0 +1,2 @@
+// Original: web/validation/desktop-network-contract/src/main/kotlin/com/unciv/logic/multiplayer/apiv2/Main.kt
+Package { name: "desktop_contract", caps: [], entry: "desktop_contract.main" }

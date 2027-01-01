@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/models/ruleset/VictoryMilestoneTests.kt
+Package { name: "victory_milestone_tests", caps: [], entry: "victory_milestone_tests.main" }

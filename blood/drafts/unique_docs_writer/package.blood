@@ -1,0 +1,2 @@
+// Original: desktop/src/com/unciv/app/desktop/UniqueDocsWriter.kt
+Package { name: "unique_docs_writer", caps: [], entry: "unique_docs_writer.main" }

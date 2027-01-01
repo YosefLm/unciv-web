@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/RequestStructs.kt
+Package { name: "request_structs", caps: [], entry: "request_structs.main" }

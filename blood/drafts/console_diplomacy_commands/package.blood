@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleDiplomacyCommands.kt
+Package { name: "console_diplomacy_commands", entry: "console_diplomacy_commands.main", caps: [] }

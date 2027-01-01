@@ -1,0 +1,101 @@
+// Original: core/src/com/unciv/view/ForeignCivView.kt
+namespace foreign_civ_view
+
+// The game host resolves handles to live objects and provides read-only data.
+@derive(Copy)
+pub struct ForeignCivView { priv civ: u64, priv viewer: u64, pub spectator_mode: bool }
+@derive(Copy)
+pub struct ForeignCityView { priv city: u64, priv viewer: u64, pub spectator_mode: bool }
+@derive(Copy)
+pub struct DiplomacyManagerView { priv manager: u64, priv viewer: u64, pub spectator_mode: bool }
+
+pub struct CivData {
+    pub civ_name: str, pub civ_id: str, pub gold: i32, pub is_city_state: bool,
+    pub ruleset: u64, pub nation: u64, pub nation_name: str, pub style: str,
+    pub outer_color: u64, pub inner_color: u64, pub era: u64,
+    pub barbarian: bool, pub major: bool, pub defeated: bool,
+    pub next_turn_gold: f32, pub city_state_type: Option<u64>
+}
+
+pub trait GameView {
+    fn data(game: Self, civ: u64) -> CivData from {}
+    fn cities(game: Self, civ: u64) -> Vec<u64> from {}
+    fn center_explored(game: Self, city: u64, viewer: u64) -> bool
+    fn wars(game: Self, civ: u64) -> Vec<u64> from {}
+    fn at_war(game: Self, civ: u64, other: u64) -> bool
+    fn diplomacy(game: Self, civ: u64, other: u64) -> Option<u64>
+    fn knows(game: Self, civ: u64, other: u64) -> bool
+    fn ranking(game: Self, civ: u64, category: u64) -> i32
+    fn trade_supplies_with_origins(game: Self, civ: u64) -> Vec<u64> from {}
+    fn research_cost(game: Self, civ: u64, other: u64) -> i32
+    fn ally(game: Self, civ: u64) -> Option<u64>
+    fn investment_multiplier(game: Self, civ: u64, other: u64) -> f32
+}
+
+pub fn ForeignCivView.new(civ: u64, viewer: u64, spectator_mode: bool) -> ForeignCivView {
+    ForeignCivView { civ, viewer, spectator_mode }
+}
+
+pub fn ForeignCivView.owner(v: ForeignCivView) -> u64 { v.civ }
+pub fn ForeignCivView.data<G: GameView>(v: ForeignCivView, game: G) -> CivData { game.data(v.civ) }
+
+pub fn CivData.style_or_civ_name(data: CivData) -> str {
+    if data.style.is_empty() { data.nation_name.clone() } else { data.style.clone() }
+}
+
+pub fn CivData.gold_per_turn(data: CivData) -> i32 { data.next_turn_gold.to_i32() }
+
+pub fn ForeignCivView.cities<G: GameView>(v: ForeignCivView, game: G) -> Vec<ForeignCityView> {
+    let visible: Vec<ForeignCityView> = []
+    for city in game.cities(v.civ) {
+        if game.center_explored(city, v.viewer) {
+            visible.push(ForeignCityView { city, viewer: v.viewer, spectator_mode: v.spectator_mode })
+        }
+    }
+    visible
+}
+
+pub fn ForeignCivView.at_war_with<G: GameView>(v: ForeignCivView, other: ForeignCivView, game: G) -> bool {
+    game.at_war(v.civ, other.civ)
+}
+
+pub fn ForeignCivView.knows<G: GameView>(v: ForeignCivView, other: ForeignCivView, game: G) -> bool {
+    game.knows(v.civ, other.civ)
+}
+
+pub fn ForeignCivView.diplomacy_with<G: GameView>(v: ForeignCivView, other: ForeignCivView, game: G) -> Option<DiplomacyManagerView> {
+    let manager = game.diplomacy(v.civ, other.civ) ?? return .None
+    .Some(DiplomacyManagerView { manager, viewer: v.viewer, spectator_mode: v.spectator_mode })
+}
+
+pub fn ForeignCivView.civs_at_war_with<G: GameView>(v: ForeignCivView, game: G) -> Vec<ForeignCivView> {
+    let result: Vec<ForeignCivView> = []
+    for civ in game.wars(v.civ) { result.push(ForeignCivView.new(civ, v.viewer, v.spectator_mode)) }
+    result
+}
+
+pub fn ForeignCivView.ally<G: GameView>(v: ForeignCivView, game: G) -> Option<ForeignCivView> {
+    let ally = game.ally(v.civ) ?? return .None
+    .Some(ForeignCivView.new(ally, v.viewer, v.spectator_mode))
+}
+
+pub fn ForeignCivView.ranking<G: GameView>(v: ForeignCivView, category: u64, game: G) -> i32 {
+    game.ranking(v.civ, category)
+}
+
+pub fn ForeignCivView.trade_supplies_with_origins<G: GameView>(v: ForeignCivView, game: G) -> Vec<u64> {
+    game.trade_supplies_with_origins(v.civ)
+}
+
+pub fn ForeignCivView.research_cost<G: GameView>(v: ForeignCivView, other: ForeignCivView, game: G) -> i32 {
+    game.research_cost(v.civ, other.civ)
+}
+
+pub fn ForeignCivView.investment_multiplier<G: GameView>(v: ForeignCivView, other: ForeignCivView, game: G) -> f32 {
+    game.investment_multiplier(v.civ, other.civ)
+}
+
+pub fn main() {
+    let foreign = ForeignCivView.new(2, 1, false)
+    let _ = foreign.owner()
+}

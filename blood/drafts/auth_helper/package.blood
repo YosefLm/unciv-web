@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/AuthHelper.kt
+Package { name: "auth_helper", caps: [], entry: "auth_helper.main" }

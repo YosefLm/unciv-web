@@ -1,0 +1,18 @@
+// Original: tests/src/com/unciv/uniques/ResourceTests.kt
+namespace resource_tests
+
+pub fn imported_marble(marble: i32, production_bonus: f32) -> bool {
+    marble == 1 && production_bonus == 0.0
+}
+
+pub fn coal_deficit(coal: i32) -> bool {
+    coal == -1
+}
+
+pub fn coal_surplus(coal: i32) -> bool {
+    coal == 1
+}
+
+pub fn main() {
+    let _ = coal_surplus(1)
+}

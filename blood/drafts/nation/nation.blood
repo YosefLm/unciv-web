@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/models/ruleset/nation/Nation.kt
+namespace nation
+
+pub fn group(city_state: bool, barbarian: bool) -> i32 {
+    if city_state { return 1 }
+    if barbarian { return 9 }
+    0
+}
+pub fn category(city_state: bool, barbarian: bool) -> str {
+    if city_state { return "City-States" }
+    if barbarian { return "Other" }
+    "Civilizations"
+}
+pub fn leader(name: str, leader_name: str, filled_title: str, city_state: bool, spectator: bool) -> str {
+    if city_state || spectator { return name.clone() }
+    if filled_title == "" { return "[${leader_name}] of [${name}]" }
+    "[${filled_title}] of [${name}]"
+}
+
+pub fn main() {
+    let _ = group(false, true)
+}

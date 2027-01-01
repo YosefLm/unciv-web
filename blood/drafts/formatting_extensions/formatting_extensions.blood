@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/components/extensions/FormattingExtensions.kt
+namespace formatting_extensions
+
+pub fn percent(value: f32) -> f32 { 1.0 + value / 100.0 }
+pub fn need_more(resource: str, amount: i32) -> str { "Need [${amount}] more [${resource}]" }
+pub fn signed(value: i32, localized: str) -> str {
+    if value > 0 { return "+${localized}" }
+    localized.clone()
+}
+pub fn available(value: i32) -> str {
+    if value < 0 { return "" }
+    " ({[${value}] available})"
+}
+
+pub fn main() {
+    let _ = available(3)
+}

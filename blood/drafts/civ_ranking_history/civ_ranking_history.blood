@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/logic/civilization/CivRankingHistory.kt
+namespace civ_ranking_history
+
+pub fn append(encoded: str, id: str, value: i32) -> str { "${encoded}${id}${value}" }
+pub fn known(id: str) -> bool {
+    id == "S" || id == "N" || id == "C" || id == "P" || id == "G" || id == "T" ||
+    id == "F" || id == "H" || id == "W" || id == "A" || id == "E"
+}
+pub fn turn_key(turn: i32) -> str { "${turn}" }
+
+pub fn main() {
+    let _ = append("S5", "H", -3)
+}

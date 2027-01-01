@@ -1,0 +1,26 @@
+// Original: core/src/com/unciv/logic/battle/GreatGeneralImplementation.kt
+namespace great_general_implementation
+
+pub fn eligible(distance: i32, radius: i32, filter: str, matches: bool) -> bool {
+    distance <= radius && (filter == "Military" || matches)
+}
+pub fn strongest(eligible_bonuses: Vec<i32>) -> i32 {
+    let best: i32 = -1
+    let i: i32 = 0
+    let highest: i32 = 0
+    for bonus in eligible_bonuses {
+        if best < 0 || bonus > highest { best = i
+            highest = bonus
+        }
+        i += 1
+    }
+    best
+}
+pub fn applied(bonus: i32, double_bonus: bool, war_person: bool) -> i32 {
+    if double_bonus && war_person { return bonus * 2 }
+    bonus
+}
+
+pub fn main() {
+    let _ = strongest([5, 25, 50])
+}

@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/popups/options/DebugTab.kt
+namespace debug_tab
+
+pub struct Simulation { pub until_turn: i32, pub invalid: bool, pub next_turn: bool }
+pub fn simulate(old: i32, parsed: bool, value: i32) -> Simulation {
+    .{ until_turn: if parsed { value } else { old }, invalid: !parsed, next_turn: parsed }
+}
+pub fn missing_techs(all: Vec<str>, researched: Vec<str>) -> Vec<str> {
+    let missing: Vec<str> = []
+    for i in 0..all.len() {
+        let found = false
+        for j in 0..researched.len() { if all[i] == researched[j] { found = true } }
+        if !found { missing.push(all[i].clone()) }
+    }
+    missing
+}
+
+pub fn main() {
+    let _ = simulate(0, true, 25)
+}

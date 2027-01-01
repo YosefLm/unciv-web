@@ -1,0 +1,171 @@
+// Original: core/src/com/unciv/logic/map/tile/TileStatFunctions.kt
+namespace tile_stat_functions
+
+// Stat order: production, food, gold, science, culture, happiness, faith.
+@derive(Copy)
+pub struct Stats { pub values: [f32; 7] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }
+pub struct Row { pub cause: str, pub stats: Stats }
+pub struct Terrain {
+    pub rows: Vec<Row>, pub nullify: bool = false
+    pub override_stats: bool = false
+}
+pub struct Extra { pub stats: Stats, pub count: i32 = 1 }
+pub struct Improvement {
+    pub base: Row, pub extras: Vec<Extra>,
+    pub minimum: Option<Stats> = .None
+}
+pub struct Bonus {
+    pub row: Row, pub improvement: bool, pub terrain: bool, pub road: bool
+}
+
+// The host supplies ordered terrain rows including Stats uniques, unpillaged
+// improvements, visible resource yields, city-filtered flat bonuses and
+// matched percentages from the city or, if absent, the observing civ.
+// Extras include resource, conditional, adjacency and fresh-water effects.
+pub struct Tile {
+    pub terrains: Vec<Terrain>, pub city_bonuses: Vec<Bonus>, pub percentages: Vec<Bonus>,
+    pub improvement: Option<Improvement> = .None
+    pub road: Option<Improvement> = .None
+    pub river: bool = false
+    pub river_rows: Option<Vec<Row>> = .None
+    pub resource: Option<Row> = .None
+    pub city_center: bool = false
+    pub observer: bool = false
+    pub golden_age: bool = false
+}
+
+priv fn add(mut dst: Stats, src: Stats, scale: f32 = 1.0) {
+    for i in 0..7 { dst.values[i] += src.values[i] * scale }
+}
+pub fn to_stats(rows: [Row]) -> Stats {
+    let total = Stats {}
+    for row in rows { add(mut total, row.stats) }
+    total
+}
+pub fn missing_from_minimum(current: Stats, minimum: Stats) -> Stats {
+    let missing = Stats {}
+    for i in 0..7 {
+        if current.values[i] < minimum.values[i] { missing.values[i] = minimum.values[i] - current.values[i] }
+    }
+    missing
+}
+pub fn terrain_breakdown(terrains: [Terrain]) -> Vec<Row> {
+    let rows: Vec<Row> = []
+    for terrain in terrains {
+        if terrain.nullify || terrain.override_stats { rows.clear() }
+        for row in terrain.rows { rows.push(row.clone()) }
+        if terrain.nullify { break }
+    }
+    rows
+}
+priv fn extra_stats(item: Improvement) -> Stats {
+    let result = Stats {}
+    for extra in item.extras { add(mut result, extra.stats, extra.count.to_f32()) }
+    result
+}
+priv fn gold(cause: str) -> Row {
+    let stats = Stats {}
+    stats.values[2] = 1.0
+    Row { cause: cause.clone(), stats }
+}
+priv fn nonzero(stats: Stats) -> bool {
+    for value in stats.values { if value != 0.0 { return true } }
+    false
+}
+pub fn breakdown(t: Tile) -> Vec<Row> {
+    let rows = terrain_breakdown(t.terrains)
+    let ignored = false
+    for terrain in t.terrains { if terrain.nullify { ignored = true; break } }
+    let imp = Stats {}
+    let road = Stats {}
+    if !ignored {
+        if t.improvement is .Some(item) { imp = item.base.stats }
+        if t.road is .Some(item) { road = item.base.stats }
+    }
+    for bonus in t.city_bonuses {
+        if !ignored && bonus.improvement && t.improvement is .Some(_) { add(mut imp, bonus.row.stats) }
+        else if bonus.terrain { rows.push(bonus.row.clone()) }
+        else if !ignored && bonus.road && t.road is .Some(_) { add(mut road, bonus.row.stats) }
+    }
+    if t.river {
+        if t.river_rows is .Some(river) { for row in river { rows.push(row.clone()) } }
+        else { rows.push(gold("River")) }
+    }
+    let minimum = Stats {}
+    if t.city_center { minimum.values[0] = 1.0; minimum.values[1] = 2.0 }
+    if t.observer {
+        if t.resource is .Some(resource) { rows.push(resource.clone()) }
+        if !ignored {
+            if t.improvement is .Some(item) {
+                add(mut imp, extra_stats(item))
+                if item.minimum is .Some(floor_stats) { minimum = floor_stats }
+            }
+            if t.road is .Some(item) { add(mut road, extra_stats(item)) }
+        }
+    }
+    if !ignored {
+        if t.road is .Some(item) { rows.push(Row { cause: item.base.cause.clone(), stats: road }) }
+        if t.improvement is .Some(item) { rows.push(Row { cause: item.base.cause.clone(), stats: imp }) }
+    }
+    let missing = missing_from_minimum(to_stats(rows), minimum)
+    rows.push(Row { cause: "Minimum", stats: missing })
+    if t.observer && t.golden_age && to_stats(rows).values[2] != 0.0 { rows.push(gold("Golden Age")) }
+    let result: Vec<Row> = []
+    for row in rows { if nonzero(row.stats) { result.push(row.clone()) } }
+    result
+}
+
+pub fn tile_stats(t: Tile) -> Stats {
+    let terrain = Stats {}
+    let imp = Stats {}
+    let road = Stats {}
+    for bonus in t.percentages {
+        if bonus.improvement && t.improvement is .Some(_) { add(mut imp, bonus.row.stats) }
+        else if bonus.terrain { add(mut terrain, bonus.row.stats) }
+        else if bonus.road && t.road is .Some(_) { add(mut road, bonus.row.stats) }
+    }
+    let result = Stats {}
+    for row in breakdown(t) {
+        let rates = terrain
+        if t.road is .Some(r) { if r.base.cause == row.cause { rates = road } }
+        if t.improvement is .Some(u) { if u.base.cause == row.cause { rates = imp } }
+        for i in 0..7 { result.values[i] += row.stats.values[i] * (1.0 + rates.values[i] / 100.0) }
+    }
+    result
+}
+
+// Caller supplies the proposed tile clone with its new improvement resolved.
+pub fn improvement_diff(future: Tile, current: Stats) -> Stats {
+    let result = tile_stats(future)
+    add(mut result, current, -1.0)
+    result
+}
+pub struct Nearby {
+    pub terrains: Vec<Terrain>, pub resource: Option<Stats>,
+    pub center: bool, pub neighbor: bool
+}
+pub fn start_score(nearby: [Nearby], minimum: Stats, hill: bool, river: bool,
+        mountain_neighbor: bool, coast: bool, coast_neighbor: bool) -> f32 {
+    let sum = 0.0f32
+    for tile in nearby {
+        let stats = to_stats(terrain_breakdown(tile.terrains))
+        if tile.resource is .Some(resource) { add(mut stats, resource) }
+        let floor_stats = if tile.center { minimum } else { Stats {} }
+        let extra = missing_from_minimum(stats, floor_stats)
+        add(mut stats, extra)
+        let value = stats.values[1] + stats.values[0] + stats.values[2]
+        sum += value
+        if tile.neighbor { sum += value }
+    }
+    if hill { sum -= 2.0 }
+    if river { sum += 2.0 }
+    if mountain_neighbor { sum += 2.0 }
+    if coast { sum += 3.0 } else if coast_neighbor { sum -= 7.0 }
+    sum
+}
+pub fn main() {
+    let tile = Tile { terrains: [], city_bonuses: [], percentages: [], city_center: true, river: true }
+    let _ = tile_stats(tile)
+    let nearby: Vec<Nearby> = []
+    let _ = start_score(nearby, Stats {}, false, true, false, false, false)
+}

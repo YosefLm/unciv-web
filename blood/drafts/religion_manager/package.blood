@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/managers/ReligionManager.kt
+Package { name: "religion_manager", entry: "religion_manager.main", caps: [] }

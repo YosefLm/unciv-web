@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/layers/TileLayerBorders.kt
+Package { name: "tile_layer_borders", entry: "tile_layer_borders.main", caps: [] }

@@ -1,0 +1,82 @@
+// Original: core/src/com/unciv/view/PathingMapView.kt
+// Original: core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
+namespace pathing_map_view
+
+pub const MAX_VALID_TURNS: i32 = 62
+
+@derive(Copy, Eq)
+pub struct TileView {
+    pub tile_id: i32
+    pub tile_map_view: u64
+}
+
+pub struct PathingMapView {
+    pub pathing_map: u64
+    pub tile_map_view: u64
+    pub viewer: Option<u64>
+}
+
+// The host owns pathfinding, reachability and cache management. A cursor
+// yields raw tile IDs in predicate order and is released even on early success.
+pub trait PathingHost {
+    fn shortest_path(host: Self, map: u64, destination: i32, max_turns: i32) -> Option<Vec<i32>>
+    fn get_tile(host: Self, tile_map_view: u64, tile: i32) -> TileView
+    fn begin_bfs(mut host: Self, map: u64, max_turns: i32) -> u64
+    fn next_tile(mut host: Self, cursor: u64) -> Option<i32>
+    fn end_bfs(mut host: Self, cursor: u64)
+}
+
+pub fn PathingMapView.get_shortest_path<H: PathingHost>(v: PathingMapView, host: H, destination: TileView, max_turns: i32) -> Option<Vec<TileView>> {
+    let path = host.shortest_path(v.pathing_map, destination.tile_id, max_turns) ?? return .None
+    let result: Vec<TileView> = []
+    for tile in path {
+        result.push(host.get_tile(v.tile_map_view, tile))
+    }
+    .Some(result)
+}
+
+pub fn PathingMapView.shortest_path_default<H: PathingHost>(v: PathingMapView, host: H, destination: TileView) -> Option<Vec<TileView>> {
+    v.get_shortest_path(host, destination, MAX_VALID_TURNS)
+}
+
+pub fn PathingMapView.bfs_until_matching_tile<H: PathingHost>(v: PathingMapView, mut host: H, max_turns: i32, predicate: TileView -> bool) -> Option<TileView> {
+    let cursor = host.begin_bfs(v.pathing_map, max_turns)
+    while host.next_tile(cursor) is .Some(tile) {
+        if predicate(host.get_tile(v.tile_map_view, tile)) {
+            host.end_bfs(cursor)
+            return .Some(host.get_tile(v.tile_map_view, tile))
+        }
+    }
+    host.end_bfs(cursor)
+    .None
+}
+
+// Minimal one-tile map for the standalone executable.
+priv struct SingleTile { id: i32, pending: bool = false }
+impl PathingHost for SingleTile {
+    fn shortest_path(host: SingleTile, map: u64, destination: i32, max_turns: i32) -> Option<Vec<i32>> {
+        if destination == host.id { return .Some([host.id]) }
+        .None
+    }
+    fn get_tile(host: SingleTile, tile_map_view: u64, tile: i32) -> TileView {
+        TileView { tile_id: tile, tile_map_view }
+    }
+    fn begin_bfs(mut host: SingleTile, map: u64, max_turns: i32) -> u64 {
+        host.pending = max_turns >= 0
+        map
+    }
+    fn next_tile(mut host: SingleTile, cursor: u64) -> Option<i32> {
+        if !host.pending { return .None }
+        host.pending = false
+        .Some(host.id)
+    }
+    fn end_bfs(mut host: SingleTile, cursor: u64) { host.pending = false }
+}
+
+pub fn main() {
+    let host = SingleTile { id: 1 }
+    let v = PathingMapView { pathing_map: 0, tile_map_view: 0, viewer: .None }
+    let end = host.get_tile(v.tile_map_view, host.id)
+    let _ = v.shortest_path_default(host, end)
+    let _ = v.bfs_until_matching_tile(mut host, MAX_VALID_TURNS, { tile => tile == end })
+}

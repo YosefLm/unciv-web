@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/input/OnClickListener.kt
+Package { name: "on_click_listener", caps: [], entry: "on_click_listener.main" }

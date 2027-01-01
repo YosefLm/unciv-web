@@ -1,0 +1,2 @@
+// Original: web/validation/reflection-field/src/main/kotlin/validation/ReflectionFieldContract.kt
+Package { name: "reflection_field_contract", entry: "reflection_field_contract.main", caps: [] }

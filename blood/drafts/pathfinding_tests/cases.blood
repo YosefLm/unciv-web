@@ -1,0 +1,129 @@
+// Original: tests/src/com/unciv/logic/map/PathfindingTests.kt
+namespace pathfinding_tests
+
+@derive(Copy, Eq)
+pub enum Case { FewestTurns, RemainingMovement, EndOfTurns, RailDetour, Blocked,
+    MountainCrossing, MountainWall, OceanWall }
+
+@derive(Copy, Eq)
+pub struct Coord { pub x: i32, pub y: i32 }
+priv fn at(x: i32, y: i32) -> Coord { Coord { x: x, y: y } }
+
+// The fixture creates a player, explores the entire map, and initializes
+// Barbarian and Huns transients. Units are placed at the origin.
+pub trait Scenario {
+    fn setup(mut h: Self, astar: bool, radius: i32)
+    fn tiles(h: Self) -> Vec<Coord>
+    fn terrain(mut h: Self, pos: Coord, name: str)
+    fn railroad(mut h: Self, pos: Coord)
+    fn unlock_passage(mut h: Self, terrain: str)
+    fn custom_unit(mut h: Self, movement: i32)
+    fn warrior(mut h: Self)
+    fn shortest(mut h: Self, target: Coord, avoid_damage: bool) -> Vec<Coord>
+    fn move_and_remaining(mut h: Self, target: Coord) -> f32
+    fn movement_tiles(mut h: Self, budget: f32) -> Vec<Coord>
+    fn check(mut h: Self, ok: bool, expectation: str)
+}
+
+pub fn cases(astar: bool) -> Vec<Case> {
+    let result: Vec<Case> = [.FewestTurns, .RemainingMovement, .EndOfTurns, .Blocked]
+    if astar {
+        result.push(.RailDetour)
+        result.push(.MountainCrossing)
+    } else {
+        result.push(.MountainWall)
+        result.push(.OceanWall)
+    }
+    result
+}
+
+priv fn hills<H: Scenario>(mut h: H, kind: Case) {
+    h.terrain(at(0, 1), "Hill")
+    h.terrain(at(0, 2), "Hill")
+    let target = at(0, 3)
+    if kind == .RemainingMovement {
+        h.custom_unit(5)
+        let remaining = h.move_and_remaining(target)
+        h.check(remaining == 1.0, "One movement point left after the detour")
+        return
+    }
+    if kind == .FewestTurns {
+        h.custom_unit(1)
+        let path = h.shortest(target, false)
+        h.check(path.len() == 3, "Three turns through hills")
+    } else {
+        h.custom_unit(3)
+        let path = h.shortest(target, false)
+        h.check(path.len() == 2 && path[1] == target, "Two turn endpoints ending at target")
+    }
+}
+
+priv fn rail<H: Scenario>(mut h: H) {
+    let x: i32 = 0
+    while x <= 5 { h.railroad(at(x, 0)); x += 1 }
+    let y: i32 = 1
+    while y <= 4 { h.railroad(at(5, y)); y += 1 }
+    x = 4
+    while x >= 0 { h.railroad(at(x, 4)); x -= 1 }
+    h.custom_unit(1)
+    let path = h.shortest(at(0, 4), false)
+    h.check(path.len() == 2 && path[0] == at(3, 4) && path[1] == at(0, 4), "Railroad detour endpoints")
+}
+
+priv fn blocked<H: Scenario>(mut h: H) {
+    let ring: Vec<Coord> = [at(1, 0), at(1, 1), at(2, 1), at(3, 1),
+        at(3, 0), at(3, -1), at(2, -1), at(1, -1)]
+    for pos in ring { h.terrain(pos, "Mountain") }
+    h.custom_unit(1)
+    let path = h.shortest(at(2, 0), false)
+    h.check(path.len() == 0, "No path to enclosed tile")
+}
+
+priv fn crossing<H: Scenario>(mut h: H) {
+    let tiles = h.tiles()
+    for pos in tiles { h.terrain(pos, "Mountain") }
+    let stops: Vec<Coord> = [at(0, 1), at(0, 4), at(0, 5), at(0, 8)]
+    h.terrain(at(0, 0), "Plains")
+    for pos in stops { h.terrain(pos, "Plains") }
+    h.unlock_passage("Mountain")
+    h.custom_unit(3)
+    let path = h.shortest(at(0, 8), true)
+    h.check(path.len() == stops.len(), "Four safe stops")
+    if path.len() == stops.len() {
+        for i in 0..stops.len() { h.check(path[i] == stops[i], "End turn on expected plains tile") }
+    }
+}
+
+priv fn wall<H: Scenario>(mut h: H, name: str) {
+    let tiles = h.tiles()
+    for pos in tiles { if pos.x == 1 { h.terrain(pos, name) } }
+    h.warrior()
+    let reachable = h.movement_tiles(2.0)
+    let near = false
+    let beyond = false
+    for pos in reachable {
+        if pos == at(1, 0) { near = true }
+        if pos == at(2, 0) { beyond = true }
+    }
+    h.check(near, "Classic includes the wall tile")
+    h.check(!beyond, "Cannot pass through the wall")
+}
+
+pub fn run_cases<H: Scenario>(mut h: H, astar: bool) {
+    for kind in cases(astar) {
+        h.setup(astar, 8)
+        match kind {
+            .RailDetour => rail(mut h),
+            .Blocked => blocked(mut h),
+            .MountainCrossing => crossing(mut h),
+            .MountainWall => wall(mut h, "Mountain"),
+            .OceanWall => wall(mut h, "Ocean"),
+            _ => hills(mut h, kind)
+        }
+    }
+}
+
+pub fn main() {
+    let classic = cases(false)
+    let astar = cases(true)
+}

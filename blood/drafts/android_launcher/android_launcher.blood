@@ -1,0 +1,14 @@
+// Original: android/src/com/unciv/app/AndroidLauncher.kt
+namespace android_launcher
+
+pub fn padding(cutout: bool, left: i32, top: i32, right: i32, bottom: i32) -> Vec<i32> {
+    if cutout { return [0, 0, 0, 0] }
+    [left, top, right, bottom]
+}
+pub fn check_turns(initialized: bool, loaded: bool, enabled: bool, saves: bool) -> bool {
+    initialized && loaded && enabled && saves
+}
+
+pub fn main() {
+    let _ = padding(false, 0, 16, 0, 0)
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/trade/TradeOffersList.kt
+Package { name: "trade_offers_list", caps: [], entry: "trade_offers_list.main" }

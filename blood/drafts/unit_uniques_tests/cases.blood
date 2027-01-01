@@ -1,0 +1,12 @@
+// Original: tests/src/com/unciv/uniques/UnitUniquesTests.kt
+namespace unit_uniques_tests
+
+pub fn manufactory(no_iron_actions: i32, iron: i32, with_iron_actions: i32) -> bool {
+    no_iron_actions == 0 && iron >= 3 && with_iron_actions > 0
+}
+pub fn stacked_general(booster: f32, movement: f32) -> bool { booster == movement }
+pub fn unavailable_promotions(reachable_and_buyable: i32) -> bool { reachable_and_buyable == 0 }
+
+pub fn main() {
+    let _ = manufactory(0, 3, 1)
+}

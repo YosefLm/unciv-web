@@ -1,0 +1,18 @@
+// Original: tests/src/com/unciv/uniques/CountableTests.kt
+namespace countable_tests
+
+pub fn placeholder(text: str) -> bool {
+    text == "when number of [] is equal to []"
+}
+
+pub fn stats(happiness: i32, faith: f32) -> bool {
+    happiness == 6 && faith == 2.0
+}
+
+pub fn unmet(known_major: i32) -> bool {
+    known_major == 0
+}
+
+pub fn main() {
+    let _ = unmet(0)
+}

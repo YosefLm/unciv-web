@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/RenderEvent.kt
+Package { name: "render_event", caps: [], entry: "render_event.main" }

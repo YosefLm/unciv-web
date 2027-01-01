@@ -1,0 +1,82 @@
+// Original: tests/src/com/unciv/testing/GitInfo.kt
+namespace git_info
+
+pub struct GitDescription {
+    pub result: str, pub tag: str, pub commits_ahead: i32, pub commit_abbrev: str,
+    pub is_dirty: bool, pub is_broken: bool
+}
+pub trait Host {
+    fn env(h: Self, key: str) -> Option<str> from {}
+    // Return trimmed combined output on success, None on IO or exit failure.
+    fn git(h: Self, args: Vec<str>) -> Option<str> from {}
+}
+pub fn current_branch<H: Host>(h: H) -> Option<str> {
+    if h.env("GITHUB_HEAD_REF") is .Some(name) { return .Some(name.clone()) }
+    let args: Vec<str> = ["rev-parse", "--abbrev-ref", "HEAD"]
+    let name = h.git(args) ?? return .None
+    if name == "HEAD" { return .None }
+    .Some(name.clone())
+}
+pub fn current_commit<H: Host>(h: H) -> Option<str> {
+    if h.env("GITHUB_SHA") is .Some(sha) { return .Some(sha.clone()) }
+    let args: Vec<str> = ["rev-parse", "HEAD"]
+    h.git(args)
+}
+fn valid_hash(value: str) -> bool {
+    if value.len() < 8 || value.len() > 41 || !value.starts_with("g") { return false }
+    for c: u32 in value[1..value.len()].chars() {
+        if !(c >= 48 && c <= 57) && !(c >= 97 && c <= 102) { return false }
+    }
+    true
+}
+fn count(value: str) -> Option<i32> {
+    if value.len() == 0 || value.len() > 10 { return .None }
+    let n = 0i64
+    for c: u32 in value.chars() {
+        if c < 48 || c > 57 { return .None }
+        n = n * 10 + c.to_i64() - 48
+    }
+    if n > 2147483647 { return .None }
+    .Some(n.to_i32())
+}
+pub fn parse_description(output: Option<str>, sha: Option<str>, reference: Option<str>) -> Option<GitDescription> {
+    let raw = output ?? return .None
+    let text = raw.trim().clone()
+    let end = text.len()
+    let broken = text.ends_with("-broken")
+    if broken { end -= 7 }
+    let dirty = text[0..end].ends_with("-dirty")
+    if dirty { end -= 6 }
+    let commit = (sha ?? "").clone()
+    let ahead = 0i32
+    let parts = text[0..end].clone().split("-")
+    if parts.len() > 1 {
+        let last = parts[parts.len() - 1]
+        if valid_hash(last) {
+            commit = last[1..last.len()].clone()
+            end -= last.len() + 1
+        }
+    }
+    let fields = text[0..end].clone().split("-")
+    if fields.len() > 1 {
+        let digits = fields[fields.len() - 1]
+        if count(digits) is .Some(n) {
+            ahead = n
+            end -= digits.len() + 1
+        }
+    }
+    let tag = text[0..end].clone()
+    if tag.trim().len() == 0 {
+        let pr = reference ?? "null"
+        tag = "#${pr}"
+    }
+    .Some(GitDescription { result: text.clone(), tag: tag, commits_ahead: ahead, commit_abbrev: commit, is_dirty: dirty, is_broken: broken })
+}
+pub fn describe<H: Host>(h: H) -> Option<GitDescription> {
+    let args: Vec<str> = ["describe", "--always", "--tags", "--long", "--dirty", "--broken"]
+    parse_description(h.git(args), h.env("GITHUB_SHA"), h.env("GITHUB_REF_NAME"))
+}
+pub fn main() {
+    let description = parse_description(.Some("release-v1-3-g1a2b3c4-dirty"), .None, .None)
+}
+

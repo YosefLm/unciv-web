@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/managers/RuinsManager.kt
+Package { name: "ruins_manager", caps: [], entry: "ruins_manager.main" }

@@ -1,0 +1,118 @@
+// Original: core/src/com/unciv/ui/components/input/KeyCharAndCode.kt
+namespace key_char_and_code
+
+@derive(Copy, Eq, Hash)
+pub struct KeyCharAndCode { pub character: u32, pub code: i32 }
+// Named key spellings collected from the pinned JVM build through
+// KeyCharAndCode(Input.Keys.*).toString(), including Unciv's DEL fixes.
+priv const KEY_NAMES: [str; 169] = [
+    "Soft Left", "Soft Right", "Home", "Back", "Call", "End Call", "0", "1",
+    "2", "3", "4", "5", "6", "7", "8", "9",
+    "*", "#", "Up", "Down", "Left", "Right", "Center", "Volume Up",
+    "Volume Down", "Power", "Camera", "Clear", "A", "B", "C", "D",
+    "E", "F", "G", "H", "I", "J", "K", "L",
+    "M", "N", "O", "P", "Q", "R", "S", "T",
+    "U", "V", "W", "X", "Y", "Z", ",", ".",
+    "L-Alt", "R-Alt", "L-Shift", "R-Shift", "Tab", "Space", "SYM", "Explorer",
+    "Envelope", "Enter", "Backspace", "`", "-", "=", "[", "]",
+    "\\", ";", "'", "/", "@", "Num", "Headset Hook", "Focus",
+    "Plus", "Menu", "Notification", "Search", "Play/Pause", "Stop Media", "Next Media", "Prev Media",
+    "Rewind", "Fast Forward", "Mute", "Page Up", "Page Down", "PICTSYMBOLS", "SWITCH_CHARSET", "A Button",
+    "B Button", "C Button", "X Button", "Y Button", "Z Button", "L1 Button", "R1 Button", "L2 Button",
+    "R2 Button", "Left Thumb", "Right Thumb", "Start", "Select", "Button Mode", "Escape", "Del",
+    "Caps Lock", "Scroll Lock", "Print", "Pause", "End", "Insert", "L-Ctrl", "R-Ctrl",
+    "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8",
+    "F9", "F10", "F11", "F12", "Num Lock", "Numpad 0", "Numpad 1", "Numpad 2",
+    "Numpad 3", "Numpad 4", "Numpad 5", "Numpad 6", "Numpad 7", "Numpad 8", "Numpad 9", "Num /",
+    "Num *", "Num -", "Num +", "Num .", "Num ,", "Num Enter", "Num =", "Num (",
+    "Num )", "F13", "F14", "F15", "F16", "F17", "F18", "F19",
+    "F20", "F21", "F22", "F23", "F24", "Mouse middle button", "Mouse back button", "Mouse forward button",
+    ":",
+]
+
+pub const BACK: KeyCharAndCode = KeyCharAndCode { character: 0, code: 4 }
+pub const ESC: KeyCharAndCode = KeyCharAndCode { character: 0, code: 111 }
+pub const RETURN: KeyCharAndCode = KeyCharAndCode { character: 0, code: 66 }
+pub const NUMPAD_ENTER: KeyCharAndCode = KeyCharAndCode { character: 0, code: 160 }
+pub const SPACE: KeyCharAndCode = KeyCharAndCode { character: 0, code: 62 }
+pub const DEL: KeyCharAndCode = KeyCharAndCode { character: 0, code: 112 }
+pub const TAB: KeyCharAndCode = KeyCharAndCode { character: 0, code: 61 }
+pub const UNKNOWN: KeyCharAndCode = KeyCharAndCode { character: 0, code: 0 }
+
+// Sparse ranges in the pinned GDX key table, including virtual mouse keys.
+fn code_at(i: i32) -> i32 {
+    if i < 112 { return i + 1 }
+    if i < 114 { return i + 3 }
+    if i < 116 { return i + 6 }
+    if i < 118 { return i + 7 }
+    if i < 153 { return i + 11 }
+    if i < 165 { return i + 30 }
+    if i < 168 { return i + 35 }
+    243
+}
+pub fn from_code(code: i32) -> KeyCharAndCode { KeyCharAndCode { character: 0, code: code } }
+pub fn ctrl(c: u32) -> KeyCharAndCode { KeyCharAndCode { character: c & 31, code: 0 } }
+pub fn ctrl_from_code(code: i32) -> KeyCharAndCode {
+    if code >= 29 && code <= 54 { return ctrl((code + 36).to_u32()) }
+    from_code(code)
+}
+pub fn ascii(c: u32) -> KeyCharAndCode {
+    let lower = if c >= 65 && c <= 90 { c + 32 } else { c }
+    KeyCharAndCode { character: lower, code: 0 }
+}
+fn scalar(c: u32) -> str {
+    let b = std.bytes.Bytes.new()
+    if c < 128 { b.push_byte(c.to_u8()) }
+    else if c < 2048 {
+        b.push_byte((192 | (c >> 6)).to_u8())
+        b.push_byte((128 | (c & 63)).to_u8())
+    } else if c <= 65535 {
+        b.push_byte((224 | (c >> 12)).to_u8())
+        b.push_byte((128 | ((c >> 6) & 63)).to_u8())
+        b.push_byte((128 | (c & 63)).to_u8())
+    }
+    b.to_str() ?? ""
+}
+pub fn named(text: str) -> KeyCharAndCode {
+    for i in 0..169 {
+        if KEY_NAMES[i] == text { return from_code(code_at(i.to_i32())) }
+    }
+    UNKNOWN
+}
+pub fn map_char(c: u32) -> KeyCharAndCode {
+    let upper = if c >= 97 && c <= 122 { c - 32 } else { c }
+    // GdxKeyCodeFixes maps missing names to UNKNOWN rather than -1.
+    named(scalar(upper))
+}
+pub fn parse(text: str) -> KeyCharAndCode {
+    let chars: Vec<u32> = []
+    for c: u32 in text.chars() {
+        if c > 65535 { return UNKNOWN }
+        chars.push(c)
+    }
+    if chars.len() == 1 { return map_char(chars[0]) }
+    if chars.len() == 3 && chars[0] == 34 && chars[2] == 34 { return map_char(chars[1]) }
+    if chars.len() == 6 && text.starts_with("Ctrl-") { return ctrl(chars[5]) }
+    if text == "ESC" { return ESC }
+    named(text)
+}
+pub fn display(key: KeyCharAndCode) -> str {
+    if key == UNKNOWN { return "" }
+    if key.character == 0 {
+        for i in 0..169 {
+            if code_at(i.to_i32()) == key.code { return KEY_NAMES[i].clone() }
+        }
+        return ""
+    }
+    if key.character < 32 { return "Ctrl-${scalar(key.character + 64)}" }
+    "\"${scalar(key.character)}\""
+}
+pub fn serialize(key: KeyCharAndCode) -> str { std.json.encode(display(key)) }
+pub fn deserialize(json: str) -> KeyCharAndCode fails { std.json.Bad } {
+    let text = std.json.decode<str>(json)?
+    parse(text)
+}
+pub fn main() {
+    let _ = serialize(parse("Ctrl-R"))
+}
+

@@ -1,0 +1,2 @@
+// Original: desktop/src/com/unciv/app/desktop/DesktopSaverLoader.kt
+Package { name: "desktop_saver_loader", caps: [], entry: "desktop_saver_loader.main" }

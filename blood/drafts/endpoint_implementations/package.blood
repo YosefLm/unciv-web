@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/EndpointImplementations.kt
+Package { name: "endpoint_implementations", entry: "endpoint_implementations.main", caps: [] }

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/nation/PersonalityValue.kt
+Package { name: "personality_value", caps: [], entry: "personality_value.main" }

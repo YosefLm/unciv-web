@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/models/metadata/GameSettings.kt
+namespace game_settings
+
+pub fn enabled(setting: str, desktop: bool) -> bool {
+    setting == "On" || (desktop && setting == "Default")
+}
+pub fn alternative_rendering(setting: Option<bool>, renderer: str) -> bool {
+    match setting {
+        .Some(value) => value,
+        .None => renderer == "Mali-G68"
+    }
+}
+
+pub fn main() {
+    let _ = alternative_rendering(.None, "Mali-G68")
+}

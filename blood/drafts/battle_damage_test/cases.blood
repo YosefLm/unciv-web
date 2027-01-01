@@ -1,0 +1,18 @@
+// Original: tests/src/com/unciv/logic/battle/BattleDamageTest.kt
+namespace battle_damage_test
+
+pub fn attack(count: i32, total: i32) -> bool {
+    count == 1 && total == 25
+}
+
+pub fn ordered(first: str, second: str) -> bool {
+    first == "Alpha" && second == "Zeta"
+}
+
+pub fn alternate(count: i32, total: i32) -> bool {
+    count == 1 && total == 15
+}
+
+pub fn main() {
+    let _ = alternate(1, 15)
+}

@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/ui/screens/worldscreen/worldmap/WorldMapMovementOverlayTest.kt
+Package { name: "world_map_movement_overlay_test", caps: [], entry: "world_map_movement_overlay_test.main" }

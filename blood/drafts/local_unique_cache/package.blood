@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/unique/LocalUniqueCache.kt
+Package { name: "local_unique_cache", caps: [], entry: "local_unique_cache.main" }

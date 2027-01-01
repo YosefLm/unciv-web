@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/actions/UiUnitAction.kt
+Package { name: "ui_unit_action", caps: [], entry: "ui_unit_action.main" }

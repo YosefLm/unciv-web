@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/unit/Promotion.kt
+Package { name: "promotion", caps: [], entry: "promotion.main" }

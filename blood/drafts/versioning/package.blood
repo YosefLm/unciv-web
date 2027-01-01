@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/Versioning.kt
+Package { name: "versioning", entry: "versioning.main", caps: [] }

@@ -1,0 +1,3 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/RawWebSocketSession.kt
+Package { name: "raw_web_socket_session", caps: [] }
+

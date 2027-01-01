@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/basescreen/BaseScreen.kt
+namespace base_screen
+
+pub fn resize(recreate: bool, old_w: i32, old_h: i32, width: i32, height: i32) -> str {
+    if !recreate { return "UpdateViewport" }
+    if old_w != width || old_h != height { return "Recreate" }
+    "Keep"
+}
+pub fn scene_debug(enabled: bool, crash: bool, start: bool) -> bool {
+    enabled && !crash && !start
+}
+pub fn fps_label(start: bool, show: bool) -> bool { !start && show }
+
+pub fn main() {
+    let _ = resize(true, 600, 800, 800, 600)
+}

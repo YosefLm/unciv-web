@@ -1,0 +1,68 @@
+// Original: tests/src/com/unciv/logic/civilization/InternationalProjectTest.kt
+namespace international_project_test
+
+// Each reset creates a fresh game. Slots 1 and 2 identify both a civ and its city.
+pub trait Host {
+    fn reset(mut h: Self, hex_radius: i32)
+    fn add_civ(mut h: Self, slot: i32, player: bool)
+    fn add_city(mut h: Self, slot: i32, x: i32, y: i32)
+    fn create_project(mut h: Self, base_cost: i32, highest: str, threshold: str)
+    fn contribute(mut h: Self, slot: i32, amount: i32)
+    fn constructed(h: Self) -> bool
+    fn total(h: Self) -> i32
+    fn greatest(h: Self, slot: i32) -> bool
+    fn above(h: Self, slot: i32, percent: i32) -> bool
+    fn select_project(mut h: Self, slot: i32)
+    fn construct_if_enough(mut h: Self, slot: i32)
+    fn selected(h: Self, slot: i32) -> bool
+    fn gold(h: Self, slot: i32) -> i32
+    fn complete(mut h: Self) -> bool
+}
+pub fn setup<H: Host>(mut h: H) {
+    h.reset(5)
+    h.add_civ(1, true)
+    h.add_civ(2, false)
+    h.add_city(1, 0, 0)
+    h.add_city(2, 2, 2)
+    h.create_project(10, "Gain [10] [Gold] <if our contribution is the highest>",
+        "Gain [10] [Culture] <if contribution is above [[100] / [Remaining [Major] Civilizations]]%>")
+}
+pub fn contributions_and_completion<H: Host>(mut h: H) -> bool {
+    setup(mut h)
+    if h.constructed() { return false }
+    h.contribute(1, 15)
+    h.contribute(2, 5)
+    if h.total() != 20 || !h.greatest(1) || h.greatest(2) || !h.constructed() { return false }
+    if !h.above(1, 74) || h.above(1, 75) { return false }
+    h.contribute(2, 15)
+    h.greatest(1) && h.greatest(2)
+}
+pub fn construction_queue<H: Host>(mut h: H) -> bool {
+    setup(mut h)
+    h.contribute(1, 20)
+    h.select_project(1)
+    h.select_project(2)
+    h.construct_if_enough(1)
+    !h.selected(2)
+}
+pub fn rewards_match(first: i32, second: i32, before_first: i32, before_second: i32) -> bool {
+    first == before_first + 10 && second <= before_second
+}
+pub fn completion_once<H: Host>(mut h: H) -> bool {
+    setup(mut h)
+    let first = h.gold(1)
+    let second = h.gold(2)
+    h.contribute(1, 15)
+    h.contribute(2, 5)
+    h.select_project(1)
+    h.construct_if_enough(1)
+    if !rewards_match(h.gold(1), h.gold(2), first, second) { return false }
+    let after = h.gold(1)
+    if h.complete() { return false }
+    h.select_project(1)
+    h.construct_if_enough(1)
+    h.gold(1) == after
+}
+pub fn main() {
+    let _ = rewards_match(10, 0, 0, 0)
+}

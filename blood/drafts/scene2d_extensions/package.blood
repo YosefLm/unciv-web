@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/extensions/Scene2dExtensions.kt
+Package { name: "scene2d_extensions", caps: [], entry: "scene2d_extensions.main" }

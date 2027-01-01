@@ -1,0 +1,63 @@
+// Original: core/src/com/unciv/ui/popups/ScrollableAnimatedMenuPopup.kt
+namespace scrollable_animated_menu_popup
+
+pub struct Size { pub width: f32, pub height: f32 }
+pub struct Measurements { pub total: Size, pub first_cell: Size }
+
+pub fn default_limits(stage_to_show_on: Size) -> Size {
+    Size { width: 0.95 * stage_to_show_on.width - 5.0, height: 0.95 * stage_to_show_on.height - 5.0 }
+}
+
+pub fn scroll_size(pref: Measurements, limits: Size) -> Size {
+    let height = if pref.total.height <= limits.height { pref.first_cell.height }
+        else { limits.height - (pref.total.height - pref.first_cell.height) }
+    // Kotlin compares preferred width with maximum HEIGHT before applying the width limit.
+    let width = if pref.total.width <= limits.height { pref.first_cell.width }
+        else { limits.width - (pref.total.width - pref.first_cell.width) }
+    Size { width, height }
+}
+
+// Table and cell handles belong to the UI host. add_scroll wraps the top
+// in AutoScrollPane, grows it horizontally, then starts the next row.
+pub struct ScrollableAnimatedMenuPopup {
+    pub create_scrollable: fn() -> Option<i32>,
+    pub create_wrapper: fn() -> i32,
+    pub add_scroll: fn(i32, i32) -> i32,
+    pub create_fixed: fn() -> Option<i32>,
+    pub add_fixed: fn(i32, i32) -> (),
+    pub measure: fn(i32) -> Measurements,
+    pub resize: fn(i32, Size) -> ()
+}
+
+pub fn ScrollableAnimatedMenuPopup.create_content_table(p: ScrollableAnimatedMenuPopup, limits: Size) -> Option<i32> {
+    let create_scrollable = p.create_scrollable
+    let .Some(top) = create_scrollable() else { return .None }
+    let create_wrapper = p.create_wrapper
+    let table = create_wrapper()
+    let add_scroll = p.add_scroll
+    let cell = add_scroll(table, top)
+    let create_fixed = p.create_fixed
+    if create_fixed() is .Some(bottom) {
+        let add_fixed = p.add_fixed
+        add_fixed(table, bottom)
+    }
+    let measure = p.measure
+    let resize = p.resize
+    resize(cell, scroll_size(measure(table), limits))
+    .Some(table)
+}
+
+priv fn top() -> Option<i32> { .Some(1) }
+priv fn wrapper() -> i32 { 2 }
+priv fn scroll(table: i32, content: i32) -> i32 { 3 }
+priv fn fixed() -> Option<i32> { .None }
+priv fn add(table: i32, content: i32) {}
+priv fn measure_table(table: i32) -> Measurements {
+    Measurements { total: Size { width: 400.0, height: 800.0 }, first_cell: Size { width: 370.0, height: 790.0 } }
+}
+priv fn size_cell(cell: i32, size: Size) {}
+pub fn main() {
+    let popup = ScrollableAnimatedMenuPopup { create_scrollable: top, create_wrapper: wrapper, add_scroll: scroll,
+        create_fixed: fixed, add_fixed: add, measure: measure_table, resize: size_cell }
+    let _ = popup.create_content_table(default_limits(Size { width: 800.0, height: 600.0 }))
+}

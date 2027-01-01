@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/uniques/EventCircularTriggersTest.kt
+Package { name: "event_circular_triggers_test", caps: [], entry: "event_circular_triggers_test.main" }

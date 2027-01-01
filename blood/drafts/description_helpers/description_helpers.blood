@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/DescriptionHelpers.kt
+namespace description_helpers
+
+pub struct Line { pub link: str, pub color: str, pub separator: bool }
+pub fn visible(hidden: bool, excluded: bool) -> bool { !hidden && !excluded }
+pub fn format_line(first: bool, leading: bool, color_resources: bool, consumes: bool, resource: str) -> Line {
+    let highlight = color_resources && consumes
+    .{ link: if highlight { "Resources/${resource}" } else { "" }, color: if highlight { "#F42" } else { "" }, separator: first && leading }
+}
+
+pub fn main() {
+    let _ = format_line(true, true, true, true, "Iron")
+}

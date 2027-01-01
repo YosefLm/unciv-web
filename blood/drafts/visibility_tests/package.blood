@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/map/VisibilityTests.kt
+Package { name: "visibility_tests", caps: [], entry: "visibility_tests.main" }

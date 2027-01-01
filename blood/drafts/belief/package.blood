@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/Belief.kt
+Package { name: "belief", entry: "belief.main", caps: [] }

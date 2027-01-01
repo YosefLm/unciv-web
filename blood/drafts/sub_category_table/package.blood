@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/SubCategoryTable.kt
+Package { name: "sub_category_table", caps: [], entry: "sub_category_table.main" }

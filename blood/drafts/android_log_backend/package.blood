@@ -1,0 +1,2 @@
+// Original: android/src/com/unciv/app/AndroidLogBackend.kt
+Package { name: "android_log_backend", caps: [], entry: "android_log_backend.main" }

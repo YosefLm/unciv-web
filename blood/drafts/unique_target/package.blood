@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueTarget.kt
+Package { name: "unique_target", caps: [], entry: "unique_target.main" }

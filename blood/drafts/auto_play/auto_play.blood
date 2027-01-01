@@ -1,0 +1,28 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/AutoPlay.kt
+namespace auto_play
+
+pub struct AutoPlay { pub remaining: i32, pub running: bool, pub players_turn: bool }
+pub fn start(mut a: AutoPlay, max_turns: i32) { a.running = false; a.remaining = max_turns }
+pub fn end_turn(mut a: AutoPlay, until_end: bool) {
+    if !until_end && a.remaining > 0 { a.remaining = a.remaining - 1 }
+}
+pub fn stop(mut a: AutoPlay) { a.running = false; a.remaining = 0 }
+pub fn begin_job(mut a: AutoPlay) -> bool {
+    if a.running { return false }
+    a.running = true
+    a.players_turn = false
+    true
+}
+pub fn finish(mut a: AutoPlay, restore: bool) { a.running = false; if restore { a.players_turn = true } }
+pub fn playing(a: AutoPlay) -> bool { a.running || a.remaining > 0 }
+pub fn should_continue(a: AutoPlay) -> bool { !a.running && a.remaining > 0 }
+
+pub fn main() {
+    let a = AutoPlay { remaining: 0, running: false, players_turn: true }
+    start(mut a, 4)
+    let _ = begin_job(mut a)
+    finish(mut a, true)
+    end_turn(mut a, false)
+    let _ = should_continue(a)
+    stop(mut a)
+}

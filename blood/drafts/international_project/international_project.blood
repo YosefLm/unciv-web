@@ -1,0 +1,140 @@
+// Original: core/src/com/unciv/models/InternationalProject.kt
+// Original: core/src/com/unciv/logic/civilization/NotificationIcons.kt
+namespace international_project
+
+pub struct Building {
+    pub name: str
+    pub cost: i32
+    pub link: str
+    pub unique_ids: Vec<u64>
+}
+
+pub struct InternationalProject {
+    pub name: str
+    pub contributions: Map<str, i32>
+    pub is_claimed: bool = false
+    priv constructed: bool = false
+    priv building: Option<Building> = .None
+    priv major_count: i32 = 0
+    priv production_modifier: f32 = 1.0
+}
+
+pub fn InternationalProject.new(name: str = "") -> InternationalProject {
+    InternationalProject { name: name.clone(), contributions: Map.new() }
+}
+
+pub fn InternationalProject.duplicate(p: InternationalProject) -> InternationalProject {
+    InternationalProject { name: p.name.clone(), contributions: p.contributions.clone(), is_claimed: p.is_claimed }
+}
+
+// Host looks up the building by project name and supplies current game settings.
+pub fn InternationalProject.set_transients(mut p: InternationalProject, move building: Option<Building>, major_count: i32, production_modifier: f32) {
+    p.building = move building
+    p.major_count = major_count
+    p.production_modifier = production_modifier
+}
+
+pub fn InternationalProject.get_cost(p: InternationalProject) -> i32 {
+    let .Some(building) = p.building else { return 0 }
+    let cost = building.cost.to_f32() * p.major_count.to_f32() * p.production_modifier
+    if cost >= 2147483648.0 { return 2147483647 }
+    if cost <= -2147483648.0 { return -2147483648 }
+    if cost != cost { return 0 }
+    cost.to_i32()
+}
+
+@overflow(wrap)
+pub fn InternationalProject.get_total_contributions(p: InternationalProject) -> i32 {
+    let sum: i32 = 0
+    for amount in p.contributions.values_view() { sum += amount }
+    sum
+}
+
+pub fn InternationalProject.is_constructed(mut p: InternationalProject) -> bool {
+    if !p.constructed { p.constructed = p.get_total_contributions() >= p.get_cost() }
+    p.constructed
+}
+
+pub fn InternationalProject.get_contribution(p: InternationalProject, civ_id: str) -> Option<i32> {
+    p.contributions.lookup_str(civ_id)
+}
+
+pub fn InternationalProject.is_greatest_contributor(p: InternationalProject, civ_id: str) -> bool {
+    let value = p.get_contribution(civ_id) ?? return false
+    for amount in p.contributions.values_view() {
+        if amount > value { return false }
+    }
+    true
+}
+
+@overflow(wrap)
+pub fn InternationalProject.has_contribution_above(p: InternationalProject, civ_id: str, percentage: i32) -> bool {
+    let value = p.get_contribution(civ_id) ?? return false
+    value > p.get_cost() * percentage / 100
+}
+
+// Evaluated by the host against the requesting civilization and building.
+pub struct Availability {
+    pub unavailable_by_settings: bool
+    pub missing_tech: bool
+    pub unavailable_unique_applies: bool
+    pub failed_only_available_or_build_when_modifier: bool
+    pub unique_to_mismatch: bool
+    pub replaced: bool
+}
+
+pub fn InternationalProject.is_international_project_available(mut p: InternationalProject, checks: Availability) -> bool {
+    if p.building is .None { return false }
+    if p.is_constructed() { return true }
+    !checks.unavailable_by_settings && !checks.missing_tech && !checks.unavailable_unique_applies
+        && !checks.failed_only_available_or_build_when_modifier && !checks.unique_to_mismatch && !checks.replaced
+}
+
+pub trait ProjectHost {
+    fn civilizations(host: Self) -> Vec<u64>
+    fn cities(host: Self, civ: u64) -> Vec<u64>
+    fn remove_all_by_name(mut host: Self, city: u64, building: str)
+    fn validate_queue(mut host: Self, city: u64)
+    // Return zero for trigger conditionals or unmet conditions.
+    fn applicable_multiplier(host: Self, civ: u64, unique_id: u64) -> i32
+    fn trigger(mut host: Self, civ: u64, unique_id: u64, reason: str)
+    fn notify_general(mut host: Self, civ: u64, text: str, link: str, icon: str, building_icon: str)
+}
+
+pub fn InternationalProject.complete_construction<H: ProjectHost>(mut p: InternationalProject, mut host: H) -> bool {
+    if p.building is .None || !p.is_constructed() || p.is_claimed { return false }
+    p.is_claimed = true
+    let .Some(building) = p.building else { return false }
+    let civs = host.civilizations()
+    for civ in civs {
+        for city in host.cities(civ) {
+            host.remove_all_by_name(city, building.name)
+            host.validate_queue(city)
+        }
+    }
+    let icon = "BuildingIcons/${building.name}"
+    let reason = "due to constructing [${building.name}]"
+    let text = "The International Project [${building.name}] has been completed"
+    for civ in civs {
+        for id in building.unique_ids {
+            let count = host.applicable_multiplier(civ, id)
+            let i = 0
+            while i < count {
+                host.trigger(civ, id, reason)
+                i += 1
+            }
+        }
+        host.notify_general(civ, text, building.link, "StatIcons/Production", icon)
+    }
+    true
+}
+
+pub fn main() {
+    let project = InternationalProject.new("World Fair")
+    project.set_transients(.Some(Building { name: "World Fair", cost: 100, link: "Building/World Fair", unique_ids: [] }), 2, 1.0)
+    project.contributions.insert("Rome", 120)
+    let _ = project.has_contribution_above("Rome", 50)
+    let _ = project.is_greatest_contributor("Rome")
+    let _ = project.is_constructed()
+    let _ = project.duplicate()
+}

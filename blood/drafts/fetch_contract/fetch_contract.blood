@@ -1,0 +1,14 @@
+// Original: web/validation/http-fetch-engine/src/main/kotlin/validation/Main.kt
+namespace fetch_contract
+
+pub fn apply(status: fn(str) -> i32, header: fn(str, str) -> str, body: fn(str) -> str) -> bool {
+    if status("GET") != 207 || header("GET", "X-Fetch-Probe") != "streamed" { return false }
+    if body("GET") != "streamed café 🧭 response body" { return false }
+    if header("HEAD", "Content-Length") != "123" || header("HEAD", "Content-Encoding") != "x-custom" || body("HEAD") != "" { return false }
+    if status("empty") != 204 || header("empty", "Content-Length") != "" || header("empty", "X-Metadata") != "kept" || body("empty") != "" { return false }
+    status("POST") == 201 && body("POST") == "post accepté 🏁" && status("error") == 503 && body("error") == "server unavailable"
+}
+
+pub fn main() {
+    let run: fn(fn(str) -> i32, fn(str, str) -> str, fn(str) -> str) -> bool = apply
+}

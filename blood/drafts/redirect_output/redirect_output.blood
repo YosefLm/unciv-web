@@ -1,0 +1,16 @@
+// Original: tests/src/com/unciv/testing/RedirectOutput.kt
+namespace redirect_output
+
+pub enum RedirectPolicy { Show, ShowOnFailure, Discard }
+pub struct RedirectOutput { pub policy: RedirectPolicy }
+pub fn show_output(annotation: RedirectOutput, failed: bool) -> bool {
+    match annotation.policy {
+        .Show => true,
+        .ShowOnFailure => failed,
+        .Discard => false,
+    }
+}
+
+pub fn main() {
+    let _ = show_output(RedirectOutput { policy: .ShowOnFailure }, true)
+}

@@ -1,0 +1,57 @@
+// Original: tests/src/com/unciv/logic/civilization/FreeBuildingTests.kt
+namespace free_building_tests
+
+pub struct Host {
+    pub reset_hex_map: fn(i32)
+    pub add_civ: fn(str) -> i32
+    pub unlock_all_techs: fn(i32)
+    pub add_city: fn(i32, i32, i32) -> i32
+    pub buildings: fn(i32) -> Vec<str>
+}
+
+@derive(Copy, Eq)
+pub enum Scenario { CheapestLimit, CheapestOnly, SpecificLimit, SpecificOnly, AllCities }
+pub fn scenarios() -> Vec<Scenario> {
+    return [.CheapestLimit, .CheapestOnly, .SpecificLimit, .SpecificOnly, .AllCities]
+}
+pub fn unique_for(s: Scenario) -> str {
+    if s == .AllCities { return "Gain a free [Monument] [in all cities]" }
+    if s == .CheapestLimit || s == .CheapestOnly {
+        return "Provides the cheapest [Culture] building in your first [4] cities for free"
+    }
+    return "Provides a [Monument] in your first [4] cities for free"
+}
+
+pub fn run_case(host: Host, s: Scenario) -> bool {
+    let reset = host.reset_hex_map
+    let add_civ = host.add_civ
+    let unlock = host.unlock_all_techs
+    let add_city = host.add_city
+    let buildings = host.buildings
+    reset(5)
+    let civ = add_civ(unique_for(s))
+    unlock(civ)
+    let capital = add_city(civ, 1, 1)
+    if s == .CheapestOnly || s == .SpecificOnly {
+        let built = buildings(capital)
+        if !built.contains("Monument") { return false }
+        for name in built {
+            if name != "Monument" && name != "Palace" { return false }
+        }
+        return true
+    }
+    let cities: Vec<i32> = [capital]
+    cities.push(add_city(civ, 1, 2))
+    cities.push(add_city(civ, 2, 2))
+    cities.push(add_city(civ, 2, 1))
+    cities.push(add_city(civ, 0, 1))
+    let count: i32 = 0
+    for city in cities {
+        if buildings(city).contains("Monument") { count += 1 }
+    }
+    if s == .AllCities { return count == 5 }
+    return count == 4
+}
+pub fn main() {
+    let cases = scenarios()
+}

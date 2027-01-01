@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/screens/savescreens/VerticalFileListScrollPane.kt
+namespace vertical_file_list_scroll_pane
+
+pub fn distance(height: f32, button_y: f32, button_height: f32, y: f32) -> f32 {
+    let end = height - button_y
+    let start = end - button_height
+    if start > y { return y - start }
+    if end < y { return y - end }
+    0.0
+}
+pub fn auto_select(filtered: bool, count: i32, selected: bool) -> bool {
+    filtered && count == 1 && !selected
+}
+pub fn matches(term_hits: Vec<bool>) -> bool {
+    for i in 0..term_hits.len() { if !term_hits[i] { return false } }
+    true
+}
+
+pub fn main() {
+    let _ = distance(200.0, 10.0, 30.0, 50.0)
+}

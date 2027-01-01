@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/view/ViewPurityTest.kt
+Package { name: "view_purity_test", caps: [], entry: "view_purity_test.main" }

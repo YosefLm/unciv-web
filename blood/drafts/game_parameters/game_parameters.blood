@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/models/metadata/GameParameters.kt
+namespace game_parameters
+
+pub fn rulesets(base: str, mods: Vec<str>) -> Vec<str> {
+    let ordered: Vec<str> = [base.clone()]
+    for item in mods {
+        let seen = false
+        for previous in ordered { if item == previous { seen = true } }
+        if !seen { ordered.push(item.clone()) }
+    }
+    ordered
+}
+pub fn city_states(random: bool, low: i32, high: i32, count: i32) -> str {
+    if random { return "Random number of City-States: ${low}..${high}" }
+    "${count} CS"
+}
+
+pub fn main() {
+    let _ = rulesets("Base", ["Mod"])
+}

@@ -1,0 +1,11 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/tabs/MapEditorOptionsTab.kt
+namespace map_editor_options_tab
+
+pub fn can_change_wrap(rectangular: bool, radius: i32, tiny: i32, width: i32, wrapped: bool) -> bool {
+    if !rectangular || radius < tiny { return false }
+    width % 2 == 0 || wrapped
+}
+
+pub fn main() {
+    let _ = can_change_wrap(true, 20, 10, 31, true)
+}

@@ -1,0 +1,76 @@
+// Original: core/src/com/unciv/logic/automation/civilization/AutomationCache.kt
+// Original: core/src/com/unciv/view/RoadPathingCache.kt
+namespace automation_cache
+
+// A host handle identifies each TileView and PathingMapView. Create a fresh
+// cache per automation round so that changed roads cannot reuse stale maps.
+pub struct RoadPathingCache { priv pathing_maps: Map<i32, i32> }
+
+pub fn RoadPathingCache.new() -> RoadPathingCache {
+    RoadPathingCache { pathing_maps: Map.new() }
+}
+
+pub fn RoadPathingCache.get_or_put(mut cache: RoadPathingCache, start: i32, create: fn() -> i32) -> i32 {
+    if cache.pathing_maps.lookup(start) is .Some(handle) { return handle }
+    let handle = create()
+    cache.pathing_maps.insert(start, handle)
+    handle
+}
+
+// The caller appends sightings in increasing distance order. A sighting
+// may outlive the enemy unit and must be checked before use.
+pub struct EnemyTile {
+    pub tile_view: i32
+    pub distance: i32
+}
+
+pub struct ClosestEnemyTileData {
+    pub distance_searched: i32
+    pub tiles_with_enemies: Vec<EnemyTile>
+}
+
+// View handles are stable only for the current automation round.
+pub struct AutomationCache {
+    pub road_pathing_cache: RoadPathingCache
+    priv neighboring_own_cities: Map<i32, Vec<i32>>
+    pub distance_to_closest_enemy_tiles: Map<i32, ClosestEnemyTileData>
+}
+
+pub fn AutomationCache.new() -> AutomationCache {
+    AutomationCache {
+        road_pathing_cache: RoadPathingCache.new(),
+        neighboring_own_cities: Map.new(),
+        distance_to_closest_enemy_tiles: Map.new()
+    }
+}
+
+// The host supplies CityView.getNeighboringOwnCities. Only the first lookup
+// for a city chooses the radius, even when that lookup returns no neighbors.
+pub fn AutomationCache.get_neighboring_own_cities(mut cache: AutomationCache, city: i32, max_distance: i32, query: (i32, i32) -> Vec<i32>) -> Vec<i32> {
+    if cache.neighboring_own_cities.lookup(city) is .Some(cities) { return cities }
+    let cities = query(city, max_distance)
+    cache.neighboring_own_cities.insert(city, cities.clone())
+    cities
+}
+
+pub fn AutomationCache.neighboring_own_cities_default(mut cache: AutomationCache, city: i32, query: (i32, i32) -> Vec<i32>) -> Vec<i32> {
+    cache.get_neighboring_own_cities(city, 12, query)
+}
+
+priv fn nearby(city: i32, radius: i32) -> Vec<i32> {
+    if city == 1 && radius >= 5 { return [2] }
+    []
+}
+
+priv fn create_map() -> i32 { 1 }
+
+pub fn main() {
+    let cache = AutomationCache.new()
+    let _ = cache.neighboring_own_cities_default(1, nearby)
+    let _ = cache.get_neighboring_own_cities(1, 3, nearby)
+    let _ = cache.road_pathing_cache.get_or_put(0, create_map)
+    cache.distance_to_closest_enemy_tiles.insert(0, ClosestEnemyTileData {
+        distance_searched: 2,
+        tiles_with_enemies: [EnemyTile { tile_view: 3, distance: 2 }]
+    })
+}

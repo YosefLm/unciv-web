@@ -1,0 +1,22 @@
+// Original: tests/src/com/unciv/uniques/UniqueErrorTests.kt
+namespace unique_error_tests
+
+pub fn valid(errors: bool) -> bool {
+    errors == false
+}
+
+pub fn invalid(not_ok: bool) -> bool {
+    not_ok == true
+}
+
+pub fn acyclic(circular_promotion_errors: i32) -> bool {
+    circular_promotion_errors == 0
+}
+
+pub fn single_error(count: i32) -> bool {
+    count == 1
+}
+
+pub fn main() {
+    let _ = single_error(1)
+}

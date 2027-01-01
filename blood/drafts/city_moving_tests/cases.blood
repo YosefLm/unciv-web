@@ -1,0 +1,12 @@
+// Original: tests/src/com/unciv/logic/civilization/CityMovingTests.kt
+namespace city_moving_tests
+
+pub fn conquered_capital(transferred: bool, still_capital: bool, successor: bool, connected: bool) -> bool {
+    transferred && !still_capital && successor && connected
+}
+pub fn moved_city(transferred: bool, capital: bool, connected: bool) -> bool { transferred && !capital && connected }
+pub fn resources(salt: bool, iron: i32) -> bool { salt && iron == 3 }
+
+pub fn main() {
+    let _ = resources(true, 3)
+}

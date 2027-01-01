@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/tile/TileResource.kt
+Package { name: "tile_resource", entry: "tile_resource.main", caps: [] }

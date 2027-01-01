@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/multiplayerscreens/FriendPickerList.kt
+Package { name: "friend_picker_list", caps: [], entry: "friend_picker_list.main" }

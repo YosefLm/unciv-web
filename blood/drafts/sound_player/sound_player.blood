@@ -1,0 +1,122 @@
+// Original: core/src/com/unciv/ui/audio/SoundPlayer.kt
+// Original: core/src/com/unciv/models/UncivSound.kt
+namespace sound_player
+
+pub struct Config {
+    pub initialized: bool
+    pub game_mods: Vec<str>
+    pub visual_mods: Vec<str>
+    pub game_hash: i32
+    pub visual_hash: i32
+    pub separator: str
+}
+
+pub struct Entry { pub name: str, pub resource: Option<u64> }
+pub struct Cache { pub hash: Option<i32> = .None, pub entries: Vec<Entry> = [] }
+pub struct Loaded { pub resource: u64, pub fresh: bool }
+
+// Host serializes cache writes and runs delayed jobs on the indicated thread.
+// Audio handles are opaque. Failed decoding returns None.
+pub trait Audio {
+    fn find(h: Self, path: str, local: bool) -> Option<u64>
+    fn load(mut h: Self, file: u64) -> Option<u64>
+    fn dispose(mut h: Self, resource: u64)
+    fn abort_preload(mut h: Self)
+    fn start_preload(mut h: Self, names: Vec<str>, interval_ms: i32)
+    fn play_now(mut h: Self, resource: u64, volume: f32) -> i64
+    fn retry(mut h: Self, resource: u64, volume: f32, gl: bool, initial_ms: i32, interval_ms: i32, attempts: i32)
+    fn schedule_gl(mut h: Self, name: str, delay_ms: i64)
+}
+
+pub fn folders(c: Config) -> Vec<str> {
+    let result: Vec<str> = []
+    let seen: Map<str, bool> = Map.new()
+    let sep = c.separator
+    if c.initialized {
+        for name in c.game_mods {
+            if seen.lookup_str(name) is .Some(_) { continue }
+            seen.insert(name.clone(), true)
+            result.push("mods${sep}${name}${sep}")
+        }
+        for name in c.visual_mods {
+            if seen.lookup_str(name) is .Some(_) { continue }
+            seen.insert(name.clone(), true)
+            result.push("mods${sep}${name}${sep}")
+        }
+    }
+    result.push("")
+    result
+}
+
+pub fn clear<H: Audio>(mut cache: Cache, mut h: H) {
+    h.abort_preload()
+    let old = cache.entries.clone()
+    cache.entries.clear()
+    cache.hash = .None
+    for e in old { if e.resource is .Some(id) { h.dispose(id) } }
+}
+
+pub fn check_cache<H: Audio>(mut cache: Cache, mut h: H, c: Config) {
+    if !c.initialized { return }
+    let hash = c.game_hash ^ c.visual_hash
+    if cache.hash == .Some(hash) && hash != -2147483647 - 1 { return }
+    clear(mut cache, mut h)
+    cache.hash = .Some(hash)
+    let names: Vec<str> = ["click", "whoosh", "construction", "promote", "upgrade", "coin", "chimes", "choir"]
+    h.start_preload(names, 10)
+}
+
+priv fn file_for<H: Audio>(h: H, c: Config, name: str) -> Option<u64> {
+    let extensions: Vec<str> = ["mp3", "ogg", "wav"]
+    let sep = c.separator
+    for folder in folders(c) {
+        for ext in extensions {
+            let path = "${folder}sounds${sep}${name}.${ext}"
+            if h.find(path, true) is .Some(id) { return .Some(id) }
+            if h.find(path, false) is .Some(id) { return .Some(id) }
+        }
+    }
+    .None
+}
+
+pub fn get<H: Audio>(mut cache: Cache, mut h: H, c: Config, name: str) -> Option<Loaded> {
+    check_cache(mut cache, mut h, c)
+    for e in cache.entries {
+        if e.name != name { continue }
+        let id = e.resource ?? return .None
+        return .Some(Loaded { resource: id, fresh: false })
+    }
+    let resource: Option<u64> = .None
+    if file_for(h, c, name) is .Some(file) { resource = h.load(file) }
+    cache.entries.push(Entry { name: name.clone(), resource: resource })
+    let id = resource ?? return .None
+    .Some(Loaded { resource: id, fresh: true })
+}
+
+pub fn play<H: Audio>(mut cache: Cache, mut h: H, c: Config, name: str, silent: bool, volume: f32, android: bool) -> bool {
+    if silent || volume.to_f64() < 0.01 { return true }
+    let sound = get(mut cache, mut h, c, name) ?? return false
+    if android {
+        if sound.fresh || h.play_now(sound.resource, volume) == -1 {
+            h.retry(sound.resource, volume, false, 40, 20, 12)
+        }
+    } else if h.play_now(sound.resource, volume) == -1 {
+        h.retry(sound.resource, volume, true, 20, 0, 1)
+    }
+    true
+}
+
+pub fn repeated<H: Audio>(mut h: H, name: str, count: i32, delay_ms: i64) {
+    h.schedule_gl(name, 0)
+    let i: i32 = 1
+    while i < count {
+        h.schedule_gl(name, i.to_i64() * delay_ms)
+        i += 1
+    }
+}
+
+pub fn main() {
+    let config = Config { initialized: true, game_mods: ["Example"], visual_mods: [],
+        game_hash: 1, visual_hash: 0, separator: "/" }
+    let paths = folders(config)
+}

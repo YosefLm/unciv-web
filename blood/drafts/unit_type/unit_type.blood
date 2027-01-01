@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/models/ruleset/unit/UnitType.kt
+namespace unit_type
+
+pub fn matches(domain: str, name: str, filter: str, tagged: bool) -> bool {
+    if filter == "Land" || filter == "Water" || filter == "Air" { return domain == filter }
+    name == filter || tagged
+}
+pub fn ordinal(domain: str) -> i32 {
+    if domain == "Land" { return 0 }
+    if domain == "Water" { return 1 }
+    if domain == "Air" { return 2 }
+    100
+}
+pub fn group(domain: str, name: str) -> i32 {
+    let base = ordinal(domain) * 2
+    if name.starts_with("Domain: ") { return base }
+    base + 1
+}
+
+pub fn main() {
+    let _ = group("Land", "City")
+}

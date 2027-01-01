@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/diplomacyscreen/TradeTable.kt
+Package { name: "trade_table", caps: [], entry: "trade_table.main" }

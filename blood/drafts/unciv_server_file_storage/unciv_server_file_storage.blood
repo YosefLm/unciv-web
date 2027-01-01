@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/logic/multiplayer/storage/UncivServerFileStorage.kt
+namespace unciv_server_file_storage
+
+pub fn file_url(server: str, file: str) -> str { "${server}/files/${file}" }
+pub fn outcome(method: str, success: bool, status: i32) -> str {
+    if success { return "Success" }
+    if status == 404 && (method == "GET" || method == "DELETE") { return "FileNotFound" }
+    if status == 401 && method == "PUT" { return "AuthenticationRequired" }
+    "Error"
+}
+
+pub fn main() {
+    let _ = outcome("GET", false, 404)
+}

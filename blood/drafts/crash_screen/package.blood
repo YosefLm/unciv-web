@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/crashhandling/CrashScreen.kt
+Package { name: "crash_screen", caps: [], entry: "crash_screen.main" }

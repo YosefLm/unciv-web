@@ -1,0 +1,140 @@
+// Original: core/src/com/unciv/logic/map/mapunit/UnitTurnManager.kt
+namespace unit_turn_manager
+
+// Host evaluates live predicates after earlier effects. EnemyInThree requires
+// a visible military unit at war. Restricted means owned, non-city-state
+// territory with no passage permission.
+pub enum Check {
+    Sleeping, Military, MilitaryGuard, CityCenter, EnemyInThree, UntilHealed,
+    Restricted, ForeignAccess, Movement, ImprovementInProgress, CanBuild,
+    Moved, Fortified, Guarding, CanFortify, HealAfterAction,
+    PreparingParadrop, PreparingAirSweep, Religious, Destroyed
+}
+pub enum Stat { MaxMovement, Health, Fortification, Attacks, Heal, FaithLost, Faith, TerrainDamage }
+pub enum Trigger { Start, End, EndOnMatchingTile }
+pub enum Effect {
+    ClearPath, Movement(f32), ResetAttacks, MarkDue, TriggerUniques(Trigger), ClearAction,
+    NotifyHealed, Teleport, RememberMovement, ClearAttackHistory, SetTurns(i32, i32),
+    RemoveStatus(i32), UpdateUniques, ReassignPopulation, Fortification(i32),
+    Heal(i32), FaithLost(i32), NotifyFaithLost, Destroy, Damage(i32),
+    NotifyCitadel(i32, i32, bool), NotifyTerrain(i32, bool)
+}
+pub struct Status { pub id: i32, pub turns: i32 }
+pub struct Improvement {
+    pub tile: i32, pub unpillaged: bool, pub enemy_owner: bool, pub damages: Vec<i32>
+}
+
+// Callbacks are bound to one unit. TriggerUniques fires every matching
+// unique synchronously. NotifyCitadel informs both owners using the tile ID.
+pub struct UnitTurnManager {
+    pub check: fn(Check) -> bool,
+    pub read: fn(Stat) -> i32,
+    pub emit: fn(Effect) -> (),
+    pub statuses: fn() -> Vec<Status>,
+    pub worker_turn_completed: fn() -> bool,
+    pub religious_losses: fn() -> Vec<i32>,
+    pub neighbors: fn() -> Vec<Improvement>
+}
+
+@overflow(wrap)
+pub fn UnitTurnManager.start_turn(u: UnitTurnManager) {
+    let check = u.check
+    let read = u.read
+    let emit = u.emit
+    let statuses = u.statuses
+    emit(.ClearPath)
+    emit(.Movement(read(.MaxMovement).to_f32()))
+    emit(.ResetAttacks)
+    emit(.MarkDue)
+    emit(.TriggerUniques(.Start))
+    if check(.Sleeping) && (check(.Military) || (!check(.MilitaryGuard) && !check(.CityCenter))) && check(.EnemyInThree) {
+        emit(.ClearAction)
+    }
+    if read(.Health) > 99 && check(.UntilHealed) {
+        emit(.ClearAction)
+        emit(.NotifyHealed)
+    }
+    if !check(.ForeignAccess) && check(.Restricted) { emit(.Teleport) }
+    emit(.RememberMovement)
+    emit(.ClearAttackHistory)
+    for status in statuses() {
+        let remaining = status.turns - 1
+        emit(.SetTurns(status.id, remaining))
+        if remaining <= 0 { emit(.RemoveStatus(status.id)) }
+    }
+    emit(.UpdateUniques)
+}
+
+@overflow(wrap)
+priv fn citadel_damage(u: UnitTurnManager) {
+    let neighbors = u.neighbors
+    let emit = u.emit
+    let read = u.read
+    let best: Option<i32> = .None
+    let damage = 0i32
+    for tile in neighbors() {
+        if !tile.unpillaged || !tile.enemy_owner { continue }
+        let total = 0i32
+        for value in tile.damages { total += value }
+        if best is .None || total > damage { best = .Some(tile.tile); damage = total }
+    }
+    let .Some(id) = best else { return }
+    if damage == 0 { return }
+    emit(.Damage(damage))
+    let lethal = read(.Health) <= 0
+    emit(.NotifyCitadel(id, damage, lethal))
+    if lethal { emit(.Destroy) }
+}
+
+@overflow(wrap)
+pub fn UnitTurnManager.end_turn(u: UnitTurnManager) {
+    let check = u.check
+    let read = u.read
+    let emit = u.emit
+    let worker = u.worker_turn_completed
+    emit(.ClearPath)
+    emit(.TriggerUniques(.End))
+    if check(.Movement) && check(.ImprovementInProgress) && check(.CanBuild) && worker() {
+        emit(.ReassignPopulation)
+    }
+    if !check(.Moved) && (check(.Fortified) || (check(.Guarding) && check(.CanFortify))) && read(.Fortification) < 2 {
+        emit(.Fortification(read(.Fortification) + 1))
+    }
+    if !check(.Fortified) && !check(.Guarding) { emit(.Fortification(0)) }
+    if (!check(.Moved) && read(.Attacks) == 0) || check(.HealAfterAction) {
+        let amount = read(.Heal)
+        if amount != 0 { emit(.Heal(amount)) }
+    }
+    if check(.PreparingParadrop) || check(.PreparingAirSweep) { emit(.ClearAction) }
+    if check(.Religious) && check(.Restricted) {
+        let losses = u.religious_losses
+        let values = losses()
+        if !values.is_empty() {
+            let minimum = values[0]
+            for value in values { if value < minimum { minimum = value } }
+            emit(.FaithLost(read(.FaithLost) + minimum))
+        }
+        if read(.FaithLost) >= read(.Faith) { emit(.NotifyFaithLost); emit(.Destroy) }
+    }
+    citadel_damage(u)
+    let damage = read(.TerrainDamage)
+    if damage != 0 {
+        emit(.Damage(damage))
+        emit(.NotifyTerrain(damage, check(.Destroyed)))
+    }
+    emit(.RememberMovement)
+    emit(.TriggerUniques(.EndOnMatchingTile))
+}
+
+priv fn check(key: Check) -> bool { false }
+priv fn read(key: Stat) -> i32 { 0 }
+priv fn emit(effect: Effect) {}
+priv fn statuses() -> Vec<Status> { [] }
+priv fn worker_turn_completed() -> bool { false }
+priv fn religious_losses() -> Vec<i32> { [] }
+priv fn neighbors() -> Vec<Improvement> { [] }
+pub fn main() {
+    let u = UnitTurnManager { check, read, emit, statuses, worker_turn_completed, religious_losses, neighbors }
+    u.start_turn()
+    u.end_turn()
+}

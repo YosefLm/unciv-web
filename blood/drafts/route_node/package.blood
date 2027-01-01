@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
+Package { name: "route_node", caps: [], entry: "route_node.main" }

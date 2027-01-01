@@ -1,0 +1,23 @@
+// Original: core/src/com/unciv/ui/popups/options/LanguageTab.kt
+namespace language_tab
+
+pub struct Selection { pub reload: bool, pub scroll_to: Option<u64>, pub chosen: str }
+pub fn table_width(preferred: f32) -> f32 { preferred * 0.9 - 10.0 }
+pub fn activate(languages: [str], chosen: str, current: str) -> Selection {
+    let index: Option<u64> = .None
+    for i in 0..languages.len() {
+        if languages[i] == chosen { index = .Some(i); break }
+    }
+    .{ reload: chosen != current, scroll_to: index, chosen: chosen.clone() }
+}
+pub fn apply_language(s: Selection, set_locale: fn(str) -> (), read: fn() -> (), reload: fn() -> ()) {
+    if !s.reload { return }
+    set_locale(s.chosen)
+    read()
+    reload()
+}
+
+pub fn main() {
+    let _ = table_width(720.0)
+    let _ = activate(["English", "French"], "French", "English")
+}

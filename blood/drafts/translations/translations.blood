@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/models/translations/Translations.kt
+namespace translations
+
+// Host resolves entries in active-mod order for the selected language.
+pub fn lookup(entries: Vec<Option<str>>, base: Option<str>, fallback: str) -> str {
+    for entry in entries {
+        match entry {
+            .Some(text) => { return text.clone() },
+            .None => {}
+        }
+    }
+    match base {
+        .Some(value) => value.clone(),
+        .None => fallback.clone()
+    }
+}
+
+pub fn main() {
+    let _ = lookup([], .None, "City")
+}

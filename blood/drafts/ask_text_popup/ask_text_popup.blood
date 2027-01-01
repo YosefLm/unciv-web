@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/popups/AskTextPopup.kt
+namespace ask_text_popup
+
+pub fn accepts(c: u32) -> bool {
+    for illegal in [91u32,93,123,125,34,92,60,62] { if illegal == c { return false } }
+    true
+}
+pub fn submit(input: str, validate: fn(str) -> bool, accept: fn(str) -> ()) -> bool {
+    if !validate(input) { return false }
+    accept(input)
+    true
+}
+pub struct Defaults { pub label: str, pub error: str, pub max_length: i32, pub icon: str }
+pub fn defaults() -> Defaults {
+    .{ label: "Please enter some text", error: "Invalid input! Please enter a different string.", max_length: 32, icon: "OtherIcons/Pencil" }
+}
+
+pub fn main() {
+    let _ = accepts(91)
+    let _ = defaults()
+}

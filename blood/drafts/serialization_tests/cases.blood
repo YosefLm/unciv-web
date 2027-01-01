@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/logic/SerializationTests.kt
+namespace serialization_tests
+
+pub fn history(old_owner: str, new_owner: str, old_center: str, new_center: str) -> bool {
+    old_owner == new_owner && old_center == new_center
+}
+pub fn notifications(indexed_equal: Vec<bool>) -> bool {
+    for equal in indexed_equal { if !equal { return false } }
+    true
+}
+
+pub fn main() {
+    let _ = notifications([true, true])
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/unit/HeadTowardsEnemyCityAutomation.kt
+Package { name: "head_towards_enemy_city_automation", caps: [], entry: "head_towards_enemy_city_automation.main" }

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/multiplayerscreens/MultiplayerHelpers.kt
+Package { name: "multiplayer_helpers", caps: [], entry: "multiplayer_helpers.main" }

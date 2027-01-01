@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/topbar/WorldScreenTopBarStats.kt
+namespace world_screen_top_bar_stats
+
+pub fn rate(rounded: i32) -> str {
+    if rounded == 0 { return "±0" }
+    if rounded > 0 { return "+${rounded}" }
+    "${rounded}"
+}
+pub fn happiness(value: i32, golden_age: bool, turns: i32, stored: i32, required: i32) -> str {
+    if golden_age { return "${value}    {GOLDEN AGE}(${turns})" }
+    "${value} (${stored}/${required})"
+}
+pub fn policy_indicator(turns: f32, culture: f32) -> str {
+    if turns <= 0.0 { return "!" }
+    if culture <= 0.0 { return "Infinity" }
+    "Turn"
+}
+
+pub fn main() {
+    let _ = rate(0)
+}

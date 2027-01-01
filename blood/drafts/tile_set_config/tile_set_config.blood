@@ -1,0 +1,33 @@
+// Original: core/src/com/unciv/models/tilesets/TileSetConfig.kt
+namespace tile_set_config
+
+pub struct TileSetConfig {
+    pub base_color: bool, pub summary: bool, pub fog: u32, pub fallback: Option<str>,
+    pub scale: f32, pub scales: Map<str, f32>, pub variants: Map<str, Vec<str>>
+}
+pub fn defaults() -> TileSetConfig {
+    .{ base_color: false, summary: false, fog: 0x111111ff, fallback: .Some("FantasyHex"),
+       scale: 1.0, scales: Map.new<str, f32>(), variants: Map.new<str, Vec<str>>() }
+}
+pub fn update(mut dest: TileSetConfig, src: TileSetConfig) {
+    dest.base_color = src.base_color
+    dest.summary = src.summary
+    dest.fog = src.fog
+    dest.fallback = src.fallback.clone()
+    dest.scale = src.scale
+    for key in src.scales.keys_view() {
+        if src.scales.lookup_str(key) is .Some(v) { dest.scales.insert(key.clone(), v) }
+    }
+    for key in src.variants.keys_view() {
+        if src.variants.lookup_str(key) is .Some(v) { dest.variants.insert(key.clone(), v.clone()) }
+    }
+}
+pub fn duplicate(src: TileSetConfig) -> TileSetConfig {
+    let dest = defaults()
+    update(mut dest, src)
+    dest
+}
+
+pub fn main() {
+    let _ = duplicate(defaults())
+}

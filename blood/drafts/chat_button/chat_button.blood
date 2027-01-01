@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/chat/ChatButton.kt
+namespace chat_button
+
+pub struct Badge { pub visible: bool, pub text: str, pub x: f32, pub y: f32, pub height: f32 }
+pub fn badge(count: i32, global_message: bool, width: f32, height: f32, badge_width: f32) -> Badge {
+    let h = height / 3.0
+    let suffix = if global_message { "+" } else { "" }
+    .{ visible: count > 0 || global_message, text: "${count}${suffix}", x: width - badge_width / 1.5, y: height - h / 1.5, height: h }
+}
+pub fn should_join(supported: bool, online: bool, version: i32) -> bool { supported && online && version > 0 }
+pub fn position(x: f32, y: f32, height: f32) -> [f32;2] { [if x < 1.0 { 1.0 } else { x }, y - height - 1.0] }
+
+pub fn main() {
+    let _ = badge(3,true,95.0,36.0,20.0)
+    let _ = should_join(true,true,1)
+}

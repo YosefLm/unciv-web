@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/TradesOverviewTab.kt
+Package { name: "trades_overview_tab", caps: [], entry: "trades_overview_tab.main" }

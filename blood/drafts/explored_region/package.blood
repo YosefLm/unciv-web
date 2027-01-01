@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/ExploredRegion.kt
+Package { name: "explored_region", caps: [], entry: "explored_region.main" }

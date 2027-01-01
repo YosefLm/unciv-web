@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueTriggerActivation.kt
+Package { name: "unique_trigger_activation", caps: [], entry: "unique_trigger_activation.main" }

@@ -1,0 +1,20 @@
+// Original: tests/src/com/unciv/view/GameViewMovementHistoryTest.kt
+namespace game_view_movement_history_test
+
+pub fn scenario(fog: fn(i32), visible: fn(bool) -> bool, detect: fn(bool), positions: i32) -> bool {
+    let i: i32 = 0
+    while i < positions {
+        fog(i)
+        if visible(false) || !visible(true) { return false }
+        i += 1
+    }
+    fog(-1)
+    detect(false)
+    if visible(false) || !visible(true) { return false }
+    detect(true)
+    visible(false)
+}
+
+pub fn main() {
+    let run: fn(fn(i32), fn(bool) -> bool, fn(bool), i32) -> bool = scenario
+}

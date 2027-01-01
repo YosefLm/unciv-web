@@ -1,0 +1,191 @@
+// Original: core/src/com/unciv/logic/automation/unit/ReligiousUnitAutomation.kt
+// Original: core/src/com/unciv/Constants.kt
+namespace religious_unit_automation
+
+pub struct Tile {
+    pub id: u64
+    pub distance: i32
+    pub movable: bool
+    pub dangerous: bool
+    pub reachable: bool
+}
+
+pub struct City {
+    pub id: u64
+    pub own: bool
+    pub center: Tile
+    pub tiles: Vec<Tile>
+    pub neighbors: Vec<Tile>
+    pub majority: Option<u64>
+    pub holy_religion: Option<u64>
+    pub blocked: bool
+    pub protected: bool
+    pub population: i32
+    pub pressure_deficit: i32
+    pub known: bool
+    pub at_war: bool
+    pub no_spread_agreement: bool
+    pub ally_or_high_threat: bool
+    // Religions of visible PreventSpreadingReligion units on explored tiles within one step.
+    pub visible_protectors: Vec<u64>
+}
+
+pub struct UnitState {
+    pub tile: u64
+    pub religion: Option<u64>
+    pub civ_religion: Option<u64>
+    pub can_remove_heresy: bool
+    pub prevents_spread: bool
+}
+
+// Host executes movement first and rechecks the resulting location before invoking actions.
+pub enum Plan {
+    Wait, Disband, Move(u64), SpreadAfterMove(u64, u64),
+    InquisitorMove(u64, u64, bool), Found, EnterClosestAndEnhance, Enhance
+}
+
+priv fn destination(tiles: [Tile], current: u64) -> Option<u64> {
+    let best: Option<u64> = .None
+    let distance: i32 = 2147483647
+    for t in tiles {
+        if t.dangerous || (!t.movable && t.id != current) || !t.reachable { continue }
+        if best is .None || t.distance < distance {
+            best = .Some(t.id)
+            distance = t.distance
+        }
+    }
+    best
+}
+
+priv fn rank(city: City) -> i32 {
+    if !city.own && city.no_spread_agreement { city.center.distance + 10 } else { city.center.distance }
+}
+
+priv fn valid_foreign(city: City, religion: u64) -> bool {
+    if !city.known || city.at_war || (city.no_spread_agreement && city.ally_or_high_threat) { return false }
+    for other in city.visible_protectors { if other != religion { return false } }
+    true
+}
+
+// Cities arrive in civilization iteration order. Equal ranks retain this order.
+pub fn automate_missionary(unit: UnitState, cities: [City]) -> Plan {
+    let religion = unit.religion ?? return .Disband
+    if unit.religion != unit.civ_religion { return .Disband }
+    let domestic = false
+    for city in cities {
+        if city.own && city.majority != unit.religion { domestic = true; break }
+    }
+    let order: Vec<u64> = []
+    for i in 0..cities.len() {
+        let city = cities[i]
+        if city.own != domestic || city.majority == unit.religion { continue }
+        if !domestic && !valid_foreign(city, religion) { continue }
+        let j = order.len()
+        order.push(i)
+        while j > 0 && rank(cities[order[j - 1]]) > rank(city) {
+            order[j] = order[j - 1]
+            j -= 1
+        }
+        order[j] = i
+    }
+    for i in 0..order.len() {
+        if i == 5 { break }
+        let city = cities[order[i]]
+        if destination(city.tiles, unit.tile) is .Some(tile) { return .SpreadAfterMove(tile, city.id) }
+    }
+    .Wait
+}
+
+priv fn conversion(unit: UnitState, cities: [City], holy: Option<u64>) -> Option<u64> {
+    if !unit.can_remove_heresy { return .None }
+    if holy is .Some(i) {
+        if cities[i].own && cities[i].majority != unit.religion { return holy }
+    }
+    let best: Option<u64> = .None
+    for i in 0..cities.len() {
+        let city = cities[i]
+        if !city.own { continue }
+        if city.blocked && city.holy_religion == unit.religion { return .Some(i) }
+        if city.majority is .None || city.majority == unit.religion { continue }
+        if best is .Some(j) {
+            let near = city.center.distance <= 20
+            let previous_near = cities[j].center.distance <= 20
+            if previous_near && !near { continue }
+            if previous_near == near && city.pressure_deficit >= cities[j].pressure_deficit { continue }
+        }
+        best = .Some(i)
+    }
+    best
+}
+
+pub fn automate_inquisitor(unit: UnitState, cities: [City]) -> Plan {
+    if unit.religion is .None || unit.religion != unit.civ_religion { return .Disband }
+    let holy: Option<u64> = .None
+    let protect: Option<u64> = .None
+    for i in 0..cities.len() {
+        let city = cities[i]
+        if city.holy_religion == unit.religion { holy = .Some(i) }
+        if !city.own || city.majority != unit.religion || (city.protected && city.center.distance > 1) { continue }
+        if protect is .Some(j) { if cities[j].population >= city.population { continue } }
+        protect = .Some(i)
+    }
+    let convert = conversion(unit, cities, holy)
+    let urgent = false
+    if convert is .Some(i) {
+        urgent = convert == holy || cities[i].pressure_deficit > 3000
+            || (cities[i].blocked && cities[i].holy_religion == unit.religion)
+    }
+    let target = convert
+    if !urgent && unit.prevents_spread && protect is .Some(_) {
+        target = protect
+        if holy is .Some(i) {
+            if !cities[i].protected || cities[i].center.distance <= 1 { target = holy }
+        }
+    }
+    let index = target ?? return .Wait
+    let tile = destination(cities[index].neighbors, unit.tile) ?? return .Wait
+    .InquisitorMove(tile, cities[index].id, convert is .Some(_))
+}
+
+pub fn found_religion(unit: UnitState, cities: [City]) -> Plan {
+    for city in cities {
+        if city.center.id == unit.tile && city.holy_religion is .None { return .Found }
+    }
+    for city in cities {
+        if city.own && city.holy_religion is .None && city.center.movable && city.center.reachable {
+            return .Move(city.center.id)
+        }
+    }
+    .Wait
+}
+
+pub fn enhance_religion(at_city_center: bool) -> Plan {
+    if at_city_center { .Enhance } else { .EnterClosestAndEnhance }
+}
+
+pub enum FollowUp { Nothing, SpreadReligion, RemoveHeresy, EnhanceReligion }
+pub fn after_move(plan: Plan, tile: u64, city_id: Option<u64>, at_center: bool, cities: [City]) -> FollowUp {
+    match plan {
+        .SpreadAfterMove(_, target) => {
+            for city in cities {
+                if city.id != target { continue }
+                for t in city.tiles { if t.id == tile { return .SpreadReligion } }
+            }
+        }
+        .InquisitorMove(_, target, can_convert) => {
+            if can_convert && city_id == .Some(target) { return .RemoveHeresy }
+        }
+        .EnterClosestAndEnhance => { if at_center { return .EnhanceReligion } }
+        _ => {}
+    }
+    .Nothing
+}
+
+pub fn main() {
+    let unit = UnitState { tile: 1, religion: .Some(2), civ_religion: .Some(2), can_remove_heresy: true, prevents_spread: true }
+    let cities: Vec<City> = []
+    let _ = automate_missionary(unit, cities)
+    let _ = automate_inquisitor(unit, cities)
+    let _ = found_religion(unit, cities)
+    let _ = after_move(enhance_religion(false), 1, .None, false, cities)
+}

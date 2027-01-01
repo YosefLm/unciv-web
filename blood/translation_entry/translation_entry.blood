@@ -1,6 +1,33 @@
 // Original: core/src/com/unciv/models/translations/TranslationEntry.kt
 namespace translation_entry
-pub struct TranslationEntry { pub entry: str, pub translations: std.Map<str, str> }
+
+// Kotlin inherits HashMap. Blood stores the language map alongside the original
+// unmodified source, which is never a map entry. No iteration order is promised.
+// This standalone type does not implement JVM map identity or live mutable views.
+// Placeholder normalization, fallback selection and mod lookup belong to Translations.
+pub struct TranslationEntry {
+    pub entry: str,
+    pub translations: std.Map<str, str>,
+}
+
 pub fn TranslationEntry.new(entry: str) -> TranslationEntry {
     .{ entry: entry.clone(), translations: std.Map.new<str, str>() }
 }
+
+pub fn TranslationEntry.get(t: TranslationEntry, language: str) -> Option<str> {
+    t.translations.lookup_str(language)
+}
+
+pub fn TranslationEntry.put(mut t: TranslationEntry, language: str, text: str) -> Option<str> {
+    let previous = t.get(language)
+    t.translations.insert(language.clone(), text.clone())
+    previous
+}
+
+pub fn TranslationEntry.remove(mut t: TranslationEntry, language: str) -> Option<str> {
+    t.translations.shift_remove(language)
+}
+
+pub fn TranslationEntry.clear(mut t: TranslationEntry) { t.translations.clear() }
+pub fn TranslationEntry.keys(t: TranslationEntry) -> [str] { t.translations.keys_view() }
+pub fn TranslationEntry.values(t: TranslationEntry) -> [str] { t.translations.values_view() }

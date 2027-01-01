@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapunit/UnitUpgradeManager.kt
+Package { name: "unit_upgrade_manager", caps: [], entry: "unit_upgrade_manager.main" }

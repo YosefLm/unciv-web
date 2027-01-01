@@ -1,0 +1,11 @@
+// Original: tests/src/com/unciv/ui/screens/devconsole/DevConsoleTests.kt
+namespace dev_console_tests
+
+pub fn matches(prefix: str, description: str) -> bool {
+    description == prefix || description.starts_with("${prefix} ")
+}
+
+pub fn main() {
+    let _ = matches("unit add", "unit add Warrior")
+}
+

@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/AutoPlayMenu.kt
+namespace auto_play_menu
+
+pub fn threaded(action: str, units: i32, cities: i32) -> bool {
+    if action == "EndTurn" { return units + cities >= 30 }
+    if action == "Military" { return units > 30 }
+    action == "Civilian" && units > 50
+}
+pub fn multi_turn(online: bool) -> bool { !online }
+
+pub fn main() {
+    let _ = threaded("EndTurn", 25, 5)
+}

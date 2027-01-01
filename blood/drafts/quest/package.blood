@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/Quest.kt
+Package { name: "quest", caps: [], entry: "quest.main" }

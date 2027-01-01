@@ -1,0 +1,84 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/UndoHandler.kt
+namespace undo_handler
+
+// One host per WorldScreen. Its stable GameInfo handles preserve object identity.
+// The host keeps the referenced game alive while it is a checkpoint.
+pub trait WorldScreenHost {
+    fn current_game(host: Self) -> u64
+    fn can_change_state(host: Self) -> bool
+    fn clone_game(mut host: Self, game: u64) -> u64
+    fn schedule_restore(mut host: Self)
+    fn set_transients(mut host: Self, game: u64)
+    fn is_up_to_date(host: Self, game: u64) -> bool
+    fn set_up_to_date(mut host: Self, game: u64, value: bool)
+    fn load_game(mut host: Self, game: u64)
+}
+
+pub struct UndoHandler { priv pre_action_game_info: u64 }
+
+pub fn UndoHandler.new<H: WorldScreenHost>(host: H) -> UndoHandler {
+    UndoHandler { pre_action_game_info: host.current_game() }
+}
+
+pub fn UndoHandler.can_undo<H: WorldScreenHost>(handler: UndoHandler, host: H) -> bool {
+    handler.pre_action_game_info != host.current_game() && host.can_change_state()
+}
+
+pub fn UndoHandler.record_checkpoint<H: WorldScreenHost>(mut handler: UndoHandler, mut host: H) {
+    let current = host.current_game()
+    handler.pre_action_game_info = host.clone_game(current)
+}
+
+pub fn UndoHandler.restore_checkpoint<H: WorldScreenHost>(handler: UndoHandler, mut host: H) {
+    host.schedule_restore()
+}
+
+// Called by the host on the worker. Resolve the current checkpoint here,
+// as the Kotlin coroutine reads the field when it runs.
+pub fn UndoHandler.run_restore<H: WorldScreenHost>(handler: UndoHandler, mut host: H) {
+    let saved = handler.pre_action_game_info
+    host.set_transients(saved)
+    let latest = host.is_up_to_date(host.current_game())
+    host.set_up_to_date(saved, latest)
+    host.load_game(saved)
+}
+
+pub fn UndoHandler.clear_checkpoints<H: WorldScreenHost>(mut handler: UndoHandler, host: H) {
+    handler.pre_action_game_info = host.current_game()
+}
+
+// Standalone host for the executable with two game slots.
+priv struct LocalScreen {
+    current: u64 = 0
+    latest: [bool; 2] = [true, false]
+    ready: [bool; 2] = [true, false]
+    scheduled: bool = false
+}
+
+impl WorldScreenHost for LocalScreen {
+    fn current_game(host: LocalScreen) -> u64 { host.current }
+    fn can_change_state(host: LocalScreen) -> bool { true }
+    fn clone_game(mut host: LocalScreen, game: u64) -> u64 {
+        let saved = 1u64 - game
+        host.latest[saved] = host.latest[game]
+        host.ready[saved] = false
+        saved
+    }
+    fn schedule_restore(mut host: LocalScreen) { host.scheduled = true }
+    fn set_transients(mut host: LocalScreen, game: u64) { host.ready[game] = true }
+    fn is_up_to_date(host: LocalScreen, game: u64) -> bool { host.latest[game] }
+    fn set_up_to_date(mut host: LocalScreen, game: u64, value: bool) { host.latest[game] = value }
+    fn load_game(mut host: LocalScreen, game: u64) {
+        host.current = game
+        host.scheduled = false
+    }
+}
+
+pub fn main() {
+    let screen = LocalScreen {}
+    let handler = UndoHandler.new(screen)
+    handler.record_checkpoint(mut screen)
+    if handler.can_undo(screen) { handler.restore_checkpoint(mut screen) }
+    if screen.scheduled { handler.run_restore(mut screen) }
+    handler.clear_checkpoints(screen)
+}

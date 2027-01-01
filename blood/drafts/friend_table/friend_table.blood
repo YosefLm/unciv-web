@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/FriendTable.kt
+namespace friend_table
+
+pub struct Layout {
+    pub name: str, pub width: f32, pub inner_min_height: f32, pub max_label_width: f32,
+    pub wrap: bool, pub centered: bool, pub label_pad_y: f32, pub touchable: bool
+}
+pub fn layout(name: str, width: f32, minimum: f32, preferred: f32) -> Layout {
+    let limit = width - 30.0 - 70.0
+    let wrap = preferred > limit - 2.0
+    .{ name: name.clone(), width, inner_min_height: minimum - 30.0, max_label_width: limit,
+       wrap, centered: !wrap, label_pad_y: if wrap { 0.0 } else { 10.0 }, touchable: true }
+}
+
+pub fn main() {
+    let _ = layout("Alice", 320.0, 70.0, 240.0)
+}

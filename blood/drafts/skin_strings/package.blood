@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/skins/SkinStrings.kt
+Package { name: "skin_strings", caps: [], entry: "skin_strings.main" }

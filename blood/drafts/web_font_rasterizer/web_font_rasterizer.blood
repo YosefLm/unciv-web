@@ -1,0 +1,236 @@
+// Original: web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt
+namespace web_font_rasterizer
+
+pub struct WebFontRasterizer {}
+
+pub enum FontCommand {
+    RegisterFont { bytes: Vec<u8>, family_name: str },
+    DiscardRejectedLoad { face: u64 },
+    AddFont { face: u64 },
+    RemoveFont { face: u64 },
+    AcquireSharedContext { will_read_frequently: bool },
+    MeasureMetrics { font_size: i32, font_family: str, sample: str },
+    MeasureGlyph { text: str, font_size: i32, font_family: str, align: str, baseline: str },
+    ClipWarning { message: str },
+    ResizeCanvas { width: f64, height: f64 },
+    RestoreContext { will_read_frequently: bool },
+    ConfigureGlyph { font_size: i32, font_family: str, align: str, baseline: str, fill_style: str },
+    ClearRect { x: f64, y: f64, width: f64, height: f64 },
+    FillText { text: str, x: f64, y: f64 },
+    GetImageData { x: f64, y: f64, width: f64, height: f64 },
+}
+
+pub struct FontPlan<T> {
+    pub commands: Vec<FontCommand>,
+    pub value: Option<T>,
+    pub error: str,
+}
+
+pub struct RasterPlan {
+    pub commands: Vec<FontCommand>,
+    pub value: Option<Vec<i32>>,
+    pub error: str,
+    pub warning_count: u32,
+    pub draw_text: str,
+}
+
+pub struct RegisterHost {
+    pub document: bool,
+    pub font_face: bool,
+    pub loaded: bool,
+    pub face: u64,
+}
+
+pub fn RegisterHost.new(document: bool, font_face: bool, loaded: bool, face: u64) -> RegisterHost {
+    RegisterHost { document, font_face, loaded, face }
+}
+
+pub struct RemoveHost {
+    pub document: bool,
+    pub fonts: bool,
+}
+
+pub fn RemoveHost.new(document: bool, fonts: bool) -> RemoveHost {
+    RemoveHost { document, fonts }
+}
+
+pub struct MetricsHost {
+    pub document: bool,
+    pub context: bool,
+    pub font_bounding_box_ascent: f64,
+    pub actual_bounding_box_ascent: f64,
+    pub font_bounding_box_descent: f64,
+    pub actual_bounding_box_descent: f64,
+}
+
+pub fn MetricsHost.new(document: bool, context: bool, font_ascent: f64, actual_ascent: f64, font_descent: f64, actual_descent: f64) -> MetricsHost {
+    MetricsHost {
+        document, context,
+        font_bounding_box_ascent: font_ascent,
+        actual_bounding_box_ascent: actual_ascent,
+        font_bounding_box_descent: font_descent,
+        actual_bounding_box_descent: actual_descent,
+    }
+}
+
+pub struct GlyphHost {
+    pub document: bool,
+    pub context: bool,
+    pub restored_context: bool,
+    pub width: f64,
+    pub actual_left: f64,
+    pub actual_right: f64,
+    pub actual_ascent: f64,
+    pub actual_descent: f64,
+    pub pixels: Vec<u8>,
+    pub prior_warnings: u32,
+}
+
+pub fn GlyphHost.new(document: bool, context: bool, restored_context: bool, width: f64, actual_left: f64, actual_right: f64, actual_ascent: f64, actual_descent: f64, pixels: Vec<u8>, prior_warnings: u32) -> GlyphHost {
+    GlyphHost {
+        document, context, restored_context, width,
+        actual_left, actual_right, actual_ascent, actual_descent,
+        pixels: pixels.clone(), prior_warnings,
+    }
+}
+
+priv fn metrics_sample() -> str {
+    "Hgjpqy ÅÖÉéß Ĥắçİ ΩЖ עברית العربية 中あア한 😀🎉 हिन्दी ऑ क्षि श्रृ द्ध ट्ठु বাংলা ঁ র্খি শ্রী ক্ষৈ ঋ ไทย ปี้ ฟิ้ ผู้ ญ ฐู ฎุ ฬ ฤ"
+}
+
+pub fn WebFontRasterizer.register_font(bytes: Vec<u8>, family_name: str, host: RegisterHost) -> FontPlan<u64> {
+    let commands: Vec<FontCommand> = []
+    if !host.document || !host.font_face {
+        return FontPlan { commands, value: .None, error: "Custom font loading requires the CSS Font Loading API" }
+    }
+    commands.push(FontCommand.RegisterFont { bytes: bytes.clone(), family_name: family_name.clone() })
+    if !host.loaded {
+        commands.push(FontCommand.DiscardRejectedLoad { face: host.face })
+        return FontPlan { commands, value: .None, error: "Browser did not synchronously load the supplied font data" }
+    }
+    commands.push(FontCommand.AddFont { face: host.face })
+    FontPlan { commands, value: .Some(host.face), error: "" }
+}
+
+pub fn WebFontRasterizer.remove_font(face: u64, host: RemoveHost) -> FontPlan<()> {
+    let commands: Vec<FontCommand> = []
+    if host.document && host.fonts {
+        commands.push(FontCommand.RemoveFont { face: face })
+    }
+    FontPlan { commands, value: .Some(()), error: "" }
+}
+
+pub fn WebFontRasterizer.measure_metrics(font_size: i32, font_family: str, host: MetricsHost) -> FontPlan<[f32; 4]> {
+    let commands: Vec<FontCommand> = []
+    if !host.document {
+        return FontPlan { commands, value: .None, error: "Canvas font rendering requires a browser document" }
+    }
+    commands.push(FontCommand.AcquireSharedContext { will_read_frequently: true })
+    if !host.context {
+        return FontPlan { commands, value: .None, error: "Could not create a 2D canvas context for font metrics" }
+    }
+    commands.push(FontCommand.MeasureMetrics { font_size, font_family: font_family.clone(), sample: metrics_sample() })
+    let raw_ascent = host.actual_bounding_box_ascent
+    if std.f64.is_finite(host.font_bounding_box_ascent) && host.font_bounding_box_ascent > raw_ascent {
+        raw_ascent = host.font_bounding_box_ascent
+    }
+    let raw_descent = host.actual_bounding_box_descent
+    if std.f64.is_finite(host.font_bounding_box_descent) && host.font_bounding_box_descent > raw_descent {
+        raw_descent = host.font_bounding_box_descent
+    }
+    if !std.f64.is_finite(raw_ascent) || !std.f64.is_finite(raw_descent) || raw_ascent + raw_descent <= 0.0 {
+        return FontPlan { commands, value: .None, error: "Browser returned invalid font metrics" }
+    }
+    let ascent = std.f64.ceil(raw_ascent)
+    let descent = std.f64.ceil(raw_descent)
+    let height = ascent + descent
+    let values: [f32; 4] = [ascent.to_f32(), descent.to_f32(), height.to_f32(), 0.0]
+    FontPlan { commands, value: .Some(values), error: "" }
+}
+
+pub fn WebFontRasterizer.rasterize_glyph_aligned(text: str, font_size: i32, font_family: str, ascent: f32, height: f32, leading: f32, host: GlyphHost) -> RasterPlan {
+    let commands: Vec<FontCommand> = []
+    let warning_count = host.prior_warnings
+    let draw_text = text.clone()
+    if !host.document {
+        return RasterPlan { commands, value: .None, error: "Canvas glyph rendering requires a browser document", warning_count, draw_text }
+    }
+    commands.push(FontCommand.AcquireSharedContext { will_read_frequently: true })
+    if !host.context {
+        return RasterPlan { commands, value: .None, error: "Could not create a 2D canvas context for glyph rendering", warning_count, draw_text }
+    }
+    if draw_text.len() == 0 { draw_text = " " }
+    commands.push(FontCommand.MeasureGlyph { text: draw_text.clone(), font_size, font_family: font_family.clone(), align: "left", baseline: "alphabetic" })
+    if !std.f64.is_finite(host.width) || !std.f64.is_finite(host.actual_left) || !std.f64.is_finite(host.actual_right) || !std.f64.is_finite(host.actual_ascent) || !std.f64.is_finite(host.actual_descent) {
+        return RasterPlan { commands, value: .None, error: "Browser returned invalid glyph bounds", warning_count, draw_text }
+    }
+    let left: f64 = 0.0
+    if host.actual_left > 0.0 { left = -host.actual_left }
+    let right = host.width
+    if host.actual_right > right { right = host.actual_right }
+    let width = std.f64.ceil(right - left)
+    if width < 1.0 { width = 1.0 }
+    let baseline = std.f64.ceil(ascent.to_f64() + leading.to_f64())
+    let output_height = std.f64.ceil(height.to_f64())
+    if output_height < 1.0 { output_height = 1.0 }
+    if baseline < host.actual_ascent || baseline + host.actual_descent > output_height {
+        if warning_count < 10 {
+            let message: str = "Glyph exceeds shared browser font metrics and will be clipped: "
+            message.push(draw_text.clone())
+            if warning_count == 9 { message.push(" (further warnings suppressed)") }
+            warning_count = warning_count + 1
+            commands.push(FontCommand.ClipWarning { message: message })
+        }
+    }
+    commands.push(FontCommand.ResizeCanvas { width, height: output_height })
+    commands.push(FontCommand.RestoreContext { will_read_frequently: true })
+    if !host.restored_context {
+        return RasterPlan { commands, value: .None, error: "Could not restore a 2D canvas context for glyph rendering", warning_count, draw_text }
+    }
+    commands.push(FontCommand.ConfigureGlyph { font_size, font_family: font_family.clone(), align: "left", baseline: "alphabetic", fill_style: "rgba(255,255,255,1)" })
+    commands.push(FontCommand.ClearRect { x: 0.0, y: 0.0, width, height: output_height })
+    commands.push(FontCommand.FillText { text: draw_text.clone(), x: -left, y: baseline })
+    commands.push(FontCommand.GetImageData { x: 0.0, y: 0.0, width, height: output_height })
+    if host.pixels.len().to_f64() != width * output_height * 4.0 {
+        return RasterPlan { commands, value: .None, error: "Invalid Canvas RGBA buffer", warning_count, draw_text }
+    }
+    let out: Vec<i32> = []
+    out.push(width.to_i32())
+    out.push(output_height.to_i32())
+    for pixel in host.pixels { out.push(pixel.to_i32()) }
+    RasterPlan { commands, value: .Some(out), error: "", warning_count, draw_text }
+}
+
+pub fn WebFontRasterizer.rasterize_nullable_glyph_aligned(text: Option<str>, font_size: i32, font_family: str, ascent: f32, height: f32, leading: f32, host: GlyphHost) -> RasterPlan {
+    let supplied = text.clone() ?? ""
+    WebFontRasterizer.rasterize_glyph_aligned(supplied, font_size, font_family, ascent, height, leading, host)
+}
+
+
+// Reuse a single session across fonts to mirror the browser-wide clip warning limit.
+pub struct CanvasSession { pub warnings: u32 = 0 }
+pub struct Request {
+    pub text: Option<str>, pub size: i32, pub family: str,
+    pub ascent: f32, pub height: f32, pub leading: f32
+}
+pub fn plan_glyph(mut session: CanvasSession, request: Request, measured: GlyphHost) -> RasterPlan {
+    let host = measured.clone()
+    host.prior_warnings = session.warnings
+    let plan = WebFontRasterizer.rasterize_nullable_glyph_aligned(request.text, request.size,
+        request.family, request.ascent, request.height, request.leading, host)
+    session.warnings = plan.warning_count
+    return plan
+}
+
+pub fn main() {
+    let register_host: fn(bool, bool, bool, u64) -> RegisterHost = RegisterHost.new
+    let remove_host: fn(bool, bool) -> RemoveHost = RemoveHost.new
+    let metrics_host: fn(bool, bool, f64, f64, f64, f64) -> MetricsHost = MetricsHost.new
+    let glyph_host: fn(bool, bool, bool, f64, f64, f64, f64, f64, Vec<u8>, u32) -> GlyphHost = GlyphHost.new
+    let register: fn(Vec<u8>, str, RegisterHost) -> FontPlan<u64> = WebFontRasterizer.register_font
+    let remove: fn(u64, RemoveHost) -> FontPlan<()> = WebFontRasterizer.remove_font
+    let metrics: fn(i32, str, MetricsHost) -> FontPlan<[f32; 4]> = WebFontRasterizer.measure_metrics
+    let draw: fn(str, i32, str, f32, f32, f32, GlyphHost) -> RasterPlan = WebFontRasterizer.rasterize_glyph_aligned
+    let nullable: fn(Option<str>, i32, str, f32, f32, f32, GlyphHost) -> RasterPlan = WebFontRasterizer.rasterize_nullable_glyph_aligned
+    let plan: fn(mut CanvasSession, Request, GlyphHost) -> RasterPlan = plan_glyph
+}

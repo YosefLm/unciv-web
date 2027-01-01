@@ -2,6 +2,7 @@
 // Original: web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt
 // Original: core/src/com/unciv/logic/map/HexMath.kt
 // Original: core/src/com/unciv/ui/components/MayaCalendar.kt
+import { createHexBatch } from './hex-batch.mjs';
 import { integrateGameplay } from './gameplay.mjs';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -21,10 +22,16 @@ function replaceOne(pattern, value) {
 }
 
 const modules = {};
-for (const name of ['glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'battle', 'city', 'backend', 'identifiers', 'perlin', 'movement']) {
+for (const name of ['update_key', 'glyph', 'hex', 'stats', 'calendar', 'language', 'research', 'battle', 'city', 'backend', 'identifiers', 'perlin', 'movement']) {
     const bytes = fs.readFileSync(path.join(build, 'blood', name + '.wasm'));
     modules[name] = bytes.toString('base64');
 }
+
+// Original: core/src/com/unciv/ui/components/tilegroups/UpdateKey.kt
+// The Boolean and nullable-object overloads delegate here after TeaVM computes
+// the object's Kotlin hash. Preserve suspension and null handling in the caller.
+replaceOne(/(cuuct_UpdateKeyKt_mix1 = \(var\$1, var\$2\) => \{\s*)return Long_asIntN\(64, Long_asIntN\(64, var\$1 \* 31n\) \+ Long_fromInt\(var\$2\)\);/g,
+    (_, signature) => signature + 'return uncivBlood.update_key_mix(var$1, var$2);');
 
 // Keep Canvas text measurement and drawing on the same browser backend.
 for (const axis of ['Ascent', 'Descent']) {
@@ -74,6 +81,18 @@ for (const [method, symbol, expression] of [
 }
 
 // Original: web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+// TeaVM inlines HexMath.getRow into Tile.getRow. Retain its checked receiver.
+{
+    const start = app.indexOf('culmt_Tile_getRow = $this => {');
+    const end = app.indexOf('\n},', start);
+    assert.ok(start >= 0 && end > start, 'Missing Tile.getRow');
+    const body = app.slice(start, end);
+    const before = 'return (var$1.$x2 + var$1.$y2 | 0) / 2 | 0;';
+    assert.equal(body.split(before).length, 2, 'Unexpected Tile.getRow expression');
+    app = app.slice(0, start) + body.replace(before, () =>
+        'return uncivBlood.hex_row(var$1.$x2, var$1.$y2);') + app.slice(end);
+}
+
 // TeaVM duplicates getCharPixmap across suspension paths. Match complete guards
 // together so a changed producer, field read or extra copy cannot silently bypass Blood.
 const header = 'var$3 = $rasterized.length;';
@@ -280,8 +299,10 @@ const uncivBlood = (() => {
         const bin = Uint8Array.from(atob(data), c => c.charCodeAt(0));
         const exports = new WebAssembly.Instance(new WebAssembly.Module(bin), {env: {battle_pow: Math.pow, perlin_cos: Math.cos, perlin_sin: Math.sin}}).exports;
         exports.__wasm_call_ctors?.();
-        for (const [key, fn] of Object.entries(exports))
-            if (/^(glyph|hex|stats|maya|language|research|battle|city|backend|calendar|identifiers|perlin|movement)_/.test(key)) {
+        const batch = name === "hex" ? (${createHexBatch})(exports) : null;
+        for (const [key, raw] of Object.entries(exports))
+            if (/^(update_key|glyph|hex|stats|maya|language|research|battle|city|backend|calendar|identifiers|perlin|movement)_/.test(key)) {
+                const fn = key === "hex_distance_batch" ? batch : raw;
                 if (!usage) { api[key] = fn; continue; }
                 const counts = usage[name] ??= {};
                 counts[key] = 0;
@@ -302,7 +323,14 @@ const uncivBlood = (() => {
 `;
 const api = vm.runInNewContext(boot + 'uncivBlood', {window: {}, atob});
 for (const [, symbol] of app.matchAll(/uncivBlood\.(\w+)/g)) assert.equal(typeof api[symbol], 'function');
+// Exercise the same embedded bridge that ships with the browser build.
+vm.runInNewContext(boot + `
+    const distances = new Int32Array(2);
+    if (uncivBlood.hex_distance_batch(new Int32Array([0,0,1,0, 2,-3,0,0]), distances) !== 2 ||
+        distances[0] !== 1 || distances[1] !== 5) throw new Error("Hex batch smoke test failed");
+`, {window: {bloodUsage: {}}, atob});
 new vm.Script(boot + app);
 fs.cpSync(input, output, {recursive: true});
 fs.writeFileSync(path.join(output, 'app.js'), boot + app);
 console.log(output);
+

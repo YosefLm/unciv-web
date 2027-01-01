@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/uniques/CountableTests.kt
+Package { name: "countable_tests", caps: [], entry: "countable_tests.main" }

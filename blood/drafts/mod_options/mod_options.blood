@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/models/ruleset/ModOptions.kt
+namespace mod_options
+
+pub const REMOVAL_GROUPS: [str; 24] = ["beliefs", "buildings", "cityStateTypes", "difficulties", "events", "improvements", "nations", "personalities", "policyBranches", "policies", "quests", "religions", "resources", "ruinRewards", "specialists", "speeds", "techs", "terrains", "tutorials", "units", "unitNameGroups", "unitPromotions", "unitTypes", "victories"]
+pub struct ModOptions {
+    pub base: bool, pub removals: Map<str, Vec<str>>, pub unitset: Option<str>, pub tileset: Option<str>,
+    pub url: str, pub branch: str, pub author: str, pub updated: str, pub size: i32,
+    pub topics: Vec<str>, pub name: str, pub uniques: Vec<str>
+}
+pub fn defaults() -> ModOptions {
+    let groups: Map<str, Vec<str>> = Map.new()
+    for key in REMOVAL_GROUPS { groups.insert(key.clone(), Vec.new<str>()) }
+    .{ base: false, removals: move groups, unitset: .None, tileset: .None, url: "", branch: "master",
+       author: "", updated: "", size: 0, topics: Vec.new<str>(), name: "ModOptions", uniques: Vec.new<str>() }
+}
+
+pub fn main() {
+    let _ = defaults()
+}

@@ -1,0 +1,11 @@
+// Original: core/src/com/unciv/models/ruleset/RulesetObject.kt
+namespace ruleset_object
+
+// Keep duplicate unique strings in source order. Host parses formatted lines.
+pub struct ObjectData { pub name: str, pub origin: str, pub uniques: Vec<str>, pub civilopedia: Vec<str> }
+pub fn empty() -> ObjectData { ObjectData { name: "", origin: "", uniques: [], civilopedia: [] } }
+pub fn display(item: ObjectData) -> str { item.name.clone() }
+
+pub fn main() {
+    let _ = display(empty())
+}

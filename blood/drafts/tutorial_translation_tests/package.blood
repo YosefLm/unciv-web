@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/TutorialTranslationTests.kt
+Package { name: "tutorial_translation_tests", caps: [], entry: "tutorial_translation_tests.main" }

@@ -1,0 +1,2 @@
+// Original: desktop/src/com/unciv/app/desktop/UiElementDocsWriter.kt
+Package { name: "ui_element_docs_writer", caps: [], entry: "ui_element_docs_writer.main" }

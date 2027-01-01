@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/view/TileView.kt
+namespace tile_view
+
+pub fn visible(viewer: bool, debug_map: bool, seen: bool) -> bool {
+    viewer && (debug_map || seen)
+}
+pub fn visible_indices(viewer: bool, debug_map: bool, units: Vec<bool>) -> Vec<i32> {
+    let result: Vec<i32> = []
+    if !viewer { return result }
+    let index: i32 = 0
+    for seen in units {
+        if visible(viewer, debug_map, seen) { result.push(index) }
+        index += 1
+    }
+    result
+}
+
+pub fn main() {
+    let _ = visible_indices(true, false, [false, true])
+}

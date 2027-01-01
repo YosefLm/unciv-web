@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueParameterType.kt
+Package { name: "unique_parameter_type", caps: [], entry: "unique_parameter_type.main" }

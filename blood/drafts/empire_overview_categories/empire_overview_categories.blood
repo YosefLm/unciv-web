@@ -1,0 +1,25 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/EmpireOverviewCategories.kt
+namespace empire_overview_categories
+
+pub fn category(shortcut: str) -> str {
+    if shortcut == "C" { return "Cities" }
+    if shortcut == "S" { return "Stats" }
+    if shortcut == "T" { return "Trades" }
+    if shortcut == "U" { return "Units" }
+    if shortcut == "P" { return "Politics" }
+    if shortcut == "R" { return "Resources" }
+    if shortcut == "F" { return "Religion" }
+    if shortcut == "W" { return "Wonders" }
+    if shortcut == "I" { return "Projects" }
+    if shortcut == "N" { return "Notifications" }
+
+    ""
+}
+pub fn state(name: str, available: bool, enabled: bool) -> str {
+    if (name == "Religion" || name == "Projects") && !available { return "Hidden" }
+    if enabled { "Normal" } else { "Disabled" }
+}
+
+pub fn main() {
+    let _ = category("F")
+}

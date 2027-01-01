@@ -1,0 +1,55 @@
+// Original: core/src/com/unciv/logic/city/managers/CityEspionageManager.kt
+namespace city_espionage_manager
+
+@derive(Copy, Eq)
+pub enum SpyFleeReason { CityDestroyed, CityCaptured, CityBought, CityTakenOverByMarriage, Other }
+
+// Host supplies the current spy roster in civilization order, then spy list order.
+pub struct Spy { pub id: i32, pub name: str, pub civ: i32, pub city: Option<i32> }
+pub struct CityEspionageManager { pub city: i32 }
+
+pub fn CityEspionageManager.set_transients(mut m: CityEspionageManager, city: i32) {
+    m.city = city
+}
+
+pub fn CityEspionageManager.has_spy_of(m: CityEspionageManager, civ: i32, spies: [Spy]) -> bool {
+    for spy in spies {
+        if spy.civ == civ && spy.city == .Some(m.city) { return true }
+    }
+    false
+}
+
+pub fn CityEspionageManager.get_all_stationed_spies(m: CityEspionageManager, spies: [Spy]) -> Vec<Spy> {
+    let stationed: Vec<Spy> = []
+    for spy in spies {
+        if spy.city == .Some(m.city) { stationed.push(spy.clone()) }
+    }
+    stationed
+}
+
+pub fn CityEspionageManager.remove_all_present_spies(m: CityEspionageManager, reason: SpyFleeReason,
+        city: str, spies: [Spy], notify: fn(i32, str) -> (), move_to: fn(i32, Option<i32>) -> ()) {
+    let prefix = match reason {
+        .CityDestroyed => "After the city of [${city}] was destroyed",
+        .CityCaptured => "After the city of [${city}] was conquered",
+        .CityBought => "After the city of [${city}] was taken over",
+        .CityTakenOverByMarriage => "After the city of [${city}] was taken over",
+        .Other => "Due to the chaos ensuing in [${city}]"
+    }
+    for spy in m.get_all_stationed_spies(spies) {
+        let name = spy.name
+        notify(spy.id, "${prefix}, your spy [${name}] has fled back to our hideout.")
+        move_to(spy.id, .None)
+    }
+}
+
+priv fn notify_host(id: i32, message: str) {}
+priv fn move_host(id: i32, city: Option<i32>) {}
+pub fn main() {
+    let m = CityEspionageManager { city: 0 }
+    m.set_transients(1)
+    let spies = [Spy { id: 3, name: "Agent", civ: 2, city: .Some(1) }]
+    if m.has_spy_of(2, spies) {
+        m.remove_all_present_spies(.CityCaptured, "Rome", spies, notify_host, move_host)
+    }
+}

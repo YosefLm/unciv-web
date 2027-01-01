@@ -1,0 +1,12 @@
+// Original: tests/src/com/unciv/testing/MeasureMemory.kt
+namespace measure_memory
+
+// Runtime metadata is supplied by the host test registry.
+pub struct MeasureMemory { pub class_marker: bool, pub function_marker: bool }
+pub fn enabled(marker: MeasureMemory) -> bool {
+    marker.class_marker || marker.function_marker
+}
+
+pub fn main() {
+    let _ = enabled(MeasureMemory { class_marker: false, function_marker: true })
+}

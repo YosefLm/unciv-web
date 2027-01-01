@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/BuildingDescriptions.kt
+namespace building_descriptions
+
+pub fn short_text(parts: Vec<str>, multiline: bool) -> str {
+    let result: str = ""
+    let separator = if multiline { "\n" } else { "; " }
+    for i in 0..parts.len() {
+        let part = parts[i].clone()
+        if i == 0 { result = part.clone() } else { result = "${result}${separator}${part}" }
+    }
+    result
+}
+pub fn defense(strength: str, health: i32) -> Vec<str> {
+    let parts: Vec<str> = []
+    if strength != "0" && strength != "0.0" { parts.push("{City strength} +${strength}") }
+    if health != 0 { parts.push("{City health} +${health}") }
+    parts
+}
+
+pub fn main() {
+    let _ = short_text(defense("2", 20), false)
+}

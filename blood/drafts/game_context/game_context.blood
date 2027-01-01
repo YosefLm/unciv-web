@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/models/ruleset/unique/GameContext.kt
+namespace game_context
+
+// Missing host IDs are represented by -1.
+pub fn city(explicit_city: i32, tile_city: i32, same_civ: bool, same_unit_owner: bool) -> i32 {
+    if explicit_city >= 0 { return explicit_city }
+    if same_civ || same_unit_owner { return tile_city }
+    -1
+}
+pub fn resource(has_city: bool, city_amount: i32, has_civ: bool, civ_amount: i32) -> i32 {
+    if has_city { return city_amount }
+    if has_civ { return civ_amount }
+    0
+}
+
+pub fn main() {
+    let _ = resource(true, 0, true, 3)
+}

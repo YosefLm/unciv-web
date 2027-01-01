@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/utils/PlatformSpecific.kt
+Package { name: "platform_specific", caps: [], entry: "platform_specific.main" }

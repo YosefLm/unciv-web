@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/CivilopediaScreen.kt
+namespace civilopedia_screen
+
+pub fn category_visible(religion: bool, category: str, count: i32) -> bool {
+    count > 0 && (religion || category != "Belief")
+}
+pub fn navigate(entries: Vec<str>, target: str) -> bool {
+    if entries.len() == 0 { return false }
+    if target == "" { return true }
+    for i in 0..entries.len() { if entries[i] == target { return true } }
+    false
+}
+
+pub fn main() {
+    let _ = navigate(["Scout"], "Scout")
+}

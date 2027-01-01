@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/view/TileMapView.kt
+namespace tile_map_view
+
+pub fn accessible(has_viewer: bool, explored: bool) -> bool { !has_viewer || explored }
+pub fn shared_clock(clock: i32, left: bool) -> i32 {
+    if left { return (clock - 2) % 12 }
+    (clock + 2) % 12
+}
+pub fn neighbor_exists(found: bool, has_viewer: bool, explored: bool) -> bool {
+    found && accessible(has_viewer, explored)
+}
+
+pub fn main() {
+    let _ = shared_clock(6, true)
+}

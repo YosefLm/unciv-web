@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/civilization/MotivationToAttackAutomation.kt
+Package { name: "motivation_to_attack_automation", caps: [], entry: "motivation_to_attack_automation.main" }

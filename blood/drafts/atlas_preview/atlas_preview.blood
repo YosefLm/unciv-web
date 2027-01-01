@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/images/AtlasPreview.kt
+namespace atlas_preview
+
+pub fn legacy_game(named: bool, files: Vec<str>) -> bool {
+    if !named { return false }
+    for i in 0..files.len() { if files[i] == "game" { return false } }
+    true
+}
+pub fn report_missing(control: bool, name: str, legacy: bool) -> bool {
+    control && (name != "game" || !legacy)
+}
+
+pub fn main() {
+    let _ = legacy_game(true, ["Icons"])
+}

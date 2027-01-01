@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/github/Zip.kt
+Package { name: "zip", entry: "zip.main", caps: [] }

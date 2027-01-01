@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/files/PlatformSaverLoader.kt
+Package { name: "platform_saver_loader", caps: [], entry: "platform_saver_loader.main" }

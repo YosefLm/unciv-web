@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/Multiplayer.kt
+Package { name: "multiplayer", entry: "multiplayer.main", caps: [] }

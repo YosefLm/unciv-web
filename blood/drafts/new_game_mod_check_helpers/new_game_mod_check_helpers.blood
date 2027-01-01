@@ -1,0 +1,44 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/NewGameModCheckHelpers.kt
+namespace new_game_mod_check_helpers
+
+// The host retains the ruleset and screen handles until the last callback.
+// Submit prepare_toast to a worker, then submit display_toast to the GL thread.
+pub struct ToastJob { pub errors: i32, pub screen: i32 }
+pub struct ToastMessage { pub screen: i32, pub text: str }
+
+pub fn show_warn_or_error_toast(errors: i32, screen: i32, is_warn_user: fn(i32) -> bool,
+        enqueue_worker: fn(ToastJob) -> ()) {
+    if !is_warn_user(errors) { return }
+    enqueue_worker(ToastJob { errors, screen })
+}
+
+pub fn prepare_toast(job: ToastJob, is_error: fn(i32) -> bool, translate: fn(str) -> str,
+        get_error_text: fn(i32) -> str, enqueue_gl: fn(ToastMessage) -> ()) {
+    let header = if is_error(job.errors) {
+        "The mod combination you selected is «RED»incorrectly defined!«»"
+    } else {
+        "{The mod combination you selected «GOLD»has problems«».}\n{You can play it, but «GOLDENROD»don't expect everything to work!«»}"
+    }
+    let text = translate(header)
+    text.push("\n\n{")
+    text.push(get_error_text(job.errors))
+    text.push("}")
+    enqueue_gl(ToastMessage { screen: job.screen, text })
+}
+
+pub fn display_toast(message: ToastMessage, close_toasts: fn(i32) -> (),
+        show_toast: fn(i32, str, i64) -> ()) {
+    close_toasts(message.screen)
+    show_toast(message.screen, message.text, 5000)
+}
+
+// Synchronous host for the standalone build.
+priv fn warn(errors: i32) -> bool { errors > 0 }
+priv fn error_level(errors: i32) -> bool { errors > 1 }
+priv fn untranslated(header: str) -> str { header.clone() }
+priv fn details(errors: i32) -> str { "Missing dependency" }
+priv fn close(screen: i32) {}
+priv fn show(screen: i32, text: str, duration: i64) {}
+priv fn gl(message: ToastMessage) { display_toast(message, close, show) }
+priv fn worker(job: ToastJob) { prepare_toast(job, error_level, untranslated, details, gl) }
+pub fn main() { show_warn_or_error_toast(1, 0, warn, worker) }

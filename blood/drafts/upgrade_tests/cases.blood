@@ -1,0 +1,15 @@
+// Original: tests/src/com/unciv/logic/map/UpgradeTests.kt
+namespace upgrade_tests
+
+pub fn target(unique: bool, special: str, actual: str) -> bool {
+    if unique { return actual == special }
+    actual == "Warrior"
+}
+pub fn paid_options(has_gold: bool, options: i32, affordable: i32) -> bool {
+    if has_gold { return options == 1 && affordable == options }
+    affordable == 0
+}
+
+pub fn main() {
+    let _ = target(false, "Special", "Warrior")
+}

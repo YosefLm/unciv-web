@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/InternationalProjectsOverviewTab.kt
+namespace international_projects_overview_tab
+
+pub fn contribution(amount: f32, total: f32) -> f32 {
+    if total <= 0.0 { return 0.0 }
+    if amount >= total { return 1.0 }
+    amount / total
+}
+pub fn goal(percent: f32) -> f32 {
+    if percent < 0.0 { return 0.0 }
+    if percent > 100.0 { return 100.0 }
+    percent
+}
+pub fn visible(complete: bool, player: str, contributor: str) -> bool { complete || player == contributor }
+pub fn status(complete: bool) -> str { if complete { "Completed" } else { "In Progress" } }
+
+pub fn main() {
+    let _ = contribution(70.0, 100.0)
+}

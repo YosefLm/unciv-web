@@ -1,0 +1,155 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/FormattedLine.kt
+namespace formatted_line
+
+pub struct Line {
+    pub text: str = ""
+    pub link: str = ""
+    pub icon: str = ""
+    pub extra_image: str = ""
+    pub image_size: Option<f32> = .None
+    pub size: Option<i32> = .None
+    pub header: i32 = 0
+    pub indent: i32 = 0
+    pub padding: Option<f32> = .None
+    pub color: str = ""
+    pub separator: bool = false
+    pub starred: bool = false
+    pub centered: bool = false
+    pub icon_crossed: bool = false
+}
+
+@derive(Copy, Eq)
+pub enum Link { None, Internal, External }
+@derive(Copy, Eq)
+pub enum Icons { All, NoLink, None }
+
+pub fn link_type(link: str) -> Link {
+    if link == "" { return .None }
+    if link.starts_with("http://") || link.starts_with("https://") || link.starts_with("mailto:") { return .External }
+    .Internal
+}
+
+pub fn empty(l: Line) -> bool {
+    l.text == "" && l.extra_image == "" && !l.starred && l.icon == "" && l.link == "" && !l.separator
+}
+
+// Caller builds the visible object map in ruleset category order, retaining
+// the last category on collisions. Append modifier parameters after base ones.
+pub fn unique_link(explicit: Option<str>, params: [str], categories: Map<str, str>) -> str {
+    if explicit is .Some(link) { return link.clone() }
+    for name in params {
+        if categories.lookup_str(name) is .Some(category) { return "$category/$name" }
+    }
+    ""
+}
+
+pub fn color_key(color: str) -> str {
+    if !color.starts_with("#") { return std.text.upper(color) }
+    let digits: u64 = 0
+    let expanded: str = "#"
+    for c: u32 in color.chars() {
+        if c == 35 && digits == 0 { digits = 1; continue }
+        if !((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)) { break }
+        if digits <= 3 {
+            expanded.push_char(std.text.Char(c))
+            expanded.push_char(std.text.Char(c))
+        }
+        digits += 1
+    }
+    if digits >= 7 { return color.clone() }
+    if digits >= 4 { return expanded }
+    ""
+}
+
+priv fn valid_link(path: str) -> bool {
+    let parts = path.split("/")
+    parts.len() == 2 && parts[0] != "" && parts[1] != ""
+}
+
+// color_known comes from the skin color registry or decoded hex value.
+// image_found includes atlas, external file and uncached validator lookup.
+pub fn unsupported(l: Line, color_known: bool, image_found: bool) -> Vec<str> {
+    let errors: Vec<str> = []
+    let normal = l.text != "" || l.link != "" || l.icon != "" || l.color != "" || l.size is .Some(_) || l.header != 0 || l.starred
+    if normal && l.separator { errors.push("separator and other options are incompatible") }
+    if link_type(l.link) == .Internal && !valid_link(l.link) { errors.push("link is invalid - use internal category/name format or a https:// URL") }
+    // Kotlin checks the link field here, even for an explicit icon.
+    if l.icon != "" && !valid_link(l.link) { errors.push("icon is invalid - use internal category/name format") }
+    if l.header != 0 && l.size is .Some(_) { errors.push("use either size or header but not both") }
+    if l.header < 0 || l.header > 8 { errors.push("header should be in the range 1..8") }
+    if l.size is .Some(size) { if size < 1 || size > 100 { errors.push("size is out of sensible range") } }
+    if l.indent < 0 || l.indent > 100 { errors.push("indent is out of sensible range") }
+    if l.color != "" {
+        if !color_known { errors.push("unknown color \"${l.color}\"") }
+        else if l.text == "" && link_type(l.link) != .External && !l.starred && !l.separator { errors.push("color set but nothing to apply it to") }
+    }
+    if l.icon_crossed && l.link == "" && l.icon == "" { errors.push("iconCrossed set without icon or link") }
+    if l.extra_image != "" {
+        if normal || l.separator { errors.push("extraImage and other options except imageSize are incompatible") }
+        if !image_found { errors.push("extraImage not found as either atlas texture or in ExtraImages folder") }
+    } else if l.image_size is .Some(_) { errors.push("imageSize is only valid for an extraImage") }
+    errors
+}
+
+pub struct Layout {
+    pub text: str, pub font: i32, pub markup: bool, pub centered: bool,
+    pub show_link: bool, pub icon: str, pub crossed: bool, pub star: bool,
+    pub icon_size: f32, pub hide_inline_icons: bool, pub wrap: bool,
+    pub width: Option<f32>, pub pad_left: f32, pub pad_right: f32
+}
+
+pub fn icon_path(l: Line) -> str {
+    if l.icon != "" { return l.icon.clone() }
+    if link_type(l.link) == .Internal { return l.link.clone() }
+    ""
+}
+
+// Called for ordinary rows after the host resolves the category icon.
+// Starred rows tint the star and use white for ordinary labels.
+pub fn layout(l: Line, width: f32, display: Icons, icon_found: bool) -> Layout {
+    let sizes: Vec<i32> = [18, 36, 32, 27, 24, 21, 15, 12, 9]
+    let font = l.size ?? 18
+    if l.header > 0 && l.header <= 8 { font = sizes[l.header.to_u64()] }
+    let text = l.text.clone()
+    if text == "" && link_type(l.link) == .External { text = l.link.clone() }
+    let size = font.to_f32() * 1.5
+    if size < 30.0 { size = 30.0 }
+    let link = l.link != "" && display == .All
+    let icon: str = ""
+    if display != .None && icon_found { icon = icon_path(l) }
+    let count: i32 = 0
+    if link { count += 1 }
+    if icon != "" { count += 1 }
+    if l.starred { count += 1 }
+    let used = count.to_f32() * (size + 5.0)
+    let extra: f32 = 0.0
+    if !l.centered {
+        if count == 0 { extra = l.indent.to_f32() * 30.0 }
+        else if l.indent == 0 { extra = 5.0 }
+        else { extra = (l.indent - 1).to_f32() * 30.0 + 75.0 - used }
+    }
+    if extra < 0.0 { extra = 0.0 }
+    let right: f32 = if l.centered { used } else { 0.0 }
+    let fixed: Option<f32> = .None
+    if width != 0.0 {
+        let remaining = width - used - extra - right
+        if remaining < width * 0.5 { remaining = width * 0.5 }
+        fixed = .Some(remaining)
+        extra = 0.0
+    }
+    Layout { text: text.clone(), font: font, markup: text.contains("«"), centered: l.centered,
+        show_link: link, icon: icon, crossed: l.icon_crossed, star: l.starred, icon_size: size,
+        hide_inline_icons: count != 0, wrap: width > 0.0, width: fixed, pad_left: extra, pad_right: right }
+}
+
+pub struct Size { pub width: f32, pub height: f32 }
+pub fn fit_image(l: Line, width: f32, image: Size) -> Size {
+    let limit = l.image_size ?? width
+    if image.width > image.height { return Size { width: limit, height: limit * image.height / image.width } }
+    Size { width: limit * image.width / image.height, height: limit }
+}
+
+pub fn main() {
+    let line = Line { text: "Terrain", header: 2 }
+    let result = layout(line, 400.0, .All, false)
+}

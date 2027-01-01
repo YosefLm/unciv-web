@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/components/widgets/TranslatedSelectBox.kt
+namespace translated_select_box
+
+pub struct Item { pub value: str, pub translation: str }
+pub fn item(value: str, translate_without_icons: fn(str) -> str) -> Item {
+    .{ value: value.clone(), translation: translate_without_icons(value) }
+}
+pub fn select(items: [Item], value: str, current: u64) -> u64 {
+    for i in 0..items.len() { if items[i].value == value { return i } }
+    current
+}
+pub fn initial(items: [Item], value: str) -> u64 {
+    assert items.len() > 0
+    select(items, value, 0)
+}
+
+pub fn main() {
+    let _ = initial([Item { value: "a", translation: "A" }], "b")
+}

@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/models/ruleset/Ruleset.kt
+namespace ruleset
+
+pub struct Victory { pub name: str, pub excluded: bool }
+pub fn selectable(victories: Vec<Victory>) -> Vec<str> {
+    let names: Vec<str> = []
+    for victory in victories {
+        if !victory.excluded { names.push(victory.name.clone()) }
+    }
+    names
+}
+
+pub fn main() {
+    let _ = selectable([Victory { name: "Science", excluded: false }])
+}

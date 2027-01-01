@@ -1,0 +1,24 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/citybutton/InfluenceTable.kt
+namespace influence_table
+
+pub fn pieces(influence: f32) -> [f32;4] {
+    let value = if influence < -60.0 { -60.0 } else if influence > 60.0 { 60.0 } else { influence }
+    let n = value / 30.0
+    if n < -1.0 { return [-n - 1.0,1.0,0.0,0.0] }
+    if n < 0.0 { return [0.0,-n,0.0,0.0] }
+    if n < 1.0 { return [0.0,0.0,n,0.0] }
+    [0.0,0.0,1.0,n - 1.0]
+}
+pub fn color(level: str) -> str {
+    if level == "Unforgivable" { return "RED" }
+    if level == "Enemy" { return "ORANGE" }
+    if level == "Afraid" { return "YELLOW" }
+    if level == "Neutral" || level == "Friend" { return "LIME" }
+    if level == "Ally" { return "SKY" }
+    "DARK_GRAY"
+}
+
+pub fn main() {
+    let _ = pieces(-42.0)
+    let _ = color("Enemy")
+}

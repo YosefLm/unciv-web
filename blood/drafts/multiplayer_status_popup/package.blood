@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/MultiplayerStatusPopup.kt
+Package { name: "multiplayer_status_popup", caps: [], entry: "multiplayer_status_popup.main" }

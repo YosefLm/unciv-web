@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/diplomacy/Demand.kt
+Package { name: "demand", caps: [], entry: "demand.main" }

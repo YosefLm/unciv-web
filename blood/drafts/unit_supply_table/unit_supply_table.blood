@@ -1,0 +1,64 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/UnitSupplyTable.kt
+namespace unit_supply_table
+
+pub struct SupplyStats {
+    pub base: i32, pub cities: i32, pub population: i32, pub total: i32,
+    pub in_use: i32, pub deficit: i32, pub production_penalty: f32
+}
+
+// The renderer translates labels, aligns values right and wraps the warning
+// across both columns at the expander width.
+pub enum Row { Value(str, str), Separator, Warning(str, str) }
+pub struct Icon { pub asset: str, pub tint: str, pub size: f32, pub centered: bool }
+pub struct Expander {
+    pub title: str, pub font_size: i32, pub icon: Option<Icon>,
+    pub opened: bool, pub width: f32, pub default_pad: f32,
+    pub row_pad: f32, pub fill: bool, pub background: str,
+    pub darken: f32, pub rows: Vec<Row>
+}
+
+pub trait Overview {
+    fn resize_unit_page(mut screen: Self)
+}
+
+pub fn Expander.on_change<H: Overview>(mut tab: Expander, opened: bool, mut screen: H) {
+    tab.opened = opened
+    screen.resize_unit_page()
+}
+
+priv fn number(label: str, value: i32) -> Row { .Value(label.clone(), "${value}") }
+
+pub fn create(stats: SupplyStats, width: f32) -> Expander {
+    let deficit = stats.deficit > 0
+    let penalty = stats.production_penalty.to_i32()
+    let rows: Vec<Row> = [
+        number("Base Supply", stats.base),
+        number("Cities", stats.cities),
+        number("Population", stats.population),
+        .Separator,
+        number("Total Supply", stats.total),
+        number("In Use", stats.in_use),
+        .Separator,
+        number("Supply Deficit", stats.deficit),
+        .Value("Production Penalty", "${penalty}%")
+    ]
+    let icon: Option<Icon> = .None
+    if deficit {
+        icon = .Some(Icon {
+            asset: "OtherIcons/ExclamationMark", tint: "FIREBRICK", size: 36.0, centered: true
+        })
+        rows.push(.Warning("Increase your supply or reduce the amount of units to remove the production penalty", "FIREBRICK"))
+    }
+    Expander {
+        title: "Unit Supply", font_size: 18, icon, opened: deficit, width,
+        default_pad: 0.0, row_pad: 5.0, fill: false,
+        background: "OverviewScreen/UnitOverviewTab/UnitSupplyTable", darken: 0.6, rows
+    }
+}
+
+pub fn main() {
+    let stats = SupplyStats {
+        base: 4, cities: 2, population: 1, total: 7, in_use: 8, deficit: 1, production_penalty: -10.0
+    }
+    let _ = create(stats, 240.0)
+}

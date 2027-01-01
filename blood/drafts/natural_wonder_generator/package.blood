@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/NaturalWonderGenerator.kt
+Package { name: "natural_wonder_generator", entry: "natural_wonder_generator.main", caps: [] }

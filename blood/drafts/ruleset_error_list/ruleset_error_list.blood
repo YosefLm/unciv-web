@@ -1,0 +1,69 @@
+// Original: core/src/com/unciv/models/ruleset/validation/RulesetErrorList.kt
+namespace ruleset_error_list
+
+@derive(Copy, Eq)
+pub enum Severity { OK, WarningOptionsOnly, Warning, ErrorOptionsOnly, Error }
+pub struct Issue { pub text: str, pub severity: Severity = .Error }
+pub struct Presentation { pub rank: i32, pub name: str, pub color: str, pub icon: str }
+pub fn describe(s: Severity) -> Presentation {
+    match s {
+        .OK => Presentation { rank: 0, name: "OK", color: "GREEN", icon: "OtherIcons/Checkmark" }
+        .WarningOptionsOnly => Presentation { rank: 1, name: "WarningOptionsOnly", color: "YELLOW", icon: "OtherIcons/ExclamationMark" }
+        .Warning => Presentation { rank: 2, name: "Warning", color: "YELLOW", icon: "OtherIcons/ExclamationMark" }
+        .ErrorOptionsOnly => Presentation { rank: 3, name: "ErrorOptionsOnly", color: "ORANGE", icon: "OtherIcons/ExclamationMark" }
+        .Error => Presentation { rank: 4, name: "Error", color: "RED", icon: "OtherIcons/Stop" }
+    }
+}
+
+// Host resolves global, object and unique suppression filters per issue.
+// Kotlin removes a lower-severity duplicate even if its replacement is suppressed.
+pub fn add(mut rows: Vec<Issue>, issue: Issue, suppressed: bool) -> bool {
+    for i in 0..rows.len() {
+        if rows[i].text != issue.text { continue }
+        if describe(rows[i].severity).rank >= describe(issue.severity).rank { return false }
+        let _ = rows.remove(i) ?? return false
+        break
+    }
+    if suppressed { return false }
+    rows.push(issue.clone())
+    return true
+}
+pub fn add_all(mut rows: Vec<Issue>, checked: Vec<Issue>) -> bool {
+    let changed = false
+    for issue in checked {
+        if add(mut rows, issue, false) { changed = true }
+    }
+    return changed
+}
+pub fn final_severity(rows: Vec<Issue>) -> Severity {
+    let highest: Severity = .OK
+    for row in rows {
+        if describe(row.severity).rank > describe(highest).rank { highest = row.severity }
+    }
+    return highest
+}
+pub fn is_error(rows: Vec<Issue>) -> bool { return final_severity(rows) == .Error }
+pub fn is_not_ok(rows: Vec<Issue>) -> bool { return final_severity(rows) != .OK }
+pub fn warn_user(rows: Vec<Issue>) -> bool { return describe(final_severity(rows)).rank >= 2 }
+
+pub fn error_text(rows: Vec<Issue>, unfiltered: bool) -> str {
+    let output = ""
+    let rank: i32 = 4
+    while rank >= 0 {
+        if !unfiltered && rank < 2 { break }
+        for row in rows {
+            let info = describe(row.severity)
+            if info.rank != rank { continue }
+            if output != "" { output.push("\n") }
+            let escaped = row.text.replace("<","〈").replace(">","〉").replace("[","⟦").replace("]","⟧")
+            output.push("${info.name}: ${escaped}")
+        }
+        rank -= 1
+    }
+    return output
+}
+pub fn main() {
+    let rows: Vec<Issue> = []
+    let accepted = add(mut rows, Issue { text: "Unknown [unit]" }, false)
+    let message = error_text(rows, false)
+}

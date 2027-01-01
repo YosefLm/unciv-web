@@ -1,0 +1,24 @@
+// Original: core/src/com/unciv/ui/components/widgets/UncivSlider.kt
+namespace unciv_slider
+
+pub fn step(value: f32, delta: f32, snapping: bool, shift: bool, threshold: f32, points: Vec<f32>) -> f32 {
+    if !snapping || shift { return value + delta }
+    let best: i32 = -1
+    let distance = threshold
+    for i in 0..points.len() {
+        let diff = value - points[i]
+        if diff < 0.0 { diff = -diff }
+        if diff <= threshold && (best == -1 || diff < distance) {
+            best = i.to_i32()
+            distance = diff
+        }
+    }
+    if delta > 0.0 { best += 1 }
+    if delta < 0.0 { best -= 1 }
+    for i in 0..points.len() { if i.to_i32() == best { return points[i] } }
+    value
+}
+
+pub fn main() {
+    let _ = step(0.5, 0.1, true, false, 0.05, [0.0, 0.5, 1.0])
+}

@@ -1,0 +1,13 @@
+// Original: desktop/src/com/unciv/app/desktop/ConsoleLauncher.kt
+namespace console_launcher
+
+pub struct Setup { pub size: str, pub water: f32, pub mirrored: bool, pub difficulty: str, pub players: Vec<str>, pub barbarians: bool, pub city_states: i32 }
+pub fn simulation(civs: Vec<str>, water: f32) -> Setup {
+    let players = civs.clone()
+    players.push("Spectator")
+    .{ size: "Tiny", water: water - 0.1, mirrored: true, difficulty: "King", players: players, barbarians: false, city_states: 0 }
+}
+
+pub fn main() {
+    let _ = simulation(["A", "B"], 0.0)
+}

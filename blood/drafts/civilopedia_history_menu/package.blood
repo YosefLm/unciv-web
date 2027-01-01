@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/CivilopediaHistoryMenu.kt
+Package { name: "civilopedia_history_menu", caps: [], entry: "civilopedia_history_menu.main" }

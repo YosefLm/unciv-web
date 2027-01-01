@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/civilization/CityMovingTests.kt
+Package { name: "city_moving_tests", caps: [], entry: "city_moving_tests.main" }

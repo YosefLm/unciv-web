@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/unit/ReligiousUnitAutomation.kt
+Package { name: "religious_unit_automation", entry: "religious_unit_automation.main", caps: [] }

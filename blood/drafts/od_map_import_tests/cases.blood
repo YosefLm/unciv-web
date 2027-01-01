@@ -1,0 +1,12 @@
+// Original: tests/src/com/unciv/logic/OdMapImportTests.kt
+namespace od_map_import_tests
+
+pub fn scenario(total: i32, ocean: i32, land: Vec<str>) -> bool {
+    if total != 200 || ocean < 80 || ocean > 120 || land.len() == 0 { return false }
+    for terrain in land { if terrain != "Desert" { return false } }
+    true
+}
+
+pub fn main() {
+    let run: fn(i32, i32, Vec<str>) -> bool = scenario
+}

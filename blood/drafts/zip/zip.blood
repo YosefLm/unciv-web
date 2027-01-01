@@ -1,0 +1,60 @@
+// Original: core/src/com/unciv/logic/github/Zip.kt
+// The checkout has an empty file. This draft follows Zip.extractFolder at 53283a07^.
+namespace zip
+
+pub struct Entry { pub id: i32, pub name: str, pub directory: bool }
+pub struct Archive { pub handle: i32, pub entries: Vec<Entry> }
+pub struct Destination { pub parent: i32, pub file: i32 }
+@derive(Copy, Eq)
+pub enum Status { Ok, InvalidArchive, UnsafePath, IoFailure, DepthLimit }
+
+// Host handles are scoped to the extraction root. Resolve must enforce canonical
+// containment, reject links and avoid following replaced paths during writes.
+// The host also enforces cumulative byte and entry limits across nested archives.
+pub struct Host {
+    pub open: fn(i32) -> Option<Archive>
+    pub close: fn(i32)
+    pub resolve: fn(i32, str) -> Option<Destination>
+    pub mkdirs: fn(i32) -> bool
+    pub copy: fn(i32, i32, i32, i32) -> bool
+    pub delete_nested: fn(i32) -> bool
+}
+
+pub fn safe_name(name: str) -> bool {
+    if name == "" || name.starts_with("/") || name.contains("\\") || name.contains(":") { return false }
+    for part in name.split("/") {
+        if part == ".." || part == "." { return false }
+    }
+    return true
+}
+pub fn extract_folder(host: Host, source: i32, root: i32, depth_left: i32) -> Status {
+    if depth_left <= 0 { return .DepthLimit }
+    let open = host.open
+    let close = host.close
+    let .Some(archive) = open(source) else { return .InvalidArchive }
+    let result = extract_entries(host, archive, root, depth_left)
+    close(archive.handle)
+    return result
+}
+fn extract_entries(host: Host, archive: Archive, root: i32, depth_left: i32) -> Status {
+    let resolve = host.resolve
+    let mkdirs = host.mkdirs
+    let copy = host.copy
+    let remove = host.delete_nested
+    for entry in archive.entries {
+        if !safe_name(entry.name) { return .UnsafePath }
+        let .Some(dest) = resolve(root, entry.name) else { return .UnsafePath }
+        if !mkdirs(dest.parent) { return .IoFailure }
+        if entry.directory { continue }
+        if !copy(archive.handle, entry.id, dest.file, 2048) { return .IoFailure }
+        if entry.name.ends_with(".zip") {
+            let nested = extract_folder(host, dest.file, dest.parent, depth_left - 1)
+            if nested != .Ok { return nested }
+            if !remove(dest.file) { return .IoFailure }
+        }
+    }
+    return .Ok
+}
+pub fn main() {
+    let allowed = safe_name("mod/jsons/ModOptions.json")
+}

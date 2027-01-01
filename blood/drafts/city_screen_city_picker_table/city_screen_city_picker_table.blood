@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/CityScreenCityPickerTable.kt
+namespace city_screen_city_picker_table
+
+pub fn icons(razed: bool, puppet: bool, resistance: bool, capital: bool) -> Vec<str> {
+    let result: Vec<str> = []
+    if razed { result.push("OtherIcons/Fire") }
+    if puppet { result.push("OtherIcons/Puppet") }
+    if resistance { result.push("StatIcons/Resistance") }
+    if capital { result.push("OtherIcons/Star") }
+    result
+}
+pub fn label_width(stage: f32, cramped: bool) -> f32 { if cramped { stage / 3.0 } else { stage / 4.0 } }
+pub fn page(count: i32, next: bool) -> i32 {
+    if count <= 1 { return 0 }
+    if next { 1 } else { -1 }
+}
+
+pub fn main() {
+    let _ = icons(true, false, false, true)
+}

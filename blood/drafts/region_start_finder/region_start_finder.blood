@@ -1,0 +1,133 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/mapregions/RegionStartFinder.kt
+namespace region_start_finder
+
+@derive(Copy)
+pub struct Rect { pub x: f32, pub y: f32, pub width: f32, pub height: f32 }
+pub struct Tile {
+    pub id: i32, pub continent: i32, pub land: bool, pub impassable: bool,
+    pub two_from_coast: bool, pub river: bool, pub coast: bool, pub fresh: bool,
+    pub good_start: bool, pub penalty: i32
+}
+// Per-ring counts exclude junk tiles from all other fields.
+pub struct Ring { pub food: i32, pub prod: i32, pub good: i32, pub junk: i32, pub rivers: i32 }
+@derive(Copy)
+pub struct Score { pub id: i32, pub good: bool, pub points: i32, pub priority: i32 }
+
+// Host resolves map wrapping, distances to the rounded region center (or
+// first map tile), and the panic conversion to bare land at the origin.
+pub struct World {
+    pub tiles: fn(Rect) -> Vec<Tile>,
+    pub ring: fn(i32, u64) -> Ring,
+    pub record: fn(Score) -> (),
+    pub distance: fn(Rect, i32) -> i32,
+    pub panic_land: fn(Rect) -> i32,
+    pub set_start: fn(i32) -> (),
+    pub penalize_ring: fn(i32, u64, i32) -> ()
+}
+priv fn rounded(n: f32) -> f32 { (n.to_f64() + 0.5).floor().to_f32() }
+pub fn central(r: Rect, proportion: f32) -> Rect {
+    let w = r.width * proportion
+    let h = r.height * proportion
+    Rect { x: rounded(r.x + (r.width - w) / 2.0), y: rounded(r.y + (r.height - h) / 2.0),
+        width: rounded(w), height: rounded(h) }
+}
+
+@overflow(wrap)
+pub fn evaluate(tile: Tile, ring: fn(i32, u64) -> Ring) -> Score {
+    let min_food = [1i32, 4, 4]
+    let min_prod = [0i32, 0, 2]
+    let min_good = [3i32, 6, 8]
+    let food1 = [0i32, 8, 14, 19, 22, 24, 25]
+    let prod1 = [0i32, 10, 16, 20, 20, 12, 0]
+    let food2 = [0i32, 2, 5, 10, 20, 25, 28, 30, 32, 34, 35]
+    let prod2 = [0i32, 10, 20, 25, 30, 35]
+    let food = 0i32
+    let prod = 0i32
+    let good = 0i32
+    let junk = 0i32
+    let rivers = 0i32
+    let score = if tile.coast { 40i32 } else { 0i32 }
+    let valid = tile.good_start
+    for i in 0u64..3u64 {
+        let r = ring(tile.id, i + 1)
+        food += r.food
+        prod += r.prod
+        good += r.good
+        junk += r.junk
+        rivers += r.rivers
+        if food < min_food[i] || prod < min_prod[i] || good < min_good[i] { valid = false }
+        if i == 0 {
+            score += food1[food.to_u64()] + prod1[prod.to_u64()] + rivers + 2 * good - 3 * junk
+        } else if i == 1 {
+            let effective = if prod >= food * 2 { prod } else { (food + 1) / 2 }
+            let f = if food > 10 { 10u64 } else { food.to_u64() }
+            let p = if effective > 5 { 5u64 } else { effective.to_u64() }
+            score += food2[f] + prod2[p] + rivers + 2 * good - 3 * junk
+        } else { score += food + prod + good + rivers - 2 * junk }
+    }
+    if junk > 9 { valid = false }
+    if tile.penalty > 0 {
+        valid = false
+        score -= score * tile.penalty / 100
+    }
+    let priority = if tile.river { 0i32 } else if tile.coast || tile.fresh { 1i32 } else { 2i32 }
+    Score { id: tile.id, good: valid, points: score, priority }
+}
+
+priv fn choose(w: World, rect: Rect, continent: i32) -> i32 {
+    let tiles = w.tiles
+    let distance = w.distance
+    let record = w.record
+    let panic_land = w.panic_land
+    let seen: Map<i32, bool> = Map.new()
+    let fallback: Option<Score> = .None
+    for zone in 0..3 {
+        let area = if zone == 0 { central(rect, 0.33) } else if zone == 1 { central(rect, 0.67) } else { rect }
+        let best: Option<Score> = .None
+        for tile in tiles(area) {
+            if seen.contains(tile.id) { continue }
+            seen.insert(tile.id, true)
+            if zone != 2 && tile.two_from_coast { continue }
+            if continent != -1 && tile.continent != continent { continue }
+            if !tile.land || tile.impassable { continue }
+            let s = evaluate(tile, w.ring)
+            record(s)
+            if !s.good {
+                if fallback is .Some(old) { if old.points >= s.points { continue } }
+                fallback = .Some(s)
+                continue
+            }
+            if best is .Some(old) {
+                if zone == 2 {
+                    if distance(rect, old.id) <= distance(rect, s.id) { continue }
+                } else if old.priority < s.priority || (old.priority == s.priority && old.points >= s.points) { continue }
+            }
+            best = .Some(s)
+        }
+        if best is .Some(winner) { return winner.id }
+    }
+    if fallback is .Some(candidate) { return candidate.id }
+    panic_land(rect)
+}
+
+pub fn find_start(w: World, rect: Rect, continent: i32 = -1) -> i32 {
+    let id = choose(w, rect, continent)
+    let set_start = w.set_start
+    let penalize = w.penalize_ring
+    set_start(id)
+    let penalties = [99i32, 97, 95, 92, 89, 69, 57, 24, 20, 16, 12, 8, 6, 4]
+    for i in 0..penalties.len() { penalize(id, i, penalties[i]) }
+    id
+}
+
+priv fn tiles(r: Rect) -> Vec<Tile> { [] }
+priv fn ring(id: i32, i: u64) -> Ring { Ring { food: 0, prod: 0, good: 0, junk: 0, rivers: 0 } }
+priv fn record(s: Score) {}
+priv fn distance(r: Rect, id: i32) -> i32 { 0 }
+priv fn panic_land(r: Rect) -> i32 { 1 }
+priv fn set_start(id: i32) {}
+priv fn penalize_ring(id: i32, i: u64, amount: i32) {}
+pub fn main() {
+    let w = World { tiles, ring, record, distance, panic_land, set_start, penalize_ring }
+    let _ = find_start(w, Rect { x: 0.0, y: 0.0, width: 20.0, height: 20.0 })
+}

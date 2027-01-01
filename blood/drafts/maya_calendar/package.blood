@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/MayaCalendar.kt
+Package { name: "maya_calendar", caps: [], entry: "maya_calendar.main" }

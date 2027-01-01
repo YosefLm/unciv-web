@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/models/ruleset/unique/IHasUniques.kt
+namespace i_has_uniques
+
+pub struct Modifier { pub kind: str, pub first: str }
+pub fn required_techs(availability_modifiers: Vec<Modifier>) -> Vec<str> {
+    let names: Vec<str> = []
+    for modifier in availability_modifiers {
+        if modifier.kind == "ConditionalTech" { names.push(modifier.first.clone()) }
+    }
+    names
+}
+pub fn references(parameters: Vec<str>, name: str) -> bool {
+    for param in parameters { if param == name { return true } }
+    false
+}
+
+pub fn main() {
+    let _ = required_techs([])
+}

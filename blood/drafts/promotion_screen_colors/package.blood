@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/PromotionScreenColors.kt
+Package { name: "promotion_screen_colors", caps: [], entry: "promotion_screen_colors.main" }

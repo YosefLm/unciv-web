@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/ScenarioSelectTable.kt
+Package { name: "scenario_select_table", caps: [], entry: "scenario_select_table.main" }

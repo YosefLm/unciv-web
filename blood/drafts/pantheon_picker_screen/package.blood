@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/PantheonPickerScreen.kt
+Package { name: "pantheon_picker_screen", caps: [], entry: "pantheon_picker_screen.main" }

@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/logic/IdChecker.kt
+namespace id_checker
+
+// Host trims and uppercases input and passes character codes in reverse order.
+pub fn digit(reversed: Vec<i32>) -> Option<i32> {
+    let sum: i32 = 0
+    let double_weight = true
+    for ch in reversed {
+        if ch != 45 && !(ch >= 48 && ch <= 57) && !(ch >= 65 && ch <= 90) { return .None }
+        let value = ch - 48
+        if double_weight { sum += 2 * value - (value / 5) * 9 }
+        else { sum += value }
+        double_weight = !double_weight
+    }
+    if sum < 0 { sum = -sum }
+    .Some((10 - sum % 10) % 10)
+}
+
+pub fn main() {
+    let _ = digit([65, 45, 49])
+}

@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/ui/screens/savescreens/LoadOrSaveScreen.kt
+namespace load_or_save_screen
+
+pub struct Search { pub show: bool, pub focus: bool, pub clear: bool }
+pub fn search(searchable: bool, count: i32, attached: bool, desktop: bool, has_text: bool) -> Search {
+    let show = searchable && count > 10
+    .{ show: show, focus: show && !attached && desktop, clear: searchable && !show && has_text }
+}
+
+pub fn main() {
+    let _ = search(true, 11, false, true, false)
+}

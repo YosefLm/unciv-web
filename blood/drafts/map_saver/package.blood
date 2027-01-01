@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/files/MapSaver.kt
+Package { name: "map_saver", caps: [], entry: "map_saver.main" }

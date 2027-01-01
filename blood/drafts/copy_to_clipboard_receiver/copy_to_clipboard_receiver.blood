@@ -1,0 +1,13 @@
+// Original: android/src/com/unciv/app/CopyToClipboardReceiver.kt
+namespace copy_to_clipboard_receiver
+
+pub struct ClipboardRequest {
+    pub label: str, pub text: Option<str>, pub toast_resource: str, pub short_duration: bool
+}
+pub fn receive(move extra: Option<str>) -> ClipboardRequest {
+    .{ label: "exception", text: move extra, toast_resource: "Notify_Error_StackTrace_Toast", short_duration: true }
+}
+
+pub fn main() {
+    let _ = receive(.Some("trace"))
+}

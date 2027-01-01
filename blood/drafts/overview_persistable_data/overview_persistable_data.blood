@@ -1,0 +1,27 @@
+// Original: core/src/com/unciv/models/metadata/OverviewPersistableData.kt
+namespace overview_persistable_data
+
+pub struct Page { pub name: str, pub handle: i32, pub empty: bool, pub has_class: bool }
+pub struct State { pub last: str, pub pages: Map<str,i32> }
+pub fn defaults() -> State { .{ last: "Cities", pages: Map.new<str,i32>() } }
+pub fn write_last(s: State) -> Option<str> {
+    if s.last == "Cities" { .None } else { .Some(s.last.clone()) }
+}
+pub fn write_pages(pages: [Page]) -> Map<str,i32> {
+    let output: Map<str,i32> = Map.new()
+    for page in pages {
+        if page.has_class && !page.empty { output.insert(page.name.clone(), page.handle) }
+    }
+    output
+}
+pub fn read_entry(mut s: State, name: str, known: bool, parsed: Option<i32>) {
+    if !known { return }
+    if parsed is .Some(id) { s.pages.insert(name.clone(), id) }
+}
+
+pub fn main() {
+    let s = defaults()
+    read_entry(mut s, "Units", true, .Some(1))
+    let _ = write_last(s)
+    let _ = write_pages([Page { name: "Units", handle: 1, empty: false, has_class: true }])
+}

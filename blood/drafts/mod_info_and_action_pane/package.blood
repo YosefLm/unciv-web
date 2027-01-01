@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/modmanager/ModInfoAndActionPane.kt
+Package { name: "mod_info_and_action_pane", caps: [], entry: "mod_info_and_action_pane.main" }

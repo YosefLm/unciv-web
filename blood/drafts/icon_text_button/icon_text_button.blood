@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/ui/images/IconTextButton.kt
+namespace icon_text_button
+
+pub struct Layout { pub size: f32, pub origin: f32, pub gap: f32, pub label_top: f32, pub padding: f32 }
+pub fn layout(icon: bool, font: f32, descent: f32, scale: f32) -> Layout {
+    let size = if icon { font } else { 0.0 }
+    .{ size, origin: size / 2.0, gap: if icon { font / 3.0 } else { font / 2.0 }, label_top: descent * scale, padding: 10.0 }
+}
+
+pub fn main() {
+    let _ = layout(true, 18.0, 3.0, 1.0)
+}

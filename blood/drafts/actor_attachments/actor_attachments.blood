@@ -1,0 +1,93 @@
+// Original: core/src/com/unciv/ui/components/input/ActorAttachments.kt
+namespace actor_attachments
+
+// The host owns actor.userObject and maps stable IDs to dispatchers,
+// activation maps and listeners. The typed slot excludes foreign user objects.
+pub struct ActorAttachments {
+    pub actor: i32,
+    pub key_shortcuts: i32,
+    pub activation_actions: Option<i32> = .None
+    priv listener: Option<i32> = .None
+}
+
+pub fn get_or_null(actor: i32, lookup: fn(i32) -> Option<i32>) -> Option<i32> {
+    lookup(actor)
+}
+
+pub fn get(actor: i32, lookup: fn(i32) -> Option<i32>, dispatcher: fn(i32) -> i32,
+        install: fn(ActorAttachments) -> i32) -> i32 {
+    if get_or_null(actor, lookup) is .Some(id) { return id }
+    install(ActorAttachments { actor, key_shortcuts: dispatcher(actor) })
+}
+
+pub fn ActorAttachments.activate(a: ActorAttachments, kind: i32, disabled: fn(i32) -> bool,
+        dispatch: fn(i32, i32) -> bool) -> bool {
+    let .Some(actions) = a.activation_actions else { return false }
+    if disabled(a.actor) { return false }
+    dispatch(actions, kind)
+}
+
+pub struct Registration {
+    pub kind: i32,
+    pub action: i32,
+    pub half_tap_square_size: f32,
+    pub sound: Option<i32> = .None
+    pub no_equivalence: bool = false
+    pub allow_event_propagation: bool = true
+}
+
+// None for sound selects Click. The host gives Silent a distinct sound ID.
+pub fn ActorAttachments.add_activation_action(mut a: ActorAttachments, r: Registration,
+        create_map: fn() -> i32, attached: fn(i32, i32) -> bool, attach: fn(i32, i32) -> (),
+        clear_gestures: fn(i32) -> (), add: fn(i32, Registration) -> (),
+        is_gesture: fn(i32) -> bool, create_listener: fn(bool, f32) -> i32) {
+    if a.activation_actions is .Some(existing) {
+        if a.listener is .Some(listener) {
+            if !attached(a.actor, listener) {
+                attach(a.actor, listener)
+                clear_gestures(existing)
+            }
+        }
+    } else {
+        a.activation_actions = .Some(create_map())
+    }
+    let .Some(actions) = a.activation_actions else { return }
+    add(actions, r)
+    if !is_gesture(r.kind) || a.listener is .Some(_) { return }
+    let listener = create_listener(r.allow_event_propagation, r.half_tap_square_size)
+    a.listener = .Some(listener)
+    attach(a.actor, listener)
+}
+
+pub fn ActorAttachments.clear_activation_actions(mut a: ActorAttachments, kind: i32,
+        clear: fn(i32, i32, bool) -> (), not_empty: fn(i32) -> bool,
+        detach: fn(i32, i32) -> (), no_equivalence: bool = true) {
+    let .Some(actions) = a.activation_actions else { return }
+    clear(actions, kind, no_equivalence)
+    let .Some(listener) = a.listener else { return }
+    if not_empty(actions) { return }
+    detach(a.actor, listener)
+    a.listener = .None
+}
+
+pub fn ActorAttachments.reload_settings(a: ActorAttachments, reload: fn(i32) -> ()) {
+    if a.listener is .Some(id) { reload(id) }
+}
+
+priv fn demo_map() -> i32 { 2 }
+priv fn demo_check(a: i32, b: i32) -> bool { true }
+priv fn demo_link(a: i32, b: i32) {}
+priv fn demo_event(id: i32) {}
+priv fn demo_add(id: i32, r: Registration) {}
+priv fn demo_gesture(kind: i32) -> bool { kind != 0 }
+priv fn demo_listener(propagate: bool, size: f32) -> i32 { 3 }
+priv fn demo_clear(id: i32, kind: i32, only: bool) {}
+priv fn demo_false(id: i32) -> bool { false }
+pub fn main() {
+    let a = ActorAttachments { actor: 1, key_shortcuts: 4 }
+    let r = Registration { kind: 1, action: 5, half_tap_square_size: 10.0 }
+    a.add_activation_action(r, demo_map, demo_check, demo_link, demo_event, demo_add, demo_gesture, demo_listener)
+    let _ = a.activate(1, demo_false, demo_check)
+    a.reload_settings(demo_event)
+    a.clear_activation_actions(1, demo_clear, demo_false, demo_link)
+}

@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/minimap/Minimap.kt
+namespace minimap
+
+pub fn tile_size(smaller: f32, size: i32, radius: f32) -> f32 {
+    let percent = if size < 22 { size + 9 } else { size * 5 - 75 }
+    smaller * percent.to_f32() / 100.0 / radius
+}
+pub fn exceeds(inside: bool, width: f32, height: f32, target_w: f32, target_h: f32) -> bool {
+    if inside { return width > target_w || height > target_h }
+    width > target_w && height > target_h
+}
+
+pub fn main() {
+    let _ = tile_size(900.0, 22, 35.0)
+}

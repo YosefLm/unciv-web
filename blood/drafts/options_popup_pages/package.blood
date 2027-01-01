@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/options/OptionsPopupPages.kt
+Package { name: "options_popup_pages", caps: [], entry: "options_popup_pages.main" }

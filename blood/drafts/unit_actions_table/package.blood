@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/actions/UnitActionsTable.kt
+Package { name: "unit_actions_table", caps: [], entry: "unit_actions_table.main" }

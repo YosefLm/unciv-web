@@ -1,0 +1,17 @@
+// Original: desktop/src/com/unciv/app/desktop/DesktopDisplay.kt
+namespace desktop_display
+
+pub fn fills_desktop(max_w: i32, max_h: i32, width: i32, height: i32) -> bool {
+    max_w - width <= 30 && max_h - height <= 30
+}
+pub fn selectable(mode: str) -> bool { mode == "Windowed" || mode == "Borderless" }
+pub fn mode_name(id: i32) -> str {
+    if id == 0 { return "Windowed" }
+    if id == 1 { return "Fullscreen" }
+    if id == 2 { return "Borderless" }
+    ""
+}
+
+pub fn main() {
+    let _ = fills_desktop(1920, 1080, 1900, 1060)
+}

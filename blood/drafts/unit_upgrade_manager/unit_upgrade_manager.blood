@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/logic/map/mapunit/UnitUpgradeManager.kt
+namespace unit_upgrade_manager
+
+pub fn availability(same: bool, reasons: i32, non_resource_reasons: i32) -> str {
+    if same { return "Unavailable" }
+    if reasons == 0 { return "Available" }
+    if non_resource_reasons == 0 { return "AvailableExceptResources" }
+    "Unavailable"
+}
+pub fn delta(required: i32, released: i32) -> i32 { required - released }
+
+pub fn main() {
+    let _ = availability(false, 1, 0)
+}

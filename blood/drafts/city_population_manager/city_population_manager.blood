@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/logic/city/managers/CityPopulationManager.kt
+namespace city_population_manager
+
+pub fn free_population(pop: i32, working: i32, specialists: i32) -> i32 { pop - working - specialists }
+pub fn food(pop: i32, speed: f64, state: bool, human: bool, ai_modifier: f64) -> i32 {
+    let n = pop - 1
+    let cube = n.to_i64() * n.to_i64() * n.to_i64()
+    let root: i64 = 0
+    while (root + 1) * (root + 1) <= cube { root += 1 }
+    let cost = (15 + 8 * n + root.to_i32()).to_f64() * speed
+    if state { cost *= 1.5 }
+    if !human { cost *= ai_modifier }
+    cost.to_i32()
+}
+
+pub fn main() {
+    let _ = food(5, 1.0, false, true, 1.0)
+}

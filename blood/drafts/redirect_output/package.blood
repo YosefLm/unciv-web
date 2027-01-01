@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/testing/RedirectOutput.kt
+Package { name: "redirect_output", caps: [], entry: "redirect_output.main" }

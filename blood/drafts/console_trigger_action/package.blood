@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleTriggerAction.kt
+Package { name: "console_trigger_action", entry: "console_trigger_action.main", caps: [] }

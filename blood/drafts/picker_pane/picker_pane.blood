@@ -1,0 +1,73 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/PickerPane.kt
+namespace picker_pane
+
+pub const PICKER_OPTION_ICON_SIZE: f32 = 30.0
+pub const PADDING: f32 = 10.0
+
+pub struct PickerOptionButton {
+    pub icon: i32, pub label: str,
+    pub icon_size: f32 = PICKER_OPTION_ICON_SIZE
+    pub icon_padding: f32 = PADDING
+    pub label_padding: f32 = PADDING
+}
+
+pub fn get_picker_option_button(icon: i32, label: str) -> PickerOptionButton {
+    PickerOptionButton { icon, label: label.clone() }
+}
+
+// Host builds the split pane with a vertical action group and a separately
+// scrolling wrapped label. Locking the upper pane also removes its listeners.
+pub struct PickerPane {
+    pub disable_scroll: bool,
+    pub capture_scroll_focus: bool,
+    pub right_enabled: bool = false
+    pub right_text: str = ""
+    pub description: str = ""
+    pub scroll_y: f32 = 0.0
+    pub bottom_height: f32 = 0.0
+    pub split_amount: f32 = 0.85
+}
+
+pub fn PickerPane.new(disable_scroll: bool = false) -> PickerPane {
+    PickerPane { disable_scroll, capture_scroll_focus: !disable_scroll }
+}
+
+pub fn PickerPane.layout(mut pane: PickerPane, scroll_height: f32, measured_bottom: f32) {
+    pane.bottom_height = if measured_bottom > 150.0 { 150.0 } else { measured_bottom }
+    let ratio = scroll_height / (scroll_height + pane.bottom_height)
+    pane.split_amount = if ratio < 0.85 { 0.85 } else { ratio }
+}
+
+pub fn PickerPane.set_right_side_button_enabled(mut pane: PickerPane, enabled: bool) {
+    pane.right_enabled = enabled
+}
+
+pub fn PickerPane.pick(mut pane: PickerPane, text: str, my_turn: bool) {
+    if my_turn { pane.set_right_side_button_enabled(true) }
+    pane.right_text = text.clone()
+}
+
+pub struct Measurements { pub preferred_height: f32, pub viewport_height: f32 }
+
+// Set and validate the wrapped label before measuring, then synchronize
+// the visible scroll position immediately, even for a short replacement.
+pub fn PickerPane.set_description(mut pane: PickerPane, text: Option<str>,
+        set_and_validate: fn(str) -> Measurements, update_visual_scroll: fn(f32) -> ()) {
+    pane.description = text.clone() ?? ""
+    let measured = set_and_validate(pane.description)
+    let offset = measured.preferred_height + PADDING - measured.viewport_height
+    pane.scroll_y = if offset < 0.0 { 0.0 } else if offset > 8.0 { 8.0 } else { offset }
+    update_visual_scroll(pane.scroll_y)
+}
+
+priv fn demo_measure(text: str) -> Measurements {
+    Measurements { preferred_height: 120.0, viewport_height: 125.0 }
+}
+priv fn demo_scroll(offset: f32) {}
+pub fn main() {
+    let pane = PickerPane.new()
+    pane.layout(800.0, 180.0)
+    pane.pick("OK", true)
+    pane.set_description(.Some("Description"), demo_measure, demo_scroll)
+    let _ = get_picker_option_button(1, "Option")
+}

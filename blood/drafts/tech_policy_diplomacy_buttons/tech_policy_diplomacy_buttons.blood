@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/TechPolicyDiplomacyButtons.kt
+namespace tech_policy_diplomacy_buttons
+
+pub fn diplomacy(defeated: bool, spectator: bool, known_non_barbarian: bool) -> bool {
+    !defeated && !spectator && known_non_barbarian
+}
+pub fn science(has_techs: bool, cities: bool, current: str, research: bool, researched: bool) -> str {
+    if !has_techs || !cities { return "" }
+    if current != "" { return current.clone() }
+    if research { return "{Pick a tech}!" }
+    if researched { "Technologies" } else { "" }
+}
+pub fn policy(adopted: bool, available: bool) -> bool { adopted || available }
+
+pub fn main() {
+    let _ = science(true, true, "", true, false)
+}

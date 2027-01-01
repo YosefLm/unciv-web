@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/view/CivView.kt
+Package { name: "civ_view", entry: "civ_view.main", caps: [] }

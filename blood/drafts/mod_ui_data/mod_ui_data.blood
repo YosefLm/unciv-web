@@ -1,0 +1,104 @@
+// Original: core/src/com/unciv/ui/screens/modmanager/ModUIData.kt
+namespace mod_ui_data
+
+// Snapshot from either ruleset.modOptions or GithubAPI.Repo.
+pub struct ModMetadata {
+    pub name: str
+    pub author: str = ""
+    pub last_updated: str = ""
+    pub topics: Vec<str>
+}
+
+pub enum Source { Empty, Installed, Online(i32) }
+
+pub struct ModUIData {
+    pub metadata: ModMetadata
+    pub description: str
+    pub source: Source
+    pub is_visual: bool = false
+    pub has_update: bool = false
+}
+
+pub fn ModUIData.empty() -> ModUIData {
+    ModUIData { metadata: ModMetadata { name: "", topics: [] }, description: "", source: .Empty }
+}
+
+pub fn ModUIData.installed(move metadata: ModMetadata, summary: str, visual: bool, tr: str -> str) -> ModUIData {
+    let label = tr("Installed")
+    let description = if summary.len() == 0 { label.clone() } else { "$label: $summary" }
+    ModUIData { metadata: move metadata, description, source: .Installed, is_visual: visual }
+}
+
+pub fn ModUIData.online(move metadata: ModMetadata, description: Option<str>, stars: i32, updated: bool, tr: str -> str) -> ModUIData {
+    let body = match description {
+        .Some(value) => value.clone()
+        .None => tr("-{No description provided}-")
+    }
+    let count = tr("[$stars]✯")
+    ModUIData { metadata: move metadata, description: "$body\n$count", source: .Online(stars), has_update: updated }
+}
+
+pub fn ModUIData.is_installed(m: ModUIData) -> bool { m.source is .Installed }
+pub fn ModUIData.last_updated(m: ModUIData) -> str { m.metadata.last_updated.clone() }
+pub fn ModUIData.author(m: ModUIData) -> str { m.metadata.author.clone() }
+pub fn ModUIData.topics(m: ModUIData) -> Vec<str> { m.metadata.topics.clone() }
+pub fn ModUIData.stargazers(m: ModUIData) -> i32 {
+    if m.source is .Online(count) { return count }
+    0
+}
+
+pub fn ModUIData.button_text(m: ModUIData) -> str {
+    if m.source is .Empty { return "" }
+    let name = m.metadata.name.replace("   ", " - ")
+    if !m.is_installed() && m.has_update { return "$name - {Updated}" }
+    name
+}
+
+// Host supplies Kotlin-compatible case-insensitive substring matching.
+pub fn ModUIData.matches_filter(m: ModUIData, topic: str, text: str, contains_ignore_case: (str, str) -> bool) -> bool {
+    if topic != "unciv-mod" {
+        let found = false
+        for tag in m.metadata.topics {
+            if tag == topic { found = true; break }
+        }
+        if !found { return false }
+    }
+    text.len() == 0 || contains_ignore_case(m.metadata.name, text) || contains_ignore_case(m.metadata.author, text)
+}
+
+pub fn ModUIData.state_sort_weight(m: ModUIData) -> i32 {
+    let update = if m.has_update { 2 } else { 0 }
+    if m.is_visual { update + 1 } else { update }
+}
+
+impl std.Eq for ModUIData {
+    fn eq(a: ModUIData, b: ModUIData) -> bool {
+        a.is_installed() == b.is_installed() && a.metadata.name == b.metadata.name
+    }
+}
+
+// Java String.hashCode iterates UTF-16 code units.
+pub fn ModUIData.hash_code(m: ModUIData) -> i32 {
+    let hash: i32 = 0
+    for cp in m.metadata.name.chars() {
+        if cp < 65536 {
+            hash = hash * 31 + cp.to_i32()
+        } else {
+            let value = cp.to_i32() - 65536
+            hash = hash * 31 + 55296 + value / 1024
+            hash = hash * 31 + 56320 + value % 1024
+        }
+    }
+    if m.is_installed() { hash * 31 } else { hash * 19 }
+}
+
+priv fn untranslated(text: str) -> str { text.clone() }
+
+pub fn main() {
+    let metadata = ModMetadata { name: "Maps   Demo", topics: ["maps"] }
+    let online = ModUIData.online(metadata.clone(), .None, 3, true, untranslated)
+    let installed = ModUIData.installed(move metadata, "", false, untranslated)
+    let _ = online.button_text()
+    let _ = installed.hash_code()
+    let _ = online.state_sort_weight()
+}

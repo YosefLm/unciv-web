@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/TutorialTaskTable.kt
+Package { name: "tutorial_task_table", caps: [], entry: "tutorial_task_table.main" }

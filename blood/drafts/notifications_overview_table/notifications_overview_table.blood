@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/NotificationsOverviewTable.kt
+namespace notifications_overview_table
+
+pub fn threshold(same_turn: bool, last: i32, initial: i32) -> i32 { if same_turn { last } else { initial } }
+pub fn highlight(enabled: bool, index: i32, first: i32, second: i32) -> i32 {
+    if !enabled { return 0 }
+    if index >= second { return 2 }
+    if index >= first { 1 } else { 0 }
+}
+pub fn expanded(enabled: bool, threshold_two: i32, count: i32, closed: bool) -> bool {
+    (enabled && threshold_two < count) || !closed
+}
+
+pub fn main() {
+    let _ = highlight(true, 5, 2, 4)
+}

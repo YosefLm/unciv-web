@@ -1,0 +1,8 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/UpdateKey.kt
+Package {
+    name: "update_key"
+    src: "."
+    entry: "update_key.update_key_mix"
+    caps: []
+    ffi: Ffi { symbols: ["update_key_*"] }
+}

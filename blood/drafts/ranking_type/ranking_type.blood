@@ -1,0 +1,26 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/RankingType.kt
+namespace ranking_type
+
+pub fn from_id(id: str) -> str {
+    if id == "S" { return "Score" }
+    if id == "N" { return "Population" }
+    if id == "C" { return "Growth" }
+    if id == "P" { return "Production" }
+    if id == "G" { return "Gold" }
+    if id == "T" { return "Territory" }
+    if id == "F" { return "Force" }
+    if id == "H" { return "Happiness" }
+    if id == "W" { return "Technologies" }
+    if id == "A" { return "Culture" }
+    if id == "E" { return "TilesExplored" }
+    ""
+}
+pub fn included(name: str, additional: bool) -> bool { name != "TilesExplored" || additional }
+pub fn label(name: str) -> str {
+    if name == "TilesExplored" { return "Tiles Explored" }
+    name.clone()
+}
+
+pub fn main() {
+    let _ = from_id("N")
+}

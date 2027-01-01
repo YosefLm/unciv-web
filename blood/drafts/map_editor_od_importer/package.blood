@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/MapEditorOdImporter.kt
+Package { name: "map_editor_od_importer", entry: "map_editor_od_importer.main", caps: [] }

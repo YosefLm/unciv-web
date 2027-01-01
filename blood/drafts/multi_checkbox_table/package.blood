@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/MultiCheckboxTable.kt
+Package { name: "multi_checkbox_table", caps: [], entry: "multi_checkbox_table.main" }

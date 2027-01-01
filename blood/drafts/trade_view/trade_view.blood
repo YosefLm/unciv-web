@@ -1,0 +1,74 @@
+// Original: core/src/com/unciv/view/TradeView.kt
+namespace trade_view
+
+// The host supplies live TradeOffersList handles and a fresh empty staging
+// trade per view. Both list handles remain mutable by their original owner.
+@derive(Copy)
+pub struct Trade { pub ours: i32, pub theirs: i32 }
+pub struct Request { pub sender: i32, pub trade: Trade }
+pub struct TradeView {
+    pub civ: i32,
+    pub other_civ: i32,
+    pub available: Trade,
+    pub staged: Trade
+}
+
+pub fn TradeView.owner(v: TradeView) -> i32 { v.civ }
+pub fn TradeView.our_available_offers(v: TradeView) -> i32 { v.available.ours }
+pub fn TradeView.their_available_offers(v: TradeView) -> i32 { v.available.theirs }
+pub fn TradeView.our_staged_offers(v: TradeView) -> i32 { v.staged.ours }
+pub fn TradeView.their_staged_offers(v: TradeView) -> i32 { v.staged.theirs }
+
+// The caller passes other_civ's live request queue in insertion order.
+pub fn TradeView.has_pending_offer_from_us(v: TradeView, requests: [Request]) -> bool {
+    for request in requests {
+        if request.sender == v.civ { return true }
+    }
+    false
+}
+
+pub fn TradeView.set_staged_trade(mut v: TradeView, trade: Trade) -> bool {
+    v.staged = trade
+    true
+}
+
+pub fn TradeView.try_load_our_pending_offer(mut v: TradeView, requests: [Request],
+        reverse: fn(Trade) -> Trade) -> bool {
+    for request in requests {
+        if request.sender == v.civ { return v.set_staged_trade(reverse(request.trade)) }
+    }
+    false
+}
+
+pub fn TradeView.try_propose_staged_trade(v: TradeView, mut requests: Vec<Request>,
+        empty: fn(i32) -> bool, reverse: fn(Trade) -> Trade, update_resources: fn(i32) -> ()) -> bool {
+    if empty(v.staged.ours) && empty(v.staged.theirs) { return false }
+    requests.push(Request { sender: v.civ, trade: reverse(v.staged) })
+    update_resources(v.civ)
+    true
+}
+
+pub fn TradeView.try_retract_offer(v: TradeView, mut requests: Vec<Request>,
+        update_resources: fn(i32) -> ()) -> bool {
+    if !v.has_pending_offer_from_us(requests) { return false }
+    let kept: Vec<Request> = []
+    for request in requests {
+        if request.sender != v.civ { kept.push(request.clone()) }
+    }
+    requests = kept
+    update_resources(v.civ)
+    true
+}
+
+priv fn empty_list(handle: i32) -> bool { handle == 0 }
+priv fn reverse_demo(t: Trade) -> Trade { Trade { ours: t.theirs, theirs: t.ours } }
+priv fn refresh(civ: i32) {}
+
+pub fn main() {
+    let view = TradeView { civ: 1, other_civ: 2, available: Trade { ours: 3, theirs: 4 },
+        staged: Trade { ours: 5, theirs: 0 } }
+    let requests: Vec<Request> = []
+    let _ = view.try_propose_staged_trade(mut requests, empty_list, reverse_demo, refresh)
+    let _ = view.try_load_our_pending_offer(requests, reverse_demo)
+    let _ = view.try_retract_offer(mut requests, refresh)
+}

@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/logic/multiplayer/MultiplayerGamePreview.kt
+namespace multiplayer_game_preview
+
+pub fn throttle_seconds(force: bool, custom: bool) -> i32 {
+    if force { return 0 }
+    if custom { 1 } else { 8 }
+}
+pub fn reload_file(has_online_time: bool, newer: bool) -> bool { !has_online_time || newer }
+pub fn fetch(force: bool, has_preview: bool, failed: bool) -> bool { force || !has_preview || failed }
+
+pub fn main() {
+    let _ = throttle_seconds(false, true)
+}

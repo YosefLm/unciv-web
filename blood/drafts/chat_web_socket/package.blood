@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/chat/ChatWebSocket.kt
+Package { name: "chat_web_socket", caps: [], entry: "chat_web_socket.main" }

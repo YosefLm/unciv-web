@@ -1,0 +1,113 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/mapregions/MapGenTileData.kt
+namespace map_gen_tile_data
+
+@derive(Copy, Eq, Hash)
+pub enum ImpactType { Strategic, Luxury, Bonus, MinorCiv }
+
+@derive(Copy)
+pub struct Yields {
+    pub food: f32, pub production: f32, pub gold: f32,
+    pub culture: f32, pub science: f32, pub faith: f32
+}
+
+priv fn total(y: Yields) -> f32 {
+    y.food + y.production + y.gold + y.culture + y.science + y.faith
+}
+
+// The host evaluates quality conditions for the current region. A terrain
+// with rules for other regions still suppresses the automatic fallback.
+pub struct Terrain {
+    pub name: str, pub unbuildable: bool, pub impassable: bool, pub yields: Yields,
+    pub has_quality_rules: bool, pub matching_qualities: Vec<str>
+}
+
+pub struct Improvement {
+    pub terrains: Vec<str>, pub unique_to_civ: bool, pub great: bool, pub yields: Yields
+}
+
+pub struct Tile {
+    pub id: u64, pub water: bool, pub adjacent_to_coast: bool,
+    pub neighbor_adjacent_to_coast: bool, pub base: Terrain, pub features: Vec<Terrain>
+}
+
+pub struct MapGenTileData {
+    pub tile: u64, pub region_id: Option<u64>, pub close_start_penalty: i32,
+    pub impacts: Map<ImpactType, i32>, pub is_good_start: bool, pub start_score: i32,
+    pub is_food: bool, pub is_prod: bool, pub is_good: bool, pub is_junk: bool, pub is_two_from_coast: bool
+}
+
+pub fn MapGenTileData.add_close_start_penalty(mut data: MapGenTileData, penalty: i32) {
+    if data.close_start_penalty == 0 {
+        data.close_start_penalty = penalty
+    } else {
+        let higher = std.num.max(data.close_start_penalty, penalty)
+        let scaled = higher.to_f32() * 1.2f32
+        data.close_start_penalty = if scaled >= 97.0 { 97 }
+            else if scaled <= -2147483648.0 { -2147483647 - 1 }
+            else { scaled.to_i32() }
+    }
+}
+
+priv fn evaluate(mut data: MapGenTileData, terrain: Terrain, water: bool, improvements: [Improvement]) {
+    for q in terrain.matching_qualities {
+        if q == "Food" { data.is_food = true }
+        if q == "Production" { data.is_prod = true }
+        if q == "Desirable" { data.is_good = true }
+        if q == "Undesirable" { data.is_junk = true }
+    }
+    if terrain.has_quality_rules || water { return }
+    if terrain.impassable { data.is_junk = true; return }
+
+    let found = false
+    let food = 0.0f32
+    let prod = 0.0f32
+    let overall = 0.0f32
+    for improvement in improvements {
+        if improvement.unique_to_civ || improvement.great { continue }
+        let applies = false
+        for name in improvement.terrains {
+            if name == terrain.name { applies = true; break }
+        }
+        if !applies { continue }
+        let y = improvement.yields
+        let value = total(y)
+        if !found || y.food > food { food = y.food }
+        if !found || y.production > prod { prod = y.production }
+        if !found || value > overall { overall = value }
+        found = true
+    }
+    data.is_food = terrain.yields.food + food >= 2.0
+    data.is_prod = terrain.yields.production + prod >= 2.0
+    data.is_good = total(terrain.yields) + overall >= 3.0
+}
+
+pub fn MapGenTileData.new(tile: Tile, region_id: Option<u64>, improvements: [Improvement]) -> MapGenTileData {
+    let data = MapGenTileData {
+        tile: tile.id, region_id, close_start_penalty: 0, impacts: Map.new(),
+        is_good_start: true, start_score: 0, is_food: false, is_prod: false,
+        is_good: false, is_junk: false,
+        is_two_from_coast: !tile.adjacent_to_coast && tile.neighbor_adjacent_to_coast
+    }
+    if tile.features.is_empty() {
+        evaluate(mut data, tile.base, tile.water, improvements)
+    } else {
+        let selected = 0u64
+        for i in 0..tile.features.len() {
+            if tile.features[i].unbuildable { selected = i; break }
+        }
+        evaluate(mut data, tile.features[selected], tile.water, improvements)
+    }
+    data
+}
+
+pub fn main() {
+    let base = Terrain {
+        name: "Grassland", unbuildable: false, impassable: false,
+        yields: Yields { food: 2.0, production: 0.0, gold: 0.0, culture: 0.0, science: 0.0, faith: 0.0 },
+        has_quality_rules: false, matching_qualities: []
+    }
+    let tile = Tile { id: 1, water: false, adjacent_to_coast: false, neighbor_adjacent_to_coast: true, base, features: [] }
+    let improvements: Vec<Improvement> = []
+    let data = MapGenTileData.new(tile, .None, improvements)
+    data.add_close_start_penalty(25)
+}

@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/DiplomaticVotePickerScreen.kt
+namespace diplomatic_vote_picker_screen
+
+pub struct Choice { pub caption: str, pub text: str, pub id: Option<str> }
+pub fn candidate(name: str, id: str) -> Choice {
+    .{ caption: name.clone(), text: "Vote for [${name}]", id: .Some(id.clone()) }
+}
+pub fn abstain() -> Choice { .{ caption: "Abstain", text: "Abstain", id: .None } }
+pub fn confirm(choice: Choice, vote: fn(Option<str>) -> (), pop: fn() -> ()) {
+    vote(choice.id)
+    pop()
+}
+
+pub fn main() {
+    let _ = candidate("Rome", "id")
+    let _ = abstain()
+}

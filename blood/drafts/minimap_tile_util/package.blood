@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/minimap/MinimapTileUtil.kt
+Package { name: "minimap_tile_util", caps: [], entry: "minimap_tile_util.main" }

@@ -1,0 +1,83 @@
+// Original: tests/src/com/unciv/logic/civilization/CapitalConnectionsFinderTests.kt
+namespace capital_connections_finder_tests
+
+@derive(Copy, Eq)
+pub enum Case { OwnRoad, OwnRailroad, OpenBorders, CityStates }
+@derive(Copy, Eq)
+pub enum Medium { Road, Railroad }
+
+pub trait Scenario {
+    fn new_hex_game(mut h: Self, radius: i32)
+    fn add_civ(mut h: Self, city_state_type: Option<str>) -> u64
+    fn grant_required_tech(mut h: Self, civ: u64, improvement: Medium)
+    fn add_city(mut h: Self, civ: u64, x: i32, y: i32) -> u64
+    fn make_peace(mut h: Self, us: u64, them: u64)
+    fn set_open_borders(mut h: Self, us: u64, them: u64, open: bool)
+    fn meet(mut h: Self, us: u64, them: u64)
+    fn declare_war(mut h: Self, us: u64, them: u64)
+    fn road_status(mut h: Self, x: i32, y: i32, medium: Medium)
+    fn update_connections(mut h: Self, civ: u64)
+    fn expect_connected(mut h: Self, city: u64, expected: bool)
+}
+
+// Ranges share endpoints. Later assignments replace earlier road statuses.
+priv fn segment<H: Scenario>(mut h: H, first: i32, last: i32, medium: Medium) {
+    let y = first
+    while y <= last {
+        h.road_status(0, y, medium)
+        y += 1
+    }
+}
+
+priv fn through_neighbors<H: Scenario>(mut h: H, us: u64, states: bool) {
+    let kind: Option<str> = if states { .Some("Cultured") } else { .None }
+    let friendly = h.add_civ(kind)
+    h.add_city(friendly, 0, 2)
+    h.make_peace(us, friendly)
+    if !states { h.set_open_borders(us, friendly, true) }
+    let blocked = h.add_civ(kind)
+    h.add_city(blocked, 0, -2)
+    if states {
+        h.meet(us, blocked)
+        h.declare_war(us, blocked)
+    } else {
+        h.make_peace(us, blocked)
+        h.set_open_borders(us, blocked, false)
+    }
+    let first: Medium = if states { .Railroad } else { .Road }
+    let second: Medium = if states { .Road } else { .Railroad }
+    segment(mut h, -4, -2, first)
+    segment(mut h, -2, 0, second)
+    segment(mut h, 0, 2, first)
+    segment(mut h, 2, 4, second)
+}
+
+pub fn run_case<H: Scenario>(mut h: H, scenario: Case) {
+    h.new_hex_game(5)
+    let us = h.add_civ(.None)
+    h.grant_required_tech(us, .Road)
+    h.grant_required_tech(us, .Railroad)
+    h.add_city(us, 0, 0)
+    let y: i32 = match scenario {
+        .OwnRoad => -2,
+        .OwnRailroad => 2,
+        _ => 4
+    }
+    let connected = h.add_city(us, 0, y)
+    let disconnected = h.add_city(us, 0, -y)
+    match scenario {
+        .OwnRoad => segment(mut h, -2, 0, .Road),
+        .OwnRailroad => segment(mut h, 0, 2, .Railroad),
+        .OpenBorders => through_neighbors(mut h, us, false),
+        .CityStates => through_neighbors(mut h, us, true)
+    }
+    h.update_connections(us)
+    h.expect_connected(connected, true)
+    h.expect_connected(disconnected, false)
+}
+
+pub fn cases() -> Vec<Case> { [.OwnRoad, .OwnRailroad, .OpenBorders, .CityStates] }
+
+pub fn main() {
+    let scenarios = cases()
+}

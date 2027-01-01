@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/Spy.kt
+Package { name: "spy", caps: [], entry: "spy.main" }

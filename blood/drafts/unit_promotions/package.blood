@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapunit/UnitPromotions.kt
+Package { name: "unit_promotions", entry: "unit_promotions.main", caps: [] }

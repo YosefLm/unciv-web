@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyManager.kt
+namespace diplomacy_manager
+
+pub struct Opinion { pub smoothed: f32, pub cached: f32 }
+pub fn legacy() -> Opinion { Opinion { smoothed: -250.0, cached: -250.0 } }
+pub fn advance(previous: Opinion, current: f32, speed: f32) -> Opinion {
+    let period = 30.0 * speed
+    let next = (current + previous.cached * (period - 1.0)) / period
+    Opinion { smoothed: previous.cached, cached: next }
+}
+pub fn delta(state: Opinion, current: f32) -> f32 { current - state.smoothed }
+pub fn turns_to_peace(treaty_durations: Vec<i32>) -> i32 {
+    for duration in treaty_durations { if duration > 0 { return duration } }
+    0
+}
+
+pub fn main() {
+    let _ = advance(legacy(), 0.0, 1.0)
+}

@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/screens/multiplayerscreens/AddFriendScreen.kt
+namespace add_friend_screen
+
+pub fn player_width(stage: f32, paste: f32) -> f32 { 2.0 * stage / 3.0 - paste }
+pub fn resolved_name(typed: str, embedded: str) -> str {
+    if typed == "" { return embedded.clone() }
+    typed.clone()
+}
+pub fn toast(valid: bool, error_code: str) -> str {
+    if !valid { return "Player ID is incorrect" }
+    if error_code == "NAME" { return "Friend name is already in your friends list!" }
+    if error_code == "ID" { return "Player ID is already in your friends list!" }
+    if error_code == "NONAME" { return "You have to write a name for your friend!" }
+    if error_code == "NOID" { return "You have to write an ID for your friend!" }
+    if error_code == "YOURSELF" { return "You cannot add your own player ID in your friend list!" }
+    ""
+}
+
+pub fn main() {
+    let _ = toast(true, "ID")
+}

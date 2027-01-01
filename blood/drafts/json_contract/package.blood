@@ -1,0 +1,2 @@
+// Original: web/validation/json-roundtrip/src/main/kotlin/validation/JsonContract.kt
+Package { name: "json_contract", caps: [], entry: "json_contract.main" }

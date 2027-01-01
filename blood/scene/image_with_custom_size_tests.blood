@@ -75,3 +75,26 @@ test "ImageWithCustomSize Kotlin behavior" {
     assert img23.pref_width() == 53.0
     assert img23.pref_height() == 0.0
 }
+
+test "ImageWithCustomSize recomputes each axis after resize and drawable changes" {
+    let image = ImageWithCustomSize.from_region(32, 64)
+    assert image.pref_width() == 32.0 && image.pref_height() == 64.0
+    image.set_size(0.0, 12.5)
+    image.set_drawable(.Some(ImageMinimums { width: 7.5, height: 9.25 }))
+    assert image.pref_width() == 7.5 && image.pref_height() == 12.5
+    image.set_size(4.5, -1.0)
+    assert image.pref_width() == 4.5 && image.pref_height() == 9.25
+    image.set_drawable(.None)
+    assert image.pref_width() == 4.5 && image.pref_height() == 0.0
+    image.set_size(0.0, 0.0)
+    assert image.pref_width() == 0.0 && image.pref_height() == 0.0
+}
+
+test "ImageWithCustomSize starts at the drawable dimensions and preserves explicit size" {
+    let image = ImageWithCustomSize.from_drawable(ImageMinimums { width: 13.5, height: 6.75 })
+    image.set_drawable(.None)
+    assert image.pref_width() == 13.5 && image.pref_height() == 6.75
+    image.set_size(-1.0, 0.0)
+    image.set_drawable(.Some(ImageMinimums { width: -3.0, height: 2.0 }))
+    assert image.pref_width() == -3.0 && image.pref_height() == 2.0
+}

@@ -1,0 +1,75 @@
+// Original: core/src/com/unciv/ui/audio/MusicTrackChooserFlags.kt
+namespace rules
+
+@derive(Copy, Eq)
+pub enum MusicTrackChooserFlags {
+    PrefixMustMatch, SuffixMustMatch, SlowFade, PlaySingle, PlayDefaultFile
+}
+
+pub const MUSIC_TRACK_CHOOSER_FLAGS_ENTRIES: [MusicTrackChooserFlags; 5] = [
+    .PrefixMustMatch, .SuffixMustMatch, .SlowFade, .PlaySingle, .PlayDefaultFile
+]
+
+pub fn MusicTrackChooserFlags.ordinal(flag: MusicTrackChooserFlags) -> i32 {
+    match flag {
+        .PrefixMustMatch => 0
+        .SuffixMustMatch => 1
+        .SlowFade => 2
+        .PlaySingle => 3
+        .PlayDefaultFile => 4
+    }
+}
+
+pub fn MusicTrackChooserFlags.name(flag: MusicTrackChooserFlags) -> str {
+    match flag {
+        .PrefixMustMatch => "PrefixMustMatch"
+        .SuffixMustMatch => "SuffixMustMatch"
+        .SlowFade => "SlowFade"
+        .PlaySingle => "PlaySingle"
+        .PlayDefaultFile => "PlayDefaultFile"
+    }
+}
+
+pub fn MusicTrackChooserFlags.from_name(name: str) -> Option<MusicTrackChooserFlags> {
+    for flag in MUSIC_TRACK_CHOOSER_FLAGS_ENTRIES {
+        if flag.name() == name { return .Some(flag) }
+    }
+    .None
+}
+
+@derive(Copy, Eq)
+pub struct MusicTrackChooserFlagSet { pub bits: i32 }
+
+pub fn MusicTrackChooserFlagSet.contains(s: MusicTrackChooserFlagSet, flag: MusicTrackChooserFlags) -> bool {
+    (s.bits & (1 << flag.ordinal())) != 0
+}
+
+pub const MUSIC_FLAGS_DEFAULT: MusicTrackChooserFlagSet = MusicTrackChooserFlagSet { bits: 2 }
+pub const MUSIC_FLAGS_PLAY_DEFAULT: MusicTrackChooserFlagSet = MusicTrackChooserFlagSet { bits: 24 }
+// The Kotlin initializer includes only PrefixMustMatch, despite its comment mentioning PlaySingle.
+pub const MUSIC_FLAGS_SELECT_NATION: MusicTrackChooserFlagSet = MusicTrackChooserFlagSet { bits: 1 }
+pub const MUSIC_FLAGS_SPECIFIC: MusicTrackChooserFlagSet = MusicTrackChooserFlagSet { bits: 3 }
+pub const MUSIC_FLAGS_NEXT_TURN: MusicTrackChooserFlagSet = MusicTrackChooserFlagSet { bits: 5 }
+pub const MUSIC_FLAGS_NONE: MusicTrackChooserFlagSet = MusicTrackChooserFlagSet { bits: 0 }
+
+test "MusicTrackChooserFlags preserves declaration order and exact names" {
+    let names: [str; 5] = ["PrefixMustMatch", "SuffixMustMatch", "SlowFade", "PlaySingle", "PlayDefaultFile"]
+    for i in 0..5 {
+        let flag = MUSIC_TRACK_CHOOSER_FLAGS_ENTRIES[i]
+        assert flag.ordinal() == i.to_i32()
+        assert flag.name() == names[i]
+        assert MusicTrackChooserFlags.from_name(names[i]) == .Some(flag)
+    }
+    assert MusicTrackChooserFlags.from_name("slowfade") == .None
+}
+
+test "MusicTrackChooserFlags companion presets match every EnumSet membership" {
+    for flag in MUSIC_TRACK_CHOOSER_FLAGS_ENTRIES {
+        assert MUSIC_FLAGS_DEFAULT.contains(flag) == (flag == .SuffixMustMatch)
+        assert MUSIC_FLAGS_PLAY_DEFAULT.contains(flag) == (flag == .PlayDefaultFile || flag == .PlaySingle)
+        assert MUSIC_FLAGS_SELECT_NATION.contains(flag) == (flag == .PrefixMustMatch)
+        assert MUSIC_FLAGS_SPECIFIC.contains(flag) == (flag == .PrefixMustMatch || flag == .SuffixMustMatch)
+        assert MUSIC_FLAGS_NEXT_TURN.contains(flag) == (flag == .PrefixMustMatch || flag == .SlowFade)
+        assert !MUSIC_FLAGS_NONE.contains(flag)
+    }
+}

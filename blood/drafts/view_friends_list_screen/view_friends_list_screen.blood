@@ -1,0 +1,77 @@
+// Original: core/src/com/unciv/ui/screens/multiplayerscreens/ViewFriendsListScreen.kt
+namespace view_friends_list_screen
+
+pub const HELP_TEXT: str = "To add a friend, ask him to send you his player ID.\nClick the 'Add friend' button.\nInsert his player ID and a name for him.\nThen click the 'Add friend' button again.\n\nAfter that you will see him in your friends list.\n\nA new button will appear when creating a new\nmultiplayer game, which allows you to select your friend."
+
+// The host retains Friend objects by handle and renders rows in list order.
+pub struct Friend { pub handle: i32, pub name: str }
+pub struct ViewFriendsListScreen {
+    pub rows: Vec<Friend>,
+    pub selected: Option<i32> = .None
+    pub edit_enabled: bool = false
+}
+
+pub struct Layout {
+    pub help_x: f32,
+    pub help_y: f32,
+    pub list_height: f32,
+    pub button_padding: f32 = 20.0
+    pub row_bottom: f32 = 10.0
+    pub edit_bottom: f32 = 30.0
+}
+
+pub fn layout(width: f32, height: f32, help_width: f32, help_height: f32) -> Layout {
+    Layout { help_x: width - help_width, help_y: height - help_height, list_height: height * 2.0 / 3.0 }
+}
+
+pub fn ViewFriendsListScreen.new(friends: [Friend]) -> ViewFriendsListScreen {
+    let screen = ViewFriendsListScreen { rows: [] }
+    screen.refresh_friends_list(friends)
+    screen
+}
+
+// Rebuilding the buttons preserves the previous selection and edit state.
+pub fn ViewFriendsListScreen.refresh_friends_list(mut screen: ViewFriendsListScreen, friends: [Friend]) {
+    screen.rows.clear()
+    for friend in friends { screen.rows.push(friend.clone()) }
+}
+
+pub fn ViewFriendsListScreen.select_friend(mut screen: ViewFriendsListScreen, index: u64) {
+    if index >= screen.rows.len() { return }
+    screen.selected = .Some(screen.rows[index].handle)
+    screen.edit_enabled = true
+}
+
+pub enum Action { Help, AddFriend, EditFriend }
+pub enum Navigation { HelpPopup(str), AddFriendScreen, EditFriendScreen(i32) }
+
+pub fn button_text(action: Action) -> str {
+    match action {
+        .Help => "Help",
+        .AddFriend => "Add friend",
+        .EditFriend => "Edit friend"
+    }
+}
+
+pub fn ViewFriendsListScreen.click(mut screen: ViewFriendsListScreen, action: Action,
+        navigate: fn(Navigation) -> ()) {
+    match action {
+        .Help => navigate(.HelpPopup(HELP_TEXT)),
+        .AddFriend => navigate(.AddFriendScreen),
+        .EditFriend => {
+            if !screen.edit_enabled { return }
+            let .Some(id) = screen.selected else { return }
+            navigate(.EditFriendScreen(id))
+            screen.edit_enabled = false
+        }
+    }
+}
+
+priv fn demo_navigation(destination: Navigation) {}
+pub fn main() {
+    let friends = [Friend { handle: 1, name: "Sam" }]
+    let screen = ViewFriendsListScreen.new(friends)
+    screen.select_friend(0)
+    screen.click(.EditFriend, demo_navigation)
+    let _ = layout(800.0, 600.0, 60.0, 30.0)
+}

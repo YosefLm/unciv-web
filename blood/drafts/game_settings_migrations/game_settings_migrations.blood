@@ -1,0 +1,76 @@
+// Original: core/src/com/unciv/models/metadata/GameSettingsMigrations.kt
+namespace game_settings_migrations
+
+priv const CURRENT_VERSION: i32 = 2
+
+// The JSON adapter converts numeric values using JsonValue.asLong().
+pub enum JsonValue { Text(str), Boolean(bool), Number(i64), Other }
+pub enum AutomaticPromotions { ForAllUnits, ForAutomatedUnits, Off }
+
+pub struct Multiplayer {
+    pub user_id: str,
+    pub server: str,
+    pub turn_checker_enabled: bool,
+    pub persistent_notification: bool,
+    pub delay_seconds: i64,
+    pub pending_chat_restarts: u32
+}
+
+pub struct GameSettings {
+    pub version: Option<i32>,
+    pub multiplayer: Multiplayer,
+    pub automated_units_choose_promotions: bool,
+    pub automatic_promotions: AutomaticPromotions
+}
+
+pub fn GameSettings.is_migration_necessary(settings: GameSettings) -> bool {
+    settings.version != .Some(CURRENT_VERSION)
+}
+
+priv fn migrate_multiplayer(mut mp: Multiplayer, json: Map<str, JsonValue>) {
+    if json.lookup_str("userId") is .Some(.Text(id)) {
+        if !mp.user_id.is_empty() && mp.user_id != id { mp.pending_chat_restarts += 1 }
+        mp.user_id = id.clone()
+    }
+    if json.lookup_str("multiplayerServer") is .Some(.Text(server)) {
+        if mp.server != server {
+            mp.server = server.clone()
+            mp.pending_chat_restarts += 1
+        }
+    }
+    if json.lookup_str("multiplayerTurnCheckerEnabled") is .Some(.Boolean(enabled)) {
+        mp.turn_checker_enabled = enabled
+    }
+    if json.lookup_str("multiplayerTurnCheckerPersistentNotificationEnabled") is .Some(.Boolean(enabled)) {
+        mp.persistent_notification = enabled
+    }
+    if json.lookup_str("multiplayerTurnCheckerDelayInMinutes") is .Some(.Number(minutes)) {
+        mp.delay_seconds = minutes * 60
+    }
+}
+
+pub fn GameSettings.do_migrations(mut settings: GameSettings, json: Map<str, JsonValue>) {
+    if settings.version.is_none() {
+        migrate_multiplayer(mut settings.multiplayer, json)
+        // Kotlin leaves previously unversioned settings at version 1.
+        settings.version = .Some(1)
+    }
+    if settings.automated_units_choose_promotions {
+        settings.automatic_promotions = .ForAutomatedUnits
+        settings.automated_units_choose_promotions = false
+    }
+}
+
+pub fn main() {
+    let settings = GameSettings {
+        version: .None,
+        multiplayer: Multiplayer {
+            user_id: "", server: "", turn_checker_enabled: true,
+            persistent_notification: true, delay_seconds: 300, pending_chat_restarts: 0
+        },
+        automated_units_choose_promotions: true, automatic_promotions: .Off
+    }
+    let json: Map<str, JsonValue> = Map.new()
+    json.insert("multiplayerTurnCheckerDelayInMinutes", .Number(10))
+    if settings.is_migration_necessary() { settings.do_migrations(json) }
+}

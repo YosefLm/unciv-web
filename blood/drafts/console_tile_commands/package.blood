@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleTileCommands.kt
+Package { name: "console_tile_commands", entry: "console_tile_commands.main", caps: [] }

@@ -1,0 +1,11 @@
+// Original: core/src/com/unciv/logic/battle/AttackEvent.kt
+namespace attack_event
+
+pub struct Knowledge { pub source: bool, pub target: bool }
+pub fn visibility(own: bool, attacker_seen: bool, tile_seen: bool, visible_unit_on_tile: bool) -> Knowledge {
+    Knowledge { source: own || attacker_seen, target: own || (tile_seen && visible_unit_on_tile) }
+}
+
+pub fn main() {
+    let _ = visibility(false, true, true, false)
+}

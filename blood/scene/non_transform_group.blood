@@ -2,6 +2,15 @@
 namespace scene
 
 pub struct NonTransformGroup { pub is_transform: bool }
-pub struct DrawChildren { pub batch:i32, pub parent_alpha:f32 }
-pub fn NonTransformGroup.new() -> NonTransformGroup { NonTransformGroup { is_transform:false } }
-pub fn NonTransformGroup.draw(g: NonTransformGroup,b:i32,a:f32) -> DrawChildren { DrawChildren { batch:b, parent_alpha:a } }
+
+pub fn NonTransformGroup.new() -> NonTransformGroup {
+    NonTransformGroup { is_transform: false }
+}
+
+// The host supplies Group.drawChildren and its mutable renderer context.
+// A null batch is distinct from a valid handle of zero. As in the override,
+// dispatch directly even if the caller has changed the transform flag.
+pub fn NonTransformGroup.draw<T>(g: NonTransformGroup, batch: Option<i32>, parent_alpha: f32,
+        mut renderer: T, draw_children: fn(mut T, Option<i32>, f32) -> ()) {
+    draw_children(mut renderer, batch, parent_alpha)
+}

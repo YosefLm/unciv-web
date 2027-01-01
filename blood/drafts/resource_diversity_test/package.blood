@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/map/ResourceDiversityTest.kt
+Package { name: "resource_diversity_test", caps: [], entry: "resource_diversity_test.main" }

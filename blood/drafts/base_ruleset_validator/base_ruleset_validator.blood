@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/models/ruleset/validation/BaseRulesetValidator.kt
+namespace base_ruleset_validator
+
+pub fn era_errors(era: str, obsolete: Vec<str>, settler: Vec<str>, buildings: Vec<str>) -> Vec<str> {
+    let errors: Vec<str> = []
+    for wonder in obsolete {
+        if !exists(wonder, buildings) { errors.push("Nonexistent wonder ${wonder} obsoleted when starting in ${era}!") }
+    }
+    for name in settler {
+        if !exists(name, buildings) { errors.push("Nonexistent building ${name} built by settlers when starting in ${era}") }
+    }
+    errors
+}
+pub fn exists(name: str, entries: Vec<str>) -> bool {
+    for item in entries { if item == name { return true } }
+    false
+}
+
+pub fn main() {
+    let _ = era_errors("Ancient", [], [], [])
+}

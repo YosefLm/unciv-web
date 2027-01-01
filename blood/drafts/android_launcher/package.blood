@@ -1,0 +1,2 @@
+// Original: android/src/com/unciv/app/AndroidLauncher.kt
+Package { name: "android_launcher", caps: [], entry: "android_launcher.main" }

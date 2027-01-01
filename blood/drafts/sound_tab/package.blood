@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/options/SoundTab.kt
+Package { name: "sound_tab", caps: [], entry: "sound_tab.main" }

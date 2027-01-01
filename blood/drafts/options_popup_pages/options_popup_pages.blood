@@ -1,0 +1,35 @@
+// Original: core/src/com/unciv/ui/popups/options/OptionsPopupPages.kt
+namespace options_popup_pages
+
+pub struct Page { pub name: str, pub label: str, pub icon: str }
+pub fn pages() -> [Page; 11] {
+    [
+        Page { name: "About", label: "About", icon: "Icons/Unciv128.png" },
+        Page { name: "Display", label: "Display", icon: "UnitPromotionIcons/Scouting" },
+        Page { name: "Gameplay", label: "Gameplay", icon: "OtherIcons/Options" },
+        Page { name: "Automation", label: "Automation", icon: "OtherIcons/NationSwap" },
+        Page { name: "Language", label: "Language", icon: "FlagIcons/" },
+        Page { name: "Sound", label: "Sound", icon: "OtherIcons/Speaker" },
+        Page { name: "Multiplayer", label: "Multiplayer", icon: "OtherIcons/Multiplayer" },
+        Page { name: "Keys", label: "Keys", icon: "OtherIcons/Keyboard" },
+        Page { name: "Advanced", label: "Advanced", icon: "OtherIcons/Settings" },
+        Page { name: "ModCheck", label: "Locate mod errors", icon: "OtherIcons/Mods" },
+        Page { name: "Debug", label: "Debug", icon: "OtherIcons/SecretOptions" }
+    ]
+}
+pub fn visible(p: Page, keyboard: bool, mods: bool, debug: bool, secret: bool) -> bool {
+    if p.name == "Keys" { return keyboard }
+    if p.name == "ModCheck" { return mods }
+    if p.name == "Debug" { return debug || secret }
+    true
+}
+pub fn icon(p: Page, language: str, flag_exists: bool) -> str {
+    if p.name != "Language" { return p.icon.clone() }
+    if flag_exists { "FlagIcons/${language}" } else { "OtherIcons/ExclamationMark" }
+}
+
+pub fn main() {
+    let p = pages()
+    let _ = visible(p[7], true, false, false, false)
+    let _ = icon(p[4], "English", true)
+}

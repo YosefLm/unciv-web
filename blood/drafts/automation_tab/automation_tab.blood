@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/popups/options/AutomationTab.kt
+namespace automation_tab
+
+pub fn choose_production(auto: bool, world: bool, current: bool, human: bool) -> bool {
+    auto && world && current && human
+}
+pub fn show_slider(until_end: bool) -> bool { !until_end }
+pub fn turns(value: i32) -> i32 {
+    if value < 1 { return 1 }
+    if value > 200 { return 200 }
+    value
+}
+pub fn update_world(setting: str) -> bool {
+    setting == "autoAssignCityProduction" || setting == "automatedUnitsMoveOnTurnStart" || setting == "showAutoPlayButton"
+}
+
+pub fn main() {
+    let _ = turns(201)
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/resourceplacement/MapRegionResources.kt
+Package { name: "map_region_resources", entry: "map_region_resources.main", caps: [] }

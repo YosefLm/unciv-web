@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/NotificationsOverviewTable.kt
+Package { name: "notifications_overview_table", caps: [], entry: "notifications_overview_table.main" }

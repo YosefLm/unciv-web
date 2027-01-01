@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/YieldGroup.kt
+Package { name: "yield_group", caps: [], entry: "yield_group.main" }

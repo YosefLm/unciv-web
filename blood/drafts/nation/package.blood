@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/nation/Nation.kt
+Package { name: "nation", caps: [], entry: "nation.main" }

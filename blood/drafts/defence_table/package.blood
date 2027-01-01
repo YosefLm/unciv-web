@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/citybutton/DefenceTable.kt
+Package { name: "defence_table", caps: [], entry: "defence_table.main" }

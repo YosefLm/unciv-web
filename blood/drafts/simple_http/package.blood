@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/storage/SimpleHttp.kt
+Package { name: "simple_http", caps: [], entry: "simple_http.main" }

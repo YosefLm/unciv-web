@@ -1,0 +1,11 @@
+// Original: core/src/com/unciv/models/ruleset/nation/CityStateType.kt
+namespace city_state_type
+
+pub struct Bonuses { pub friend: Vec<str>, pub ally: Vec<str>, pub color: Vec<i32> }
+pub fn defaults() -> Bonuses { Bonuses { friend: [], ally: [], color: [255,255,255] } }
+pub fn link(name: str) -> str { "CityStateType/${name}" }
+pub fn target() -> str { "CityState" }
+
+pub fn main() {
+    let _ = defaults()
+}

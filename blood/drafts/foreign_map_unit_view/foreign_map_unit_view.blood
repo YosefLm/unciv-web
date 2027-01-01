@@ -1,0 +1,105 @@
+// Original: core/src/com/unciv/view/ForeignMapUnitView.kt
+namespace foreign_map_unit_view
+
+// The host refreshes this read-only snapshot when the unit changes. Handles
+// identify game objects separately from the unit's public integer ID.
+pub struct ForeignMapUnitView {
+    pub unit: u64
+    pub viewer: u64
+    pub viewer_is_spectator: bool
+    pub spectator_mode: bool = false
+    pub game_view: u64
+    pub owner: u64
+    pub name: str
+    pub civ_name: str
+    pub unit_health: i32
+    pub religious_strength_lost: i32
+    pub religion: Option<str>
+    pub id: i32
+    pub instance_name: Option<str>
+    pub current_movement: f32
+    pub attacks_this_turn: i32
+    pub can_attack: bool
+    pub is_embarked: bool
+    pub display_name: str
+    pub base_unit: u64
+    pub range: i32
+    pub max_movement: i32
+    pub interception_range: i32
+    pub status_map: u64
+    pub movement_memories: u64
+    pub most_recent_move_type: i32
+    pub total_xp_produced: i32
+    pub max_xp_from_barbarians: i32
+    pub is_idle: bool
+    pub is_fortified: bool
+    pub is_guarding: bool
+    pub is_air_unit: bool
+    pub is_civilian: bool
+    pub is_military: bool
+}
+
+pub trait UnitHost {
+    fn foreign_civ(host: Self, game: u64, owner: u64) -> u64
+    fn inner_unit(host: Self, game: u64, unit: u64) -> u64
+    fn tile(host: Self, game: u64, unit: u64) -> u64
+    fn combatant(host: Self, view: ForeignMapUnitView) -> u64
+    fn transport(host: Self, unit: u64, other: u64) -> bool
+    fn matches(host: Self, unit: u64, unique_type: i32, ignore_conditionals: bool) -> Vec<u64>
+}
+
+pub fn ForeignMapUnitView.civ<H: UnitHost>(v: ForeignMapUnitView, host: H) -> u64 {
+    host.foreign_civ(v.game_view, v.owner)
+}
+
+pub fn ForeignMapUnitView.try_get_map_unit_view<H: UnitHost>(v: ForeignMapUnitView, host: H) -> Option<u64> {
+    if v.owner != v.viewer && !v.viewer_is_spectator { return .None }
+    .Some(host.inner_unit(v.game_view, v.unit))
+}
+
+pub fn ForeignMapUnitView.get_tile<H: UnitHost>(v: ForeignMapUnitView, host: H) -> u64 {
+    host.tile(v.game_view, v.unit)
+}
+
+pub fn ForeignMapUnitView.as_combatant<H: UnitHost>(v: ForeignMapUnitView, host: H) -> u64 {
+    host.combatant(v)
+}
+
+pub fn ForeignMapUnitView.is_transport_type_of<H: UnitHost>(v: ForeignMapUnitView, host: H, other: ForeignMapUnitView) -> bool {
+    host.transport(v.unit, other.unit)
+}
+
+pub fn ForeignMapUnitView.get_matching_uniques<H: UnitHost>(v: ForeignMapUnitView, host: H, unique_type: i32, ignore_conditionals: bool = false) -> Vec<u64> {
+    host.matches(v.unit, unique_type, ignore_conditionals)
+}
+
+pub fn ForeignMapUnitView.has_unique<H: UnitHost>(v: ForeignMapUnitView, host: H, unique_type: i32, ignore_conditionals: bool = false) -> bool {
+    !v.get_matching_uniques(host, unique_type, ignore_conditionals).is_empty()
+}
+
+pub fn ForeignMapUnitView.has_reached_max_xp_from_barbarians(v: ForeignMapUnitView) -> bool {
+    v.total_xp_produced >= v.max_xp_from_barbarians
+}
+
+pub fn ForeignMapUnitView.short_display_name(v: ForeignMapUnitView) -> str {
+    if v.instance_name is .Some(label) { return "[$label]" }
+    "[${v.name}]"
+}
+
+pub fn ForeignMapUnitView.has_movement(v: ForeignMapUnitView) -> bool { v.current_movement > 0.0 }
+
+pub fn main() {
+    let unit = ForeignMapUnitView {
+        unit: 1, viewer: 2, viewer_is_spectator: false, game_view: 1, owner: 3,
+        name: "Warrior", civ_name: "Rome", unit_health: 100, religious_strength_lost: 0,
+        religion: .None, id: 1, instance_name: .None, current_movement: 2.0, attacks_this_turn: 0,
+        can_attack: true, is_embarked: false, display_name: "Warrior", base_unit: 1,
+        range: 1, max_movement: 2, interception_range: 0, status_map: 1, movement_memories: 1,
+        most_recent_move_type: 0, total_xp_produced: 0, max_xp_from_barbarians: 30,
+        is_idle: true, is_fortified: false, is_guarding: false,
+        is_air_unit: false, is_civilian: false, is_military: true
+    }
+    let _ = unit.short_display_name()
+    let _ = unit.has_movement()
+    let _ = unit.has_reached_max_xp_from_barbarians()
+}

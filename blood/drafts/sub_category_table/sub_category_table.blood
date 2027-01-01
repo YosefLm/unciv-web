@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/SubCategoryTable.kt
+namespace sub_category_table
+
+pub struct Heading {
+    pub text: str, pub top_pad: f32, pub gap: f32, pub min_line_width: f32,
+    pub thickness: f32, pub grow_lines: bool, pub line_count: i32
+}
+pub fn heading(text: str) -> Heading {
+    .{ text: text.clone(), top_pad: 10.0, gap: 6.0, min_line_width: 6.0,
+       thickness: 2.0, grow_lines: true, line_count: 2 }
+}
+
+pub fn main() {
+    let _ = heading("Resources")
+}

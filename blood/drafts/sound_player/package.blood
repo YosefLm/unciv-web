@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/audio/SoundPlayer.kt
+Package { name: "sound_player", entry: "sound_player.main", caps: [] }

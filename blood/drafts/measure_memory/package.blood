@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/testing/MeasureMemory.kt
+Package { name: "measure_memory", caps: [], entry: "measure_memory.main" }

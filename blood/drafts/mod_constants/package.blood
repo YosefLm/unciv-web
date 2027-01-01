@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ModConstants.kt
+Package { name: "mod_constants", caps: [], entry: "mod_constants.main" }

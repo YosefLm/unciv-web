@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/view/GameView.kt
+Package { name: "game_view", caps: [], entry: "game_view.main" }

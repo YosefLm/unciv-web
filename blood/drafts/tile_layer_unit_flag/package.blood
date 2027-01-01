@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/layers/TileLayerUnitFlag.kt
+Package { name: "tile_layer_unit_flag", entry: "tile_layer_unit_flag.main", caps: [] }

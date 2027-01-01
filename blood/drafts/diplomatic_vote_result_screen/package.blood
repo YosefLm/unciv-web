@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/DiplomaticVoteResultScreen.kt
+Package { name: "diplomatic_vote_result_screen", caps: [], entry: "diplomatic_vote_result_screen.main" }

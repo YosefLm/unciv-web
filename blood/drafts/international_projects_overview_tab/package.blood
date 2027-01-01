@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/InternationalProjectsOverviewTab.kt
+Package { name: "international_projects_overview_tab", caps: [], entry: "international_projects_overview_tab.main" }

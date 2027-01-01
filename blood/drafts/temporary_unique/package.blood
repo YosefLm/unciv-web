@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/unique/TemporaryUnique.kt
+Package { name: "temporary_unique", caps: [], entry: "temporary_unique.main" }

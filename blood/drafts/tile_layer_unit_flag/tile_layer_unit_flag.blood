@@ -1,0 +1,136 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/layers/TileLayerUnitFlag.kt
+namespace tile_layer_unit_flag
+
+// Host supplies stable view IDs, measured dimensions for a 30px icon,
+// and transport compatibility with the visible aircraft on this tile.
+pub struct UnitSnapshot {
+    pub id: u64
+    pub owner: u64
+    pub width: f32 = 30.0
+    pub height: f32 = 30.0
+    pub idle: bool = true
+    pub movement: f32 = 0.0
+    pub has_action_group: bool = false
+    pub carries_visible_aircraft: bool = false
+    pub outer_color: u32
+    pub inner_color: u32
+}
+
+pub struct TileSnapshot {
+    pub x: f32
+    pub y: f32
+    pub size: f32
+    pub viewer: Option<u64>
+    pub viewable: bool
+    pub city_center: bool
+    pub visible_air_count: i32
+    pub any_visible_enemy: bool
+    pub opacity: f32
+    pub civilian: Option<UnitSnapshot>
+    pub military: Option<UnitSnapshot>
+}
+
+// Host localizes the count and places the aircraft and centered label
+// in a right-aligned row with zero padding behind the icon.
+pub struct AirTable {
+    pub background: str = "WorldScreen/AirUnitTable"
+    pub aircraft: str = "OtherIcons/Aircraft"
+    pub aircraft_size: f32 = 8.0
+    pub font_size: i32 = 10
+    pub width: f32 = 28.0
+    pub height: f32 = 12.0
+    pub x: f32
+    pub y: f32
+    pub foreground: u32
+    pub fill: u32
+    pub count: i32
+}
+
+pub struct FlagIcon {
+    pub unit: u64
+    pub size: f32 = 30.0
+    pub x: f32
+    pub y: f32
+    pub action_alpha: Option<f32> = .None
+    pub alpha: Option<f32> = .None
+    pub air_table: Option<AirTable> = .None
+}
+
+pub enum FlagCommand { Remove(u64), Add(FlagIcon), HighlightRed(u64), Select(u64) }
+
+pub struct TileLayerUnitFlag {
+    priv civilian_icon: Option<u64> = .None
+    priv military_icon: Option<u64> = .None
+    pub commands: Vec<FlagCommand>
+}
+
+pub fn TileLayerUnitFlag.new() -> TileLayerUnitFlag { TileLayerUnitFlag { commands: [] } }
+
+pub fn TileLayerUnitFlag.reset(mut layer: TileLayerUnitFlag) {
+    if layer.civilian_icon is .Some(id) { layer.commands.push(.Remove(id)) }
+    if layer.military_icon is .Some(id) { layer.commands.push(.Remove(id)) }
+    layer.civilian_icon = .None
+    layer.military_icon = .None
+}
+
+pub fn TileLayerUnitFlag.get_icon(layer: TileLayerUnitFlag, unit: u64) -> Option<u64> {
+    if layer.civilian_icon == .Some(unit) || layer.military_icon == .Some(unit) { return .Some(unit) }
+    .None
+}
+
+pub fn TileLayerUnitFlag.select_flag(mut layer: TileLayerUnitFlag, unit: u64) {
+    if layer.get_icon(unit) is .Some(id) { layer.commands.push(.Select(id)) }
+}
+
+pub fn TileLayerUnitFlag.is_visible(layer: TileLayerUnitFlag) -> bool {
+    layer.civilian_icon is .Some(_) || layer.military_icon is .Some(_)
+}
+
+priv fn make_icon(tile: TileSnapshot, unit: UnitSnapshot, offset: f32) -> FlagIcon {
+    let icon = FlagIcon {
+        unit: unit.id,
+        x: tile.x + (tile.size - unit.width) / 2.0,
+        y: tile.y + (tile.size - unit.height) / 2.0 + offset
+    }
+    if !tile.city_center && tile.visible_air_count > 0 && unit.carries_visible_aircraft {
+        icon.air_table = .Some(AirTable {
+            x: unit.width - 28.0 * 0.45, y: unit.height / 2.0 - 6.0,
+            foreground: unit.outer_color, fill: unit.inner_color, count: tile.visible_air_count
+        })
+    }
+    if tile.viewer == .Some(unit.owner) {
+        if !unit.idle && tile.opacity == 1.0 && unit.has_action_group { icon.action_alpha = .Some(0.5) }
+        if !(unit.movement > 0.0) { icon.alpha = .Some(0.5 * tile.opacity) }
+    }
+    icon
+}
+
+pub fn TileLayerUnitFlag.do_update(mut layer: TileLayerUnitFlag, tile: TileSnapshot) {
+    layer.reset()
+    if tile.viewer is .Some(_) && !tile.viewable { return }
+    if tile.civilian is .Some(unit) {
+        layer.civilian_icon = .Some(unit.id)
+        layer.commands.push(.Add(make_icon(tile, unit, -20.0)))
+    }
+    if tile.military is .Some(unit) {
+        layer.military_icon = .Some(unit.id)
+        layer.commands.push(.Add(make_icon(tile, unit, 20.0)))
+    }
+    if tile.viewer is .Some(_) && tile.any_visible_enemy {
+        if layer.civilian_icon is .Some(id) { layer.commands.push(.HighlightRed(id)) }
+        if layer.military_icon is .Some(id) { layer.commands.push(.HighlightRed(id)) }
+    }
+}
+
+pub fn main() {
+    let layer = TileLayerUnitFlag.new()
+    let tile = TileSnapshot {
+        x: 0.0, y: 0.0, size: 50.0, viewer: .Some(1), viewable: true, city_center: false,
+        visible_air_count: 2, any_visible_enemy: false, opacity: 1.0, civilian: .None,
+        military: .Some(UnitSnapshot { id: 3, owner: 1, carries_visible_aircraft: true,
+            outer_color: 0xffffffff, inner_color: 0x000000ff })
+    }
+    layer.do_update(tile)
+    layer.select_flag(3)
+    layer.reset()
+}

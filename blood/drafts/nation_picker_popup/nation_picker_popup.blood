@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/NationPickerPopup.kt
+namespace nation_picker_popup
+
+pub fn part_height(stage: f32, narrow: bool) -> f32 {
+    if narrow { stage * 0.45 } else { stage * 0.8 }
+}
+pub fn icon_rows(count: i32, width: f32) -> Vec<i32> {
+    let row: i32 = 0
+    let x: f32 = 0.0
+    let rows: Vec<i32> = []
+    for i in 0..count {
+        if x + 60.0 > width { row += 1
+            x = 0.0 }
+        rows.push(row)
+        x += 60.0
+    }
+    rows
+}
+
+pub fn main() {
+    let _ = icon_rows(5, 150.0)
+}

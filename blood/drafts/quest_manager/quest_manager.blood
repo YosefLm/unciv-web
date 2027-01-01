@@ -1,0 +1,71 @@
+// Original: core/src/com/unciv/logic/civilization/managers/quests/QuestManager.kt
+namespace quest_manager
+
+pub struct Challenger {
+    pub defeated: bool, pub major: bool, pub known: bool, pub war: bool, pub bullied: bool
+}
+pub fn can_assign(c: Challenger) -> bool {
+    return !c.defeated && c.major && c.known && !c.war
+}
+pub fn valid(c: Challenger, individual: bool, duplicate: bool, rules_allow: bool) -> bool {
+    return can_assign(c) && !duplicate && !(individual && c.bullied) && rules_allow
+}
+pub fn decrement(timer: i32) -> i32 {
+    if timer > 0 { return timer - 1 }
+    return timer
+}
+// Host supplies the seeded draw in [0,20) at turn 30 and [0,25) later,
+// then applies the game speed modifier before storing a newly seeded timer.
+pub fn seed_delay(turn: i32, individual: bool, draw: i32) -> i32 {
+    if turn < 30 { return -1 }
+    if turn == 30 { return draw }
+    if individual { return 20 + draw }
+    return 40 + draw
+}
+pub fn ready(timer: i32, active: i32, individual: bool) -> bool {
+    if timer != 0 { return false }
+    if individual { return active < 2 }
+    return active < 1
+}
+
+@derive(Copy, Eq)
+pub enum Outcome { Keep, Remove, Reward, NotifyExpired }
+pub fn individual_result(c: Challenger, complete: bool, obsolete: bool, expired: bool) -> Outcome {
+    if !can_assign(c) { return .Remove }
+    if complete { return .Reward }
+    if obsolete || expired { return .NotifyExpired }
+    return .Keep
+}
+
+pub struct Entry { pub id: i32, pub eligible: bool, pub expired: bool, pub score: i32 }
+pub struct Result { pub id: i32, pub outcome: Outcome }
+// One group per global quest name. Ineligible entries cannot trigger expiry.
+pub fn resolve_global(group: Vec<Entry>) -> Vec<Result> {
+    let expired = false
+    let high: i32 = -1
+    for q in group {
+        if !q.eligible { continue }
+        if q.expired { expired = true }
+        if q.score > 0 && q.score > high { high = q.score }
+    }
+    let results: Vec<Result> = []
+    for q in group {
+        let outcome: Outcome = .Keep
+        if !q.eligible {
+            outcome = .Remove
+        } else if expired {
+            if q.score <= 0 { outcome = .Remove }
+            else if q.score == high { outcome = .Reward }
+            else { outcome = .NotifyExpired }
+        }
+        results.push(Result { id: q.id, outcome: outcome })
+    }
+    return results
+}
+
+pub fn main() {
+    let results = resolve_global([
+        Entry { id: 1, eligible: true, expired: true, score: 4 },
+        Entry { id: 2, eligible: true, expired: true, score: 2 }
+    ])
+}

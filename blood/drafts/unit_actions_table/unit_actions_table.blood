@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/actions/UnitActionsTable.kt
+namespace unit_actions_table
+
+pub fn change_page(current: i32, delta: i32, pages: i32) -> i32 {
+    if delta == 0 || pages <= 1 { return current }
+    (current + delta) % pages
+}
+pub fn merge_pages(pages: i32, capacity: i32, first: i32, second: i32) -> bool {
+    pages == 2 && capacity >= 5 && first + second <= 5
+}
+pub fn restore_page(current: i32, pages: i32, changed: bool) -> i32 {
+    if changed || current < 0 || current >= pages { return 0 }
+    current
+}
+
+pub fn main() {
+    let _ = merge_pages(2, 6, 3, 2)
+}

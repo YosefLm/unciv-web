@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleGameCommands.kt
+Package { name: "console_game_commands", entry: "console_game_commands.main", caps: [] }

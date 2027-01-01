@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/civilization/GreatPersonSelectionTest.kt
+Package { name: "great_person_selection_test", caps: [], entry: "great_person_selection_test.main" }

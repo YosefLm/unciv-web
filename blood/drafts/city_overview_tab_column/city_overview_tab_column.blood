@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/CityOverviewTabColumn.kt
+namespace city_overview_tab_column
+
+pub fn status(razed: bool, resistance: bool, puppet: bool) -> i32 {
+    if razed { return 3 }
+    if resistance { return 2 }
+    if puppet { 1 } else { 0 }
+}
+pub fn icon(value: i32) -> str {
+    if value == 3 { return "OtherIcons/Fire" }
+    if value == 2 { return "StatIcons/Resistance" }
+    if value == 1 { return "OtherIcons/Puppet" }
+    ""
+}
+
+pub fn main() {
+    let _ = icon(status(true, false, false))
+}

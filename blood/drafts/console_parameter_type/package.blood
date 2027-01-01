@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleParameterType.kt
+Package { name: "console_parameter_type", caps: [], entry: "console_parameter_type.main" }

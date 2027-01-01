@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/utils/Display.kt
+Package { name: "display", caps: [], entry: "display.main" }

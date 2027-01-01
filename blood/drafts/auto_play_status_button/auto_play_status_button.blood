@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/AutoPlayStatusButton.kt
+namespace auto_play_status_button
+
+pub enum Action { Stop, OpenMenu, StartAndRefresh, Ignore }
+pub fn activate(playing: bool, player_turn: bool) -> Action {
+    if playing { .Stop } else if player_turn { .OpenMenu } else { .Ignore }
+}
+pub fn direct(online: bool, current_civ: bool) -> Action {
+    if !online && current_civ { .StartAndRefresh } else { .Ignore }
+}
+pub fn dispose(pressed: bool, playing: bool) -> Action {
+    if pressed && playing { .Stop } else { .Ignore }
+}
+
+pub fn main() {
+    let _ = activate(true, false)
+    let _ = direct(false, true)
+    let _ = dispose(true, true)
+}

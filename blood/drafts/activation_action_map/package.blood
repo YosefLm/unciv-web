@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/input/ActivationActionMap.kt
+Package { name: "activation_action_map", entry: "activation_action_map.main", caps: [] }

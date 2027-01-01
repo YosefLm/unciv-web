@@ -1,0 +1,154 @@
+// Original: core/src/com/unciv/logic/map/mapunit/actions/UnitActionsReligion.kt
+namespace unit_actions_religion
+
+@derive(Copy, Eq)
+pub enum Kind { Found, Enhance, Spread, RemoveHeresy }
+
+pub struct Ability {
+    pub id: u64
+    pub has_modifiers: bool
+    pub can_activate: bool
+}
+
+pub struct Action {
+    pub kind: Kind
+    pub title: str
+    pub unique_id: u64
+    pub enabled: bool
+    pub consume_instead: bool
+}
+
+// The host supplies the first usable unique for the requested kind and
+// evaluates mayActAtAll and mayActHere/Now against the current unit and tile.
+pub struct Context {
+    pub may_act_at_all: bool
+    pub may_act_here: bool
+    pub has_city: bool
+    pub own_city: bool
+    pub religion_enabled: bool
+    pub religion_known: bool
+    pub pantheon: bool
+    pub foreign_pressure: bool
+    pub unit_religion_display: str
+    pub civ_religion_display: str
+}
+
+pub fn get_action(kind: Kind, ctx: Context, ability: Option<Ability>, decorate: (str, u64) -> str) -> Option<Action> {
+    if kind == .RemoveHeresy {
+        if !ctx.religion_enabled || !ctx.religion_known || ctx.pantheon || !ctx.has_city
+            || !ctx.own_city || !ctx.foreign_pressure { return .None }
+    } else {
+        if !ctx.may_act_at_all || (kind == .Spread && !ctx.has_city) { return .None }
+    }
+    let .Some(unique) = ability else { return .None }
+    let base = match kind {
+        .Found => "Found a Religion"
+        .Enhance => "Enhance [${ctx.civ_religion_display}]"
+        .Spread => "Spread [${ctx.unit_religion_display}]"
+        .RemoveHeresy => "Remove Heresy"
+    }
+    let consume = (kind == .Found || kind == .Enhance) && !unique.has_modifiers
+    let title = if consume { base.clone() } else { decorate(base, unique.id) }
+    .Some(Action { kind, title, unique_id: unique.id, consume_instead: consume,
+        enabled: unique.can_activate && (kind == .RemoveHeresy || ctx.may_act_here) })
+}
+
+pub fn pressure_added(strength: i32, percentages: [f32]) -> i32 {
+    let pressure = strength.to_f32()
+    for change in percentages { pressure *= 1.0 + change / 100.0 }
+    if pressure >= 2147483648.0 { return 2147483647 }
+    if pressure <= -2147483648.0 { return -2147483648 }
+    if pressure != pressure { return 0 }
+    pressure.to_i32()
+}
+
+pub struct Reward { pub stat: str, pub per_follower: i32 }
+pub struct HolyCity { pub religion: str, pub display: str, pub blocked: bool }
+
+// Host is bound to the acting unit, its religion and the captured target city.
+pub trait ReligionHost {
+    fn found(mut h: Self)
+    fn enhance(mut h: Self)
+    fn consume(mut h: Self)
+    fn activate(mut h: Self, unique_id: u64)
+    fn other_followers(h: Self) -> i32
+    fn rewards(h: Self) -> Vec<Reward>
+    fn add_stat(mut h: Self, stat: str, amount: i32)
+    fn majority(h: Self) -> Option<str>
+    fn religion_display(h: Self, religion: str) -> str
+    fn strength(h: Self) -> i32
+    fn strength_changes(h: Self) -> Vec<f32>
+    fn add_pressure(mut h: Self, amount: i32)
+    fn removes_others(h: Self) -> bool
+    fn remove_other_pressures(mut h: Self)
+    fn foreign_city(h: Self) -> bool
+    fn civ_name(h: Self) -> str
+    fn unit_name(h: Self) -> str
+    fn base_unit_name(h: Self) -> str
+    fn city_name(h: Self) -> str
+    fn notify_city_religion(mut h: Self, message: str, icon: str)
+    fn remaining_foundable(h: Self) -> i32
+    fn beyond_pantheon(h: Self) -> bool
+    fn flag_spread_in_our_cities(mut h: Self, turns: i32, overwrite: bool)
+    fn holy_city(h: Self) -> Option<HolyCity>
+    fn unit_religion(h: Self) -> str
+    fn notify_founder_religion(mut h: Self, message: str)
+    fn set_blocked(mut h: Self, blocked: bool)
+}
+
+@overflow(wrap)
+priv fn spread<H: ReligionHost>(mut h: H) {
+    let followers = h.other_followers()
+    let rewards = h.rewards()
+    for reward in rewards { h.add_stat(reward.stat, followers * reward.per_follower) }
+    let previous = h.majority()
+    let amount = pressure_added(h.strength(), h.strength_changes())
+    h.add_pressure(amount)
+    if h.removes_others() { h.remove_other_pressures() }
+    let current = h.majority()
+    if previous != current && h.foreign_city() {
+        if current is .Some(religion) {
+            let text = "[${h.civ_name()}]'s [${h.unit_name()}] has converted [${h.city_name()}] to [${h.religion_display(religion)}]!"
+            h.notify_city_religion(text, "StatIcons/Faith")
+        }
+    }
+}
+
+priv fn remove_heresy<H: ReligionHost>(mut h: H) {
+    h.remove_other_pressures()
+    let holy = h.holy_city() ?? return
+    let block = holy.religion != h.unit_religion()
+    if block == holy.blocked { return }
+    let message = if block {
+        "An [${h.base_unit_name()}] has removed your religion [${holy.display}] from its Holy City [${h.city_name()}]!"
+    } else {
+        "An [${h.base_unit_name()}] has restored [${h.city_name()}] as the Holy City of your religion [${holy.display}]!"
+    }
+    h.notify_founder_religion(message)
+    h.set_blocked(block)
+}
+
+pub fn execute<H: ReligionHost>(action: Action, mut h: H) {
+    if !action.enabled { return }
+    match action.kind {
+        .Found => h.found()
+        .Enhance => h.enhance()
+        .Spread => spread(mut h)
+        .RemoveHeresy => remove_heresy(mut h)
+    }
+    if action.consume_instead { h.consume() } else { h.activate(action.unique_id) }
+    if action.kind == .Spread && h.foreign_city() && (h.remaining_foundable() != 0 || h.beyond_pantheon()) {
+        h.flag_spread_in_our_cities(30, true)
+    }
+}
+
+priv fn plain(title: str, unique_id: u64) -> str { title.clone() }
+
+pub fn main() {
+    let ctx = Context { may_act_at_all: true, may_act_here: true, has_city: true, own_city: true,
+        religion_enabled: true, religion_known: true, pantheon: false, foreign_pressure: true,
+        unit_religion_display: "Example", civ_religion_display: "Example" }
+    let ability = Ability { id: 1, has_modifiers: false, can_activate: true }
+    let _ = get_action(.Spread, ctx, .Some(move ability), plain)
+    let _ = pressure_added(100, [25.0])
+}

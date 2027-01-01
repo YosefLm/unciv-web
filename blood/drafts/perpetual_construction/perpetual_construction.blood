@@ -1,0 +1,101 @@
+// Original: core/src/com/unciv/models/ruleset/PerpetualConstruction.kt
+namespace perpetual_construction
+
+@derive(Copy, Eq)
+pub enum PerpetualConstruction { Science, Gold, Culture, Faith, Food, Idle }
+
+pub const ENTRIES: [PerpetualConstruction; 6] = [.Science, .Gold, .Culture, .Faith, .Food, .Idle]
+
+// Host supplies conversion fractions and matching EnablesStatProduction parameters.
+pub struct City {
+    pub production: f32,
+    pub rates: Map<str, f32>,
+    pub religion_enabled: bool,
+    pub enabled_stats: Vec<str>
+}
+
+pub fn PerpetualConstruction.name(v: PerpetualConstruction) -> str {
+    match v {
+        .Science => "Science"
+        .Gold => "Gold"
+        .Culture => "Culture"
+        .Faith => "Faith"
+        .Food => "Food"
+        .Idle => "Nothing"
+    }
+}
+
+pub fn perpetual_constructions_map() -> Map<str, PerpetualConstruction> {
+    let result: Map<str, PerpetualConstruction> = Map.new()
+    for v in ENTRIES { result.insert(v.name(), v) }
+    result
+}
+
+pub fn is_name_perpetual(name: str) -> bool {
+    name.is_empty() || perpetual_constructions_map().contains_str(name)
+}
+
+pub fn PerpetualConstruction.description(v: PerpetualConstruction) -> str {
+    if v == .Idle { return "The city will not produce anything." }
+    let name = v.name()
+    "Convert production to [${name}] at a rate of [rate] to 1"
+}
+
+priv fn icon(v: PerpetualConstruction) -> str {
+    match v {
+        .Science => "⍾"
+        .Gold => "¤"
+        .Culture => "♪"
+        .Faith => "☮"
+        .Food => "⁂"
+        .Idle => ""
+    }
+}
+
+// Kotlin roundToInt resolves exact halves toward positive infinity.
+priv fn round_int(x: f32) -> i32 {
+    assert x == x
+    if x >= 2147483648.0 { return 2147483647 }
+    if x <= -2147483648.0 { return -2147483647 - 1 }
+    let whole = x.to_i32()
+    let part = x - whole.to_f32()
+    if part >= 0.5 { whole + 1 } else if part < -0.5 { whole - 1 } else { whole }
+}
+
+pub fn PerpetualConstruction.get_conversion_rate(v: PerpetualConstruction, city: City) -> i32 {
+    let rate = city.rates.lookup_str(v.name()) ?? 0.0
+    round_int(1.0 / rate)
+}
+
+pub fn PerpetualConstruction.get_production_tooltip(v: PerpetualConstruction, city: City, with_icon: bool) -> str {
+    if v == .Idle { return "" }
+    let amount = round_int(city.production / v.get_conversion_rate(city).to_f32())
+    let symbol = if with_icon { icon(v) } else { "" }
+    "\r\n${amount}${symbol}/⏳"
+}
+
+pub fn PerpetualConstruction.is_buildable(v: PerpetualConstruction, city: City) -> bool {
+    if v == .Idle { return true }
+    if v == .Faith && !city.religion_enabled { return false }
+    for stat in city.enabled_stats {
+        if stat == v.name() { return true }
+    }
+    false
+}
+
+pub fn PerpetualConstruction.should_be_displayed(v: PerpetualConstruction, city: City, queue: [str]) -> bool {
+    v.is_buildable(city)
+}
+
+pub fn PerpetualConstruction.stockpiled_resource_requirements(v: PerpetualConstruction) -> Map<str, i32> { Map.new() }
+pub fn PerpetualConstruction.resource_requirements_per_turn(v: PerpetualConstruction) -> Map<str, i32> { Map.new() }
+pub fn PerpetualConstruction.required_resources(v: PerpetualConstruction) -> Set<str> { Set.new() }
+
+pub fn main() {
+    let rates: Map<str, f32> = Map.new()
+    rates.insert("Science", 0.25)
+    let city = City { production: 10.0, rates, religion_enabled: true, enabled_stats: ["Science"] }
+    for v in ENTRIES {
+        if v.is_buildable(city) { let _ = v.get_production_tooltip(city, true) }
+    }
+}

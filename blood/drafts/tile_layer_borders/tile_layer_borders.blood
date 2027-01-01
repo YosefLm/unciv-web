@@ -1,0 +1,124 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/layers/TileLayerBorders.kt
+// Original: core/src/com/unciv/ui/components/tilegroups/UpdateKey.kt
+namespace tile_layer_borders
+
+// Stable civilization handles and Kotlin hashes come from the current view.
+@derive(Copy)
+pub struct Owner { pub id: u64, pub name_hash: i32, pub inner: u32, pub outer: u32 }
+
+// At a map edge the shared tile is absent. An existing unowned tile is
+// distinct for shape selection, even though both contribute zero to the key.
+@derive(Copy)
+pub struct SharedTile { pub exists: bool, pub owner: Option<Owner> }
+
+pub struct Neighbor {
+    pub id: u64
+    pub position_hash: i32
+    pub owner: Option<Owner>
+    pub left: SharedTile
+    pub right: SharedTile
+    pub dx: f32
+    pub dy: f32
+}
+
+@derive(Copy, Eq)
+pub struct BorderSegment { pub left_concave: bool, pub right_concave: bool }
+
+pub fn BorderSegment.shape(s: BorderSegment) -> str {
+    if s.left_concave {
+        if s.right_concave { return "Concave" }
+        return "ConcaveConvex"
+    }
+    if s.right_concave { "ConvexConcave" } else { "Convex" }
+}
+
+// Each neighbor owns an Inner and Outer actor. Apply commands in order,
+// using the tileset fallback and TileLayer.setHexagonSize for new images.
+pub enum BorderCommand {
+    RemovePair(u64),
+    Add(u64, str, str, f32, u32)
+}
+
+pub struct TileLayerBorders {
+    priv previous_owner: Option<u64> = .None
+    priv segments: Map<u64, BorderSegment>
+}
+
+pub fn TileLayerBorders.new() -> TileLayerBorders {
+    TileLayerBorders { segments: Map.new() }
+}
+
+@overflow(wrap)
+priv fn mix(seed: i64, value: i32) -> i64 { seed * 31 + value.to_i64() }
+
+priv fn name_hash(owner: Option<Owner>) -> i32 {
+    if owner is .Some(civ) { return civ.name_hash }
+    0
+}
+
+pub fn get_update_key(owner: Option<Owner>, neighbors: [Neighbor]) -> i64 {
+    let civ = owner ?? return 0
+    let key = mix(1, civ.name_hash)
+    for n in neighbors {
+        key = mix(key, n.position_hash)
+        key = mix(key, name_hash(n.owner))
+        key = mix(key, name_hash(n.left.owner))
+        key = mix(key, name_hash(n.right.owner))
+    }
+    key
+}
+
+priv fn same_owner(other: Option<Owner>, id: u64) -> bool {
+    if other is .Some(civ) { return civ.id == id }
+    false
+}
+
+pub fn TileLayerBorders.reset(mut layer: TileLayerBorders, mut commands: Vec<BorderCommand>) {
+    for id in layer.segments.keys_view() { commands.push(.RemovePair(id)) }
+    layer.segments.clear()
+}
+
+pub fn TileLayerBorders.do_update(mut layer: TileLayerBorders, owner: Option<Owner>, neighbors: [Neighbor]) -> Vec<BorderCommand> {
+    let commands: Vec<BorderCommand> = []
+    let id: Option<u64> = .None
+    if owner is .Some(current) { id = .Some(current.id) }
+    if layer.previous_owner != id { layer.reset(mut commands) }
+    layer.previous_owner = id
+    let civ = owner ?? return commands
+    for n in neighbors {
+        let existing = layer.segments.lookup(n.id)
+        if same_owner(n.owner, civ.id) {
+            if existing is .Some(_) {
+                commands.push(.RemovePair(n.id))
+                let _ = layer.segments.shift_remove(n.id)
+            }
+            continue
+        }
+        let segment = BorderSegment {
+            left_concave: !n.left.exists || same_owner(n.left.owner, civ.id),
+            right_concave: !n.right.exists || same_owner(n.right.owner, civ.id)
+        }
+        if existing is .Some(previous) {
+            if previous == segment { continue }
+            commands.push(.RemovePair(n.id))
+        }
+        layer.segments.insert(n.id, segment)
+        let sign: f32 = if n.dx < 0.0 { -1.0 } else { 1.0 }
+        let radians = (sign * n.dy / n.dx).atan()
+        let angle = sign * (radians.to_f64() * 180.0 / 3.141592653589793 - 90.0).to_f32()
+        commands.push(.Add(n.id, segment.shape(), "Inner", angle, civ.outer))
+        commands.push(.Add(n.id, segment.shape(), "Outer", angle, civ.inner))
+    }
+    commands
+}
+
+pub fn main() {
+    let layer = TileLayerBorders.new()
+    let owner = Owner { id: 1, name_hash: 42, inner: 0xffffffff, outer: 0x000000ff }
+    let neighbors: Vec<Neighbor> = [Neighbor { id: 2, position_hash: 31, owner: .None,
+        left: SharedTile { exists: false, owner: .None }, right: SharedTile { exists: true, owner: .None },
+        dx: 1.0, dy: 0.0 }]
+    let _ = get_update_key(.Some(owner), neighbors)
+    let _ = layer.do_update(.Some(owner), neighbors)
+    let _ = layer.do_update(.None, neighbors)
+}

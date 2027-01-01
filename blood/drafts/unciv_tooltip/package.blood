@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/UncivTooltip.kt
+Package { name: "unciv_tooltip", caps: [], entry: "unciv_tooltip.main" }

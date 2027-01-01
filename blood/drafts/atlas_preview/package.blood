@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/images/AtlasPreview.kt
+Package { name: "atlas_preview", caps: [], entry: "atlas_preview.main" }

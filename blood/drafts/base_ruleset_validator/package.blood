@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/validation/BaseRulesetValidator.kt
+Package { name: "base_ruleset_validator", caps: [], entry: "base_ruleset_validator.main" }

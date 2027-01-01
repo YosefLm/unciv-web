@@ -1,0 +1,26 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/MapOptionsTable.kt
+namespace map_options_table
+
+pub fn available(saved: bool, scenarios: bool) -> Vec<str> {
+    let items: Vec<str> = ["Generated", "Random Generated"]
+    if saved { items.push("Custom") }
+    if scenarios { items.push("Scenario") }
+    items
+}
+pub fn initial(current: str, saved: bool, scenarios: bool) -> str {
+    let items = available(saved, scenarios)
+    for i in 0..items.len() {
+        if current == items[i] { return current.clone() }
+    }
+    "Generated"
+}
+pub struct Change { pub clear_name: bool, pub lock_tables: bool, pub god_mode: bool, pub activation: str }
+pub fn change(selected: str, god_mode: bool) -> Change {
+    let scenario = selected == "Scenario"
+    let activation = if scenario { "selectScenario" } else if selected == "Custom" { "activateCustomMaps" } else if selected == "Random Generated" { "activateRandomMapType" } else { "useGeneratedSelection" }
+    .{ clear_name: selected != "Custom", lock_tables: scenario, god_mode: god_mode && !scenario, activation: activation }
+}
+
+pub fn main() {
+    let _ = initial("Scenario", true, false)
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/CityOverviewTab.kt
+Package { name: "city_overview_tab", caps: [], entry: "city_overview_tab.main" }

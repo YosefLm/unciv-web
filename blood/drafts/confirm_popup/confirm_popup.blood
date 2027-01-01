@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/popups/ConfirmPopup.kt
+namespace confirm_popup
+
+pub struct Prompt { pub question: str, pub confirm: str, pub style: str, pub button_width: f32 }
+pub fn prompt(question: str, confirm: str, positive: bool, cancel_w: f32, ok_w: f32) -> Prompt {
+    .{ question: question.clone(), confirm: confirm.clone(), style: if positive { "positive" } else { "negative" },
+       button_width: if cancel_w > ok_w { cancel_w } else { ok_w } }
+}
+pub fn respond(ok: bool, restore: fn() -> (), action: fn() -> ()) {
+    if ok { action() } else { restore() }
+}
+
+pub fn main() {
+    let _ = prompt("Continue?", "OK", false, 90.0, 50.0)
+}

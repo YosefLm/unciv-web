@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/translations/TranslationEntry.kt
+Package { name: "translation_entry", caps: [], entry: "translation_entry.main" }

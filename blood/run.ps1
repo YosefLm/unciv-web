@@ -30,15 +30,17 @@ try {
     Invoke-UncivBuildStep wsl @('-d', $Distribution, '--', 'env', 'BLOOD_CC=clang-18',
         'BLOOD_WASM_LD=wasm-ld-18', "BLOOD=$Compiler", 'bash', 'blood/test.sh')
     Invoke-UncivBuildStep node @('--test', 'blood/wasm.test.mjs')
-    Invoke-UncivBuildStep node @('blood/stage.mjs')
+    if (!$Verify) { Invoke-UncivBuildStep node @('blood/stage.mjs') }
     if ($Verify) {
+        Invoke-UncivBuildStep npm.cmd @('--prefix', 'tools/blood-abi', 'ci', '--ignore-scripts', '--no-audit', '--no-fund')
+        Invoke-UncivBuildStep npm.cmd @('--prefix', 'tools/blood-abi', 'test')
         Invoke-UncivBuildStep bun @('blood/oneshot/integrate.ts')
         Invoke-UncivBuildStep npm.cmd @('install', '--prefix', 'web/build/validation/blood',
             '--ignore-scripts', '--no-audit', '--no-fund', 'playwright@1.55.1', 'pngjs@7.0.0')
         Invoke-UncivBuildStep node @('--test', 'blood/parity/run.test.cjs')
         $env:BLOOD_OPTIONS = '1'
         $env:BLOOD_WORLD = '1'
-        Invoke-UncivBuildStep python @('-B', 'blood/parity/verify.py')
+        Invoke-UncivBuildStep python @('-B', 'blood/parity/doctor.py')
     }
     if ($Serve) {
         Write-Host "Open http://127.0.0.1:$Port/ and press Ctrl+C here to stop."

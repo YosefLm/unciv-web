@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/UnitUpgradeMenu.kt
+Package { name: "unit_upgrade_menu", caps: [], entry: "unit_upgrade_menu.main" }

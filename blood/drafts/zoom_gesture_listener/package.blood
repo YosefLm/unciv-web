@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/ZoomGestureListener.kt
+Package { name: "zoom_gesture_listener", caps: [], entry: "zoom_gesture_listener.main" }

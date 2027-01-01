@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/BaseUnitDescriptions.kt
+Package { name: "base_unit_descriptions", caps: [], entry: "base_unit_descriptions.main" }

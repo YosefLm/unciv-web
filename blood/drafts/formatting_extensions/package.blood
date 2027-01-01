@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/extensions/FormattingExtensions.kt
+Package { name: "formatting_extensions", caps: [], entry: "formatting_extensions.main" }

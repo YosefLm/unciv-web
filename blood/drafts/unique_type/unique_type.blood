@@ -1,0 +1,212 @@
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueType.kt
+namespace unique_type
+
+pub enum ParameterSeverity { PossibleFilteringUnique, RulesetSpecific, RulesetInvariant }
+pub enum Report { WarningOptionsOnly, Warning, Error }
+pub fn report(level: ParameterSeverity) -> Report {
+    match level {
+        .PossibleFilteringUnique => .WarningOptionsOnly
+        .RulesetSpecific => .Warning
+        .RulesetInvariant => .Error
+    }
+}
+pub struct Flags { pub hidden: bool, pub no_conditionals: bool, pub speed: bool, pub progress: bool }
+// Snapshot of explicit flags from the Kotlin enum, keyed by enum name.
+pub fn flags(name: str) -> Flags {
+    let bits: i32 = match name {
+        "CostsResources" => 4
+        "StatsWhenAdoptingReligion" => 4
+        "CreatesOneImprovement" => 2
+        "AutomationPrimaryAction" => 1
+        "CannotBeBarbarian" => 1
+        "NaturalWonderNeighborCount" => 1
+        "NaturalWonderNeighborsRange" => 1
+        "NaturalWonderSmallerLandmass" => 1
+        "NaturalWonderLargerLandmass" => 1
+        "NaturalWonderLatitude" => 1
+        "NaturalWonderGroups" => 1
+        "NaturalWonderConvertNeighbors" => 1
+        "DamagesContainingUnits" => 2
+        "ProductionBonusWhenRemoved" => 12
+        "OverrideFertility" => 1
+        "AddFertility" => 1
+        "RegionRequirePercentSingleType" => 1
+        "RegionRequirePercentTwoTypes" => 1
+        "RegionRequireFirstLessThanSecond" => 1
+        "IgnoreBaseTerrainForRegion" => 1
+        "RegionExtraResource" => 1
+        "BlocksResources" => 1
+        "ChangesTerrain" => 1
+        "HasQuality" => 1
+        "NoNaturalGeneration" => 1
+        "TileGenerationConditions" => 1
+        "OccursInChains" => 1
+        "OccursInGroups" => 1
+        "MajorStrategicFrequency" => 1
+        "ExcludedFromMapEditor" => 1
+        "NotShownOnWorldScreen" => 1
+        "ResourceWeighting" => 1
+        "MinorDepositWeighting" => 1
+        "LuxuryWeightingForCityStates" => 1
+        "LuxurySpecialPlacement" => 1
+        "ResourceFrequency" => 1
+        "AiWillSellAt" => 1
+        "AiWillBuyAt" => 1
+        "IsBarbarianCampEquivalent" => 1
+        "PillageYieldRandom" => 12
+        "PillageYieldFixed" => 12
+        "ImprovesResources" => 2
+        "PersonalityAiWeight" => 1
+        "ConditionalTutorialsEnabled" => 1
+        "ConditionalTutorialCompleted" => 1
+        "ConditionalWhenAboveAmountStatResource" => 4
+        "ConditionalWhenBelowAmountStatResource" => 4
+        "ConditionalWhenBetweenStatResource" => 4
+        "OneTimeSetStockpile" => 4
+        "OneTimeGainResource" => 4
+        "OneTimeGainStat" => 4
+        "OneTimeGainStatRange" => 4
+        "MarkTutorialComplete" => 3
+        "PlaySound" => 1
+        "GetLeaderTitle" => 1
+        "ChooseMusic" => 1
+        "AiChoiceWeight" => 1
+        "UnitActionPriority" => 1
+        "HiddenFromCivilopedia" => 1
+        "ShowsWhenUnbuilable" => 1
+        "CivilopediaLink" => 1
+        "DiplomaticRelationshipsCannotChange" => 2
+        "ConvertGoldToScience" => 2
+        "AllowCityStatesSpawnUnits" => 2
+        "TradeCivIntroductions" => 2
+        "DisableReligion" => 2
+        "CanOnlyStartFromStartingEra" => 2
+        "AllowRazeCapital" => 2
+        "AllowRazeHolyCity" => 2
+        "CityStatesSearchForFirstCitySite" => 2
+        "SuppressWarnings" => 3
+        "ModIncompatibleWith" => 2
+        "ModRequires" => 2
+        "ModIsAudioVisualOnly" => 2
+        "ModIsAudioVisual" => 2
+        "ModIsNotAudioVisual" => 2
+        "ModMapPreselection" => 2
+        _ => 0
+    }
+    return Flags { hidden: (bits & 1) != 0, no_conditionals: (bits & 2) != 0,
+        speed: (bits & 4) != 0, progress: (bits & 8) != 0 }
+}
+pub struct UniqueType {
+    pub name: str, pub text: str, pub targets: Vec<str>, pub flags: Flags,
+    pub replacement: Option<str>, pub parameters: Vec<Vec<str>>, pub placeholder_text: str
+}
+pub struct Catalog { pub entries: Vec<UniqueType>, pub index: Map<str, u64> }
+pub fn accepts(item: UniqueType, source: str) -> bool {
+    for target in item.targets { if accepts_target(source, target) { return true } }
+    return false
+}
+// Pass the contents of basics/unique-types.tsv. Later duplicate keys win.
+pub fn load(data: str) -> Catalog {
+    let known: Vec<str> = []
+    let entries: Vec<UniqueType> = []
+    let index: Map<str, u64> = Map.new()
+    let lines = data.replace("\r", "").split("\n")
+    for line in lines {
+        if line.starts_with("param\t") { known.push(line[6..line.len()].clone()) }
+    }
+    for line in lines {
+        if !line.starts_with("type\t") && !line.starts_with("deprecated\t") { continue }
+        let parts = line.split("\t")
+        if parts.len() < 4 { continue }
+        let replacement: Option<str> = .None
+        if parts[0] == "deprecated" && parts.len() > 4 { replacement = .Some(parts[4].clone()) }
+        let key = placeholder(parts[2])
+        index.insert(key.clone(), entries.len())
+        entries.push(UniqueType { name: parts[1].clone(), text: parts[2].clone(), targets: parts[3].split(","),
+            flags: flags(parts[1]), replacement, parameters: parameter_type_map(parts[2], known), placeholder_text: key })
+    }
+    return Catalog { entries, index }
+}
+pub fn lookup(c: Catalog, text: str) -> Option<u64> { return c.index.lookup(placeholder(text)) }
+pub fn main() {
+    let catalog = load("param\tstats\ntype\tStats\t[stats]\tGlobal,Improvement,Terrain")
+    let id = lookup(catalog, "[Gold]")
+}
+
+// Shared parser and target hierarchy copied from basics/rules.blood and basics/targets.blood.
+pub fn placeholder(text: str) -> str {
+    let output: str = ""
+    let i: u64 = 0
+    let start: u64 = 0
+    let depth: u64 = 0
+    let modifier: u64 = 0
+    let trimmed = false
+    while i < text.len() {
+        let c = text.byte(i)
+        if c == '[' {
+            if depth == 0 && modifier == 0 { output.push(text[start..i]); start = i }
+            depth += 1
+        } else if c == ']' && depth > 0 {
+            depth -= 1
+            if depth == 0 && modifier == 0 { output.push("[]"); start = i + 1 }
+        } else if depth == 0 && c == '<' {
+            if modifier == 0 { output.push(text[start..i]); start = i }
+            modifier += 1
+            trimmed = true
+        } else if depth == 0 && c == '>' && modifier > 0 {
+            modifier -= 1
+            if modifier == 0 {
+                while i + 1 < text.len() && text.byte(i + 1) == ' ' { i += 1 }
+                start = i + 1
+            }
+        }
+        i += 1
+    }
+    output.push(text[start..text.len()])
+    if trimmed { output.trim_end() } else { output }
+}
+
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueParameterType.kt
+// UniqueType.parameterTypeMapInitializer splits alternatives and ignores
+// numeric suffixes on duplicate parameter names. Declarations have no modifiers.
+pub fn parameter_type_map(text: str, known: Vec<str>) -> Vec<Vec<str>> {
+    let result: Vec<Vec<str>> = []
+    let depth: u64 = 0
+    let start: u64 = 0
+    for i in 0..text.len() {
+        if text.byte(i) == '[' {
+            if depth == 0 { start = i + 1 }
+            depth += 1
+        } else if text.byte(i) == ']' && depth > 0 {
+            depth -= 1
+            if depth != 0 { continue }
+            let names: Vec<str> = []
+            let inside = text[start..i].clone()
+            for candidate in inside.split("/") {
+                let end = candidate.len()
+                while end > 0 && candidate.byte(end - 1) >= '0' && candidate.byte(end - 1) <= '9' { end -= 1 }
+                let name = candidate[0..end]
+                if known.contains(name) { names.push(name.clone()) }
+            }
+            result.push(names)
+        }
+    }
+    result
+}
+fn accepts_target(source: str, target: str) -> bool {
+    let current = source.clone()
+    while !current.is_empty() {
+        if current == target { return true }
+        current = match current {
+            "UnitTriggerable" | "Global" | "FollowerBelief" | "Improvement" => "Triggerable",
+            "Nation" | "Era" | "Tech" | "Policy" | "FounderBelief" | "Building" | "Resource" | "GlobalUniques" | "CityState" => "Global",
+            "Wonder" | "InternationalProject" => "Building",
+            "UnitAction" | "Ruins" | "EventChoice" => "UnitTriggerable",
+            "Unit" => "UnitAction",
+            "UnitType" | "Promotion" => "Unit",
+            "Speed" | "Difficulty" => "GlobalUniques",
+            _ => ""
+        }
+    }
+    false
+}

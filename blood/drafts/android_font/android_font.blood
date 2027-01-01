@@ -1,0 +1,16 @@
+// Original: android/src/com/unciv/app/AndroidFont.kt
+namespace android_font
+
+pub fn distance(weight: i32, slant: i32) -> i32 {
+    if weight == 400 && slant == 0 { return 1 }
+    let diff = if weight > 400 { weight - 400 } else { 400 - weight }
+    2 + diff / 100 + slant
+}
+pub fn dimensions(width: i32, height: i32, size: i32) -> Vec<i32> {
+    if width == 0 { return [size, size] }
+    [width, height]
+}
+
+pub fn main() {
+    let _ = distance(700, 1)
+}

@@ -1,0 +1,112 @@
+// Original: web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+namespace web_font
+
+pub const FALLBACK: str = "Arial, Helvetica, sans-serif"
+pub struct Family { pub local_name: str, pub invariant_name: str, pub path: Option<str> }
+@derive(Copy)
+pub struct Metrics { pub ascent: f32, pub descent: f32, pub height: f32, pub leading: f32 }
+pub struct WebFont {
+    pub size: i32, pub family: str, pub next_id: i32, pub path: Option<str>,
+    pub face: Option<u64>, pub metrics: Option<Metrics>
+}
+pub fn WebFont.new() -> WebFont {
+    WebFont { size: 100, family: FALLBACK.clone(), next_id: 0, path: .None, face: .None, metrics: .None }
+}
+priv fn noop() {}
+pub fn start_setup(setup: fn() -> ()) -> fn() -> () {
+    setup()
+    noop
+}
+pub trait Canvas {
+    fn read_local(h: Self, path: str) -> Option<Vec<u8>> from {}
+    fn register(mut h: Self, bytes: Vec<u8>, name: str) -> Option<u64>
+    fn remove(mut h: Self, face: u64)
+    fn warn_fallback(mut h: Self, path: str)
+    fn measure(h: Self, size: i32, family: str) -> Option<Vec<f32>> from {}
+    fn rasterize(h: Self, symbol: str, size: i32, family: str, ascent: f32, height: f32, leading: f32) -> Vec<i32> from {}
+}
+pub fn checked_metrics(raw: Option<Vec<f32>>) -> Option<Metrics> {
+    let values = raw ?? return .None
+    if values.len() != 4 || values[2] <= 0.0f32 { return .None }
+    for value in values { if !value.is_finite() { return .None } }
+    .Some(Metrics { ascent: values[0], descent: values[1], height: values[2], leading: values[3] })
+}
+// Leave the previous face installed until the candidate passes measurement.
+pub fn WebFont.set_family<H: Canvas>(mut f: WebFont, mut h: H, path: Option<str>, size: i32) -> bool {
+    if size <= 0 { return false }
+    let family = FALLBACK.clone()
+    let face: Option<u64> = .None
+    if path is .Some(file) {
+        if h.read_local(file) is .Some(bytes) {
+            f.next_id += 1
+            let id = f.next_id
+            let name = "UncivModFont${id}"
+            face = h.register(bytes, name)
+            if !face.is_none() { family = "'${name}', Arial, Helvetica, sans-serif" }
+        }
+        if face.is_none() { h.warn_fallback(file) }
+    }
+    let measured = checked_metrics(h.measure(size, family))
+    if measured.is_none() {
+        if face is .Some(new_face) { h.remove(new_face) }
+        return false
+    }
+    if f.face is .Some(old) { h.remove(old) }
+    f.face = face
+    f.path = if face.is_none() { .None } else { path.clone() }
+    f.family = family
+    f.size = size
+    f.metrics = measured
+    true
+}
+pub struct Pixmap { pub width: i32, pub height: i32, pub rgba: Vec<u32> }
+pub enum GlyphError { Uninitialized, MissingDimensions, InvalidDimensions, WrongLength }
+pub fn pack(raw: Vec<i32>) -> Pixmap fails { GlyphError } {
+    if raw.len() < 2 { fail GlyphError.MissingDimensions }
+    let w = raw[0]
+    let h = raw[1]
+    if w <= 0 || h <= 0 { fail GlyphError.InvalidDimensions }
+    if raw.len() != 2 + w.to_u64() * h.to_u64() * 4 { fail GlyphError.WrongLength }
+    let pixels: Vec<u32> = []
+    let i = 2u64
+    while i < raw.len() {
+        let pixel = 0u32
+        for offset in 0..4 {
+            pixel = (pixel << 8) | ((raw[i + offset] & 255).to_u32())
+        }
+        pixels.push(pixel)
+        i += 4
+    }
+    Pixmap { width: w, height: h, rgba: pixels }
+}
+pub fn WebFont.glyph<H: Canvas>(f: WebFont, h: H, symbol: str) -> Pixmap fails { GlyphError } {
+    let .Some(m) = f.metrics else { fail GlyphError.Uninitialized }
+    pack(h.rasterize(symbol, f.size, f.family, m.ascent, m.height, m.leading))?
+}
+pub fn system_fonts() -> Vec<Family> {
+    let result: Vec<Family> = [Family { local_name: "Default Font", invariant_name: "", path: .None }]
+    result
+}
+@derive(Copy, Eq)
+pub enum Kind { Local, Absolute, External, Internal, Classpath }
+pub fn mod_fonts(kind: Kind, root: str, basename: str, is_dir: fn(str) -> bool,
+    children: fn(str) -> Vec<str>, emit: fn(Family) -> ()) {
+    if kind == .Internal || kind == .Classpath || !is_dir(root) { return }
+    for folder in children(root) {
+        let path = "${root}/${folder}"
+        let fonts = "${path}/fonts"
+        if !is_dir(path) || !is_dir(fonts) { continue }
+        for file in children(fonts) {
+            if is_dir("${fonts}/${file}") { continue }
+            let lower = std.text.ascii_lower_str(file)
+            if !lower.ends_with(".ttf") && !lower.ends_with(".otf") { continue }
+            let stem = file[0..file.len() - 4].clone()
+            let relative = "${basename}/${folder}/fonts/${file}"
+            emit(Family { local_name: "${stem} (${folder})", invariant_name: relative.clone(), path: .Some(relative) })
+        }
+    }
+}
+pub fn main() {
+    let raw: Vec<i32> = [1, 1, 255, 255, 255, 128]
+    try { let _ = pack(raw)? } catch { _ => return }
+}

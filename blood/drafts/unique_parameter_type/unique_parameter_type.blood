@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueParameterType.kt
+namespace unique_parameter_type
+
+pub fn valid_integer(kind: str, parsed: Option<i32>) -> bool {
+    match parsed {
+        .None => false,
+        .Some(value) => {
+            if kind == "positiveAmount" { return value > 0 }
+            if kind == "nonNegativeAmount" { return value >= 0 }
+            kind == "amount" || kind == "relativeAmount"
+        }
+    }
+}
+
+pub fn main() {
+    let _ = valid_integer("positiveAmount", .Some(1))
+}

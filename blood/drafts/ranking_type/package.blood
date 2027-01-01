@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/RankingType.kt
+Package { name: "ranking_type", caps: [], entry: "ranking_type.main" }

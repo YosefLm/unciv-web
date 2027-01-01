@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/WorldScreen.kt
+Package { name: "world_screen", caps: [], entry: "world_screen.main" }

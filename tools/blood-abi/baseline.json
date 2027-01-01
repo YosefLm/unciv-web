@@ -1,0 +1,201 @@
+{
+  "backend": {
+    "imports": [],
+    "exports": [
+      {"name":"__blood_last_trap_ptr","params":[],"results":["i32"]},
+      {"name":"__wasm_call_ctors","params":[],"results":[]},
+      {"name":"backend_delta","params":["f64"],"results":["f64"]},
+      {"name":"backend_int","params":["f64"],"results":["i32"]},
+      {"name":"backend_pixels","params":["i32","f64"],"results":["i32"]},
+      {"name":"backend_ppi","params":["f64"],"results":["f64"]},
+      {"name":"backend_sample","params":["f64"],"results":["i32"]},
+      {"name":"blood_alloc","params":["i32","i32"],"results":["i32"]},
+      {"name":"blood_free","params":["i32","i32"],"results":[]}
+    ]
+  },
+  "battle": {
+    "imports": [
+      {"module":"env","name":"battle_pow","kind":"function","params":["f64","f64"],"results":["f64"]}
+    ],
+    "exports": [
+      {"name":"__blood_last_trap_ptr","params":[],"results":["i32"]},
+      {"name":"__wasm_call_ctors","params":[],"results":[]},
+      {"name":"battle_damage","params":["f64","i32","f64"],"results":["f64"]},
+      {"name":"battle_health","params":["i32"],"results":["f64"]},
+      {"name":"blood_alloc","params":["i32","i32"],"results":["i32"]},
+      {"name":"blood_free","params":["i32","i32"],"results":[]}
+    ]
+  },
+  "calendar": {
+    "imports": [],
+    "exports": [
+      {"name":"__blood_last_trap_ptr","params":[],"results":["i32"]},
+      {"name":"__wasm_call_ctors","params":[],"results":[]},
+      {"name":"blood_alloc","params":["i32","i32"],"results":["i32"]},
+      {"name":"blood_free","params":["i32","i32"],"results":[]},
+      {"name":"calendar_turn","params":["i32","i32","i32","i32"],"results":["i32"]},
+      {"name":"calendar_year","params":["f64","i32","i32","f64"],"results":["f64"]},
+      {"name":"maya_tuns","params":["i32"],"results":["i32"]}
+    ]
+  },
+  "city": {
+    "imports": [],
+    "exports": [
+      {"name":"__blood_last_trap_ptr","params":[],"results":["i32"]},
+      {"name":"__wasm_call_ctors","params":[],"results":[]},
+      {"name":"blood_alloc","params":["i32","i32"],"results":["i32"]},
+      {"name":"blood_free","params":["i32","i32"],"results":[]},
+      {"name":"city_excess_production","params":["f64"],"results":["f64"]},
+      {"name":"city_food_base","params":["i32"],"results":["f64"]},
+      {"name":"city_food_carry","params":["i32","i32"],"results":["i32"]},
+      {"name":"city_trade_gold","params":["i32","i32"],"results":["f64"]}
+    ]
+  },
+  "glyph": {
+    "imports": [],
+    "exports": [
+      {"name":"__blood_last_trap_ptr","params":[],"results":["i32"]},
+      {"name":"__wasm_call_ctors","params":[],"results":[]},
+      {"name":"blood_alloc","params":["i32","i32"],"results":["i32"]},
+      {"name":"blood_free","params":["i32","i32"],"results":[]},
+      {"name":"glyph_baseline","params":["f64","f64"],"results":["f64"]},
+      {"name":"glyph_clip_warning","params":["f64","f64","f64","f64","f64"],"results":["i32"]},
+      {"name":"glyph_extent","params":["f64"],"results":["f64"]},
+      {"name":"glyph_has_header","params":["i32"],"results":["i32"]},
+      {"name":"glyph_left","params":["f64"],"results":["f64"]},
+      {"name":"glyph_metric","params":["f64","f64"],"results":["f64"]},
+      {"name":"glyph_right","params":["f64","f64"],"results":["f64"]},
+      {"name":"glyph_round","params":["f64"],"results":["f64"]},
+      {"name":"glyph_valid_bounds","params":["f64","f64","f64","f64","f64"],"results":["i32"]},
+      {"name":"glyph_valid_dimensions","params":["i32","i32"],"results":["i32"]},
+      {"name":"glyph_valid_metrics","params":["f64","f64"],"results":["i32"]},
+      {"name":"glyph_valid_payload","params":["i32","i32","i32"],"results":["i32"]}
+    ]
+  },
+  "hex": {
+    "imports": [],
+    "exports": [
+      {"name":"__blood_last_trap_ptr","params":[],"results":["i32"]},
+      {"name":"__wasm_call_ctors","params":[],"results":[]},
+      {"name":"blood_alloc","params":["i32","i32"],"results":["i32"]},
+      {"name":"blood_free","params":["i32","i32"],"results":[]},
+      {"name":"hex_column","params":["i32","i32"],"results":["i32"]},
+      {"name":"hex_count","params":["i32"],"results":["i32"]},
+      {"name":"hex_distance","params":["i32","i32","i32","i32"],"results":["i32"]},
+      {"name":"hex_distance_batch","params":["i32","i32","i32","i32"],"results":["i32"]},
+      {"name":"hex_enclosing_count","params":["i32","i32"],"results":["i32"]},
+      {"name":"hex_latitude","params":["i32","i32"],"results":["i32"]},
+      {"name":"hex_longitude","params":["i32","i32"],"results":["i32"]},
+      {"name":"hex_matrix_offset","params":["i32","i32"],"results":["i32"]},
+      {"name":"hex_neighbor_clock","params":["i32","i32","i32","i32","i32"],"results":["i32"]},
+      {"name":"hex_priority_pack","params":["i64","i32"],"results":["i64"]},
+      {"name":"hex_priority_total","params":["i64"],"results":["i32"]},
+      {"name":"hex_route_damage","params":["i64"],"results":["i32"]},
+      {"name":"hex_route_direction","params":["i64"],"results":["i32"]},
+      {"name":"hex_route_initialized","params":["i64"],"results":["i32"]},
+      {"name":"hex_route_safe","params":["i64"],"results":["i32"]},
+      {"name":"hex_route_since_stop","params":["i64"],"results":["i32"]},
+      {"name":"hex_route_turns","params":["i64"],"results":["i32"]},
+      {"name":"hex_route_used","params":["i64"],"results":["i32"]},
+      {"name":"hex_row","params":["i32","i32"],"results":["i32"]},
+      {"name":"hex_world_angle","params":["i32"],"results":["f64"]},
+      {"name":"hex_world_component","params":["i32","i32","f64","f64"],"results":["f64"]},
+      {"name":"hex_wrap_x","params":["i32","i32","i32","i32"],"results":["i32"]},
+      {"name":"hex_wrap_y","params":["i32","i32","i32","i32"],"results":["i32"]}
+    ]
+  },
+  "identifiers": {
+    "imports": [],
+    "exports": [
+      {"name":"__blood_last_trap_ptr","params":[],"results":["i32"]},
+      {"name":"__wasm_call_ctors","params":[],"results":[]},
+      {"name":"blood_alloc","params":["i32","i32"],"results":["i32"]},
+      {"name":"blood_free","params":["i32","i32"],"results":[]},
+      {"name":"identifiers_with_hash","params":["i32","i32"],"results":["i32"]}
+    ]
+  },
+  "language": {
+    "imports": [],
+    "exports": [
+      {"name":"__blood_last_trap_ptr","params":[],"results":["i32"]},
+      {"name":"__wasm_call_ctors","params":[],"results":[]},
+      {"name":"blood_alloc","params":["i32","i32"],"results":["i32"]},
+      {"name":"blood_free","params":["i32","i32"],"results":[]},
+      {"name":"language_fraction","params":["i32"],"results":["i32"]},
+      {"name":"language_width","params":["f64"],"results":["f64"]}
+    ]
+  },
+  "movement": {
+    "imports": [],
+    "exports": [
+      {"name":"__blood_last_trap_ptr","params":[],"results":["i32"]},
+      {"name":"__wasm_call_ctors","params":[],"results":[]},
+      {"name":"blood_alloc","params":["i32","i32"],"results":["i32"]},
+      {"name":"blood_free","params":["i32","i32"],"results":[]},
+      {"name":"movement_compare","params":["i32","i32"],"results":["i32"]},
+      {"name":"movement_compare_int","params":["i32","i32"],"results":["i32"]},
+      {"name":"movement_equal","params":["i32","i32"],"results":["i32"]},
+      {"name":"movement_limit","params":["i32","i32"],"results":["i32"]},
+      {"name":"movement_minus","params":["i32","i32"],"results":["i32"]},
+      {"name":"movement_plus","params":["i32","i32"],"results":["i32"]},
+      {"name":"movement_web_bits","params":["f64"],"results":["i32"]},
+      {"name":"movement_web_value","params":["i32"],"results":["f64"]}
+    ]
+  },
+  "perlin": {
+    "imports": [
+      {"module":"env","name":"perlin_cos","kind":"function","params":["f64"],"results":["f64"]},
+      {"module":"env","name":"perlin_sin","kind":"function","params":["f64"],"results":["f64"]}
+    ],
+    "exports": [
+      {"name":"__blood_last_trap_ptr","params":[],"results":["i32"]},
+      {"name":"__wasm_call_ctors","params":[],"results":[]},
+      {"name":"blood_alloc","params":["i32","i32"],"results":["i32"]},
+      {"name":"blood_free","params":["i32","i32"],"results":[]},
+      {"name":"perlin_fade","params":["f64"],"results":["f64"]},
+      {"name":"perlin_grad3","params":["i32","f64","f64","f64"],"results":["f64"]},
+      {"name":"perlin_lerp","params":["f64","f64","f64"],"results":["f64"]},
+      {"name":"perlin_noise","params":["f64","f64","f64"],"results":["f64"]},
+      {"name":"perlin_noise3d","params":["f64","f64","f64","i32","f64","f64","f64"],"results":["f64"]},
+      {"name":"perlin_ridged_noise3d","params":["f64","f64","f64","i32","f64","f64","f64"],"results":["f64"]},
+      {"name":"perlin_wrapped","params":["f64","f64","f64","i32","f64","f64","f64","i32","i32","i32"],"results":["f64"]}
+    ]
+  },
+  "research": {
+    "imports": [],
+    "exports": [
+      {"name":"__blood_last_trap_ptr","params":[],"results":["i32"]},
+      {"name":"__wasm_call_ctors","params":[],"results":[]},
+      {"name":"blood_alloc","params":["i32","i32"],"results":["i32"]},
+      {"name":"blood_free","params":["i32","i32"],"results":[]},
+      {"name":"research_agreement","params":["i32","f64"],"results":["f64"]},
+      {"name":"research_cities","params":["i32","f64"],"results":["f64"]},
+      {"name":"research_discount","params":["f64","i32","i32"],"results":["f64"]},
+      {"name":"research_overflow","params":["i32","i32","i32"],"results":["i32"]},
+      {"name":"research_remaining","params":["i32","i32","i32"],"results":["i32"]},
+      {"name":"research_total","params":["f64","f64"],"results":["f64"]},
+      {"name":"research_turns","params":["f64","f64"],"results":["f64"]}
+    ]
+  },
+  "stats": {
+    "imports": [],
+    "exports": [
+      {"name":"__blood_last_trap_ptr","params":[],"results":["i32"]},
+      {"name":"__wasm_call_ctors","params":[],"results":[]},
+      {"name":"blood_alloc","params":["i32","i32"],"results":["i32"]},
+      {"name":"blood_free","params":["i32","i32"],"results":[]},
+      {"name":"stats_empty","params":["f64","f64","f64","f64","f64","f64","f64"],"results":["i32"]},
+      {"name":"stats_sum","params":["f64","f64","f64","f64","f64","f64","f64"],"results":["f64"]}
+    ]
+  },
+  "update_key": {
+    "imports": [],
+    "exports": [
+      {"name":"__blood_last_trap_ptr","params":[],"results":["i32"]},
+      {"name":"__wasm_call_ctors","params":[],"results":[]},
+      {"name":"blood_alloc","params":["i32","i32"],"results":["i32"]},
+      {"name":"blood_free","params":["i32","i32"],"results":[]},
+      {"name":"update_key_mix","params":["i64","i32"],"results":["i64"]}
+    ]
+  }
+}

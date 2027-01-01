@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/unique/expressions/Parser.kt
+Package { name: "parser", caps: [], entry: "parser.main" }

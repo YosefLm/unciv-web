@@ -1,0 +1,1282 @@
+// Original: core/src/com/unciv/models/ruleset/unique/DeprecatedUniques.kt
+namespace deprecated_uniques
+
+// All entries are ERROR-level. Targets and flags are unused by the Kotlin registry.
+pub struct Entry {
+    pub name: str, pub text: str, pub placeholder_text: str,
+    pub message: str, pub replacement_text: str
+}
+
+// Keys are computed from the original templates. Last duplicate wins, as in associateBy.
+pub fn lookup(key: str) -> Option<Entry> {
+    if key == "[]% Food consumption by specialists []" { return .Some(FoodConsumptionBySpecialists_entry()) }
+    if key == "Receive triple Gold from Barbarian encampments and pillaging Cities" { return .Some(TripleGoldFromEncampmentsAndCities_entry()) }
+    if key == "Doubles Gold given to enemy if city is captured" { return .Some(DoublesGoldFromCapturingCity_entry()) }
+    if key == "upon declaring war with a major Civilization" { return .Some(TriggerUponDeclaringWar_entry()) }
+    if key == "May Paradrop up to [] tiles from inside friendly territory" { return .Some(MayParadropOld_entry()) }
+    if key == "Quantity of strategic resources produced by the empire +[]%" { return .Some(StrategicResourcesIncrease_entry()) }
+    if key == "Double quantity of [] produced" { return .Some(DoubleResourceProduced_entry()) }
+    if key == "[]% maintenance cost for buildings []" { return .Some(BuildingMaintenanceOld_entry()) }
+    if key == "Remove extra unhappiness from annexed cities" { return .Some(RemoveAnnexUnhappiness_entry()) }
+    if key == "[]% Strength when stacked with []" { return .Some(StrengthWhenStacked_entry()) }
+    if key == "when between [] and [] Happiness" { return .Some(ConditionalBetweenHappiness_entry()) }
+    if key == "when above [] Happiness" { return .Some(ConditionalAboveHappiness_entry()) }
+    if key == "when below [] Happiness" { return .Some(ConditionalBelowHappiness_entry()) }
+    if key == "Hidden until [] social policy branches have been completed" { return .Some(HiddenBeforeAmountPolicies_entry()) }
+    if key == "New [] units start with [] Experience []" { return .Some(UnitStartingExperienceOld_entry()) }
+    if key == "Can spend Gold to annex or puppet a City-State that has been your ally for [] turns." { return .Some(CityStateCanBeBoughtForGoldOld_entry()) }
+    if key == "Defense bonus when embarked" { return .Some(DefenceBonusWhenEmbarked_entry()) }
+    if key == "Hidden when [] Victory is disabled" { return .Some(HiddenWithoutVictoryType_entry()) }
+    if key == "Hidden when religion is disabled" { return .Some(HiddenWithoutReligion_entry()) }
+    if key == "Hidden when espionage is disabled" { return .Some(HiddenWithoutEspionage_entry()) }
+    if key == "for []" { return .Some(ConditionalCivFilterOld_entry()) }
+    if key == "This Unit gains [] movement" { return .Some(OneTimeUnitGainMovementOld_entry()) }
+    if key == "This Unit loses the [] promotion" { return .Some(OneTimeUnitRemovePromotionOld_entry()) }
+    if key == "This Unit gains the [] promotion" { return .Some(OneTimeUnitGainPromotionOld_entry()) }
+    if key == "This Unit upgrades for free including special upgrades" { return .Some(OneTimeUnitSpecialUpgradeOld_entry()) }
+    if key == "Heal this unit by [] HP" { return .Some(OneTimeUnitHealOld_entry()) }
+    if key == "This Unit takes [] damage" { return .Some(OneTimeUnitDamageOld_entry()) }
+    if key == "This Unit gains [] XP" { return .Some(OneTimeUnitGainXPOld_entry()) }
+    if key == "This Unit upgrades for free" { return .Some(OneTimeUnitUpgradeOld_entry()) }
+    if key == "This Unit loses [] movement" { return .Some(OneTimeUnitLoseMovementOld_entry()) }
+    if key == "Neighboring tiles except [] will convert to []" { return .Some(NaturalWonderConvertNeighborsExcept_entry()) }
+    if key == "in tiles adjacent to []" { return .Some(ConditionalAdjacentToOld_entry()) }
+    if key == "in tiles not adjacent to []" { return .Some(ConditionalNotAdjacentToOld_entry()) }
+    if key == "Constructing it will take over the tiles around it and assign them to your closest city" { return .Some(TakesOverAdjacentTiles_entry()) }
+    if key == "Damage is ignored when determining unit Strength" { return .Some(NoDamagePenalty_entry()) }
+    if key == "May withdraw before melee ([]%)" { return .Some(MayWithdraw_entry()) }
+    if key == "when number of [] is greater than []" { return .Some(ConditionalCountableGreaterThan_entry()) }
+    if key == "before [] turns" { return .Some(ConditionalBeforeTurnsOld_entry()) }
+    if key == "after [] turns" { return .Some(ConditionalAfterTurnsOld_entry()) }
+    if key == "Provides a sum of gold each time you spend a Great Person" { return .Some(ProvidesGoldWheneverGreatPersonExpended_entry()) }
+    if key == "[] whenever a Great Person is expended" { return .Some(ProvidesStatsWheneverGreatPersonExpended_entry()) }
+    if key == "Gain [] [] (modified by game speed)" { return .Some(OneTimeGainStatSpeed_entry()) }
+    if key == "when above [] [] (modified by game speed)" { return .Some(ConditionalWhenAboveAmountStatResourceSpeed_entry()) }
+    if key == "when below [] [] (modified by game speed)" { return .Some(ConditionalWhenBelowAmountStatResourceSpeed_entry()) }
+    if key == "when between [] and [] [] (modified by game speed)" { return .Some(ConditionalWhenBetweenStatResourceSpeed_entry()) }
+    if key == "[] when a city adopts this religion for the first time (modified by game speed)" { return .Some(StatsWhenAdoptingReligionSpeed_entry()) }
+    if key == "Grants 500 Gold to the first civilization to discover it" { return .Some(GrantsGoldToFirstToDiscover_entry()) }
+    if key == "100 Gold for discovering a Natural Wonder (bonus enhanced to 500 Gold if first to discover it)" { return .Some(GoldWhenDiscoveringNaturalWonder_entry()) }
+    if key == "Requires a [] in all cities" { return .Some(RequiresBuildingInAllCities_entry()) }
+    if key == "Requires a [] in at least [] cities" { return .Some(RequiresBuildingInSomeCities_entry()) }
+    if key == "Can only be built []" { return .Some(CanOnlyBeBuiltInCertainCities_entry()) }
+    if key == "upon discovering []" { return .Some(TriggerUponResearchOld_entry()) }
+    if key == "+30% Strength when fighting City-State units and cities" { return .Some(StrengthBonusVsCityStates_entry()) }
+    if key == "with [] to [] neighboring [] [] tiles" { return .Some(ConditionalNeighborTilesAnd_entry()) }
+    if key == "in [] [] tiles" { return .Some(ConditionalInTilesAnd_entry()) }
+    if key == "Hidden after generating a Great Prophet" { return .Some(HiddenAfterGreatProphet_entry()) }
+    if key == "[]% tile improvement construction time" { return .Some(TileImprovementTime_entry()) }
+    if key == "Can [] [] times" { return .Some(CanActionSeveralTimes_entry()) }
+    if key == "[] units built [] can [] [] extra times" { return .Some(UnitStartingActions_entry()) }
+    if key == "Receive free [] when you discover []" { return .Some(ReceiveFreeUnitWhenDiscoveringTech_entry()) }
+    if key == "Unhappiness from number of Cities doubled" { return .Some(UnhappinessFromCitiesDoubled_entry()) }
+    if key == "Normal vision when embarked" { return .Some(NormalVisionWhenEmbarked_entry()) }
+    if key == "Can start an []-turn golden age" { return .Some(StartGoldenAge_entry()) }
+    if key == "Can construct []" { return .Some(ConstructImprovementConsumingUnit_entry()) }
+    if key == "Costs [] gold per turn when in your territory" { return .Some(OldImprovementMaintenance_entry()) }
+    if key == "Provides 1 happiness per 2 additional social policies adopted" { return .Some(HappinessPer2Policies_entry()) }
+    if key == "Double Happiness from Natural Wonders" { return .Some(DoubleHappinessFromNaturalWonders_entry()) }
+    if key == "Only available after [] turns" { return .Some(AvailableAfterCertainTurns_entry()) }
+    if key == "Hidden before founding a Pantheon" { return .Some(HiddenBeforePantheon_entry()) }
+    if key == "Hidden after founding a Pantheon" { return .Some(HiddenAfterPantheon_entry()) }
+    if key == "Provides [] per turn" { return .Some(CityStateStatsPerTurn_entry()) }
+    if key == "Provides [] [] per turn" { return .Some(CityStateStatsPerCity_entry()) }
+    if key == "Provides [] Happiness" { return .Some(CityStateHappiness_entry()) }
+    if key == "Enemy land units must spend 1 extra movement point when inside your territory (obsolete upon Dynamite)" { return .Some(EnemyLandUnitsSpendExtraMovementDepreciated_entry()) }
+    if key == "Can construct [] if it hasn't used other actions yet" { return .Some(CanConstructIfNoOtherActions_entry()) }
+    if key == "Production to science conversion in cities increased by 33%" { return .Some(ProductionToScienceConversionBonus_entry()) }
+    if key == "Tile yields from Natural Wonders doubled" { return .Some(DoubleStatsFromNaturalWonders_entry()) }
+    if key == "Enables conversion of city production to gold" { return .Some(EnablesGoldProduction_entry()) }
+    if key == "Enables conversion of city production to science" { return .Some(EnablesScienceProduction_entry()) }
+    if key == "Units fight as though they were at full strength even when damaged" { return .Some(UnitsFightFullStrengthWhenDamaged_entry()) }
+    if key == "+[]% Strength if within [] tiles of a []" { return .Some(StrengthWithinTilesOfTile_entry()) }
+    if key == "[] with []" { return .Some(StatsWithResource_entry()) }
+    if key == "Can only be built in annexed cities" { return .Some(CanOnlyBeBuiltInAnnexedCities_entry()) }
+    if key == "Embarked units can defend themselves" { return .Some(DefenceBonusWhenEmbarkedCivwide_entry()) }
+    if key == "Units pay only 1 movement point to disembark" { return .Some(DisembarkCostDeprecated_entry()) }
+    if key == "67% chance to earn 25 Gold and recruit a Barbarian unit from a conquered encampment" { return .Some(ChanceToRecruitBarbarianFromEncampment_entry()) }
+    if key == "50% chance of capturing defeated Barbarian naval units and earning 25 Gold" { return .Some(ChanceToRecruitNavalBarbarian_entry()) }
+    if key == "Eliminates combat penalty for attacking from the sea" { return .Some(AttackFromSea_entry()) }
+    if key == "6 tiles in every direction always visible" { return .Some(SixTilesAlwaysVisible_entry()) }
+    if key == "Resistant to nukes" { return .Some(ResistsNukes_entry()) }
+    if key == "Can be destroyed by nukes" { return .Some(DestroyableByNukes_entry()) }
+    if key == "if this city has at least [] specialists" { return .Some(ConditionalSpecialistCount_entry()) }
+    if key == "in cities where this religion has at least [] followers" { return .Some(ConditionalFollowerCount_entry()) }
+    if key == "+[]% attack strength to all [] units for [] turns" { return .Some(TimedAttackStrength_entry()) }
+    if key == "Enables embarked units to enter ocean tiles" { return .Some(EmbarkedUnitsMayEnterOcean_entry()) }
+    if key == "Can embark and move over Coasts and Oceans immediately" { return .Some(EmbarkAndEnterOcean_entry()) }
+    if key == "[]% unhappiness from population []" { return .Some(UnhappinessFromPopulationPercentageChange_entry()) }
+    if key == "[]% unhappiness from specialists []" { return .Some(UnhappinessFromSpecialistsPercentageChange_entry()) }
+    if key == "[]% great person generation []" { return .Some(GreatPersonPointPercentageDeprecated_entry()) }
+    if key == "Gold from all trade routes +25%" { return .Some(GoldBonusFromTradeRoutesDeprecated_entry()) }
+    if key == "[] in cities with [] or more population" { return .Some(StatsFromXPopulation_entry()) }
+    if key == "Incompatible with []" { return .Some(IncompatibleWith_entry()) }
+    if key == "Not displayed as an available construction without []" { return .Some(NotDisplayedWithout_entry()) }
+    if key == "Unlocked with []" { return .Some(UnlockedWith_entry()) }
+    if key == "Requires []" { return .Some(Requires_entry()) }
+    if key == "Cannot be built with []" { return .Some(CannotBeBuiltWith_entry()) }
+    if key == "Requires a [] in this city" { return .Some(RequiresAnotherBuilding_entry()) }
+    if key == "Bonus for units in 2 tile radius 15%" { return .Some(BonusForUnitsInRadius_entry()) }
+    if key == "Indestructible" { return .Some(Indestructible_entry()) }
+    if key == "[] from every Wonder" { return .Some(StatsFromWondersDeprecated_entry()) }
+    if key == "[] from every [] in cities where this religion has at least [] followers" { return .Some(StatsForBuildingsWithFollowers_entry()) }
+    if key == "+25% Production towards any buildings that already exist in the Capital" { return .Some(PercentProductionBuildingsInCapitalDeprecated_entry()) }
+    if key == "[]% of food is carried over after population increases" { return .Some(CarryOverFoodDeprecated_entry()) }
+    if key == "[]% of food is carried over [] after population increases" { return .Some(CarryOverFoodAlsoDeprecated_entry()) }
+    if key == "[] Culture cost of natural border growth []" { return .Some(BorderGrowthPercentageWithoutPercentageSign_entry()) }
+    if key == "-[]% Culture cost of acquiring tiles []" { return .Some(DecreasedAcquiringTilesCost_entry()) }
+    if key == "[]% cost of natural border growth" { return .Some(CostOfNaturalBorderGrowth_entry()) }
+    if key == "-[]% Gold cost of acquiring tiles []" { return .Some(TileCostPercentageDiscount_entry()) }
+    if key == "[] cost of purchasing [] units in cities []%" { return .Some(BuyUnitsDiscountDeprecated_entry()) }
+    if key == "+[]% attacking strength for cities with garrisoned units" { return .Some(StrengthForGarrisonedCitiesAttacking_entry()) }
+    if key == "Population loss from nuclear attacks -[]%" { return .Some(PopulationLossFromNukesDeprecated_entry()) }
+    if key == "[]% Natural religion spread [] with []" { return .Some(NaturalReligionSpreadStrengthWith_entry()) }
+    if key == "[] HP when healing in [] tiles" { return .Some(HealInTiles_entry()) }
+    if key == "Melee units pay no movement cost to pillage" { return .Some(NoMovementToPillageMelee_entry()) }
+    if key == "Heal adjacent units for an additional 15 HP per turn" { return .Some(HealAdjacentUnitsDeprecated_entry()) }
+    if key == "Deal [] damage to adjacent enemy units" { return .Some(DamagesAdjacentEnemyUnitsOld_entry()) }
+    if key == "Golden Age length increased by []%" { return .Some(GoldenAgeLengthIncreased_entry()) }
+    if key == "+[]% Defensive Strength for cities" { return .Some(StrengthForCitiesDefending_entry()) }
+    if key == "[]% Attacking Strength for cities" { return .Some(StrengthForCitiesAttacking_entry()) }
+    if key == "[]% Strength for [] units which have another [] unit in an adjacent tile" { return .Some(StrengthFromAdjacentUnits_entry()) }
+    if key == "Gold cost of upgrading [] units reduced by []%" { return .Some(ReducedUpgradingGoldCost_entry()) }
+    if key == "Double gold from Great Merchant trade missions" { return .Some(DoubleGoldFromTradeMissions_entry()) }
+    if key == "Defensive buildings in all cities are 25% more effective" { return .Some(DefensiveBuilding25_entry()) }
+    if key == "Maintenance on roads & railroads reduced by []%" { return .Some(DecreasedRoadMaintenanceDeprecated_entry()) }
+    if key == "-[]% maintenance cost for buildings []" { return .Some(DecreasedBuildingMaintenanceDeprecated_entry()) }
+    if key == "+[] happiness from each type of luxury resource" { return .Some(BonusHappinessFromLuxuryDeprecated_entry()) }
+    if key == "Culture cost of adopting new Policies reduced by []%" { return .Some(LessPolicyCostDeprecated_entry()) }
+    if key == "[]% Culture cost of adopting new policies" { return .Some(LessPolicyCostDeprecated2_entry()) }
+    if key == "Quantity of Resources gifted by City-States increased by []%" { return .Some(CityStateResourcesDeprecated_entry()) }
+    if key == "City-State Influence degrades []% slower" { return .Some(CityStateInfluenceDegradationDeprecated_entry()) }
+    if key == "Happiness from Luxury Resources gifted by City-States increased by []%" { return .Some(CityStateLuxuryHappinessDeprecated_entry()) }
+    if key == "+[]% [] from every []" { return .Some(StatPercentSignedFromObject_entry()) }
+    if key == "+[]% yield from every []" { return .Some(AllStatsSignedPercentFromObject_entry()) }
+    if key == "[] per turn from cities before []" { return .Some(StatsFromCitiesBefore_entry()) }
+    if key == "50% of excess happiness added to culture towards policies" { return .Some(ExcessHappinessToCultureDeprecated_entry()) }
+    if key == "Not displayed as an available construction unless [] is built" { return .Some(NotDisplayedUnlessOtherBuildingBuilt_entry()) }
+    if key == "-[]% food consumption by specialists []" { return .Some(FoodConsumptionBySpecialistsDeprecated_entry()) }
+    if key == "Cannot enter ocean tiles until Astronomy" { return .Some(CannotEnterOceanUntilAstronomy_entry()) }
+    if key == "Cannot be built on [] tiles until [] is discovered" { return .Some(RequiresTechToBuildOnTile_entry()) }
+    if key == "May buy [] units for [] [] [] starting from the [] at an increasing price ([])" { return .Some(BuyUnitsIncreasingCostEra_entry()) }
+    if key == "[] on [] tiles once [] is discovered" { return .Some(StatsOnTileWithTech_entry()) }
+    if key == "[] once [] is discovered" { return .Some(StatsWithTech_entry()) }
+    if key == "Deal 30 damage to adjacent enemy units" { return .Some(DamagesAdjacentEnemyUnitsForExactlyThirtyDamage_entry()) }
+    if key == "Provides a free [] []" { return .Some(ProvidesFreeBuildings_entry()) }
+    if key == "+[]% [] []" { return .Some(StatPercentBonusCitiesDeprecated_entry()) }
+    if key == "+[]% [] in all cities" { return .Some(StatPercentBonusCitiesDeprecated2_entry()) }
+    if key == "[]% [] while the empire is happy" { return .Some(StatPercentBonusCitiesDeprecatedWhileEmpireHappy_entry()) }
+    if key == "Immediately creates the cheapest available cultural building in each of your first [] cities for free" { return .Some(FreeStatBuildingsDeprecated_entry()) }
+    if key == "Immediately creates a [] in each of your first [] cities for free" { return .Some(FreeSpecificBuildingsDeprecated_entry()) }
+    if key == "+[]% Strength when attacking" { return .Some(StrengthAttacking_entry()) }
+    if key == "+[]% Strength when defending" { return .Some(StrengthDefending_entry()) }
+    if key == "[]% Strength when defending vs [] units" { return .Some(StrengthDefendingUnitFilter_entry()) }
+    if key == "[] units deal +[]% damage" { return .Some(DamageForUnits_entry()) }
+    if key == "+10% Strength for all units during Golden Age" { return .Some(StrengthGoldenAge_entry()) }
+    if key == "+[]% defence in [] tiles" { return .Some(StrengthDefenseTiles_entry()) }
+    if key == "+[]% Strength in []" { return .Some(StrengthIn_entry()) }
+    if key == "[]% Strength for [] units in []" { return .Some(StrengthUnitsTiles_entry()) }
+    if key == "+15% Combat Strength for all units when attacking Cities" { return .Some(StrengthVsCities_entry()) }
+    if key == "+[] Movement for all [] units" { return .Some(MovementUnits_entry()) }
+    if key == "+1 Movement for all units during Golden Age" { return .Some(MovementGoldenAge_entry()) }
+    if key == "[] Sight for all [] units" { return .Some(SightUnits_entry()) }
+    if key == "[] Visibility Range" { return .Some(VisibilityRange_entry()) }
+    if key == "Limited Visibility" { return .Some(LimitedVisibility_entry()) }
+    if key == "[]% Spread Religion Strength for [] units" { return .Some(SpreadReligionStrengthUnits_entry()) }
+    if key == "+[]% Production when constructing [] units []" { return .Some(PercentProductionUnitsDeprecated_entry()) }
+    if key == "+[]% Production when constructing [] buildings" { return .Some(PercentProductionStatBuildings_entry()) }
+    if key == "+[]% Production when constructing []" { return .Some(PercentProductionConstructions_entry()) }
+    if key == "+[]% Production when constructing a []" { return .Some(PercentProductionBuildingName_entry()) }
+    if key == "+[]% Production when constructing [] []" { return .Some(PercentProductionConstructionsCities_entry()) }
+    if key == "Double movement in coast" { return .Some(DoubleMovementCoast_entry()) }
+    if key == "Double movement rate through Forest and Jungle" { return .Some(DoubleMovementForestJungle_entry()) }
+    if key == "Double movement in Snow, Tundra and Hills" { return .Some(DoubleMovementSnowTundraHill_entry()) }
+    if key == "+[]% Strength" { return .Some(StrengthPlus_entry()) }
+    if key == "-[]% Strength" { return .Some(StrengthMin_entry()) }
+    if key == "+[]% Strength vs []" { return .Some(StrengthPlusVs_entry()) }
+    if key == "-[]% Strength vs []" { return .Some(StrengthMinVs_entry()) }
+    if key == "+[]% Combat Strength" { return .Some(CombatBonus_entry()) }
+    if key == "Increases embarked movement +1" { return .Some(EmbarkedUnitMovement1_entry()) }
+    if key == "+1 Movement for all embarked units" { return .Some(EmbarkedUnitMovement2_entry()) }
+    if key == "Unhappiness from population decreased by []%" { return .Some(UnhappinessFromPopulationPercentageChangeOld1_entry()) }
+    if key == "Unhappiness from population decreased by []% []" { return .Some(UnhappinessFromPopulationPercentageChangeOld2_entry()) }
+    if key == "+[]% growth []" { return .Some(GrowthPercentBonusPositive_entry()) }
+    if key == "+[]% growth [] when not at war" { return .Some(GrowthPercentBonusWhenNotAtWar_entry()) }
+    if key == "-[]% [] unit maintenance costs" { return .Some(DecreasedUnitMaintenanceCostsByFilter_entry()) }
+    if key == "-[]% unit upkeep costs" { return .Some(DecreasedUnitMaintenanceCostsGlobally_entry()) }
+    if key == "[] from every specialist" { return .Some(StatsFromSpecialistDeprecated_entry()) }
+    if key == "[] if this city has at least [] specialists" { return .Some(StatBonusForNumberOfSpecialists_entry()) }
+    if key == "[]% Bonus XP gain" { return .Some(BonuxXPGain_entry()) }
+    if key == "[] units gain []% more Experience from combat" { return .Some(BonusXPGainForUnits_entry()) }
+    if key == "[]% maintenance costs for [] units" { return .Some(UnitMaintenanceDiscountGlobal_entry()) }
+    if key == "+1 Visibility Range" { return .Some(Plus1SightForAutoupdates_entry()) }
+    if key == "+[] Visibility Range" { return .Some(PlusSightForAutoupdates_entry()) }
+    if key == "+[] Sight for all [] units" { return .Some(PlusSightForAutoupdates2_entry()) }
+    if key == "+2 Visibility Range" { return .Some(Plus2SightForAutoupdates_entry()) }
+    if key == "Can build improvements on tiles" { return .Some(CanBuildImprovementsOnTiles_entry()) }
+    if key == "+1 happiness from each type of luxury resource" { return .Some(BonusHappinessFromLuxuryDeprecated2_entry()) }
+    if key == "Science gained from research agreements +50%" { return .Some(ScienceGainedResearchAgreementsDeprecated_entry()) }
+    if key == "-33% unit upkeep costs" { return .Some(DecreasedUnitMaintenanceCostsGlobally2_entry()) }
+    if key == "-50% food consumption by specialists" { return .Some(FoodConsumptionBySpecialistsDeprecated2_entry()) }
+    if key == "+50% attacking strength for cities with garrisoned units" { return .Some(StrengthForGarrisonedCitiesAttackingDeprecated_entry()) }
+    .None
+}
+
+pub fn entries() -> Vec<Entry> {
+    let result: Vec<Entry> = []
+    result.push(FoodConsumptionBySpecialists_entry())
+    result.push(TripleGoldFromEncampmentsAndCities_entry())
+    result.push(DoublesGoldFromCapturingCity_entry())
+    result.push(TriggerUponDeclaringWar_entry())
+    result.push(MayParadropOld_entry())
+    result.push(StrategicResourcesIncrease_entry())
+    result.push(DoubleResourceProduced_entry())
+    result.push(BuildingMaintenanceOld_entry())
+    result.push(RemoveAnnexUnhappiness_entry())
+    result.push(StrengthWhenStacked_entry())
+    result.push(ConditionalBetweenHappiness_entry())
+    result.push(ConditionalAboveHappiness_entry())
+    result.push(ConditionalBelowHappiness_entry())
+    result.push(HiddenBeforeAmountPolicies_entry())
+    result.push(UnitStartingExperienceOld_entry())
+    result.push(CityStateCanBeBoughtForGoldOld_entry())
+    result.push(DefenceBonusWhenEmbarked_entry())
+    result.push(HiddenWithoutVictoryType_entry())
+    result.push(HiddenWithoutReligion_entry())
+    result.push(HiddenWithoutEspionage_entry())
+    result.push(ConditionalCivFilterOld_entry())
+    result.push(OneTimeUnitGainMovementOld_entry())
+    result.push(OneTimeUnitRemovePromotionOld_entry())
+    result.push(OneTimeUnitGainPromotionOld_entry())
+    result.push(OneTimeUnitSpecialUpgradeOld_entry())
+    result.push(OneTimeUnitHealOld_entry())
+    result.push(OneTimeUnitDamageOld_entry())
+    result.push(OneTimeUnitGainXPOld_entry())
+    result.push(OneTimeUnitUpgradeOld_entry())
+    result.push(OneTimeUnitLoseMovementOld_entry())
+    result.push(NaturalWonderConvertNeighborsExcept_entry())
+    result.push(ConditionalAdjacentToOld_entry())
+    result.push(ConditionalNotAdjacentToOld_entry())
+    result.push(TakesOverAdjacentTiles_entry())
+    result.push(NoDamagePenalty_entry())
+    result.push(MayWithdraw_entry())
+    result.push(ConditionalCountableGreaterThan_entry())
+    result.push(ConditionalBeforeTurnsOld_entry())
+    result.push(ConditionalAfterTurnsOld_entry())
+    result.push(ProvidesGoldWheneverGreatPersonExpended_entry())
+    result.push(ProvidesStatsWheneverGreatPersonExpended_entry())
+    result.push(OneTimeGainStatSpeed_entry())
+    result.push(ConditionalWhenAboveAmountStatResourceSpeed_entry())
+    result.push(ConditionalWhenBelowAmountStatResourceSpeed_entry())
+    result.push(ConditionalWhenBetweenStatResourceSpeed_entry())
+    result.push(StatsWhenAdoptingReligionSpeed_entry())
+    result.push(GrantsGoldToFirstToDiscover_entry())
+    result.push(GoldWhenDiscoveringNaturalWonder_entry())
+    result.push(RequiresBuildingInAllCities_entry())
+    result.push(RequiresBuildingInSomeCities_entry())
+    result.push(CanOnlyBeBuiltInCertainCities_entry())
+    result.push(TriggerUponResearchOld_entry())
+    result.push(StrengthBonusVsCityStates_entry())
+    result.push(ConditionalNeighborTilesAnd_entry())
+    result.push(ConditionalInTilesAnd_entry())
+    result.push(HiddenAfterGreatProphet_entry())
+    result.push(TileImprovementTime_entry())
+    result.push(CanActionSeveralTimes_entry())
+    result.push(UnitStartingActions_entry())
+    result.push(ReceiveFreeUnitWhenDiscoveringTech_entry())
+    result.push(UnhappinessFromCitiesDoubled_entry())
+    result.push(NormalVisionWhenEmbarked_entry())
+    result.push(StartGoldenAge_entry())
+    result.push(ConstructImprovementConsumingUnit_entry())
+    result.push(OldImprovementMaintenance_entry())
+    result.push(HappinessPer2Policies_entry())
+    result.push(DoubleHappinessFromNaturalWonders_entry())
+    result.push(AvailableAfterCertainTurns_entry())
+    result.push(HiddenBeforePantheon_entry())
+    result.push(HiddenAfterPantheon_entry())
+    result.push(CityStateStatsPerTurn_entry())
+    result.push(CityStateStatsPerCity_entry())
+    result.push(CityStateHappiness_entry())
+    result.push(EnemyLandUnitsSpendExtraMovementDepreciated_entry())
+    result.push(CanConstructIfNoOtherActions_entry())
+    result.push(ProductionToScienceConversionBonus_entry())
+    result.push(DoubleStatsFromNaturalWonders_entry())
+    result.push(EnablesGoldProduction_entry())
+    result.push(EnablesScienceProduction_entry())
+    result.push(UnitsFightFullStrengthWhenDamaged_entry())
+    result.push(StrengthWithinTilesOfTile_entry())
+    result.push(StatsWithResource_entry())
+    result.push(CanOnlyBeBuiltInAnnexedCities_entry())
+    result.push(DefenceBonusWhenEmbarkedCivwide_entry())
+    result.push(DisembarkCostDeprecated_entry())
+    result.push(ChanceToRecruitBarbarianFromEncampment_entry())
+    result.push(ChanceToRecruitNavalBarbarian_entry())
+    result.push(AttackFromSea_entry())
+    result.push(SixTilesAlwaysVisible_entry())
+    result.push(ResistsNukes_entry())
+    result.push(DestroyableByNukes_entry())
+    result.push(ConditionalSpecialistCount_entry())
+    result.push(ConditionalFollowerCount_entry())
+    result.push(TimedAttackStrength_entry())
+    result.push(EmbarkedUnitsMayEnterOcean_entry())
+    result.push(EmbarkAndEnterOcean_entry())
+    result.push(UnhappinessFromPopulationPercentageChange_entry())
+    result.push(UnhappinessFromSpecialistsPercentageChange_entry())
+    result.push(GreatPersonPointPercentageDeprecated_entry())
+    result.push(GoldBonusFromTradeRoutesDeprecated_entry())
+    result.push(StatsFromXPopulation_entry())
+    result.push(IncompatibleWith_entry())
+    result.push(NotDisplayedWithout_entry())
+    result.push(UnlockedWith_entry())
+    result.push(Requires_entry())
+    result.push(CannotBeBuiltWith_entry())
+    result.push(RequiresAnotherBuilding_entry())
+    result.push(BonusForUnitsInRadius_entry())
+    result.push(Indestructible_entry())
+    result.push(StatsFromWondersDeprecated_entry())
+    result.push(StatsForBuildingsWithFollowers_entry())
+    result.push(PercentProductionBuildingsInCapitalDeprecated_entry())
+    result.push(CarryOverFoodDeprecated_entry())
+    result.push(CarryOverFoodAlsoDeprecated_entry())
+    result.push(BorderGrowthPercentageWithoutPercentageSign_entry())
+    result.push(DecreasedAcquiringTilesCost_entry())
+    result.push(CostOfNaturalBorderGrowth_entry())
+    result.push(TileCostPercentageDiscount_entry())
+    result.push(BuyUnitsDiscountDeprecated_entry())
+    result.push(StrengthForGarrisonedCitiesAttacking_entry())
+    result.push(PopulationLossFromNukesDeprecated_entry())
+    result.push(NaturalReligionSpreadStrengthWith_entry())
+    result.push(HealInTiles_entry())
+    result.push(NoMovementToPillageMelee_entry())
+    result.push(HealAdjacentUnitsDeprecated_entry())
+    result.push(DamagesAdjacentEnemyUnitsOld_entry())
+    result.push(GoldenAgeLengthIncreased_entry())
+    result.push(StrengthForCitiesDefending_entry())
+    result.push(StrengthForCitiesAttacking_entry())
+    result.push(StrengthFromAdjacentUnits_entry())
+    result.push(ReducedUpgradingGoldCost_entry())
+    result.push(DoubleGoldFromTradeMissions_entry())
+    result.push(DefensiveBuilding25_entry())
+    result.push(DecreasedRoadMaintenanceDeprecated_entry())
+    result.push(DecreasedBuildingMaintenanceDeprecated_entry())
+    result.push(BonusHappinessFromLuxuryDeprecated_entry())
+    result.push(LessPolicyCostDeprecated_entry())
+    result.push(LessPolicyCostDeprecated2_entry())
+    result.push(CityStateResourcesDeprecated_entry())
+    result.push(CityStateInfluenceDegradationDeprecated_entry())
+    result.push(CityStateLuxuryHappinessDeprecated_entry())
+    result.push(StatPercentSignedFromObject_entry())
+    result.push(AllStatsSignedPercentFromObject_entry())
+    result.push(StatsFromCitiesBefore_entry())
+    result.push(ExcessHappinessToCultureDeprecated_entry())
+    result.push(NotDisplayedUnlessOtherBuildingBuilt_entry())
+    result.push(FoodConsumptionBySpecialistsDeprecated_entry())
+    result.push(CannotEnterOceanUntilAstronomy_entry())
+    result.push(RequiresTechToBuildOnTile_entry())
+    result.push(BuyUnitsIncreasingCostEra_entry())
+    result.push(StatsOnTileWithTech_entry())
+    result.push(StatsWithTech_entry())
+    result.push(DamagesAdjacentEnemyUnitsForExactlyThirtyDamage_entry())
+    result.push(ProvidesFreeBuildings_entry())
+    result.push(StatPercentBonusCitiesDeprecated_entry())
+    result.push(StatPercentBonusCitiesDeprecated2_entry())
+    result.push(StatPercentBonusCitiesDeprecatedWhileEmpireHappy_entry())
+    result.push(FreeStatBuildingsDeprecated_entry())
+    result.push(FreeSpecificBuildingsDeprecated_entry())
+    result.push(StrengthAttacking_entry())
+    result.push(StrengthDefending_entry())
+    result.push(StrengthDefendingUnitFilter_entry())
+    result.push(DamageForUnits_entry())
+    result.push(StrengthGoldenAge_entry())
+    result.push(StrengthDefenseTiles_entry())
+    result.push(StrengthIn_entry())
+    result.push(StrengthUnitsTiles_entry())
+    result.push(StrengthVsCities_entry())
+    result.push(MovementUnits_entry())
+    result.push(MovementGoldenAge_entry())
+    result.push(SightUnits_entry())
+    result.push(VisibilityRange_entry())
+    result.push(LimitedVisibility_entry())
+    result.push(SpreadReligionStrengthUnits_entry())
+    result.push(PercentProductionUnitsDeprecated_entry())
+    result.push(PercentProductionStatBuildings_entry())
+    result.push(PercentProductionConstructions_entry())
+    result.push(PercentProductionBuildingName_entry())
+    result.push(PercentProductionConstructionsCities_entry())
+    result.push(DoubleMovementCoast_entry())
+    result.push(DoubleMovementForestJungle_entry())
+    result.push(DoubleMovementSnowTundraHill_entry())
+    result.push(StrengthPlus_entry())
+    result.push(StrengthMin_entry())
+    result.push(StrengthPlusVs_entry())
+    result.push(StrengthMinVs_entry())
+    result.push(CombatBonus_entry())
+    result.push(EmbarkedUnitMovement1_entry())
+    result.push(EmbarkedUnitMovement2_entry())
+    result.push(UnhappinessFromPopulationPercentageChangeOld1_entry())
+    result.push(UnhappinessFromPopulationPercentageChangeOld2_entry())
+    result.push(GrowthPercentBonusPositive_entry())
+    result.push(GrowthPercentBonusWhenNotAtWar_entry())
+    result.push(DecreasedUnitMaintenanceCostsByFilter_entry())
+    result.push(DecreasedUnitMaintenanceCostsGlobally_entry())
+    result.push(StatsFromSpecialistDeprecated_entry())
+    result.push(StatBonusForNumberOfSpecialists_entry())
+    result.push(BonuxXPGain_entry())
+    result.push(BonusXPGainForUnits_entry())
+    result.push(UnitMaintenanceDiscountGlobal_entry())
+    result.push(Plus1SightForAutoupdates_entry())
+    result.push(PlusSightForAutoupdates_entry())
+    result.push(PlusSightForAutoupdates2_entry())
+    result.push(Plus2SightForAutoupdates_entry())
+    result.push(CanBuildImprovementsOnTiles_entry())
+    result.push(BonusHappinessFromLuxuryDeprecated2_entry())
+    result.push(ScienceGainedResearchAgreementsDeprecated_entry())
+    result.push(DecreasedUnitMaintenanceCostsGlobally2_entry())
+    result.push(FoodConsumptionBySpecialistsDeprecated2_entry())
+    result.push(StrengthForGarrisonedCitiesAttackingDeprecated_entry())
+    result
+}
+
+fn FoodConsumptionBySpecialists_entry() -> Entry {
+    Entry { name: "FoodConsumptionBySpecialists", text: "[relativeAmount]% Food consumption by specialists [cityFilter]", placeholder_text: "[]% Food consumption by specialists []",
+        message: "As of 4.19.10", replacement_text: "[relativeAmount]% Food consumption by [Specialists] [cityFilter]" }
+}
+fn TripleGoldFromEncampmentsAndCities_entry() -> Entry {
+    Entry { name: "TripleGoldFromEncampmentsAndCities", text: "Receive triple Gold from Barbarian encampments and pillaging Cities", placeholder_text: "Receive triple Gold from Barbarian encampments and pillaging Cities",
+        message: "As of 4.18.15", replacement_text: "Receive [+200]% Gold from Barbarian encampments and pillaging Cities" }
+}
+fn DoublesGoldFromCapturingCity_entry() -> Entry {
+    Entry { name: "DoublesGoldFromCapturingCity", text: "Doubles Gold given to enemy if city is captured", placeholder_text: "Doubles Gold given to enemy if city is captured",
+        message: "As of 4.18.15", replacement_text: "[+100]% Gold given to enemy if city is captured <in this city>" }
+}
+fn TriggerUponDeclaringWar_entry() -> Entry {
+    Entry { name: "TriggerUponDeclaringWar", text: "upon declaring war with a major Civilization", placeholder_text: "upon declaring war with a major Civilization",
+        message: "As of 4.17.12", replacement_text: "upon declaring war on [Major] Civilizations" }
+}
+fn MayParadropOld_entry() -> Entry {
+    Entry { name: "MayParadropOld", text: "May Paradrop up to [positiveAmount] tiles from inside friendly territory", placeholder_text: "May Paradrop up to [] tiles from inside friendly territory",
+        message: "As of 4.17.4", replacement_text: "May Paradrop to [Land] tiles up to [positiveAmount] tiles away <in [{Friendly} {Land}] tiles>" }
+}
+fn StrategicResourcesIncrease_entry() -> Entry {
+    Entry { name: "StrategicResourcesIncrease", text: "Quantity of strategic resources produced by the empire +[relativeAmount]%", placeholder_text: "Quantity of strategic resources produced by the empire +[]%",
+        message: "As of 4.16.18", replacement_text: "[relativeAmount]% [Strategic] resource production" }
+}
+fn DoubleResourceProduced_entry() -> Entry {
+    Entry { name: "DoubleResourceProduced", text: "Double quantity of [resource] produced", placeholder_text: "Double quantity of [] produced",
+        message: "As of 4.16.18", replacement_text: "[+100]% [resource] resource production" }
+}
+fn BuildingMaintenanceOld_entry() -> Entry {
+    Entry { name: "BuildingMaintenanceOld", text: "[relativeAmount]% maintenance cost for buildings [cityFilter]", placeholder_text: "[]% maintenance cost for buildings []",
+        message: "as of 4.16.13", replacement_text: "[relativeAmount]% maintenance cost for [all] buildings [cityFilter]" }
+}
+fn RemoveAnnexUnhappiness_entry() -> Entry {
+    Entry { name: "RemoveAnnexUnhappiness", text: "Remove extra unhappiness from annexed cities", placeholder_text: "Remove extra unhappiness from annexed cities",
+        message: "As of 4.16.14", replacement_text: "Removes extra unhappiness from annexed cities" }
+}
+fn StrengthWhenStacked_entry() -> Entry {
+    Entry { name: "StrengthWhenStacked", text: "[relativeAmount]% Strength when stacked with [mapUnitFilter]", placeholder_text: "[]% Strength when stacked with []",
+        message: "As of 4.16.14", replacement_text: "[relativeAmount]% Strength <when stacked with a [mapUnitFilter] unit>" }
+}
+fn ConditionalBetweenHappiness_entry() -> Entry {
+    Entry { name: "ConditionalBetweenHappiness", text: "when between [amount] and [amount] Happiness", placeholder_text: "when between [] and [] Happiness",
+        message: "As of 4.16.18", replacement_text: "when between [amount] and [amount] [Happiness]" }
+}
+fn ConditionalAboveHappiness_entry() -> Entry {
+    Entry { name: "ConditionalAboveHappiness", text: "when above [amount] Happiness", placeholder_text: "when above [] Happiness",
+        message: "As of 4.16.18", replacement_text: "when above [amount] [Happiness]" }
+}
+fn ConditionalBelowHappiness_entry() -> Entry {
+    Entry { name: "ConditionalBelowHappiness", text: "when below [amount] Happiness", placeholder_text: "when below [] Happiness",
+        message: "As of 4.16.18", replacement_text: "when below [amount] [Happiness]" }
+}
+fn HiddenBeforeAmountPolicies_entry() -> Entry {
+    Entry { name: "HiddenBeforeAmountPolicies", text: "Hidden until [amount] social policy branches have been completed", placeholder_text: "Hidden until [] social policy branches have been completed",
+        message: "As of 4.16.0", replacement_text: "Unavailable <when number of [Completed Policy branches] is less than [amount]>" }
+}
+fn UnitStartingExperienceOld_entry() -> Entry {
+    Entry { name: "UnitStartingExperienceOld", text: "New [baseUnitFilter] units start with [amount] Experience [cityFilter]", placeholder_text: "New [] units start with [] Experience []",
+        message: "As of 4.15.11", replacement_text: "New [baseUnitFilter] units start with [amount] XP [cityFilter]" }
+}
+fn CityStateCanBeBoughtForGoldOld_entry() -> Entry {
+    Entry { name: "CityStateCanBeBoughtForGoldOld", text: "Can spend Gold to annex or puppet a City-State that has been your ally for [amount] turns.", placeholder_text: "Can spend Gold to annex or puppet a City-State that has been your ally for [] turns.",
+        message: "As of 4.15.2", replacement_text: "Can spend Gold to annex or puppet a City-State that has been your Ally for [amount] turns" }
+}
+fn DefenceBonusWhenEmbarked_entry() -> Entry {
+    Entry { name: "DefenceBonusWhenEmbarked", text: "Defense bonus when embarked", placeholder_text: "Defense bonus when embarked",
+        message: "As of 4.14.6", replacement_text: "[+100]% Strength <when defending> <when [Embarked]>" }
+}
+fn HiddenWithoutVictoryType_entry() -> Entry {
+    Entry { name: "HiddenWithoutVictoryType", text: "Hidden when [victoryType] Victory is disabled", placeholder_text: "Hidden when [] Victory is disabled",
+        message: "As of 4.13.18", replacement_text: "Only available <when [victoryType] Victory is enabled>" }
+}
+fn HiddenWithoutReligion_entry() -> Entry {
+    Entry { name: "HiddenWithoutReligion", text: "Hidden when religion is disabled", placeholder_text: "Hidden when religion is disabled",
+        message: "As of 4.13.18", replacement_text: "Only available <when religion is enabled>" }
+}
+fn HiddenWithoutEspionage_entry() -> Entry {
+    Entry { name: "HiddenWithoutEspionage", text: "Hidden when espionage is disabled", placeholder_text: "Hidden when espionage is disabled",
+        message: "As of 4.13.19", replacement_text: "Only available <when espionage is enabled>" }
+}
+fn ConditionalCivFilterOld_entry() -> Entry {
+    Entry { name: "ConditionalCivFilterOld", text: "for [civFilter]", placeholder_text: "for []",
+        message: "As of 4.13.15", replacement_text: "for [civFilter] Civilizations" }
+}
+fn OneTimeUnitGainMovementOld_entry() -> Entry {
+    Entry { name: "OneTimeUnitGainMovementOld", text: "This Unit gains [amount] movement", placeholder_text: "This Unit gains [] movement",
+        message: "As of 4.13.2", replacement_text: "[This Unit] gains [amount] movement" }
+}
+fn OneTimeUnitRemovePromotionOld_entry() -> Entry {
+    Entry { name: "OneTimeUnitRemovePromotionOld", text: "This Unit loses the [promotion] promotion", placeholder_text: "This Unit loses the [] promotion",
+        message: "As of 4.13.2", replacement_text: "[This Unit] loses the [promotion] promotion" }
+}
+fn OneTimeUnitGainPromotionOld_entry() -> Entry {
+    Entry { name: "OneTimeUnitGainPromotionOld", text: "This Unit gains the [promotion] promotion", placeholder_text: "This Unit gains the [] promotion",
+        message: "As of 4.13.2", replacement_text: "[This Unit] gains the [promotion] promotion" }
+}
+fn OneTimeUnitSpecialUpgradeOld_entry() -> Entry {
+    Entry { name: "OneTimeUnitSpecialUpgradeOld", text: "This Unit upgrades for free including special upgrades", placeholder_text: "This Unit upgrades for free including special upgrades",
+        message: "As of 4.13.2", replacement_text: "[This Unit] upgrades for free including special upgrades" }
+}
+fn OneTimeUnitHealOld_entry() -> Entry {
+    Entry { name: "OneTimeUnitHealOld", text: "Heal this unit by [positiveAmount] HP", placeholder_text: "Heal this unit by [] HP",
+        message: "As of 4.13.2", replacement_text: "[This Unit] heals [positiveAmount] HP" }
+}
+fn OneTimeUnitDamageOld_entry() -> Entry {
+    Entry { name: "OneTimeUnitDamageOld", text: "This Unit takes [positiveAmount] damage", placeholder_text: "This Unit takes [] damage",
+        message: "As of 4.13.2", replacement_text: "[This Unit] takes [positiveAmount] damage" }
+}
+fn OneTimeUnitGainXPOld_entry() -> Entry {
+    Entry { name: "OneTimeUnitGainXPOld", text: "This Unit gains [amount] XP", placeholder_text: "This Unit gains [] XP",
+        message: "As of 4.13.2", replacement_text: "[This Unit] gains [amount] XP" }
+}
+fn OneTimeUnitUpgradeOld_entry() -> Entry {
+    Entry { name: "OneTimeUnitUpgradeOld", text: "This Unit upgrades for free", placeholder_text: "This Unit upgrades for free",
+        message: "As of 4.13.2", replacement_text: "[This Unit] upgrades for free" }
+}
+fn OneTimeUnitLoseMovementOld_entry() -> Entry {
+    Entry { name: "OneTimeUnitLoseMovementOld", text: "This Unit loses [amount] movement", placeholder_text: "This Unit loses [] movement",
+        message: "As of 4.13.2", replacement_text: "[This Unit] loses [amount] movement" }
+}
+fn NaturalWonderConvertNeighborsExcept_entry() -> Entry {
+    Entry { name: "NaturalWonderConvertNeighborsExcept", text: "Neighboring tiles except [simpleTerrain] will convert to [baseTerrain/terrainFeature]", placeholder_text: "Neighboring tiles except [] will convert to []",
+        message: "As of 4.12.19", replacement_text: "Neighboring tiles will convert to [baseTerrain/terrainFeature] <in tiles without [simpleTerrain]>" }
+}
+fn ConditionalAdjacentToOld_entry() -> Entry {
+    Entry { name: "ConditionalAdjacentToOld", text: "in tiles adjacent to [tileFilter]", placeholder_text: "in tiles adjacent to []",
+        message: "As of 4.12.16", replacement_text: "in tiles adjacent to [tileFilter] tiles" }
+}
+fn ConditionalNotAdjacentToOld_entry() -> Entry {
+    Entry { name: "ConditionalNotAdjacentToOld", text: "in tiles not adjacent to [tileFilter]", placeholder_text: "in tiles not adjacent to []",
+        message: "As of 4.12.16", replacement_text: "in tiles not adjacent to [tileFilter] tiles" }
+}
+fn TakesOverAdjacentTiles_entry() -> Entry {
+    Entry { name: "TakesOverAdjacentTiles", text: "Constructing it will take over the tiles around it and assign them to your closest city", placeholder_text: "Constructing it will take over the tiles around it and assign them to your closest city",
+        message: "As of 4.12.15", replacement_text: "Gain control over [all] tiles in a [1]-tile radius" }
+}
+fn NoDamagePenalty_entry() -> Entry {
+    Entry { name: "NoDamagePenalty", text: "Damage is ignored when determining unit Strength", placeholder_text: "Damage is ignored when determining unit Strength",
+        message: "As of 4.12.4", replacement_text: "No damage penalty for wounded units" }
+}
+fn MayWithdraw_entry() -> Entry {
+    Entry { name: "MayWithdraw", text: "May withdraw before melee ([amount]%)", placeholder_text: "May withdraw before melee ([]%)",
+        message: "As of 4.12.4", replacement_text: "Withdraws before melee combat <with [amount]% chance>" }
+}
+fn ConditionalCountableGreaterThan_entry() -> Entry {
+    Entry { name: "ConditionalCountableGreaterThan", text: "when number of [countable] is greater than [countable]", placeholder_text: "when number of [] is greater than []",
+        message: "As of 4.12.3", replacement_text: "when number of [countable] is more than [countable]" }
+}
+fn ConditionalBeforeTurnsOld_entry() -> Entry {
+    Entry { name: "ConditionalBeforeTurnsOld", text: "before [amount] turns", placeholder_text: "before [] turns",
+        message: "As of 4.12.3", replacement_text: "before turn number [amount]" }
+}
+fn ConditionalAfterTurnsOld_entry() -> Entry {
+    Entry { name: "ConditionalAfterTurnsOld", text: "after [amount] turns", placeholder_text: "after [] turns",
+        message: "As of 4.12.3", replacement_text: "after turn number [amount]" }
+}
+fn ProvidesGoldWheneverGreatPersonExpended_entry() -> Entry {
+    Entry { name: "ProvidesGoldWheneverGreatPersonExpended", text: "Provides a sum of gold each time you spend a Great Person", placeholder_text: "Provides a sum of gold each time you spend a Great Person",
+        message: "As of 4.11.19", replacement_text: "Gain [100] [Gold] <upon expending a [Great Person] unit> <(modified by game speed)>" }
+}
+fn ProvidesStatsWheneverGreatPersonExpended_entry() -> Entry {
+    Entry { name: "ProvidesStatsWheneverGreatPersonExpended", text: "[stats] whenever a Great Person is expended", placeholder_text: "[] whenever a Great Person is expended",
+        message: "As of 4.11.19", replacement_text: "Gain [amount] [stat] <upon expending a [Great Person] unit> <(modified by game speed)>" }
+}
+fn OneTimeGainStatSpeed_entry() -> Entry {
+    Entry { name: "OneTimeGainStatSpeed", text: "Gain [amount] [stat] (modified by game speed)", placeholder_text: "Gain [] [] (modified by game speed)",
+        message: "As of 4.11.18", replacement_text: "Gain [amount] [stat] <(modified by game speed)>" }
+}
+fn ConditionalWhenAboveAmountStatResourceSpeed_entry() -> Entry {
+    Entry { name: "ConditionalWhenAboveAmountStatResourceSpeed", text: "when above [amount] [stat/resource] (modified by game speed)", placeholder_text: "when above [] [] (modified by game speed)",
+        message: "As of 4.11.18", replacement_text: "when above [amount] [stat/resource] <(modified by game speed)>" }
+}
+fn ConditionalWhenBelowAmountStatResourceSpeed_entry() -> Entry {
+    Entry { name: "ConditionalWhenBelowAmountStatResourceSpeed", text: "when below [amount] [stat/resource] (modified by game speed)", placeholder_text: "when below [] [] (modified by game speed)",
+        message: "As of 4.11.18", replacement_text: "when below [amount] [stat/resource] <(modified by game speed)>" }
+}
+fn ConditionalWhenBetweenStatResourceSpeed_entry() -> Entry {
+    Entry { name: "ConditionalWhenBetweenStatResourceSpeed", text: "when between [amount] and [amount] [stat/resource] (modified by game speed)", placeholder_text: "when between [] and [] [] (modified by game speed)",
+        message: "As of 4.11.18", replacement_text: "when between [amount] and [amount] [stat/resource] <(modified by game speed)>" }
+}
+fn StatsWhenAdoptingReligionSpeed_entry() -> Entry {
+    Entry { name: "StatsWhenAdoptingReligionSpeed", text: "[stats] when a city adopts this religion for the first time (modified by game speed)", placeholder_text: "[] when a city adopts this religion for the first time (modified by game speed)",
+        message: "As of 4.11.18", replacement_text: "[stats] when a city adopts this religion for the first time <(modified by game speed)>" }
+}
+fn GrantsGoldToFirstToDiscover_entry() -> Entry {
+    Entry { name: "GrantsGoldToFirstToDiscover", text: "Grants 500 Gold to the first civilization to discover it", placeholder_text: "Grants 500 Gold to the first civilization to discover it",
+        message: "As of 4.10.17", replacement_text: "Grants [+500 Gold] to the first civilization to discover it" }
+}
+fn GoldWhenDiscoveringNaturalWonder_entry() -> Entry {
+    Entry { name: "GoldWhenDiscoveringNaturalWonder", text: "100 Gold for discovering a Natural Wonder (bonus enhanced to 500 Gold if first to discover it)", placeholder_text: "100 Gold for discovering a Natural Wonder (bonus enhanced to 500 Gold if first to discover it)",
+        message: "as of 4.10.17", replacement_text: "[+100 Gold] for discovering a Natural Wonder (bonus enhanced to [+500 Gold] if first to discover it)" }
+}
+fn RequiresBuildingInAllCities_entry() -> Entry {
+    Entry { name: "RequiresBuildingInAllCities", text: "Requires a [buildingFilter] in all cities", placeholder_text: "Requires a [] in all cities",
+        message: "as of 4.10.17", replacement_text: "Only available <if [buildingFilter] is constructed in all [non-[Puppeted]] cities>" }
+}
+fn RequiresBuildingInSomeCities_entry() -> Entry {
+    Entry { name: "RequiresBuildingInSomeCities", text: "Requires a [buildingFilter] in at least [positiveAmount] cities", placeholder_text: "Requires a [] in at least [] cities",
+        message: "as of 4.10.17", replacement_text: "Only available <if [buildingFilter] is constructed in at least [positiveAmount] of [All] cities>" }
+}
+fn CanOnlyBeBuiltInCertainCities_entry() -> Entry {
+    Entry { name: "CanOnlyBeBuiltInCertainCities", text: "Can only be built [cityFilter]", placeholder_text: "Can only be built []",
+        message: "as of 4.10.18", replacement_text: "Can only be built <in [cityFilter] cities>" }
+}
+fn TriggerUponResearchOld_entry() -> Entry {
+    Entry { name: "TriggerUponResearchOld", text: "upon discovering [tech]", placeholder_text: "upon discovering []",
+        message: "as of 4.10.15", replacement_text: "upon discovering [tech] technology" }
+}
+fn StrengthBonusVsCityStates_entry() -> Entry {
+    Entry { name: "StrengthBonusVsCityStates", text: "+30% Strength when fighting City-State units and cities", placeholder_text: "+30% Strength when fighting City-State units and cities",
+        message: "as of 4.10.3", replacement_text: "[+30]% Strength <vs [City-States]>" }
+}
+fn ConditionalNeighborTilesAnd_entry() -> Entry {
+    Entry { name: "ConditionalNeighborTilesAnd", text: "with [amount] to [amount] neighboring [tileFilter] [tileFilter] tiles", placeholder_text: "with [] to [] neighboring [] [] tiles",
+        message: "as of 4.10.3", replacement_text: "with [amount] to [amount] neighboring [{tileFilter} {tileFilter}] tiles" }
+}
+fn ConditionalInTilesAnd_entry() -> Entry {
+    Entry { name: "ConditionalInTilesAnd", text: "in [tileFilter] [tileFilter] tiles", placeholder_text: "in [] [] tiles",
+        message: "as of 4.10.3", replacement_text: "in [{tileFilter} {tileFilter}] tiles" }
+}
+fn HiddenAfterGreatProphet_entry() -> Entry {
+    Entry { name: "HiddenAfterGreatProphet", text: "Hidden after generating a Great Prophet", placeholder_text: "Hidden after generating a Great Prophet",
+        message: "as of 4.10.3", replacement_text: "Unavailable <after generating a Great Prophet>" }
+}
+fn TileImprovementTime_entry() -> Entry {
+    Entry { name: "TileImprovementTime", text: "[relativeAmount]% tile improvement construction time", placeholder_text: "[]% tile improvement construction time",
+        message: "as of 4.9.0", replacement_text: "[relativeAmount]% construction time for [All] improvements" }
+}
+fn CanActionSeveralTimes_entry() -> Entry {
+    Entry { name: "CanActionSeveralTimes", text: "Can [action] [amount] times", placeholder_text: "Can [] [] times",
+        message: "as of 4.8.9", replacement_text: "Can Spread Religion <[amount] times> <after which this unit is consumed>\" OR \"Can remove other religions from cities <in [Friendly] tiles> <once> <after which this unit is consumed>" }
+}
+fn UnitStartingActions_entry() -> Entry {
+    Entry { name: "UnitStartingActions", text: "[baseUnitFilter] units built [cityFilter] can [action] [amount] extra times", placeholder_text: "[] units built [] can [] [] extra times",
+        message: "as of 4.8.9", replacement_text: "All newly-trained [baseUnitFilter] units [cityFilter] receive the [Devout] promotion" }
+}
+fn ReceiveFreeUnitWhenDiscoveringTech_entry() -> Entry {
+    Entry { name: "ReceiveFreeUnitWhenDiscoveringTech", text: "Receive free [unit] when you discover [tech]", placeholder_text: "Receive free [] when you discover []",
+        message: "as of 4.8.5", replacement_text: "Free [unit] appears <upon discovering [tech]>" }
+}
+fn UnhappinessFromCitiesDoubled_entry() -> Entry {
+    Entry { name: "UnhappinessFromCitiesDoubled", text: "Unhappiness from number of Cities doubled", placeholder_text: "Unhappiness from number of Cities doubled",
+        message: "as of 4.7.3", replacement_text: "[+100]% unhappiness from the number of cities" }
+}
+fn NormalVisionWhenEmbarked_entry() -> Entry {
+    Entry { name: "NormalVisionWhenEmbarked", text: "Normal vision when embarked", placeholder_text: "Normal vision when embarked",
+        message: "as of 4.6.4", replacement_text: "[+1] Sight <for [Embarked] units>\" OR \"[+1] Sight <when [Embarked]>" }
+}
+fn StartGoldenAge_entry() -> Entry {
+    Entry { name: "StartGoldenAge", text: "Can start an [amount]-turn golden age", placeholder_text: "Can start an []-turn golden age",
+        message: "as of 4.5.3", replacement_text: "Empire enters a [amount]-turn Golden Age <by consuming this unit>" }
+}
+fn ConstructImprovementConsumingUnit_entry() -> Entry {
+    Entry { name: "ConstructImprovementConsumingUnit", text: "Can construct [improvementName]", placeholder_text: "Can construct []",
+        message: "as of 4.5.2", replacement_text: "Can instantly construct a [improvementName] improvement <by consuming this unit>" }
+}
+fn OldImprovementMaintenance_entry() -> Entry {
+    Entry { name: "OldImprovementMaintenance", text: "Costs [amount] gold per turn when in your territory", placeholder_text: "Costs [] gold per turn when in your territory",
+        message: "as of 4.3.9", replacement_text: "Costs [amount] [stats] per turn when in your territory" }
+}
+fn HappinessPer2Policies_entry() -> Entry {
+    Entry { name: "HappinessPer2Policies", text: "Provides 1 happiness per 2 additional social policies adopted", placeholder_text: "Provides 1 happiness per 2 additional social policies adopted",
+        message: "as of 4.3.4", replacement_text: "[+1 Happiness] per [2] social policies adopted" }
+}
+fn DoubleHappinessFromNaturalWonders_entry() -> Entry {
+    Entry { name: "DoubleHappinessFromNaturalWonders", text: "Double Happiness from Natural Wonders", placeholder_text: "Double Happiness from Natural Wonders",
+        message: "as of 4.3.6", replacement_text: "[+1 Happiness] for every known Natural Wonder" }
+}
+fn AvailableAfterCertainTurns_entry() -> Entry {
+    Entry { name: "AvailableAfterCertainTurns", text: "Only available after [amount] turns", placeholder_text: "Only available after [] turns",
+        message: "as of 4.2.18", replacement_text: "Only available <after [amount] turns>" }
+}
+fn HiddenBeforePantheon_entry() -> Entry {
+    Entry { name: "HiddenBeforePantheon", text: "Hidden before founding a Pantheon", placeholder_text: "Hidden before founding a Pantheon",
+        message: "as of 4.2.18", replacement_text: "Only available <before founding a Pantheon>" }
+}
+fn HiddenAfterPantheon_entry() -> Entry {
+    Entry { name: "HiddenAfterPantheon", text: "Hidden after founding a Pantheon", placeholder_text: "Hidden after founding a Pantheon",
+        message: "as of 4.2.18", replacement_text: "Only available <before founding a Pantheon>" }
+}
+fn CityStateStatsPerTurn_entry() -> Entry {
+    Entry { name: "CityStateStatsPerTurn", text: "Provides [stats] per turn", placeholder_text: "Provides [] per turn",
+        message: "as of 4.3.4", replacement_text: "[stats]" }
+}
+fn CityStateStatsPerCity_entry() -> Entry {
+    Entry { name: "CityStateStatsPerCity", text: "Provides [stats] [cityFilter] per turn", placeholder_text: "Provides [] [] per turn",
+        message: "as of 4.3.4", replacement_text: "[stats] [cityFilter]" }
+}
+fn CityStateHappiness_entry() -> Entry {
+    Entry { name: "CityStateHappiness", text: "Provides [amount] Happiness", placeholder_text: "Provides [] Happiness",
+        message: "as of 4.3.4", replacement_text: "[+amount Happiness]" }
+}
+fn EnemyLandUnitsSpendExtraMovementDepreciated_entry() -> Entry {
+    Entry { name: "EnemyLandUnitsSpendExtraMovementDepreciated", text: "Enemy land units must spend 1 extra movement point when inside your territory (obsolete upon Dynamite)", placeholder_text: "Enemy land units must spend 1 extra movement point when inside your territory (obsolete upon Dynamite)",
+        message: "as of 4.2.4", replacement_text: "Enemy [Land] units must spend [1] extra movement points when inside your territory <before discovering [Dynamite]>" }
+}
+fn CanConstructIfNoOtherActions_entry() -> Entry {
+    Entry { name: "CanConstructIfNoOtherActions", text: "Can construct [improvementName] if it hasn't used other actions yet", placeholder_text: "Can construct [] if it hasn't used other actions yet",
+        message: "as of 4.1.7", replacement_text: "Can construct [improvementName] <if it hasn't used other actions yet>" }
+}
+fn ProductionToScienceConversionBonus_entry() -> Entry {
+    Entry { name: "ProductionToScienceConversionBonus", text: "Production to science conversion in cities increased by 33%", placeholder_text: "Production to science conversion in cities increased by 33%",
+        message: "as of 4.1.14", replacement_text: "Production to [Science] conversion in cities changed by [33]%" }
+}
+fn DoubleStatsFromNaturalWonders_entry() -> Entry {
+    Entry { name: "DoubleStatsFromNaturalWonders", text: "Tile yields from Natural Wonders doubled", placeholder_text: "Tile yields from Natural Wonders doubled",
+        message: "as of 4.1.19", replacement_text: "[+100]% Yield from every [Natural Wonder]" }
+}
+fn EnablesGoldProduction_entry() -> Entry {
+    Entry { name: "EnablesGoldProduction", text: "Enables conversion of city production to gold", placeholder_text: "Enables conversion of city production to gold",
+        message: "as of 4.1.14", replacement_text: "Enables conversion of city production to [Gold]" }
+}
+fn EnablesScienceProduction_entry() -> Entry {
+    Entry { name: "EnablesScienceProduction", text: "Enables conversion of city production to science", placeholder_text: "Enables conversion of city production to science",
+        message: "as of 4.1.14", replacement_text: "Enables conversion of city production to [Science]" }
+}
+fn UnitsFightFullStrengthWhenDamaged_entry() -> Entry {
+    Entry { name: "UnitsFightFullStrengthWhenDamaged", text: "Units fight as though they were at full strength even when damaged", placeholder_text: "Units fight as though they were at full strength even when damaged",
+        message: "as of 4.0.3", replacement_text: "Damage is ignored when determining unit Strength <for [All] units>" }
+}
+fn StrengthWithinTilesOfTile_entry() -> Entry {
+    Entry { name: "StrengthWithinTilesOfTile", text: "+[amount]% Strength if within [amount2] tiles of a [tileFilter]", placeholder_text: "+[]% Strength if within [] tiles of a []",
+        message: "as of 4.0.3", replacement_text: "[+amount]% Strength <within [amount2] tiles of a [tileFilter]>" }
+}
+fn StatsWithResource_entry() -> Entry {
+    Entry { name: "StatsWithResource", text: "[stats] with [resource]", placeholder_text: "[] with []",
+        message: "as of 3.19.7", replacement_text: "[stats] <with [resource]>" }
+}
+fn CanOnlyBeBuiltInAnnexedCities_entry() -> Entry {
+    Entry { name: "CanOnlyBeBuiltInAnnexedCities", text: "Can only be built in annexed cities", placeholder_text: "Can only be built in annexed cities",
+        message: "as of 3.19.16", replacement_text: "Can only be built <in [Annexed] cities>" }
+}
+fn DefenceBonusWhenEmbarkedCivwide_entry() -> Entry {
+    Entry { name: "DefenceBonusWhenEmbarkedCivwide", text: "Embarked units can defend themselves", placeholder_text: "Embarked units can defend themselves",
+        message: "as of 4.0.3", replacement_text: "Defense bonus when embarked <for [All] units>" }
+}
+fn DisembarkCostDeprecated_entry() -> Entry {
+    Entry { name: "DisembarkCostDeprecated", text: "Units pay only 1 movement point to disembark", placeholder_text: "Units pay only 1 movement point to disembark",
+        message: "as of 4.0.3", replacement_text: "[1] Movement point cost to disembark <for [All] units>" }
+}
+fn ChanceToRecruitBarbarianFromEncampment_entry() -> Entry {
+    Entry { name: "ChanceToRecruitBarbarianFromEncampment", text: "67% chance to earn 25 Gold and recruit a Barbarian unit from a conquered encampment", placeholder_text: "67% chance to earn 25 Gold and recruit a Barbarian unit from a conquered encampment",
+        message: "as of 4.0.3", replacement_text: "When conquering an encampment, earn [25] Gold and recruit a Barbarian unit <with [67]% chance>" }
+}
+fn ChanceToRecruitNavalBarbarian_entry() -> Entry {
+    Entry { name: "ChanceToRecruitNavalBarbarian", text: "50% chance of capturing defeated Barbarian naval units and earning 25 Gold", placeholder_text: "50% chance of capturing defeated Barbarian naval units and earning 25 Gold",
+        message: "as of 4.0.3", replacement_text: "When defeating a [{Barbarian} {Water}] unit, earn [25] Gold and recruit it <with [50]% chance>" }
+}
+fn AttackFromSea_entry() -> Entry {
+    Entry { name: "AttackFromSea", text: "Eliminates combat penalty for attacking from the sea", placeholder_text: "Eliminates combat penalty for attacking from the sea",
+        message: "as of 3.19.8", replacement_text: "Eliminates combat penalty for attacking across a coast" }
+}
+fn SixTilesAlwaysVisible_entry() -> Entry {
+    Entry { name: "SixTilesAlwaysVisible", text: "6 tiles in every direction always visible", placeholder_text: "6 tiles in every direction always visible",
+        message: "as of 3.19.19", replacement_text: "[+4] Sight\", \"Can see over obstacles" }
+}
+fn ResistsNukes_entry() -> Entry {
+    Entry { name: "ResistsNukes", text: "Resistant to nukes", placeholder_text: "Resistant to nukes",
+        message: "as of 3.19.19", replacement_text: "[25]% Chance to be destroyed by nukes" }
+}
+fn DestroyableByNukes_entry() -> Entry {
+    Entry { name: "DestroyableByNukes", text: "Can be destroyed by nukes", placeholder_text: "Can be destroyed by nukes",
+        message: "as of 3.19.19", replacement_text: "[50]% Chance to be destroyed by nukes" }
+}
+fn ConditionalSpecialistCount_entry() -> Entry {
+    Entry { name: "ConditionalSpecialistCount", text: "if this city has at least [amount] specialists", placeholder_text: "if this city has at least [] specialists",
+        message: "as of 3.19.19", replacement_text: "in cities with at least [amount] [Specialists]" }
+}
+fn ConditionalFollowerCount_entry() -> Entry {
+    Entry { name: "ConditionalFollowerCount", text: "in cities where this religion has at least [amount] followers", placeholder_text: "in cities where this religion has at least [] followers",
+        message: "as of 3.19.19", replacement_text: "in cities with at least [amount] [Followers of the Majority Religion]" }
+}
+fn TimedAttackStrength_entry() -> Entry {
+    Entry { name: "TimedAttackStrength", text: "+[amount]% attack strength to all [mapUnitFilter] units for [amount2] turns", placeholder_text: "+[]% attack strength to all [] units for [] turns",
+        message: "as of 3.19.8", replacement_text: "[+amount]% Strength <when attacking> <for [mapUnitFilter] units> <for [amount2] turns>" }
+}
+fn EmbarkedUnitsMayEnterOcean_entry() -> Entry {
+    Entry { name: "EmbarkedUnitsMayEnterOcean", text: "Enables embarked units to enter ocean tiles", placeholder_text: "Enables embarked units to enter ocean tiles",
+        message: "as of 3.19.13", replacement_text: "Enables [Embarked] units to enter ocean tiles <starting from the [Ancient era]>" }
+}
+fn EmbarkAndEnterOcean_entry() -> Entry {
+    Entry { name: "EmbarkAndEnterOcean", text: "Can embark and move over Coasts and Oceans immediately", placeholder_text: "Can embark and move over Coasts and Oceans immediately",
+        message: "as of 3.19.9", replacement_text: "Enables embarkation for land units <starting from the [Ancient era]>\", \"Enables [All] units to enter ocean tiles <starting from the [Ancient era]>" }
+}
+fn UnhappinessFromPopulationPercentageChange_entry() -> Entry {
+    Entry { name: "UnhappinessFromPopulationPercentageChange", text: "[relativeAmount]% unhappiness from population [cityFilter]", placeholder_text: "[]% unhappiness from population []",
+        message: "as of 3.19.19", replacement_text: "[relativeAmount]% Unhappiness from [Population] [cityFilter]" }
+}
+fn UnhappinessFromSpecialistsPercentageChange_entry() -> Entry {
+    Entry { name: "UnhappinessFromSpecialistsPercentageChange", text: "[relativeAmount]% unhappiness from specialists [cityFilter]", placeholder_text: "[]% unhappiness from specialists []",
+        message: "as of 3.19.19", replacement_text: "[relativeAmount]% Unhappiness from [Specialists] [cityFilter]" }
+}
+fn GreatPersonPointPercentageDeprecated_entry() -> Entry {
+    Entry { name: "GreatPersonPointPercentageDeprecated", text: "[relativeAmount]% great person generation [cityFilter]", placeholder_text: "[]% great person generation []",
+        message: "as of 3.19.19", replacement_text: "[relativeAmount]% Great Person generation [cityFilter]" }
+}
+fn GoldBonusFromTradeRoutesDeprecated_entry() -> Entry {
+    Entry { name: "GoldBonusFromTradeRoutesDeprecated", text: "Gold from all trade routes +25%", placeholder_text: "Gold from all trade routes +25%",
+        message: "as of 3.19.19", replacement_text: "[+25]% [Gold] from Trade Routes" }
+}
+fn StatsFromXPopulation_entry() -> Entry {
+    Entry { name: "StatsFromXPopulation", text: "[stats] in cities with [amount] or more population", placeholder_text: "[] in cities with [] or more population",
+        message: "as of 3.19.19", replacement_text: "[stats] <in cities with at least [amount] [Population]>" }
+}
+fn IncompatibleWith_entry() -> Entry {
+    Entry { name: "IncompatibleWith", text: "Incompatible with [policy/tech/promotion]", placeholder_text: "Incompatible with []",
+        message: "as of 3.19.8", replacement_text: "Only available <before adopting [policy/tech/promotion]>\" OR \"Only available <before discovering [policy/tech/promotion]>\" OR \"Only available <for units without [policy/tech/promotion]>" }
+}
+fn NotDisplayedWithout_entry() -> Entry {
+    Entry { name: "NotDisplayedWithout", text: "Not displayed as an available construction without [buildingName/tech/resource/policy]", placeholder_text: "Not displayed as an available construction without []",
+        message: "as of 3.19.8", replacement_text: "Only available <after adopting [buildingName/tech/resource/policy]>\" OR \"Only available <with [buildingName/tech/resource/policy]>\" OR \"Only available <if [buildingName/tech/resource/policy] is constructed>\" OR \"Only available <after discovering [buildingName/tech/resource/policy]>" }
+}
+fn UnlockedWith_entry() -> Entry {
+    Entry { name: "UnlockedWith", text: "Unlocked with [buildingName/tech/era/policy]", placeholder_text: "Unlocked with []",
+        message: "as of 3.19.12", replacement_text: "Only available <after adopting [buildingName/tech/era/policy]>\" OR \"Only available <if [buildingName/tech/era/policy] is constructed>\" OR \"Only available <starting from the [buildingName/tech/era/policy]>\" OR \"Only available <after discovering [buildingName/tech/era/policy]>" }
+}
+fn Requires_entry() -> Entry {
+    Entry { name: "Requires", text: "Requires [buildingName/tech/era/policy]", placeholder_text: "Requires []",
+        message: "as of 3.19.12", replacement_text: "Only available <after adopting [buildingName/tech/era/policy]>\" OR \"Only available <if [buildingName/tech/era/policy] is constructed>\" OR \"Only available <starting from the [buildingName/tech/era/policy]>\" OR \"Only available <after discovering [buildingName/tech/era/policy]>" }
+}
+fn CannotBeBuiltWith_entry() -> Entry {
+    Entry { name: "CannotBeBuiltWith", text: "Cannot be built with [buildingName]", placeholder_text: "Cannot be built with []",
+        message: "as of 3.19.9", replacement_text: "Only available <in cities without a [buildingName]>" }
+}
+fn RequiresAnotherBuilding_entry() -> Entry {
+    Entry { name: "RequiresAnotherBuilding", text: "Requires a [buildingName] in this city", placeholder_text: "Requires a [] in this city",
+        message: "as of 3.19.9", replacement_text: "Only available <in cities with a [buildingName]>" }
+}
+fn BonusForUnitsInRadius_entry() -> Entry {
+    Entry { name: "BonusForUnitsInRadius", text: "Bonus for units in 2 tile radius 15%", placeholder_text: "Bonus for units in 2 tile radius 15%",
+        message: "as of 4.1.0", replacement_text: "[+15]% Strength bonus for [Military] units within [2] tiles" }
+}
+fn Indestructible_entry() -> Entry {
+    Entry { name: "Indestructible", text: "Indestructible", placeholder_text: "Indestructible",
+        message: "as of 4.0.15", replacement_text: "Irremovable" }
+}
+fn StatsFromWondersDeprecated_entry() -> Entry {
+    Entry { name: "StatsFromWondersDeprecated", text: "[stats] from every Wonder", placeholder_text: "[] from every Wonder",
+        message: "as of 3.19.1", replacement_text: "[stats] from every [Wonder]" }
+}
+fn StatsForBuildingsWithFollowers_entry() -> Entry {
+    Entry { name: "StatsForBuildingsWithFollowers", text: "[stats] from every [buildingFilter] in cities where this religion has at least [amount] followers", placeholder_text: "[] from every [] in cities where this religion has at least [] followers",
+        message: "as of 3.19.3", replacement_text: "[stats] from every [buildingFilter] <in cities where this religion has at least [amount] followers>" }
+}
+fn PercentProductionBuildingsInCapitalDeprecated_entry() -> Entry {
+    Entry { name: "PercentProductionBuildingsInCapitalDeprecated", text: "+25% Production towards any buildings that already exist in the Capital", placeholder_text: "+25% Production towards any buildings that already exist in the Capital",
+        message: "as of 3.19.3", replacement_text: "[+25]% Production towards any buildings that already exist in the Capital" }
+}
+fn CarryOverFoodDeprecated_entry() -> Entry {
+    Entry { name: "CarryOverFoodDeprecated", text: "[amount]% of food is carried over after population increases", placeholder_text: "[]% of food is carried over after population increases",
+        message: "as of 3.19.2", replacement_text: "[amount]% Food is carried over after population increases [in this city]" }
+}
+fn CarryOverFoodAlsoDeprecated_entry() -> Entry {
+    Entry { name: "CarryOverFoodAlsoDeprecated", text: "[amount]% of food is carried over [cityFilter] after population increases", placeholder_text: "[]% of food is carried over [] after population increases",
+        message: "as of 3.19.2", replacement_text: "[amount]% Food is carried over after population increases [cityFilter]" }
+}
+fn BorderGrowthPercentageWithoutPercentageSign_entry() -> Entry {
+    Entry { name: "BorderGrowthPercentageWithoutPercentageSign", text: "[amount] Culture cost of natural border growth [cityFilter]", placeholder_text: "[] Culture cost of natural border growth []",
+        message: "as of 3.19.2", replacement_text: "[amount]% Culture cost of natural border growth [cityFilter]" }
+}
+fn DecreasedAcquiringTilesCost_entry() -> Entry {
+    Entry { name: "DecreasedAcquiringTilesCost", text: "-[amount]% Culture cost of acquiring tiles [cityFilter]", placeholder_text: "-[]% Culture cost of acquiring tiles []",
+        message: "as of 3.19.1", replacement_text: "[-amount]% Culture cost of natural border growth [cityFilter]" }
+}
+fn CostOfNaturalBorderGrowth_entry() -> Entry {
+    Entry { name: "CostOfNaturalBorderGrowth", text: "[amount]% cost of natural border growth", placeholder_text: "[]% cost of natural border growth",
+        message: "as of 3.19.1", replacement_text: "[amount]% Culture cost of natural border growth [in all cities]" }
+}
+fn TileCostPercentageDiscount_entry() -> Entry {
+    Entry { name: "TileCostPercentageDiscount", text: "-[amount]% Gold cost of acquiring tiles [cityFilter]", placeholder_text: "-[]% Gold cost of acquiring tiles []",
+        message: "as of 3.19.1", replacement_text: "[-amount]% Gold cost of acquiring tiles [cityFilter]" }
+}
+fn BuyUnitsDiscountDeprecated_entry() -> Entry {
+    Entry { name: "BuyUnitsDiscountDeprecated", text: "[stat] cost of purchasing [baseUnitFilter] units in cities [amount]%", placeholder_text: "[] cost of purchasing [] units in cities []%",
+        message: "as of 3.19.3", replacement_text: "[stat] cost of purchasing [baseUnitFilter] units [amount]%" }
+}
+fn StrengthForGarrisonedCitiesAttacking_entry() -> Entry {
+    Entry { name: "StrengthForGarrisonedCitiesAttacking", text: "+[amount]% attacking strength for cities with garrisoned units", placeholder_text: "+[]% attacking strength for cities with garrisoned units",
+        message: "as of 3.19.1", replacement_text: "[+amount]% Strength for cities <with a garrison> <when attacking>" }
+}
+fn PopulationLossFromNukesDeprecated_entry() -> Entry {
+    Entry { name: "PopulationLossFromNukesDeprecated", text: "Population loss from nuclear attacks -[amount]%", placeholder_text: "Population loss from nuclear attacks -[]%",
+        message: "as of 3.19.2", replacement_text: "Population loss from nuclear attacks [-amount]% [in this city]" }
+}
+fn NaturalReligionSpreadStrengthWith_entry() -> Entry {
+    Entry { name: "NaturalReligionSpreadStrengthWith", text: "[amount]% Natural religion spread [cityFilter] with [tech/policy]", placeholder_text: "[]% Natural religion spread [] with []",
+        message: "as of 3.19.3", replacement_text: "[amount]% Natural religion spread [cityFilter] <after discovering [tech/policy]>\" OR \"[amount]% Natural religion spread [cityFilter] <after adopting [tech/policy]>" }
+}
+fn HealInTiles_entry() -> Entry {
+    Entry { name: "HealInTiles", text: "[amount] HP when healing in [tileFilter] tiles", placeholder_text: "[] HP when healing in [] tiles",
+        message: "as of 3.19.4", replacement_text: "[amount] HP when healing <in [tileFilter] tiles>" }
+}
+fn NoMovementToPillageMelee_entry() -> Entry {
+    Entry { name: "NoMovementToPillageMelee", text: "Melee units pay no movement cost to pillage", placeholder_text: "Melee units pay no movement cost to pillage",
+        message: "as of 3.18.17", replacement_text: "No movement cost to pillage <for [Melee] units>" }
+}
+fn HealAdjacentUnitsDeprecated_entry() -> Entry {
+    Entry { name: "HealAdjacentUnitsDeprecated", text: "Heal adjacent units for an additional 15 HP per turn", placeholder_text: "Heal adjacent units for an additional 15 HP per turn",
+        message: "as of 3.19.3", replacement_text: "All adjacent units heal [+15] HP when healing" }
+}
+fn DamagesAdjacentEnemyUnitsOld_entry() -> Entry {
+    Entry { name: "DamagesAdjacentEnemyUnitsOld", text: "Deal [amount] damage to adjacent enemy units", placeholder_text: "Deal [] damage to adjacent enemy units",
+        message: "as of 3.18.17", replacement_text: "Adjacent enemy units ending their turn take [amount] damage" }
+}
+fn GoldenAgeLengthIncreased_entry() -> Entry {
+    Entry { name: "GoldenAgeLengthIncreased", text: "Golden Age length increased by [amount]%", placeholder_text: "Golden Age length increased by []%",
+        message: "as of 3.18.17", replacement_text: "[+amount]% Golden Age length" }
+}
+fn StrengthForCitiesDefending_entry() -> Entry {
+    Entry { name: "StrengthForCitiesDefending", text: "+[amount]% Defensive Strength for cities", placeholder_text: "+[]% Defensive Strength for cities",
+        message: "as of 3.18.17", replacement_text: "[+amount]% Strength for cities <when defending>" }
+}
+fn StrengthForCitiesAttacking_entry() -> Entry {
+    Entry { name: "StrengthForCitiesAttacking", text: "[amount]% Attacking Strength for cities", placeholder_text: "[]% Attacking Strength for cities",
+        message: "as of 3.18.17", replacement_text: "[+amount]% Strength for cities <when attacking>" }
+}
+fn StrengthFromAdjacentUnits_entry() -> Entry {
+    Entry { name: "StrengthFromAdjacentUnits", text: "[amount]% Strength for [mapUnitFilter] units which have another [mapUnitFilter] unit in an adjacent tile", placeholder_text: "[]% Strength for [] units which have another [] unit in an adjacent tile",
+        message: "as of 3.18.17", replacement_text: "[amount]% Strength <for [mapUnitFilter] units> <when adjacent to a [mapUnitFilter] unit>" }
+}
+fn ReducedUpgradingGoldCost_entry() -> Entry {
+    Entry { name: "ReducedUpgradingGoldCost", text: "Gold cost of upgrading [baseUnitFilter] units reduced by [amount]%", placeholder_text: "Gold cost of upgrading [] units reduced by []%",
+        message: "as of 3.18.17", replacement_text: "[-amount]% Gold cost of upgrading <for [baseUnitFilter] units>" }
+}
+fn DoubleGoldFromTradeMissions_entry() -> Entry {
+    Entry { name: "DoubleGoldFromTradeMissions", text: "Double gold from Great Merchant trade missions", placeholder_text: "Double gold from Great Merchant trade missions",
+        message: "as of 3.18.17", replacement_text: "[+100]% Gold from Great Merchant trade missions" }
+}
+fn DefensiveBuilding25_entry() -> Entry {
+    Entry { name: "DefensiveBuilding25", text: "Defensive buildings in all cities are 25% more effective", placeholder_text: "Defensive buildings in all cities are 25% more effective",
+        message: "as of 3.18.17", replacement_text: "[+25]% City Strength from defensive buildings" }
+}
+fn DecreasedRoadMaintenanceDeprecated_entry() -> Entry {
+    Entry { name: "DecreasedRoadMaintenanceDeprecated", text: "Maintenance on roads & railroads reduced by [amount]%", placeholder_text: "Maintenance on roads & railroads reduced by []%",
+        message: "as of 3.18.17", replacement_text: "[-amount]% maintenance on road & railroads" }
+}
+fn DecreasedBuildingMaintenanceDeprecated_entry() -> Entry {
+    Entry { name: "DecreasedBuildingMaintenanceDeprecated", text: "-[amount]% maintenance cost for buildings [cityFilter]", placeholder_text: "-[]% maintenance cost for buildings []",
+        message: "as of 3.18.17", replacement_text: "[-amount]% maintenance cost for buildings [cityFilter]" }
+}
+fn BonusHappinessFromLuxuryDeprecated_entry() -> Entry {
+    Entry { name: "BonusHappinessFromLuxuryDeprecated", text: "+[amount] happiness from each type of luxury resource", placeholder_text: "+[] happiness from each type of luxury resource",
+        message: "as of 3.18.17", replacement_text: "[+amount] Happiness from each type of luxury resource" }
+}
+fn LessPolicyCostDeprecated_entry() -> Entry {
+    Entry { name: "LessPolicyCostDeprecated", text: "Culture cost of adopting new Policies reduced by [amount]%", placeholder_text: "Culture cost of adopting new Policies reduced by []%",
+        message: "as of 3.18.17", replacement_text: "[-amount]% Culture cost of adopting new Policies" }
+}
+fn LessPolicyCostDeprecated2_entry() -> Entry {
+    Entry { name: "LessPolicyCostDeprecated2", text: "[amount]% Culture cost of adopting new policies", placeholder_text: "[]% Culture cost of adopting new policies",
+        message: "as of 3.19.1", replacement_text: "[amount]% Culture cost of adopting new Policies" }
+}
+fn CityStateResourcesDeprecated_entry() -> Entry {
+    Entry { name: "CityStateResourcesDeprecated", text: "Quantity of Resources gifted by City-States increased by [amount]%", placeholder_text: "Quantity of Resources gifted by City-States increased by []%",
+        message: "as of 3.18.17", replacement_text: "[+amount]% resources gifted by City-States" }
+}
+fn CityStateInfluenceDegradationDeprecated_entry() -> Entry {
+    Entry { name: "CityStateInfluenceDegradationDeprecated", text: "City-State Influence degrades [amount]% slower", placeholder_text: "City-State Influence degrades []% slower",
+        message: "as of 3.18.17", replacement_text: "[-amount]% City-State Influence degradation" }
+}
+fn CityStateLuxuryHappinessDeprecated_entry() -> Entry {
+    Entry { name: "CityStateLuxuryHappinessDeprecated", text: "Happiness from Luxury Resources gifted by City-States increased by [amount]%", placeholder_text: "Happiness from Luxury Resources gifted by City-States increased by []%",
+        message: "as of 3.18.17", replacement_text: "[+amount]% Happiness from luxury resources gifted by City-States" }
+}
+fn StatPercentSignedFromObject_entry() -> Entry {
+    Entry { name: "StatPercentSignedFromObject", text: "+[amount]% [stat] from every [tileFilter/specialist/buildingName]", placeholder_text: "+[]% [] from every []",
+        message: "as of 3.18.17", replacement_text: "[+amount]% [stat] from every [tileFilter/specialist/buildingName]" }
+}
+fn AllStatsSignedPercentFromObject_entry() -> Entry {
+    Entry { name: "AllStatsSignedPercentFromObject", text: "+[amount]% yield from every [tileFilter]", placeholder_text: "+[]% yield from every []",
+        message: "as of 3.18.17", replacement_text: "[+amount]% Yield from every [tileFilter]" }
+}
+fn StatsFromCitiesBefore_entry() -> Entry {
+    Entry { name: "StatsFromCitiesBefore", text: "[stats] per turn from cities before [tech/policy]", placeholder_text: "[] per turn from cities before []",
+        message: "as of 3.18.14", replacement_text: "[stats] [in all cities] <before discovering [tech]>\" OR \"[stats] [in all cities] <before adopting [policy]>" }
+}
+fn ExcessHappinessToCultureDeprecated_entry() -> Entry {
+    Entry { name: "ExcessHappinessToCultureDeprecated", text: "50% of excess happiness added to culture towards policies", placeholder_text: "50% of excess happiness added to culture towards policies",
+        message: "as of 3.18.2", replacement_text: "[50]% of excess happiness converted to [Culture]" }
+}
+fn NotDisplayedUnlessOtherBuildingBuilt_entry() -> Entry {
+    Entry { name: "NotDisplayedUnlessOtherBuildingBuilt", text: "Not displayed as an available construction unless [buildingName] is built", placeholder_text: "Not displayed as an available construction unless [] is built",
+        message: "as of 3.16.11", replacement_text: "Not displayed as an available construction without [buildingName]" }
+}
+fn FoodConsumptionBySpecialistsDeprecated_entry() -> Entry {
+    Entry { name: "FoodConsumptionBySpecialistsDeprecated", text: "-[amount]% food consumption by specialists [cityFilter]", placeholder_text: "-[]% food consumption by specialists []",
+        message: "as of 3.18.2", replacement_text: "[-amount]% Food consumption by specialists [cityFilter]" }
+}
+fn CannotEnterOceanUntilAstronomy_entry() -> Entry {
+    Entry { name: "CannotEnterOceanUntilAstronomy", text: "Cannot enter ocean tiles until Astronomy", placeholder_text: "Cannot enter ocean tiles until Astronomy",
+        message: "as of 3.18.6", replacement_text: "Cannot enter ocean tiles <before discovering [Astronomy]>" }
+}
+fn RequiresTechToBuildOnTile_entry() -> Entry {
+    Entry { name: "RequiresTechToBuildOnTile", text: "Cannot be built on [tileFilter] tiles until [tech] is discovered", placeholder_text: "Cannot be built on [] tiles until [] is discovered",
+        message: "as of 3.18.5", replacement_text: "Cannot be built on [tileFilter] tiles <before discovering [tech]>" }
+}
+fn BuyUnitsIncreasingCostEra_entry() -> Entry {
+    Entry { name: "BuyUnitsIncreasingCostEra", text: "May buy [baseUnitFilter] units for [amount] [stat] [cityFilter] starting from the [era] at an increasing price ([amount])", placeholder_text: "May buy [] units for [] [] [] starting from the [] at an increasing price ([])",
+        message: "as of 3.17.9 - removed 3.19.3", replacement_text: "May buy [baseUnitFilter] units for [amount] [stat] [cityFilter] at an increasing price ([amount]) <starting from the [era]>" }
+}
+fn StatsOnTileWithTech_entry() -> Entry {
+    Entry { name: "StatsOnTileWithTech", text: "[stats] on [tileFilter] tiles once [tech] is discovered", placeholder_text: "[] on [] tiles once [] is discovered",
+        message: "as of 3.17.10 - removed 3.18.19", replacement_text: "[stats] from [tileFilter] tiles <after discovering [tech]>" }
+}
+fn StatsWithTech_entry() -> Entry {
+    Entry { name: "StatsWithTech", text: "[stats] once [tech] is discovered", placeholder_text: "[] once [] is discovered",
+        message: "as of 3.17.10 - removed 3.18.19", replacement_text: "[stats] <after discovering [tech]>" }
+}
+fn DamagesAdjacentEnemyUnitsForExactlyThirtyDamage_entry() -> Entry {
+    Entry { name: "DamagesAdjacentEnemyUnitsForExactlyThirtyDamage", text: "Deal 30 damage to adjacent enemy units", placeholder_text: "Deal 30 damage to adjacent enemy units",
+        message: "as of 3.17.10 - removed 3.18.19", replacement_text: "Adjacent enemy units ending their turn take [30] damage" }
+}
+fn ProvidesFreeBuildings_entry() -> Entry {
+    Entry { name: "ProvidesFreeBuildings", text: "Provides a free [buildingName] [cityFilter]", placeholder_text: "Provides a free [] []",
+        message: "as of 3.17.7 - removed 3.18.19", replacement_text: "Gain a free [buildingName] [cityFilter]" }
+}
+fn StatPercentBonusCitiesDeprecated_entry() -> Entry {
+    Entry { name: "StatPercentBonusCitiesDeprecated", text: "+[amount]% [stat] [cityFilter]", placeholder_text: "+[]% [] []",
+        message: "as of 3.17.10 - removed 3.18.18", replacement_text: "[+amount]% [stat] [cityFilter]" }
+}
+fn StatPercentBonusCitiesDeprecated2_entry() -> Entry {
+    Entry { name: "StatPercentBonusCitiesDeprecated2", text: "+[amount]% [stat] in all cities", placeholder_text: "+[]% [] in all cities",
+        message: "as of 3.17.10 - removed 3.18.18", replacement_text: "[+amount]% [stat] [in all cities]" }
+}
+fn StatPercentBonusCitiesDeprecatedWhileEmpireHappy_entry() -> Entry {
+    Entry { name: "StatPercentBonusCitiesDeprecatedWhileEmpireHappy", text: "[amount]% [stat] while the empire is happy", placeholder_text: "[]% [] while the empire is happy",
+        message: "as of 3.17.1 - removed 3.18.18", replacement_text: "[amount]% [stat] [in all cities] <while the empire is happy>" }
+}
+fn FreeStatBuildingsDeprecated_entry() -> Entry {
+    Entry { name: "FreeStatBuildingsDeprecated", text: "Immediately creates the cheapest available cultural building in each of your first [amount] cities for free", placeholder_text: "Immediately creates the cheapest available cultural building in each of your first [] cities for free",
+        message: "as of 3.16.15 - removed 3.18.4", replacement_text: "Provides the cheapest [stat] building in your first [amount] cities for free" }
+}
+fn FreeSpecificBuildingsDeprecated_entry() -> Entry {
+    Entry { name: "FreeSpecificBuildingsDeprecated", text: "Immediately creates a [buildingName] in each of your first [amount] cities for free", placeholder_text: "Immediately creates a [] in each of your first [] cities for free",
+        message: "as of 3.16.15 - removed 3.18.4", replacement_text: "Provides a [buildingName] in your first [amount] cities for free" }
+}
+fn StrengthAttacking_entry() -> Entry {
+    Entry { name: "StrengthAttacking", text: "+[amount]% Strength when attacking", placeholder_text: "+[]% Strength when attacking",
+        message: "as of 3.17.5 - removed 3.18.5", replacement_text: "[+amount]% Strength <when attacking>" }
+}
+fn StrengthDefending_entry() -> Entry {
+    Entry { name: "StrengthDefending", text: "+[amount]% Strength when defending", placeholder_text: "+[]% Strength when defending",
+        message: "as of 3.17.5 - removed 3.18.5", replacement_text: "[+amount]% Strength <when defending>" }
+}
+fn StrengthDefendingUnitFilter_entry() -> Entry {
+    Entry { name: "StrengthDefendingUnitFilter", text: "[amount]% Strength when defending vs [mapUnitFilter] units", placeholder_text: "[]% Strength when defending vs [] units",
+        message: "as of 3.17.5 - removed 3.18.5", replacement_text: "[amount]% Strength <when defending> <vs [mapUnitFilter] units>" }
+}
+fn DamageForUnits_entry() -> Entry {
+    Entry { name: "DamageForUnits", text: "[mapUnitFilter] units deal +[amount]% damage", placeholder_text: "[] units deal +[]% damage",
+        message: "as of 3.17.5 - removed 3.18.5", replacement_text: "[+amount]% Strength <for [mapUnitFilter] units>" }
+}
+fn StrengthGoldenAge_entry() -> Entry {
+    Entry { name: "StrengthGoldenAge", text: "+10% Strength for all units during Golden Age", placeholder_text: "+10% Strength for all units during Golden Age",
+        message: "as of 3.17.5 - removed 3.18.5", replacement_text: "[+10]% Strength <for [All] units> <during a Golden Age>" }
+}
+fn StrengthDefenseTiles_entry() -> Entry {
+    Entry { name: "StrengthDefenseTiles", text: "+[amount]% defence in [tileFilter] tiles", placeholder_text: "+[]% defence in [] tiles",
+        message: "as of 3.17.5 - removed 3.18.5", replacement_text: "[amount]% Strength <when fighting in [tileFilter] tiles> <when defending>" }
+}
+fn StrengthIn_entry() -> Entry {
+    Entry { name: "StrengthIn", text: "+[amount]% Strength in [tileFilter]", placeholder_text: "+[]% Strength in []",
+        message: "as of 3.17.5 - removed 3.18.5", replacement_text: "[amount]% Strength <when fighting in [tileFilter] tiles>" }
+}
+fn StrengthUnitsTiles_entry() -> Entry {
+    Entry { name: "StrengthUnitsTiles", text: "[amount]% Strength for [mapUnitFilter] units in [tileFilter]", placeholder_text: "[]% Strength for [] units in []",
+        message: "as of 3.17.5 - removed 3.18.5", replacement_text: "[amount]% Strength <for [mapUnitFilter] units> <when fighting in [tileFilter] tiles>" }
+}
+fn StrengthVsCities_entry() -> Entry {
+    Entry { name: "StrengthVsCities", text: "+15% Combat Strength for all units when attacking Cities", placeholder_text: "+15% Combat Strength for all units when attacking Cities",
+        message: "as of 3.17.5 - removed 3.18.5", replacement_text: "[+15]% Strength <for [All] units> <vs cities> <when attacking>" }
+}
+fn MovementUnits_entry() -> Entry {
+    Entry { name: "MovementUnits", text: "+[amount] Movement for all [mapUnitFilter] units", placeholder_text: "+[] Movement for all [] units",
+        message: "as of 3.17.5 - removed 3.18.5", replacement_text: "[+amount] Movement <for [mapUnitFilter] units>" }
+}
+fn MovementGoldenAge_entry() -> Entry {
+    Entry { name: "MovementGoldenAge", text: "+1 Movement for all units during Golden Age", placeholder_text: "+1 Movement for all units during Golden Age",
+        message: "as of 3.17.5 - removed 3.18.5", replacement_text: "[+1] Movement <for [All] units> <during a Golden Age>" }
+}
+fn SightUnits_entry() -> Entry {
+    Entry { name: "SightUnits", text: "[amount] Sight for all [mapUnitFilter] units", placeholder_text: "[] Sight for all [] units",
+        message: "as of 3.17.5 - removed 3.18.5", replacement_text: "[amount] Sight <for [mapUnitFilter] units>" }
+}
+fn VisibilityRange_entry() -> Entry {
+    Entry { name: "VisibilityRange", text: "[amount] Visibility Range", placeholder_text: "[] Visibility Range",
+        message: "as of 3.17.5 - removed 3.18.5", replacement_text: "[amount] Sight" }
+}
+fn LimitedVisibility_entry() -> Entry {
+    Entry { name: "LimitedVisibility", text: "Limited Visibility", placeholder_text: "Limited Visibility",
+        message: "as of 3.17.5 - removed 3.18.5", replacement_text: "[-1] Sight" }
+}
+fn SpreadReligionStrengthUnits_entry() -> Entry {
+    Entry { name: "SpreadReligionStrengthUnits", text: "[amount]% Spread Religion Strength for [mapUnitFilter] units", placeholder_text: "[]% Spread Religion Strength for [] units",
+        message: "as of 3.17.5 - removed 3.18.5", replacement_text: "[amount]% Spread Religion Strength <for [mapUnitFilter] units>" }
+}
+fn PercentProductionUnitsDeprecated_entry() -> Entry {
+    Entry { name: "PercentProductionUnitsDeprecated", text: "+[amount]% Production when constructing [baseUnitFilter] units [cityFilter]", placeholder_text: "+[]% Production when constructing [] units []",
+        message: "as of 3.17.10 - removed 3.18.5", replacement_text: "[+amount]% Production when constructing [baseUnitFilter] units [cityFilter]" }
+}
+fn PercentProductionStatBuildings_entry() -> Entry {
+    Entry { name: "PercentProductionStatBuildings", text: "+[amount]% Production when constructing [stat] buildings", placeholder_text: "+[]% Production when constructing [] buildings",
+        message: "as of 3.17.10 - removed 3.18.5", replacement_text: "[+amount]% Production when constructing [stat] buildings [in all cities]" }
+}
+fn PercentProductionConstructions_entry() -> Entry {
+    Entry { name: "PercentProductionConstructions", text: "+[amount]% Production when constructing [constructionFilter]", placeholder_text: "+[]% Production when constructing []",
+        message: "as of 3.17.10 - removed 3.18.5", replacement_text: "[+amount]% Production when constructing [constructionFilter] buildings [in all cities]" }
+}
+fn PercentProductionBuildingName_entry() -> Entry {
+    Entry { name: "PercentProductionBuildingName", text: "+[amount]% Production when constructing a [buildingName]", placeholder_text: "+[]% Production when constructing a []",
+        message: "as of 3.17.10 - removed 3.18.5", replacement_text: "[amount]% Production when constructing [buildingName] buildings [in all cities]" }
+}
+fn PercentProductionConstructionsCities_entry() -> Entry {
+    Entry { name: "PercentProductionConstructionsCities", text: "+[amount]% Production when constructing [constructionFilter] [cityFilter]", placeholder_text: "+[]% Production when constructing [] []",
+        message: "as of 3.17.10 - removed 3.18.5", replacement_text: "[amount]% Production when constructing [constructionFilter] buildings [cityFilter]" }
+}
+fn DoubleMovementCoast_entry() -> Entry {
+    Entry { name: "DoubleMovementCoast", text: "Double movement in coast", placeholder_text: "Double movement in coast",
+        message: "as of 3.17.1 - removed 3.17.13", replacement_text: "Double movement in [Coast]" }
+}
+fn DoubleMovementForestJungle_entry() -> Entry {
+    Entry { name: "DoubleMovementForestJungle", text: "Double movement rate through Forest and Jungle", placeholder_text: "Double movement rate through Forest and Jungle",
+        message: "as of 3.17.1 - removed 3.17.13", replacement_text: "Double movement in [terrainFilter]" }
+}
+fn DoubleMovementSnowTundraHill_entry() -> Entry {
+    Entry { name: "DoubleMovementSnowTundraHill", text: "Double movement in Snow, Tundra and Hills", placeholder_text: "Double movement in Snow, Tundra and Hills",
+        message: "as of 3.17.1 - removed 3.17.13", replacement_text: "Double movement in [terrainFilter]" }
+}
+fn StrengthPlus_entry() -> Entry {
+    Entry { name: "StrengthPlus", text: "+[amount]% Strength", placeholder_text: "+[]% Strength",
+        message: "as of 3.17.3 - removed 3.17.13", replacement_text: "[+amount]% Strength" }
+}
+fn StrengthMin_entry() -> Entry {
+    Entry { name: "StrengthMin", text: "-[amount]% Strength", placeholder_text: "-[]% Strength",
+        message: "as of 3.17.3 - removed 3.17.13", replacement_text: "[-amount]% Strength" }
+}
+fn StrengthPlusVs_entry() -> Entry {
+    Entry { name: "StrengthPlusVs", text: "+[amount]% Strength vs [combatantFilter]", placeholder_text: "+[]% Strength vs []",
+        message: "as of 3.17.3 - removed 3.17.13", replacement_text: "[+amount]% Strength <vs [combatantFilter] units>\" OR \"[+amount]% Strength <vs cities>" }
+}
+fn StrengthMinVs_entry() -> Entry {
+    Entry { name: "StrengthMinVs", text: "-[amount]% Strength vs [combatantFilter]", placeholder_text: "-[]% Strength vs []",
+        message: "as of 3.17.3 - removed 3.17.13", replacement_text: "[-amount]% Strength <vs [combatantFilter] units>\" OR \"[+amount]% Strength <vs cities>" }
+}
+fn CombatBonus_entry() -> Entry {
+    Entry { name: "CombatBonus", text: "+[amount]% Combat Strength", placeholder_text: "+[]% Combat Strength",
+        message: "as of 3.17.3 - removed 3.17.13", replacement_text: "[+amount]% Strength" }
+}
+fn EmbarkedUnitMovement1_entry() -> Entry {
+    Entry { name: "EmbarkedUnitMovement1", text: "Increases embarked movement +1", placeholder_text: "Increases embarked movement +1",
+        message: "as of 3.16.11 - removed 3.17.11", replacement_text: "[+1] Movement <for [Embarked] units>" }
+}
+fn EmbarkedUnitMovement2_entry() -> Entry {
+    Entry { name: "EmbarkedUnitMovement2", text: "+1 Movement for all embarked units", placeholder_text: "+1 Movement for all embarked units",
+        message: "as of 3.16.11 - removed 3.17.11", replacement_text: "[+1] Movement <for [Embarked] units>" }
+}
+fn UnhappinessFromPopulationPercentageChangeOld1_entry() -> Entry {
+    Entry { name: "UnhappinessFromPopulationPercentageChangeOld1", text: "Unhappiness from population decreased by [amount]%", placeholder_text: "Unhappiness from population decreased by []%",
+        message: "as of 3.16.11 - removed 3.17.11", replacement_text: "[-amount]% unhappiness from population [in all cities]" }
+}
+fn UnhappinessFromPopulationPercentageChangeOld2_entry() -> Entry {
+    Entry { name: "UnhappinessFromPopulationPercentageChangeOld2", text: "Unhappiness from population decreased by [amount]% [cityFilter]", placeholder_text: "Unhappiness from population decreased by []% []",
+        message: "as of 3.16.11 - removed 3.17.11", replacement_text: "[-amount]% unhappiness from population [cityFilter]" }
+}
+fn GrowthPercentBonusPositive_entry() -> Entry {
+    Entry { name: "GrowthPercentBonusPositive", text: "+[amount]% growth [cityFilter]", placeholder_text: "+[]% growth []",
+        message: "as of 3.16.14 - removed 3.17.11", replacement_text: "[+amount]% growth [cityFilter]" }
+}
+fn GrowthPercentBonusWhenNotAtWar_entry() -> Entry {
+    Entry { name: "GrowthPercentBonusWhenNotAtWar", text: "+[amount]% growth [cityFilter] when not at war", placeholder_text: "+[]% growth [] when not at war",
+        message: "as of 3.16.14 - removed 3.17.11", replacement_text: "[+amount]% growth [cityFilter] <when not at war>" }
+}
+fn DecreasedUnitMaintenanceCostsByFilter_entry() -> Entry {
+    Entry { name: "DecreasedUnitMaintenanceCostsByFilter", text: "-[amount]% [mapUnitFilter] unit maintenance costs", placeholder_text: "-[]% [] unit maintenance costs",
+        message: "as of 3.16.16 - removed 3.17.11", replacement_text: "[-amount]% maintenance costs <for [mapUnitFilter] units>" }
+}
+fn DecreasedUnitMaintenanceCostsGlobally_entry() -> Entry {
+    Entry { name: "DecreasedUnitMaintenanceCostsGlobally", text: "-[amount]% unit upkeep costs", placeholder_text: "-[]% unit upkeep costs",
+        message: "as of 3.16.16 - removed 3.17.11", replacement_text: "[amount]% maintenance costs <for [All] units>" }
+}
+fn StatsFromSpecialistDeprecated_entry() -> Entry {
+    Entry { name: "StatsFromSpecialistDeprecated", text: "[stats] from every specialist", placeholder_text: "[] from every specialist",
+        message: "as of 3.16.16 - removed 3.17.11", replacement_text: "[stats] from every specialist [in all cities]" }
+}
+fn StatBonusForNumberOfSpecialists_entry() -> Entry {
+    Entry { name: "StatBonusForNumberOfSpecialists", text: "[stats] if this city has at least [amount] specialists", placeholder_text: "[] if this city has at least [] specialists",
+        message: "as of 3.16.16 - removed 3.17.11", replacement_text: "[stats] <if this city has at least [amount] specialists>" }
+}
+fn BonuxXPGain_entry() -> Entry {
+    Entry { name: "BonuxXPGain", text: "[amount]% Bonus XP gain", placeholder_text: "[]% Bonus XP gain",
+        message: "as of 3.18.12", replacement_text: "[amount]% XP gained from combat" }
+}
+fn BonusXPGainForUnits_entry() -> Entry {
+    Entry { name: "BonusXPGainForUnits", text: "[mapUnitFilter] units gain [amount]% more Experience from combat", placeholder_text: "[] units gain []% more Experience from combat",
+        message: "as of 3.18.12", replacement_text: "[amount]% XP gained from combat <for [mapUnitFilter] units>" }
+}
+fn UnitMaintenanceDiscountGlobal_entry() -> Entry {
+    Entry { name: "UnitMaintenanceDiscountGlobal", text: "[amount]% maintenance costs for [mapUnitFilter] units", placeholder_text: "[]% maintenance costs for [] units",
+        message: "as of 3.18.14", replacement_text: "[amount]% maintenance costs <for [mapUnitFilter] units>" }
+}
+fn Plus1SightForAutoupdates_entry() -> Entry {
+    Entry { name: "Plus1SightForAutoupdates", text: "+1 Visibility Range", placeholder_text: "+1 Visibility Range",
+        message: "Extremely old - used for auto-updates only", replacement_text: "[+1] Sight" }
+}
+fn PlusSightForAutoupdates_entry() -> Entry {
+    Entry { name: "PlusSightForAutoupdates", text: "+[amount] Visibility Range", placeholder_text: "+[] Visibility Range",
+        message: "Extremely old - used for auto-updates only", replacement_text: "[+amount] Sight" }
+}
+fn PlusSightForAutoupdates2_entry() -> Entry {
+    Entry { name: "PlusSightForAutoupdates2", text: "+[amount] Sight for all [mapUnitFilter] units", placeholder_text: "+[] Sight for all [] units",
+        message: "Extremely old - used for auto-updates only", replacement_text: "[+amount] Sight <for [mapUnitFilter] units>" }
+}
+fn Plus2SightForAutoupdates_entry() -> Entry {
+    Entry { name: "Plus2SightForAutoupdates", text: "+2 Visibility Range", placeholder_text: "+2 Visibility Range",
+        message: "Extremely old - used for auto-updates only", replacement_text: "[+2] Sight" }
+}
+fn CanBuildImprovementsOnTiles_entry() -> Entry {
+    Entry { name: "CanBuildImprovementsOnTiles", text: "Can build improvements on tiles", placeholder_text: "Can build improvements on tiles",
+        message: "Extremely old - used for auto-updates only", replacement_text: "Can build [Land] improvements on tiles" }
+}
+fn BonusHappinessFromLuxuryDeprecated2_entry() -> Entry {
+    Entry { name: "BonusHappinessFromLuxuryDeprecated2", text: "+1 happiness from each type of luxury resource", placeholder_text: "+1 happiness from each type of luxury resource",
+        message: "Extremely old - used for auto-updates only", replacement_text: "[+1] Happiness from each type of luxury resource" }
+}
+fn ScienceGainedResearchAgreementsDeprecated_entry() -> Entry {
+    Entry { name: "ScienceGainedResearchAgreementsDeprecated", text: "Science gained from research agreements +50%", placeholder_text: "Science gained from research agreements +50%",
+        message: "Extremely old - used for auto-updates only", replacement_text: "Science gained from research agreements [+50]%" }
+}
+fn DecreasedUnitMaintenanceCostsGlobally2_entry() -> Entry {
+    Entry { name: "DecreasedUnitMaintenanceCostsGlobally2", text: "-33% unit upkeep costs", placeholder_text: "-33% unit upkeep costs",
+        message: "Extremely old - used for auto-updates only", replacement_text: "[-33]% maintenance costs <for [All] units>" }
+}
+fn FoodConsumptionBySpecialistsDeprecated2_entry() -> Entry {
+    Entry { name: "FoodConsumptionBySpecialistsDeprecated2", text: "-50% food consumption by specialists", placeholder_text: "-50% food consumption by specialists",
+        message: "Extremely old - used for auto-updates only", replacement_text: "[-50]% Food consumption by specialists [in all cities]" }
+}
+fn StrengthForGarrisonedCitiesAttackingDeprecated_entry() -> Entry {
+    Entry { name: "StrengthForGarrisonedCitiesAttackingDeprecated", text: "+50% attacking strength for cities with garrisoned units", placeholder_text: "+50% attacking strength for cities with garrisoned units",
+        message: "Extremely old - used for auto-updates only", replacement_text: "[+50]% Strength for cities <with a garrison> <when attacking>" }
+}
+pub fn main() {
+    let entry = lookup("[]% Food consumption by specialists []")
+}

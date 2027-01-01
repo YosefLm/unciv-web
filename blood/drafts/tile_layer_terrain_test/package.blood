@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/ui/components/tilegroups/TileLayerTerrainTest.kt
+Package { name: "tile_layer_terrain_test", caps: [], entry: "tile_layer_terrain_test.main" }

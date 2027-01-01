@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/ui/components/input/ClickableCircle.kt
+namespace clickable_circle
+
+pub fn apply(width: f32, height: f32, x: f32, y: f32) -> bool {
+    let size = height
+    if width > height { size = width }
+    let dx = x - width / 2.0
+    let dy = y - height / 2.0
+    dx * dx + dy * dy < size * size / 4.0
+}
+
+pub fn main() {
+    let run: fn(f32, f32, f32, f32) -> bool = apply
+}

@@ -1,0 +1,230 @@
+// Original: core/src/com/unciv/logic/map/mapunit/actions/UnitActionModifiers.kt
+namespace unit_action_modifiers
+
+@derive(Copy, Eq)
+pub enum Kind { AllMovement, Cost, Required, Consume, Limited, Once, Extra, ConsumeLast, Stats, Stockpile, Remove, Priority }
+
+pub struct Modifier {
+    pub kind: Kind
+    pub amount: i32 = 0
+    pub name: str = ""
+    pub priority: f32 = 0.0
+    pub applies: bool = true
+    // Production, Food, Gold, Science, Culture, Happiness, Faith
+    pub stats: [f32; 7] = [0.0; 7]
+}
+
+// Input list is the host's matching uniques of one action type.
+// Key is unique.text.removeConditionals(), shared by all equivalent actions.
+pub struct Action {
+    pub key: str
+    pub modifiers: Vec<Modifier>
+}
+
+pub struct UnitState {
+    pub max_movement: i32
+    pub movement: f32
+    pub used: Map<str, i32>
+}
+
+priv fn has(a: Action, kind: Kind) -> bool {
+    for m in a.modifiers { if m.kind == kind { return true } }
+    false
+}
+
+@overflow(wrap)
+pub fn max_usages(a: Action, matching: [Action]) -> Option<i32> {
+    let extra: i32 = 0
+    for other in matching {
+        if other.key != a.key { continue }
+        for m in other.modifiers { if m.kind == .Extra { extra += m.amount } }
+    }
+    let limit: Option<i32> = .None
+    for m in a.modifiers {
+        if m.kind != .Limited { continue }
+        if limit is .Some(old) { if old >= m.amount { continue } }
+        limit = .Some(m.amount)
+    }
+    if limit is .Some(value) { return .Some(value + extra) }
+    if has(a, .Once) { return .Some(1 + extra) }
+    .None
+}
+
+@overflow(wrap)
+pub fn usages_left(unit: UnitState, a: Action, matching: [Action]) -> Option<i32> {
+    let maximum = max_usages(a, matching) ?? return .None
+    .Some(maximum - (unit.used.lookup_str(a.key) ?? 0))
+}
+
+pub fn can_use(unit: UnitState, a: Action, matching: [Action]) -> bool {
+    let left = usages_left(unit, a, matching) ?? return true
+    left > 0
+}
+
+pub fn usable_indices(unit: UnitState, matching: [Action]) -> Vec<u64> {
+    let result: Vec<u64> = []
+    for i in 0..matching.len() {
+        if !has(matching[i], .Extra) && can_use(unit, matching[i], matching) { result.push(i) }
+    }
+    result
+}
+
+pub fn movement_cost(unit: UnitState, a: Action, default_all: bool = false) -> i32 {
+    if has(a, .AllMovement) { return unit.max_movement }
+    let cost: Option<i32> = .None
+    for m in a.modifiers {
+        if m.kind != .Cost && m.kind != .Required { continue }
+        if cost is .Some(old) { if old >= m.amount { continue } }
+        cost = .Some(m.amount)
+    }
+    if cost is .Some(value) { return value }
+    if default_all { unit.max_movement } else { 1 }
+}
+
+pub fn movement_required(a: Action) -> i32 {
+    if has(a, .AllMovement) { return 1 }
+    let required: Option<i32> = .None
+    for m in a.modifiers {
+        if m.kind != .Required { continue }
+        if required is .Some(old) { if old <= m.amount { continue } }
+        required = .Some(m.amount)
+    }
+    required ?? 1
+}
+
+pub trait Effects {
+    fn has_city(host: Self) -> bool
+    fn can_buy(host: Self, using_city: bool, stat: u64, amount: i32) -> bool
+    fn resource_amount(host: Self, name: str) -> i32
+    fn use_movement(mut host: Self, amount: f32)
+    fn consume(mut host: Self)
+    fn add_stat(mut host: Self, city: bool, stat: u64, amount: i32)
+    fn stockpiled(host: Self, name: str) -> bool
+    fn gain_resource(mut host: Self, name: str, amount: i32)
+    fn has_status(host: Self, name: str) -> bool
+    fn remove_status(mut host: Self, name: str)
+    fn remove_promotion(mut host: Self, name: str)
+}
+
+pub fn can_activate_side_effects<H: Effects>(unit: UnitState, a: Action, matching: [Action], host: H) -> bool {
+    if !can_use(unit, a, matching) || movement_required(a) > unit.movement.ceil().to_i32() { return false }
+    for m in a.modifiers {
+        if m.kind != .Stats { continue }
+        for i in 0..7 {
+            if m.stats[i] == 0.0 { continue }
+            let city = host.has_city()
+            if !city && i < 2 { return false }
+            if !host.can_buy(city, i, m.stats[i].to_i32()) { return false }
+        }
+    }
+    for m in a.modifiers {
+        if m.kind == .Stockpile && host.resource_amount(m.name) < m.amount { return false }
+    }
+    true
+}
+
+@overflow(wrap)
+pub fn activate_side_effects<H: Effects>(mut unit: UnitState, a: Action, matching: [Action], mut host: H, default_all: bool = false) {
+    host.use_movement(movement_cost(unit, a, default_all).to_f32())
+    for m in a.modifiers {
+        match m.kind {
+            .Consume => host.consume()
+            .Limited | .Once => {
+                if usages_left(unit, a, matching) == .Some(1) && has(a, .ConsumeLast) {
+                    host.consume()
+                } else {
+                    let used = unit.used.lookup_str(a.key) ?? 0
+                    unit.used.insert(a.key.clone(), used + 1)
+                }
+            }
+            .Stats => {
+                for i in 0..7 {
+                    if m.stats[i] == 0.0 { continue }
+                    if i >= 2 || host.has_city() { host.add_stat(i < 2, i, -m.stats[i].to_i32()) }
+                }
+            }
+            .Stockpile => {
+                if host.stockpiled(m.name) { host.gain_resource(m.name, -m.amount) }
+            }
+            .Remove => {
+                if host.has_status(m.name) { host.remove_status(m.name) }
+                else { host.remove_promotion(m.name) }
+            }
+            _ => {}
+        }
+    }
+}
+
+pub trait Labels {
+    fn tr(host: Self, text: str) -> str
+    fn stat_icons(host: Self, stats: [f32; 7]) -> str
+    fn promotion_icon(host: Self, name: str) -> Option<str>
+}
+
+pub fn side_effect_string<H: Labels>(unit: UnitState, a: Action, matching: [Action], host: H, default_all: bool = false) -> str {
+    let parts: Vec<str> = []
+    let left = usages_left(unit, a, matching)
+    if max_usages(a, matching) is .Some(total) {
+        let remaining = left ?? 0
+        parts.push("$remaining/$total")
+    }
+    let costs: [f32; 7] = [0.0; 7]
+    let stock = ""
+    for m in a.modifiers {
+        if m.kind == .Stats {
+            for i in 0..7 { costs[i] += m.stats[i] }
+        }
+        if m.kind == .Stockpile {
+            let separator = if stock.is_empty() { "" } else { " " }
+            stock = "$stock$separator${m.amount} {${m.name}}"
+        }
+    }
+    if has(a, .Stats) { parts.push(host.stat_icons(costs)) }
+    if !stock.is_empty() { parts.push(move stock) }
+    if has(a, .Consume) || (has(a, .ConsumeLast) && left == .Some(1)) {
+        parts.push("☠")
+    } else {
+        let cost = movement_cost(unit, a, default_all)
+        let number = host.tr("$cost")
+        parts.push("${number}➡")
+    }
+    for m in a.modifiers {
+        if m.kind == .Remove {
+            if host.promotion_icon(m.name) is .Some(icon) { parts.push("-$icon") }
+        }
+    }
+    let text = "("
+    for i in 0..parts.len() {
+        let separator = if i == 0 { "" } else { ", " }
+        let translated = host.tr(parts[i])
+        text = "$text$separator$translated"
+    }
+    "$text)"
+}
+
+pub fn action_text_with_side_effects<H: Labels>(original: str, unit: UnitState, a: Action, matching: [Action], host: H) -> str {
+    let label = side_effect_string(unit, a, matching, host)
+    "{$original} $label"
+}
+
+pub fn action_priority(action: Option<Action>, has_unit: bool) -> Option<f32> {
+    if action is .Some(a) {
+        for m in a.modifiers {
+            if m.kind == .Priority && (!has_unit || m.applies) { return .Some(m.priority) }
+        }
+    }
+    .None
+}
+
+pub fn use_frequency(action: Option<Action>, has_unit: bool, fallback: f32) -> f32 {
+    action_priority(action, has_unit) ?? fallback
+}
+
+pub fn main() {
+    let unit = UnitState { max_movement: 2, movement: 1.5, used: Map.new() }
+    let actions: Vec<Action> = [Action { key: "Spread", modifiers: [
+        Modifier { kind: .Limited, amount: 3 }, Modifier { kind: .Required, amount: 1 }] }]
+    let _ = usable_indices(unit, actions)
+    let _ = movement_cost(unit, actions[0])
+    let _ = movement_required(actions[0])
+}

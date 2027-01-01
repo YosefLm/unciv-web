@@ -1,0 +1,12 @@
+// Original: tests/src/com/unciv/models/ruleset/VictoryMilestoneTests.kt
+namespace victory_milestone_tests
+
+pub fn scenario(farm: fn() -> bool, policy: fn() -> bool, victory: fn() -> str, place_farm: fn()) -> bool {
+    if farm() || !policy() || victory() != "" { return false }
+    place_farm()
+    farm() && victory() == "Test"
+}
+
+pub fn main() {
+    let run: fn(fn() -> bool, fn() -> bool, fn() -> str, fn()) -> bool = scenario
+}

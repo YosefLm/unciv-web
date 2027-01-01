@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/worldmap/WorldMapTileUpdater.kt
+Package { name: "world_map_tile_updater", entry: "world_map_tile_updater.main", caps: [] }

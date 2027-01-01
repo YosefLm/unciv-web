@@ -1,0 +1,81 @@
+// Original: core/src/com/unciv/logic/map/mapunit/actions/UnitActionsUpgrade.kt
+namespace unit_actions_upgrade
+
+pub struct PossibleUpgrade {
+    pub name: str,
+    pub gold: i32,
+    pub requirements: Map<str, i32>,
+    pub special: bool,
+    pub shown: bool,
+    pub can_perform_paid: bool
+}
+
+pub struct UpgradeUnitAction {
+    pub title: str,
+    pub upgrade: PossibleUpgrade,
+    pub enabled: bool
+}
+
+pub trait UpgradeHost {
+    fn translate(host: Self, text: str) -> str from {}
+    fn perform_upgrade(mut host: Self, upgrade: PossibleUpgrade, is_free: bool)
+}
+
+pub fn UpgradeUnitAction.invoke<H: UpgradeHost>(action: UpgradeUnitAction, mut host: H) {
+    if action.enabled { host.perform_upgrade(action.upgrade, false) }
+}
+
+pub fn get_upgrade_title<H: UpgradeHost>(upgrade: PossibleUpgrade, host: H) -> str {
+    let resources = ""
+    for i in 0..upgrade.requirements.len() {
+        if i > 0 { resources.push(", ") }
+        let amount = upgrade.requirements.values_view()[i]
+        let key = upgrade.requirements.keys_view()[i]
+        resources.push(host.translate("${amount} {${key}}"))
+    }
+    let name = upgrade.name
+    let gold = upgrade.gold
+    if resources.is_empty() { "Upgrade to [${name}] ([${gold}] gold)" }
+    else { "Upgrade to [${name}]\n([${gold}] gold, [${resources}])" }
+}
+
+pub struct UpgradeActions { priv upgrades: Vec<PossibleUpgrade>, priv cursor: u64 }
+
+pub fn get_upgrade_actions(owned_tile: bool, upgrades: Vec<PossibleUpgrade>) -> UpgradeActions {
+    let eligible: Vec<PossibleUpgrade> = if owned_tile { upgrades.clone() } else { [] }
+    UpgradeActions { upgrades: eligible, cursor: 0 }
+}
+
+pub fn UpgradeActions.next<H: UpgradeHost>(mut actions: UpgradeActions, host: H) -> Option<UpgradeUnitAction> {
+    while actions.cursor < actions.upgrades.len() {
+        let index = actions.cursor
+        actions.cursor += 1
+        let upgrade = actions.upgrades[index]
+        if upgrade.special || !upgrade.shown { continue }
+        return .Some(UpgradeUnitAction {
+            title: get_upgrade_title(upgrade, host),
+            upgrade: upgrade.clone(),
+            enabled: upgrade.can_perform_paid
+        })
+    }
+    .None
+}
+
+priv struct DesktopDraft { name: str }
+impl UpgradeHost for DesktopDraft {
+    fn translate(host: Self, text: str) -> str { text.clone() }
+    fn perform_upgrade(mut host: Self, upgrade: PossibleUpgrade, is_free: bool) {
+        host.name = upgrade.name.clone()
+    }
+}
+
+pub fn main() {
+    let host = DesktopDraft { name: "Warrior" }
+    let requirements: Map<str, i32> = Map.new()
+    requirements.insert("Iron", 1)
+    let upgrades: Vec<PossibleUpgrade> = [PossibleUpgrade {
+        name: "Swordsman", gold: 80, requirements, special: false, shown: true, can_perform_paid: true
+    }]
+    let actions = get_upgrade_actions(true, upgrades)
+    if actions.next(host) is .Some(action) { action.invoke(mut host) }
+}

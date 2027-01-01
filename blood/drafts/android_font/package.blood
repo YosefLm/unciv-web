@@ -1,0 +1,2 @@
+// Original: android/src/com/unciv/app/AndroidFont.kt
+Package { name: "android_font", caps: [], entry: "android_font.main" }

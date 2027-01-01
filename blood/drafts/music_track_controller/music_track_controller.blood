@@ -1,0 +1,140 @@
+// Original: core/src/com/unciv/ui/audio/MusicTrackController.kt
+// Original: core/src/com/unciv/ui/audio/MusicController.kt
+namespace music_track_controller
+
+@derive(Copy, Eq)
+pub enum State { None, Loading, Idle, FadeIn, Playing, FadeOut, Error }
+
+pub struct Track {
+    pub state: State = .None
+    pub music: Option<u64> = .None
+    pub volume: f32
+    pub fade_volume: f32
+    pub fade_step: f32
+}
+
+pub fn default_step(gdx: bool) -> f32 {
+    let rate: f32 = if gdx { 58.3 } else { 20.0 }
+    1.0 / (0.9 * rate)
+}
+
+pub fn track(volume: f32, initial: Option<f32>, gdx: bool) -> Track {
+    Track { volume: volume, fade_volume: initial ?? 1.0, fade_step: default_step(gdx) }
+}
+
+pub fn can_play(state: State) -> bool {
+    state != .None && state != .Loading && state != .Error
+}
+
+// Native adapter reports playback failures and retains exception details for logging.
+pub trait Audio {
+    fn dispose(mut h: Self, id: u64)
+    fn log_failure(mut h: Self)
+    fn playing(h: Self, id: u64) -> bool
+    fn set_gain(mut h: Self, id: u64, level: f32) -> bool
+    fn start(mut h: Self, id: u64) -> bool
+    fn pause(mut h: Self, id: u64)
+}
+
+pub fn clear<H: Audio>(mut t: Track, mut h: H) {
+    t.state = .None
+    if t.music is .Some(id) { h.dispose(id) }
+    t.music = .None
+}
+
+priv fn audio_error<H: Audio>(mut t: Track, mut h: H) {
+    clear(mut t, mut h)
+    h.log_failure()
+    t.state = .Error
+}
+
+// Split loading permits clear while the backend opens the stream.
+// False signals the original single-load precondition was violated.
+pub fn begin_load(mut t: Track) -> bool {
+    if t.state != .None || t.music is .Some(_) { return false }
+    t.state = .Loading
+    true
+}
+
+pub enum Callback { Success, Error, Cancelled }
+
+pub fn finish_load<H: Audio>(mut t: Track, mut h: H, stream: Option<u64>) -> Callback {
+    if stream is .None {
+        audio_error(mut t, mut h)
+        return .Error
+    }
+    t.music = stream
+    if t.state != .Loading {
+        clear(mut t, mut h)
+        return .Cancelled
+    }
+    t.state = .Idle
+    .Success
+}
+
+pub fn is_playing<H: Audio>(t: Track, h: H) -> bool {
+    if !can_play(t.state) { return false }
+    let id = t.music ?? return false
+    h.playing(id)
+}
+
+pub fn play<H: Audio>(mut t: Track, mut h: H) -> bool {
+    if !can_play(t.state) || t.music is .None {
+        clear(mut t, mut h)
+        return false
+    }
+    let id = t.music ?? return false
+    if h.set_gain(id, t.volume * t.fade_volume) && (h.playing(id) || h.start(id)) { return true }
+    audio_error(mut t, mut h)
+    false
+}
+
+pub fn set_volume<H: Audio>(mut t: Track, mut h: H, volume: f32) {
+    t.volume = volume
+    if t.music is .Some(id) { let _ = h.set_gain(id, volume * t.fade_volume) }
+}
+
+pub fn start_fade(mut t: Track, fade: State, step: f32) {
+    if !can_play(t.state) { return }
+    if step > 0.0 { t.fade_step = step }
+    t.state = fade
+}
+
+pub fn timer_tick<H: Audio>(mut t: Track, mut h: H) -> State {
+    if t.state == .FadeIn {
+        t.fade_volume += t.fade_step
+        if t.fade_volume >= 1.0 || !is_playing(t, h) {
+            t.fade_volume = 1.0
+            t.state = .Playing
+        }
+        if t.music is .Some(id) { h.set_gain(id, t.volume * t.fade_volume) }
+    }
+    if t.state == .FadeOut {
+        t.fade_volume -= t.fade_step
+        if t.fade_volume >= 0.001 && is_playing(t, h) {
+            if t.music is .Some(id) {
+                if h.set_gain(id, t.volume * t.fade_volume) { return t.state }
+            }
+        } else {
+            t.fade_volume = 0.0
+            if t.music is .Some(id) {
+                if h.set_gain(id, 0.0) { h.pause(id) }
+            }
+        }
+        t.state = .Idle
+    }
+    t.state
+}
+
+pub fn shutdown_tick<H: Audio>(mut t: Track, mut h: H, gdx: bool) -> bool {
+    if !can_play(t.state) { t.state = .Idle }
+    if t.state == .Idle { return true }
+    if t.state != .FadeOut { start_fade(mut t, .FadeOut, default_step(gdx)) }
+    timer_tick(mut t, mut h) == .Idle
+}
+
+pub fn main() {
+    let controller = track(1.0, .Some(0.0), false)
+    let accepted = begin_load(mut controller)
+}
+

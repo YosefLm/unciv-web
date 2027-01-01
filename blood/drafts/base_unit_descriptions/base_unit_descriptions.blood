@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/BaseUnitDescriptions.kt
+namespace base_unit_descriptions
+
+pub fn stats(strength: i32, ranged: i32, movement: i32, melee_icon: str, range_icon: str, move_icon: str) -> Vec<str> {
+    let result: Vec<str> = []
+    if strength != 0 { result.push("${strength}${melee_icon}") }
+    if ranged != 0 { result.push("${ranged}${range_icon}") }
+    if movement != 2 { result.push("${movement}${move_icon}") }
+    result
+}
+pub fn uniques(replacement: str, filtered: Vec<str>) -> Vec<str> {
+    if replacement != "" { return [replacement.clone()] }
+    filtered.clone()
+}
+
+pub fn main() {
+    let _ = stats(4, 0, 2, "S", "R", "M")
+}

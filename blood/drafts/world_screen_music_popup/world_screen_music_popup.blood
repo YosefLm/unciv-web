@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/mainmenu/WorldScreenMusicPopup.kt
+namespace world_screen_music_popup
+
+pub fn size(height: f32) -> f32 {
+    if height <= 500.0 { return 0.95 }
+    if height <= 600.0 { return 0.85 }
+    0.75
+}
+pub fn icon(active_mod: bool, visual: bool) -> str {
+    if active_mod { return "OtherIcons/Mods" }
+    if visual { return "UnitPromotionIcons/Scouting" }
+    ""
+}
+
+pub fn main() {
+    let _ = size(550.0)
+}

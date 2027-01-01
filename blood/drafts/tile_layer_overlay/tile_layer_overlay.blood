@@ -1,0 +1,77 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/layers/TileLayerOverlay.kt
+namespace tile_layer_overlay
+
+@derive(Copy, Eq)
+pub enum Image { Highlight, Crosshair, Cities, Fog, Unexplored }
+
+// The host maps Cities to OtherIcons/Cities and resolves other images via
+// tileset strings. Keep the order in which owned actors were first added.
+pub struct Overlay { pub image: Image, pub scale: f32, pub rgb: i32, pub alpha: f32 }
+pub struct TileLayerOverlay { pub actors: Vec<Overlay> }
+
+pub fn TileLayerOverlay.new() -> TileLayerOverlay { TileLayerOverlay { actors: [] } }
+
+pub fn TileLayerOverlay.determine_visibility(layer: TileLayerOverlay) -> bool {
+    !layer.actors.is_empty()
+}
+
+priv fn TileLayerOverlay.show(mut layer: TileLayerOverlay, image: Image, scale: f32, rgb: i32, alpha: f32) {
+    for i in 0..layer.actors.len() {
+        if layer.actors[i].image != image { continue }
+        if image == .Highlight { layer.actors[i].rgb = rgb }
+        if image == .Highlight || image == .Crosshair { layer.actors[i].alpha = alpha }
+        return
+    }
+    layer.actors.push(Overlay { image, scale, rgb, alpha })
+}
+
+priv fn TileLayerOverlay.hide(mut layer: TileLayerOverlay, image: Image) {
+    for i in 0..layer.actors.len() {
+        if layer.actors[i].image == image {
+            try { let _ = layer.actors.remove(i)? } catch { std.NotFound { .. } => return }
+            return
+        }
+    }
+}
+
+pub fn TileLayerOverlay.show_crosshair(mut layer: TileLayerOverlay, alpha: f32 = 1.0) {
+    layer.show(.Crosshair, 1.0, 0xffffff, alpha)
+}
+pub fn TileLayerOverlay.hide_crosshair(mut layer: TileLayerOverlay) { layer.hide(.Crosshair) }
+pub fn TileLayerOverlay.show_highlight(mut layer: TileLayerOverlay, rgb: i32 = 0xffffff, alpha: f32 = 0.3) {
+    layer.show(.Highlight, 1.0, rgb, alpha)
+}
+pub fn TileLayerOverlay.hide_highlight(mut layer: TileLayerOverlay) { layer.hide(.Highlight) }
+pub fn TileLayerOverlay.show_good_city_location_indicator(mut layer: TileLayerOverlay) {
+    layer.show(.Cities, 0.25, 0xffffff, 1.0)
+}
+pub fn TileLayerOverlay.hide_good_city_location_indicator(mut layer: TileLayerOverlay) { layer.hide(.Cities) }
+
+pub fn TileLayerOverlay.reset(mut layer: TileLayerOverlay) {
+    layer.hide_highlight()
+    layer.hide_crosshair()
+    layer.hide_good_city_location_indicator()
+}
+
+pub fn TileLayerOverlay.set_unexplored(mut layer: TileLayerOverlay, explored: bool, image_exists: bool) {
+    if explored { layer.hide(.Unexplored) }
+    else if image_exists { layer.show(.Unexplored, 1.0, 0xffffff, 1.0) }
+}
+
+// None represents no viewing civilization. Fog updates even in that case.
+pub fn TileLayerOverlay.do_update(mut layer: TileLayerOverlay, viewable: bool,
+        explored: Option<bool>, image_exists: bool, barbarian_camp: bool) {
+    if viewable { layer.hide(.Fog) } else { layer.show(.Fog, 1.0, 0xffffff, 0.2) }
+    let .Some(known) = explored else { return }
+    layer.set_unexplored(known, image_exists)
+    if barbarian_camp && known { layer.show_highlight(0xff0000) }
+}
+
+pub fn main() {
+    let layer = TileLayerOverlay.new()
+    layer.do_update(false, .Some(true), true, true)
+    layer.show_crosshair()
+    layer.show_good_city_location_indicator()
+    layer.reset()
+    let _ = layer.determine_visibility()
+}

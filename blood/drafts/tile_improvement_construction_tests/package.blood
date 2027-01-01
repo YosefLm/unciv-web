@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt
+Package { name: "tile_improvement_construction_tests", caps: [], entry: "tile_improvement_construction_tests.main" }

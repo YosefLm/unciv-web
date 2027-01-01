@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/logic/civilization/managers/TurnManager.kt
+namespace turn_manager
+
+pub fn revolt_score(water: bool, military: bool, civilian: bool, city: bool, blocked: bool, improved: bool, resource: bool, defense: f32) -> i32 {
+    if water || military || civilian || city || blocked { return -1 }
+    let score: i32 = 10
+    if !improved {
+        score += 4
+        if resource { score += 3 }
+    }
+    if defense > 0.0 { score += 4 }
+    score
+}
+
+pub fn main() {
+    let _ = revolt_score(false, false, false, false, false, false, true, 0.0)
+}

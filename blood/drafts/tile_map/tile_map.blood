@@ -1,0 +1,202 @@
+// Original: core/src/com/unciv/logic/map/TileMap.kt
+namespace tile_map
+
+@derive(Copy, Eq, Hash)
+pub struct HexCoord { pub x: i32, pub y: i32 }
+pub const ZERO: HexCoord = HexCoord { x: 0, y: 0 }
+pub fn coord(x: i32, y: i32) -> HexCoord { HexCoord { x, y } }
+pub fn plus(a: HexCoord, b: HexCoord) -> HexCoord { coord(a.x + b.x, a.y + b.y) }
+pub fn minus(a: HexCoord, b: HexCoord) -> HexCoord { coord(a.x - b.x, a.y - b.y) }
+pub fn times(a: HexCoord, k: i32) -> HexCoord { coord(a.x * k, a.y * k) }
+pub fn from_column_row(col: i32, r: i32) -> HexCoord {
+    let twice = r * 2 + col.abs() % 2
+    coord((twice - col) / 2, (twice + col) / 2)
+}
+
+priv fn append_ring(mut out: Vec<HexCoord>, origin: HexCoord, radius: i32, seam: bool) {
+    if radius < 0 { return }
+    if radius == 0 {
+        out.push(origin)
+        return
+    }
+    let p = minus(origin, coord(radius, radius))
+    let twice = times(origin, 2)
+    // From six o'clock, walk three sides, alternating with their opposite tiles.
+    let steps: [HexCoord; 3] = [coord(1, 0), coord(1, 1), coord(0, 1)]
+    for side in 0..3 {
+        let delta = steps[side]
+        for i in 0..radius.to_u64() {
+            out.push(p)
+            if !seam || side == 0 || (side == 2 && i != 0) {
+                out.push(minus(twice, p))
+            }
+            p = plus(p, delta)
+        }
+    }
+}
+
+pub fn ring(origin: HexCoord, radius: i32, max_distance: i32, wrap: bool) -> Vec<HexCoord> {
+    let result: Vec<HexCoord> = []
+    append_ring(mut result, origin, radius, wrap && radius == max_distance)
+    result
+}
+
+pub fn disk(origin: HexCoord, radius: i32, wrap: bool) -> Vec<HexCoord> {
+    let result: Vec<HexCoord> = []
+    if radius < 0 { return result }
+    for r in 0..=radius.to_u64() { append_ring(mut result, origin, r.to_i32(), wrap && r.to_i32() == radius) }
+    result
+}
+
+@derive(Copy, Eq)
+pub enum Usage { Normal, Player, Human }
+pub struct Start { pub nation: str, pub tile: u64, pub usage: Usage }
+pub struct Tile {
+    pub position: HexCoord, pub land: bool = true, pub impassable: bool = false,
+    pub continent: i32 = -1, pub unit_height: i32 = 0, pub height: i32 = 0
+}
+pub struct TileMap {
+    pub tiles: Vec<Tile>, pub indices: Map<HexCoord, u64>, pub wrap_radius: i32,
+    pub starts: Vec<Start> = [], pub sizes: Map<i32, i32>, pub ranked: Vec<i32> = []
+}
+pub fn create(points: Vec<HexCoord>, wrap_radius: i32) -> TileMap {
+    let m = TileMap { tiles: [], indices: Map.new(), wrap_radius: wrap_radius, sizes: Map.new() }
+    for p in points {
+        let _ = m.indices.insert(p, m.tiles.len())
+        m.tiles.push(Tile { position: p })
+    }
+    m
+}
+pub fn hexagon(radius: i32, wrap: bool) -> TileMap {
+    create(disk(ZERO, radius, wrap), if wrap { radius } else { 0 })
+}
+pub fn rectangle(width: i32, height: i32, wrap: bool) -> TileMap {
+    let w = if wrap { width - width % 2 } else { width }
+    let points: Vec<HexCoord> = []
+    let x = -w / 2
+    while x <= (w - 1) / 2 {
+        let y = -height / 2
+        while y <= (height - 1) / 2 {
+            points.push(from_column_row(x, y))
+            y += 1
+        }
+        x += 1
+    }
+    create(points, if wrap { w / 2 } else { 0 })
+}
+pub fn TileMap.lookup(m: TileMap, p: HexCoord) -> Option<u64> {
+    let direct = m.indices.lookup(p)
+    if !direct.is_none() || m.wrap_radius == 0 { return direct }
+    let shift = coord(m.wrap_radius, -m.wrap_radius)
+    let right = m.indices.lookup(plus(p, shift))
+    if !right.is_none() { return right }
+    m.indices.lookup(minus(p, shift))
+}
+pub fn TileMap.at_distance(m: TileMap, i: u64, d: i32) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if d <= 0 { out.push(i); return out }
+    for p in ring(m.tiles[i].position, d, d, false) {
+        if m.lookup(p) is .Some(id) { out.push(id) }
+    }
+    out
+}
+pub fn TileMap.add_start(mut m: TileMap, nation: str, tile: u64, usage: Usage = .Player) -> bool {
+    for s in m.starts { if s.nation == nation && s.tile == tile { return false } }
+    m.starts.push(Start { nation: nation.clone(), tile: tile, usage: usage })
+    true
+}
+pub fn TileMap.remove_starts(mut m: TileMap, nation: Option<str>, tile: Option<u64>) -> bool {
+    let kept: Vec<Start> = []
+    for s in m.starts {
+        if (nation.is_none() || nation == .Some(s.nation.clone())) && (tile.is_none() || tile == .Some(s.tile)) { continue }
+        kept.push(s.clone())
+    }
+    let changed = kept.len() != m.starts.len()
+    m.starts = kept
+    changed
+}
+pub fn TileMap.nations(m: TileMap, human_only: bool) -> Vec<str> {
+    let names: Vec<str> = []
+    for s in m.starts {
+        if s.usage == .Normal || (human_only && s.usage != .Human) { continue }
+        if !names.contains(s.nation) { names.push(s.nation.clone()) }
+    }
+    names
+}
+@derive(Copy, Eq)
+pub enum Mode { Assign, Reassign, Ensure, Clear }
+fn TileMap.rank(mut m: TileMap) {
+    m.ranked = []
+    for (id, size) in m.sizes.entries() {
+        let j = m.ranked.len()
+        m.ranked.push(id)
+        while j > 0 {
+            let previous = m.ranked[j - 1]
+            if (m.sizes.lookup(previous) ?? 0) >= size { break }
+            m.ranked[j] = previous
+            j -= 1
+        }
+        m.ranked[j] = id
+    }
+}
+pub fn TileMap.assign(mut m: TileMap, mode: Mode) -> bool {
+    if mode == .Ensure && !m.sizes.is_empty() { return true }
+    m.sizes = Map.new()
+    m.ranked = []
+    let land: Vec<u64> = []
+    for i in 0..m.tiles.len() {
+        if mode == .Clear || mode == .Reassign { m.tiles[i].continent = -1 }
+        let tile = m.tiles[i]
+        let id = tile.continent
+        if mode == .Ensure && id != -1 {
+            let size = m.sizes.lookup(id) ?? 0
+            let _ = m.sizes.insert(id, size + 1)
+        }
+        if tile.land && !tile.impassable {
+            if mode == .Assign && id != -1 { return false }
+            land.push(i)
+        }
+    }
+    if mode == .Clear { return true }
+    if mode == .Ensure && !m.sizes.is_empty() { m.rank(); return true }
+    let id = 0i32
+    while !land.is_empty() {
+        let seed = land[land.len() / 2]
+        let queue: Vec<u64> = [seed]
+        m.tiles[seed].continent = id
+        let head = 0u64
+        while head < queue.len() {
+            let neighbors = m.at_distance(queue[head], 1)
+            head += 1
+            for i in neighbors {
+                if !m.tiles[i].land || m.tiles[i].impassable || m.tiles[i].continent != -1 { continue }
+                m.tiles[i].continent = id
+                queue.push(i)
+            }
+        }
+        let _ = m.sizes.insert(id, queue.len().to_i32())
+        id += 1
+        let rest: Vec<u64> = []
+        for i in land { if m.tiles[i].continent == -1 { rest.push(i) } }
+        land = rest
+    }
+    m.rank()
+    true
+}
+pub fn TileMap.water_map(mut m: TileMap, players: i32) -> bool {
+    let _ = m.assign(.Ensure)
+    let big = 0i32
+    for (id, size) in m.sizes.entries() { if size > 20 { big += 1 } }
+    big >= players
+}
+pub fn TileMap.archipelago(m: TileMap) -> bool {
+    let total = 0i32
+    let largest = 0i32
+    for (id, size) in m.sizes.entries() { total += size; largest = std.num.max(largest, size) }
+    total > 0 && largest * 4 < total
+}
+pub fn main() {
+    let map = hexagon(3, false)
+    let _ = map.assign(.Assign)
+}
+

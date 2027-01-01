@@ -1,0 +1,75 @@
+// Original: tests/src/com/unciv/logic/files/FileConversionsTest.kt
+namespace file_conversions_test
+
+@derive(Eq, std.Json)
+pub struct Payload { pub name: str, pub number: i32 }
+pub struct StreamResult { pub value: Option<Payload>, pub closed: bool }
+// Each read_stream uses a fresh tracking stream. File callbacks use UTF-8
+// and a fresh temporary JSON file, deleted by the host even on failure.
+pub struct Host {
+    pub zip: fn(str) -> str
+    pub read_stream: fn(str) -> StreamResult
+    pub read_temp_file: fn(str) -> Option<Payload>
+    pub write_then_read: fn(Payload, bool) -> Option<Payload>
+}
+fn payload(size: u64) -> Payload {
+    let name = ""
+    for i in 0..size { name.push("x") }
+    return Payload { name, number: 42 }
+}
+fn equal(expected: Payload, actual: Option<Payload>) -> bool {
+    let .Some(value) = actual else { return false }
+    return expected == value
+}
+fn round_trip(h: Host, size: u64, zipped: bool, file: bool) -> bool {
+    let expected = payload(size)
+    let json = std.json.encode(expected)
+    if !file && !zipped && size == 5000 && json.len() <= 1024 { return false }
+    let zip = h.zip
+    let content = if zipped { zip(json).clone() } else { json.clone() }
+    if file {
+        let read = h.read_temp_file
+        return equal(expected, read(content))
+    }
+    let stream = h.read_stream
+    return equal(expected, stream(content).value)
+}
+
+pub fn reads_zipped_json(h: Host) -> bool { return round_trip(h, 10, true, false) }
+pub fn reads_plain_short(h: Host) -> bool { return round_trip(h, 10, false, false) }
+pub fn reads_plain_long(h: Host) -> bool { return round_trip(h, 5000, false, false) }
+pub fn reads_large_zipped(h: Host) -> bool { return round_trip(h, 2000000, true, false) }
+pub fn empty_stream(h: Host) -> bool {
+    let read = h.read_stream
+    return read("").value.is_none()
+}
+pub fn closes_stream(h: Host) -> bool {
+    let read = h.read_stream
+    let zip = h.zip
+    let json = std.json.encode(payload(10))
+    let zipped = zip(json).clone()
+    let first = read(zipped).clone()
+    let second = read(json).clone()
+    return first.closed && second.closed
+}
+pub fn reads_zipped_file(h: Host) -> bool { return round_trip(h, 5000, true, true) }
+pub fn reads_plain_file(h: Host) -> bool { return round_trip(h, 5000, false, true) }
+pub fn reads_short_plain_file(h: Host) -> bool { return round_trip(h, 10, false, true) }
+pub fn write_read_both(h: Host) -> bool {
+    let expected = payload(5000)
+    let write_read = h.write_then_read
+    return equal(expected, write_read(expected, true)) && equal(expected, write_read(expected, false))
+}
+
+pub fn main() {
+    let zipped: fn(Host) -> bool = reads_zipped_json
+    let short_plain: fn(Host) -> bool = reads_plain_short
+    let long_plain: fn(Host) -> bool = reads_plain_long
+    let large: fn(Host) -> bool = reads_large_zipped
+    let empty: fn(Host) -> bool = empty_stream
+    let closed: fn(Host) -> bool = closes_stream
+    let zipped_file: fn(Host) -> bool = reads_zipped_file
+    let plain_file: fn(Host) -> bool = reads_plain_file
+    let short_file: fn(Host) -> bool = reads_short_plain_file
+    let both: fn(Host) -> bool = write_read_both
+}

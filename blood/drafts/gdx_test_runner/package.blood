@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/testing/GdxTestRunner.kt
+Package { name: "gdx_test_runner", caps: [], entry: "gdx_test_runner.main" }

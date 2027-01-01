@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/models/ruleset/Policy.kt
+namespace policy
+
+pub fn kind(branch: bool, name: str) -> str {
+    if branch { return "BranchStart" }
+    if name.ends_with(" Complete") { return "BranchComplete" }
+    "Member"
+}
+pub fn matches(all: bool, filter: str, name: str, branch: str) -> bool {
+    all || filter == name || filter == "[${branch}] branch"
+}
+pub fn link(name: str) -> str { "Policy/${name}" }
+
+pub fn main() {
+    let _ = kind(false, "Tradition Complete")
+}

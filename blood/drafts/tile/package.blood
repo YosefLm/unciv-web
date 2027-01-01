@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/tile/Tile.kt
+Package { name: "tile", caps: [], entry: "tile.main" }

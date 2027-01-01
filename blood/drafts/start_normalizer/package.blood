@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/mapregions/StartNormalizer.kt
+Package { name: "start_normalizer", entry: "start_normalizer.main", caps: [] }

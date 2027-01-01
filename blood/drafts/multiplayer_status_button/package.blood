@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/MultiplayerStatusButton.kt
+Package { name: "multiplayer_status_button", entry: "multiplayer_status_button.main", caps: [] }

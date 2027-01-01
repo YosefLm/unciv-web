@@ -1,0 +1,27 @@
+// Original: core/src/com/unciv/models/ruleset/GlobalUniques.kt
+namespace global_uniques
+
+pub const NAME: str = "Global Uniques"
+pub const LINK: str = "Tutorial/Global Uniques"
+pub struct Source { pub general: Vec<str>, pub units: Vec<str>, pub text: Vec<str> }
+pub fn append(mut dest: Source, src: Source, global_source: bool) {
+    for item in src.general { dest.general.push(item.clone()) }
+    if !global_source { return }
+    for item in src.units { dest.units.push(item.clone()) }
+    for item in src.text { dest.text.push(item.clone()) }
+}
+pub fn has_uniques(hidden: [bool], unit_count: u64) -> bool {
+    for value in hidden { if !value { return true } }
+    unit_count > 0
+}
+pub fn description(first: str) -> str {
+    if first == "ConditionalGoldenAge" { return "Golden Age" }
+    if first == "ConditionalHappy" { return "Happiness" }
+    if first == "ConditionalWLTKD" { return "We Love The King Day" }
+    "Global Effect"
+}
+
+pub fn main() {
+    let _ = description("ConditionalHappy")
+    let _ = has_uniques([true, false], 0)
+}

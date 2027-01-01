@@ -1,0 +1,173 @@
+// Original: core/src/com/unciv/logic/battle/BattleUnitCapture.kt
+namespace battle_unit_capture
+
+// Vector2.hashCode combines the Float bit patterns with Java Int wrapping.
+// The turn product wraps as Int before conversion to Kotlin Random(Long).
+@overflow(wrap)
+pub fn capture_roll(turn: i32, tile_x: i32, tile_y: i32) -> f32 {
+    let hash = (31u32 + tile_x.to_f32().to_bits()) * 31 + tile_y.to_f32().to_bits()
+    let seed = (turn * hash.to_i32()).to_i64()
+    let x = seed.to_u32()
+    let y = (seed >> 32).to_u32()
+    let z = 0u32
+    let w = 0u32
+    let v = x ^ 0xffffffffu32
+    let addend = (x << 10) ^ (y >> 4)
+    // The seeded XorWow generator warms up for 64 iterations. nextFloat
+    // takes the high 24 bits of draw number 65.
+    for _i in 0..65 {
+        let t = x ^ (x >> 2)
+        x = y
+        y = z
+        z = w
+        w = v
+        v = t ^ (t << 1) ^ v ^ (v << 4)
+        addend += 362437
+    }
+    ((v + addend) >> 8).to_f32() / 16777216.0
+}
+
+
+pub struct Military {
+    pub both_map_units: bool
+    pub uncapturable: bool
+    pub defeated: bool
+    pub civilian: bool
+    pub prize_match: bool
+    pub attack: i32
+    pub defense: i32
+    pub turn: i32
+    pub x: i32
+    pub y: i32
+    pub melee: bool
+    pub matching_gold: Vec<i32>
+    pub tile: u64
+    pub defender_civ: u64
+    pub defender_name: str
+    pub attacker_name: str
+}
+
+pub fn prize_ships(m: Military) -> bool {
+    if !m.prize_match { return false }
+    let chance: f32 = 0.1 + m.attack.to_f32() / m.defense.to_f32() * 0.4
+    let capped: f32 = if chance > 0.8 { 0.8 } else { chance }
+    capture_roll(m.turn, m.x, m.y) <= capped
+}
+
+pub struct Civilian {
+    pub unit: u64
+    pub id: i32
+    pub tile: u64
+    pub defender_civ: u64
+    pub attacker_civ: u64
+    pub defender_name: str
+    pub attacker_name: str
+    pub original_owner: Option<u64>
+    pub uncapturable: bool
+    pub found_city: bool
+    pub found_puppet_city: bool
+    pub attacker_city_state: bool
+    pub attacker_barbarian: bool
+    pub attacker_human: bool
+    pub defender_barbarian: bool
+    pub original_barbarian: bool
+    pub knows_original: bool
+    pub original_alive: bool
+    pub at_war_with_original: bool
+}
+
+// Host is bound to the attacking combatant. Handles identify units and tiles.
+pub trait CaptureHost {
+    fn add_gold(mut h: Self, amount: i32)
+    fn place_military(mut h: Self, tile: u64, name: str) -> Option<u64>
+    fn set_movement(mut h: Self, unit: u64, movement: f32)
+    fn set_health(mut h: Self, unit: u64, health: i32)
+    fn tile_of(h: Self, unit: u64) -> u64
+    fn civilian_on(h: Self, tile: u64) -> Option<Civilian>
+    fn notify_joined(mut h: Self, unit: u64, text: str, icon: str)
+    fn notify_war(mut h: Self, civ: u64, tile: u64, text: str, attacker: str, icon: str, defender: str)
+    fn clear_action_and_automation(mut h: Self, unit: u64)
+    fn destroy(mut h: Self, unit: u64)
+    fn captured_by_attacker(mut h: Self, unit: u64)
+    fn recaptured_popup(mut h: Self, tile: u64)
+    fn change_owner_and_refresh_context(mut h: Self, unit: u64)
+    fn first_civilian_land_builder(h: Self) -> Option<u64>
+    fn place_worker(mut h: Self, tile: u64, worker_type: u64, original_id: i32) -> Option<u64>
+    fn trigger_defeat_uniques(mut h: Self, unit: u64, tile: u64)
+    fn destroy_if_defeated(mut h: Self, civ: u64)
+    fn update_visible_tiles(mut h: Self, unit: u64)
+}
+
+pub fn capture_or_convert_to_worker<H: CaptureHost>(mut h: H, c: Civilian) -> Option<u64> {
+    if !c.found_city || c.attacker_barbarian {
+        h.captured_by_attacker(c.unit)
+        return .Some(h.tile_of(c.unit))
+    }
+    h.destroy(c.unit)
+    h.change_owner_and_refresh_context(c.unit)
+    let worker = h.first_civilian_land_builder() ?? return .None
+    let tile = h.tile_of(c.unit)
+    let placed = h.place_worker(tile, worker, c.id) ?? return .None
+    h.set_movement(placed, 0.0)
+    .Some(h.tile_of(placed))
+}
+
+pub fn capture_civilian_unit<H: CaptureHost>(mut h: H, c: Civilian, check_defeat: bool = true) -> Option<str> {
+    if c.attacker_civ == c.defender_civ { return .Some("Can't capture our own unit!") }
+    h.clear_action_and_automation(c.unit)
+    let destroyed = false
+    if c.uncapturable || (c.attacker_city_state && (c.found_city || c.found_puppet_city)) {
+        h.destroy(c.unit)
+        destroyed = true
+    } else if c.original_owner == .Some(c.attacker_civ) {
+        h.captured_by_attacker(c.unit)
+    } else if c.defender_barbarian && c.original_owner is .Some(_) && !c.original_barbarian
+            && c.knows_original && c.original_alive && !c.at_war_with_original && c.attacker_human {
+        h.captured_by_attacker(c.unit)
+        let current = h.tile_of(c.unit)
+        h.recaptured_popup(current)
+    } else {
+        destroyed = capture_or_convert_to_worker(mut h, c) is .None
+    }
+    let verb = if destroyed { "destroyed" } else { "captured" }
+    let text = "An enemy [${c.attacker_name}] has $verb our [${c.defender_name}]"
+    let position = h.tile_of(c.unit)
+    h.notify_war(c.defender_civ, position, text, c.attacker_name, "OtherIcons/Pillage", c.defender_name)
+    if destroyed { h.trigger_defeat_uniques(c.unit, c.tile) }
+    if check_defeat { h.destroy_if_defeated(c.defender_civ) }
+    h.update_visible_tiles(c.unit)
+    .None
+}
+
+pub fn try_capture_military_unit<H: CaptureHost>(mut h: H, m: Military) -> bool {
+    if !m.both_map_units || m.uncapturable || !m.defeated || m.civilian { return false }
+    let captured = prize_ships(m)
+    // Award every matching melee bonus even when the prize roll succeeded.
+    if m.melee {
+        for gold in m.matching_gold {
+            h.add_gold(gold)
+            captured = true
+        }
+    }
+    if !captured { return false }
+    let unit = h.place_military(m.tile, m.defender_name) ?? return false
+    h.set_movement(unit, 0.0)
+    h.set_health(unit, 50)
+    h.notify_joined(unit, "An enemy [${m.defender_name}] has joined us!", m.defender_name)
+    let text = "An enemy [${m.attacker_name}] has captured our [${m.defender_name}]"
+    h.notify_war(m.defender_civ, m.tile, text, m.attacker_name, "OtherIcons/Pillage", m.defender_name)
+    if h.tile_of(unit) != m.tile {
+        if h.civilian_on(m.tile) is .Some(civilian) {
+            let _ = capture_civilian_unit(mut h, civilian)
+        }
+    }
+    true
+}
+
+pub fn main() {
+    let combat = Military { both_map_units: true, uncapturable: false, defeated: true,
+        civilian: false, prize_match: true, attack: 15, defense: 10, turn: 42, x: 4, y: -3,
+        melee: true, matching_gold: [], tile: 1, defender_civ: 2,
+        defender_name: "Warrior", attacker_name: "Swordsman" }
+    let _ = prize_ships(combat)
+}

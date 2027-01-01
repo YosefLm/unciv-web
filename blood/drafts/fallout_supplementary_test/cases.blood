@@ -1,0 +1,13 @@
+// Original: tests/src/com/unciv/audit/FalloutSupplementaryTest.kt
+namespace fallout_supplementary_test
+
+pub fn idle(movement: f32, stayed: bool, improvement: str, jobs: i32) -> bool {
+    movement > 0.0 && stayed && improvement == "Farm" && jobs == 0
+}
+pub fn cleanup(reached: bool, job: str, improvement: str) -> bool {
+    reached && job == "Remove Fallout" && improvement == "Farm"
+}
+
+pub fn main() {
+    let _ = cleanup(true, "Remove Fallout", "Farm")
+}

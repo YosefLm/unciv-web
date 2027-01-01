@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/modmanager/ModDecoratedButton.kt
+Package { name: "mod_decorated_button", caps: [], entry: "mod_decorated_button.main" }

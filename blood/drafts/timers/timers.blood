@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/logic/automation/Timers.kt
+namespace timers
+
+pub fn percentile(sorted: Vec<f64>, fraction: f64) -> f64 {
+    if sorted.len() == 0 { return 0.0 }
+    let pos = fraction * sorted.len().to_f64()
+    let left = pos.to_i32()
+    for i in 0..sorted.len() {
+        if i.to_i32() == left && i + 1 < sorted.len() {
+            return sorted[i] + (sorted[i + 1] - sorted[i]) * (pos - left.to_f64())
+        }
+    }
+    sorted[sorted.len() - 1]
+}
+
+pub fn main() {
+    let _ = percentile([1.0, 2.0], 0.5)
+}

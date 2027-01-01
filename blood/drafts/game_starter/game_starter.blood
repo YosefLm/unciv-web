@@ -1,0 +1,83 @@
+// Original: core/src/com/unciv/logic/GameStarter.kt
+namespace game_starter
+
+// Host executes each step against the same game and selected player list.
+pub enum Step {
+    LoadMap, ChoosePlayers, AddPlayers, GenerateMap, ClearPlayers, AttachMap,
+    RemoveOrphans, EnsureContinents, SetTransients, StartingUnits, Policies,
+    Technologies, Stats, ClearStarts, RestoreMovement, PlayerIntros, SaveSetup
+}
+pub fn start_new_game(existing_map: bool, execute: fn(Step)) {
+    if existing_map {
+        execute(.LoadMap)
+        execute(.ChoosePlayers)
+    } else {
+        execute(.ChoosePlayers)
+        execute(.AddPlayers)
+        execute(.GenerateMap)
+        execute(.ClearPlayers)
+    }
+    execute(.AttachMap)
+    execute(.AddPlayers)
+    execute(.RemoveOrphans)
+    execute(.EnsureContinents)
+    execute(.SetTransients)
+    execute(.StartingUnits)
+    execute(.Policies)
+    execute(.Technologies)
+    execute(.Stats)
+    execute(.ClearStarts)
+    execute(.RestoreMovement)
+    execute(.PlayerIntros)
+    execute(.SaveSetup)
+}
+
+pub struct Mod { pub id: i32, pub installed: bool, pub base: bool }
+pub struct Selection { pub base: i32, pub mods: Vec<i32> }
+pub fn select_mods(requested: Vec<Mod>, current: i32, installed: bool, vanilla: i32) -> Selection {
+    let ids: Vec<i32> = []
+    let base = vanilla
+    if installed { base = current }
+    let found = false
+    for item in requested {
+        if !item.installed { continue }
+        ids.push(item.id)
+        if item.base && !found {
+            base = item.id
+            found = true
+        }
+    }
+    return Selection { base: base, mods: ids }
+}
+
+pub struct Unit { pub id: i32, pub settler: bool }
+pub struct Player { pub human: bool, pub city_state: bool, pub major: bool }
+pub struct Bonuses { pub human: Vec<Unit>, pub major: Vec<Unit>, pub minor: Vec<Unit> }
+// Draw is a zero-based seeded index among settler occurrences, including duplicates.
+// Missing settlers or an invalid draw return None for the host to diagnose.
+pub fn starting_units(era: Vec<Unit>, bonus: Bonuses, player: Player, allow_city_units: bool, one_city: bool, draw: u64) -> Option<Vec<i32>> {
+    let units = era.clone()
+    if player.human {
+        for u in bonus.human { units.push(u.clone()) }
+    } else if player.major {
+        for u in bonus.major { units.push(u.clone()) }
+    } else {
+        for u in bonus.minor { units.push(u.clone()) }
+    }
+    let only_settler = player.city_state && !allow_city_units
+    let restrict = only_settler || (player.human && one_city)
+    let ids: Vec<i32> = []
+    let settlers: Vec<i32> = []
+    for u in units {
+        if restrict && u.settler { settlers.push(u.id) }
+        else if !only_settler { ids.push(u.id) }
+    }
+    if restrict {
+        if draw >= settlers.len() { return .None }
+        ids.push(settlers[draw])
+    }
+    return .Some(ids)
+}
+pub fn main() {
+    let selection = select_mods([Mod { id: 2, installed: true, base: true }], 0, false, 1)
+}

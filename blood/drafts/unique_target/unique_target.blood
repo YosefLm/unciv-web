@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueTarget.kt
+namespace unique_target
+
+pub fn accepts(target: str, inherited: Vec<str>, requested: str) -> bool {
+    if target == requested { return true }
+    for parent in inherited { if parent == requested { return true } }
+    false
+}
+pub fn unit_modifier(typed: bool, triggerable: bool, unit_source: bool, unit_trigger_target: bool) -> bool {
+    typed && ((triggerable && unit_source) || unit_trigger_target)
+}
+
+pub fn main() {
+    let _ = accepts("Building", ["Global"], "Global")
+}

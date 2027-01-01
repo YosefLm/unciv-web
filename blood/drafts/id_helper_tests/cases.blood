@@ -1,0 +1,17 @@
+// Original: tests/src/com/unciv/logic/IdHelperTests.kt
+namespace id_helper_tests
+
+pub fn scenario(digit: fn(str) -> i32) -> bool {
+    let values: Vec<str> = ["2ddb3a34-0699-4126-b7a5-38603e665928","2ddb3a34-0699-4126-b7a5-38603e665929","2ddb3a34-0969-4126-b7a5-38603e665928","2ddb3a34-0699-4126-b7a","0699-4126-b7a5-38603e665928-2ddb3a34"]
+    if digit(values[0]) != digit(values[0]) { return false }
+    for first in values {
+        for second in values {
+            if first != second && digit(first) == digit(second) { return false }
+        }
+    }
+    true
+}
+
+pub fn main() {
+    let run: fn(fn(str) -> i32) -> bool = scenario
+}

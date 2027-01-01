@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/savescreens/LoadOrSaveScreen.kt
+Package { name: "load_or_save_screen", caps: [], entry: "load_or_save_screen.main" }

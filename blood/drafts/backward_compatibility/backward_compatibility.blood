@@ -1,0 +1,86 @@
+// Original: core/src/com/unciv/logic/BackwardCompatibility.kt
+namespace backward_compatibility
+
+pub fn civ_id(id: str, name: str) -> str {
+    if id == "" { return name.clone() }
+    return id.clone()
+}
+pub fn starting_era(current: str, eras: Vec<str>) -> Option<str> {
+    if eras.contains(current) { return .Some(current.clone()) }
+    if eras.len() == 0 { return .None }
+    return .Some(eras[0].clone())
+}
+// Write this result back to both the legacy and named Great General counters.
+pub fn general_threshold(legacy: i32, named: i32) -> i32 {
+    if legacy >= named { return legacy }
+    return named
+}
+pub struct UnitIds { pub last: i32, pub ids: Vec<i32> }
+pub fn ensure_unit_ids(previous: i32, ids: Vec<i32>) -> UnitIds {
+    let last = previous
+    if previous == 0 {
+        for id in ids { if id > last { last = id } }
+    }
+    let result: Vec<i32> = []
+    for id in ids {
+        if id == -1 {
+            last += 1
+            result.push(last)
+        } else { result.push(id) }
+    }
+    return UnitIds { last: last, ids: result }
+}
+
+// Use for promotions, researched and queued techs, policies and built buildings.
+pub fn keep_known(names: Vec<str>, allowed: Vec<str>) -> Vec<str> {
+    let result: Vec<str> = []
+    for name in names {
+        if allowed.contains(name) { result.push(name.clone()) }
+    }
+    return result
+}
+pub struct Rules { pub units: Vec<str>, pub buildings: Vec<str>, pub perpetual: Vec<str> }
+pub fn valid_construction(name: str, rules: Rules) -> bool {
+    return rules.units.contains(name) || rules.buildings.contains(name) || rules.perpetual.contains(name)
+}
+pub fn migrate_history(start: i32, turn: i32, owned_tiles: Vec<i32>, record: fn(i32)) -> i32 {
+    if start >= 0 { return start }
+    for tile in owned_tiles { record(tile) }
+    return turn
+}
+
+pub struct Fortification { pub action: str, pub turns: i32 }
+fn space(c: u32) -> bool { return c == 32 || (c >= 9 && c <= 13) }
+// Match the entire old action, retaining the suffix after its decimal turn count.
+pub fn convert_fortify(action: str) -> Option<Fortification> {
+    if !action.starts_with("Fortify") { return .None }
+    let index = 0u64
+    let suffix = 0u64
+    let turns: i32 = 0
+    let digits = false
+    let done = false
+    for c: u32 in action.chars() {
+        index += 1
+        if index <= 7 { continue }
+        if index == 8 && !space(c) { return .None }
+        if !digits && space(c) { continue }
+        if !done && c >= 48 && c <= 57 {
+            let digit = c.to_i32() - 48
+            if turns > (2147483647 - digit) / 10 { return .None }
+            turns = turns * 10 + digit
+            digits = true
+            suffix = index
+            continue
+        }
+        if !digits { return .None }
+        done = true
+        if !space(c) && c != 95 && !(c >= 65 && c <= 90) && !(c >= 97 && c <= 122) && !(c >= 48 && c <= 57) { return .None }
+    }
+    if !digits { return .None }
+    let tail = action[suffix..action.len()]
+    return .Some(Fortification { action: "Fortify${tail}", turns: turns })
+}
+pub fn main() {
+    let ids = ensure_unit_ids(0, [-1, 5, -1])
+    let converted = convert_fortify("Fortify 2 Until Healed")
+}

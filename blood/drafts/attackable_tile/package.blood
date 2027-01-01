@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/battle/AttackableTile.kt
+Package { name: "attackable_tile", caps: [], entry: "attackable_tile.main" }

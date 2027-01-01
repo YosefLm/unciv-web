@@ -1,0 +1,12 @@
+// Original: tests/src/com/unciv/logic/civilization/GreatPersonSelectionTest.kt
+namespace great_person_selection_test
+
+pub fn mongolian_options(khan: bool, general: bool) -> bool { khan && !general }
+pub fn rejected_general(placed: bool, remaining: i32) -> bool { !placed && remaining == 1 }
+pub fn khan_placed(name: str, owner: i32, civ: i32, listed: bool) -> bool {
+    name == "Khan" && owner == civ && listed
+}
+
+pub fn main() {
+    let _ = rejected_general(false, 1)
+}

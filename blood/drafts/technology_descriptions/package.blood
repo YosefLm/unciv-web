@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/TechnologyDescriptions.kt
+Package { name: "technology_descriptions", caps: [], entry: "technology_descriptions.main" }

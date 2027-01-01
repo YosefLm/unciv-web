@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/components/UncivTooltip.kt
+namespace unciv_tooltip
+
+pub fn show(state: str, animate: bool, staged: bool, parent: bool) -> str {
+    if !staged || !parent || state == "Shown" || (state == "Showing" && animate) { return state.clone() }
+    if animate { "Showing" } else { "Shown" }
+}
+pub fn hide(state: str, animate: bool) -> str {
+    if state == "Hidden" || (state == "Hiding" && animate) { return state.clone() }
+    if animate { "Hiding" } else { "Hidden" }
+}
+
+pub fn main() {
+    let _ = show("Hidden", true, true, true)
+}

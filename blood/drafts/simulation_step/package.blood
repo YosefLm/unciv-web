@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/simulation/SimulationStep.kt
+Package { name: "simulation_step", caps: [], entry: "simulation_step.main" }

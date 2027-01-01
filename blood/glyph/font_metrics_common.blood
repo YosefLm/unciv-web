@@ -1,0 +1,23 @@
+// Original: core/src/com/unciv/ui/components/fonts/FontMetricsCommon.kt
+namespace glyph;
+
+// Platform backends supply all four values independently. Leading is the
+// extra space above the ascenders, including any top padding.
+pub struct FontMetricsCommon {
+    pub ascent: f32,
+    pub descent: f32,
+    pub height: f32,
+    pub leading: f32,
+}
+
+test "font metrics preserve fractional measurements and independent height" {
+    let metrics = FontMetricsCommon { ascent: 7.125, descent: 2.75, height: 10.0, leading: 0.0 }
+    assert metrics.ascent == 7.125 && metrics.descent == 2.75
+    assert metrics.height == 10.0 && metrics.leading == 0.0
+}
+
+test "font metrics leave sign handling to the platform" {
+    let metrics = FontMetricsCommon { ascent: 9.5, descent: -3.0, height: 12.5, leading: -0.5 }
+    assert metrics.ascent == 9.5 && metrics.descent == -3.0
+    assert metrics.height == 12.5 && metrics.leading == -0.5
+}

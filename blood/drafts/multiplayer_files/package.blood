@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/MultiplayerFiles.kt
+Package { name: "multiplayer_files", caps: [], entry: "multiplayer_files.main" }

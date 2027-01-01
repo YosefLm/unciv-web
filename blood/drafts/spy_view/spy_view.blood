@@ -1,0 +1,31 @@
+// Original: core/src/com/unciv/view/SpyView.kt
+namespace spy_view
+
+pub struct SpyView { pub spy: i32, pub viewer: i32, pub spectator: bool, pub game: i32 }
+pub trait SpyHost {
+    fn owner(h: Self, spy: i32) -> i32
+    fn name(h: Self, spy: i32) -> str
+    fn rank(h: Self, spy: i32) -> i32
+    fn city(h: Self, spy: i32) -> Option<i32>
+    fn foreign_city(h: Self, game: i32, city: i32) -> i32
+    fn unwrap(h: Self, view: i32) -> i32
+    fn can_move(h: Self, spy: i32, city: i32) -> bool
+    fn relocate(mut h: Self, spy: i32, city: Option<i32>)
+}
+pub fn city_view<T: SpyHost>(s: SpyView, h: T) -> Option<i32> {
+    if h.city(s.spy) is .Some(id) { return .Some(h.foreign_city(s.game, id)) }
+    .None
+}
+pub fn can_move_to<T: SpyHost>(s: SpyView, h: T, view: i32) -> bool {
+    h.can_move(s.spy, h.unwrap(view))
+}
+pub fn try_move<T: SpyHost>(s: SpyView, mut h: T, view: Option<i32>) -> bool {
+    let city: Option<i32> = match view { .Some(id) => .Some(h.unwrap(id)), .None => .None }
+    h.relocate(s.spy, city)
+    true
+}
+
+pub fn main() {
+    let _ = SpyView { spy: 3, viewer: 1, spectator: false, game: 2 }
+}
+

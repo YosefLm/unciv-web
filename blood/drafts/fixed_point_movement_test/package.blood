@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt
+Package { name: "fixed_point_movement_test", caps: [], entry: "fixed_point_movement_test.main" }

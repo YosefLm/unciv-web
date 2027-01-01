@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/CityStatsTable.kt
+Package { name: "city_stats_table", caps: [], entry: "city_stats_table.main" }

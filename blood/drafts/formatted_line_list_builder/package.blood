@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/FormattedLineListBuilder.kt
+Package { name: "formatted_line_list_builder", caps: [], entry: "formatted_line_list_builder.main" }

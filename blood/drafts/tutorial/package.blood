@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/Tutorial.kt
+Package { name: "tutorial", caps: [], entry: "tutorial.main" }

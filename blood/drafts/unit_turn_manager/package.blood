@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapunit/UnitTurnManager.kt
+Package { name: "unit_turn_manager", entry: "unit_turn_manager.main", caps: [] }

@@ -1,0 +1,14 @@
+// Original: web/validation/desktop-network-contract/src/main/kotlin/com/unciv/logic/multiplayer/apiv2/Main.kt
+namespace desktop_contract
+
+pub fn apply(engine_is_cio: bool, read_ping: fn() -> Vec<i32>, send_pong: fn(Vec<i32>), observed: fn(i32, Vec<i32>) -> bool) -> bool {
+    if !engine_is_cio { return false }
+    let payload = read_ping()
+    if payload.len() != 3 || payload[0] != 49 || payload[1] != 50 || payload[2] != 51 { return false }
+    send_pong([85,102,119])
+    observed(10, [85,102,119])
+}
+
+pub fn main() {
+    let run: fn(bool, fn() -> Vec<i32>, fn(Vec<i32>), fn(i32, Vec<i32>) -> bool) -> bool = apply
+}

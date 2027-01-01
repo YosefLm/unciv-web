@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/BuyButtonFactory.kt
+Package { name: "buy_button_factory", caps: [], entry: "buy_button_factory.main" }

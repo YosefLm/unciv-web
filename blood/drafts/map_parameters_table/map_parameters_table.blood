@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/MapParametersTable.kt
+namespace map_parameters_table
+
+pub fn allow_empty(editor: bool, random_map: bool) -> bool { editor && !random_map }
+pub fn size_fields(custom: bool, rectangular: bool, hexagonal: bool, flat: bool) -> str {
+    if !custom { return "" }
+    if hexagonal || flat { return "Radius" }
+    if rectangular { return "WidthHeight" }
+    ""
+}
+pub fn accept_preview(active: bool, generation: i32, latest: i32) -> bool { active && generation == latest }
+
+pub fn main() {
+    let _ = size_fields(true, true, false, false)
+}

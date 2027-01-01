@@ -1,0 +1,69 @@
+// Original: core/src/com/unciv/logic/map/mapunit/actions/UnitActionsFromUniques.kt
+namespace unit_actions_from_uniques
+
+// Host resolves unique conditions, tile filters and diplomacy before planning.
+// Missing actions are hidden. Disabled actions remain visible.
+pub enum Command { Found(bool), Setup, Paradrop, AirSweep, Guard, Repair(i32) }
+pub struct Action {
+    pub command: Command, pub enabled: bool
+    pub current: bool = false
+    pub confirm_promise: bool = false
+}
+pub struct Settlement {
+    pub found: bool, pub puppet: bool, pub water: bool, pub impassable: bool,
+    pub one_city: bool, pub owned_capital: bool, pub can_settle: bool,
+    pub ai: bool, pub breaks_promise: bool
+}
+pub fn founding(s: Settlement, movement: bool) -> Option<Action> {
+    if !s.found && !s.puppet { return .None }
+    if s.water || s.impassable || (s.one_city && s.owned_capital) { return .None }
+    let enabled = movement && s.can_settle
+    return .Some(Action { command: .Found(!s.found), enabled: enabled,
+        confirm_promise: enabled && !s.ai && s.breaks_promise })
+}
+
+pub struct Stances {
+    pub movement: bool, pub moved: bool, pub embarked: bool,
+    pub must_setup: bool, pub setup: bool, pub may_drop: bool, pub dropping: bool,
+    pub may_sweep: bool, pub sweeping: bool, pub can_attack: bool,
+    pub withdraws: bool, pub guarding: bool
+}
+pub fn stance_actions(s: Stances) -> Vec<Action> {
+    let actions: Vec<Action> = []
+    if s.must_setup && !s.embarked {
+        actions.push(Action { command: .Setup, current: s.setup, enabled: s.movement && !s.setup })
+    }
+    if s.may_drop {
+        actions.push(Action { command: .Paradrop, current: s.dropping, enabled: !s.moved })
+    }
+    if s.may_sweep {
+        actions.push(Action { command: .AirSweep, current: s.sweeping, enabled: s.can_attack })
+    }
+    if s.withdraws && (s.guarding || s.movement) {
+        actions.push(Action { command: .Guard, current: s.guarding, enabled: !s.guarding })
+    }
+    return actions
+}
+
+pub struct RepairSite {
+    pub pillaged: bool, pub ongoing: bool, pub remaining: i32,
+    pub repair_time: i32, pub build_time: i32,
+    pub repair_defined: bool, pub builder: bool, pub embarked: bool, pub city_center: bool,
+    pub matches_filter: bool, pub enemy: bool, pub outside_borders: bool
+}
+pub fn repair_turns(site: RepairSite) -> i32 {
+    if !site.pillaged { return 0 }
+    if site.ongoing { return site.remaining }
+    if site.repair_time < site.build_time { return site.repair_time }
+    return site.build_time
+}
+pub fn repair_action(site: RepairSite, movement: bool) -> Option<Action> {
+    if !site.repair_defined || !site.builder || site.embarked || site.city_center { return .None }
+    if !site.pillaged || !site.matches_filter { return .None }
+    let enabled = movement && !site.ongoing && !site.enemy && !site.outside_borders
+    return .Some(Action { command: .Repair(repair_turns(site)), enabled: enabled })
+}
+pub fn main() {
+    let action = founding(Settlement { found: true, puppet: false, water: false, impassable: false,
+        one_city: false, owned_capital: false, can_settle: true, ai: false, breaks_promise: true }, true)
+}

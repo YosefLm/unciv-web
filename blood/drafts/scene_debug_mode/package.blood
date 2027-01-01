@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/basescreen/SceneDebugMode.kt
+Package { name: "scene_debug_mode", caps: [], entry: "scene_debug_mode.main" }

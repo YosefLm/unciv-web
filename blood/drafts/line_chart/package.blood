@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/LineChart.kt
+Package { name: "line_chart", caps: [], entry: "line_chart.main" }

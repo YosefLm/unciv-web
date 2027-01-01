@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/options/AutomationTab.kt
+Package { name: "automation_tab", caps: [], entry: "automation_tab.main" }

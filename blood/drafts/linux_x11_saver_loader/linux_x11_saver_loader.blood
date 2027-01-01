@@ -1,0 +1,20 @@
+// Original: desktop/src/com/unciv/app/desktop/LinuxX11SaverLoader.kt
+namespace linux_x11_saver_loader
+
+pub enum Location { Absolute, External, Local }
+pub enum Outcome { Cancelled, Error(i32), Stream(i32) }
+pub fn required(os: str, device: str) -> bool { os == "Linux" && device == "X11GraphicsDevice" }
+pub fn start(path: str, external_parent_exists: bool) -> Location {
+    if path.starts_with("/") { .Absolute } else if external_parent_exists { .External } else { .Local }
+}
+pub fn chosen(success: bool, stream: i32, error: Option<i32>) -> Outcome {
+    if !success { return .Cancelled }
+    if error is .Some(id) { return .Error(id) }
+    .Stream(stream)
+}
+
+pub fn main() {
+    let _ = required("Linux", "X11GraphicsDevice")
+    let _ = start("save", true)
+    let _ = chosen(true, 2, .None)
+}

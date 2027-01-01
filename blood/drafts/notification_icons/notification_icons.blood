@@ -1,0 +1,41 @@
+// Original: core/src/com/unciv/logic/civilization/NotificationIcons.kt
+namespace notification_icons
+
+pub fn portrait(tech: bool, nation: bool, unit: bool, promotion: bool, resource: bool) -> str {
+    if tech { return "tech" }
+    if nation { return "nation" }
+    if unit { return "unit" }
+    if promotion { return "promotion" }
+    if resource { return "resource" }
+    "image"
+}
+pub fn path(name: str) -> str {
+    if name == "Barbarians" { return "ImprovementIcons/Barbarian encampment" }
+    if name == "City" { return "ImprovementIcons/City center" }
+    if name == "CityState" { return "OtherIcons/CityState" }
+    if name == "Crosshair" { return "OtherIcons/CrosshairB" }
+    if name == "Culture" { return "StatIcons/Culture" }
+    if name == "Construction" { return "StatIcons/Production" }
+    if name == "Death" { return "OtherIcons/DisbandUnit" }
+    if name == "Diplomacy" { return "OtherIcons/Diplomacy" }
+    if name == "Faith" { return "StatIcons/Faith" }
+    if name == "Food" { return "StatIcons/Food" }
+    if name == "Gold" { return "StatIcons/Gold" }
+    if name == "Growth" { return "StatIcons/Population" }
+    if name == "Happiness" { return "StatIcons/Happiness" }
+    if name == "Population" { return "StatIcons/Population" }
+    if name == "Production" { return "StatIcons/Production" }
+    if name == "Question" { return "OtherIcons/Question" }
+    if name == "Ruins" { return "ImprovementIcons/Ancient ruins" }
+    if name == "Science" { return "StatIcons/Science" }
+    if name == "Scout" { return "UnitIcons/Scout" }
+    if name == "Spy" { return "OtherIcons/Spy" }
+    if name == "Trade" { return "StatIcons/Acquire" }
+    if name == "War" { return "OtherIcons/Pillage" }
+    if name == "Quest" { return "OtherIcons/Quest" }
+    name.clone()
+}
+
+pub fn main() {
+    let _ = path("City")
+}

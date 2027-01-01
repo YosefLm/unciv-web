@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/utils/CollectionExtensions.kt
+Package { name: "collection_extensions", caps: [], entry: "collection_extensions.main" }

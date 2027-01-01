@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/filter/TechFilterTests.kt
+Package { name: "tech_filter_tests", caps: [], entry: "tech_filter_tests.main" }

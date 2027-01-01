@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/models/ruleset/unit/UnitNameGroup.kt
+namespace unit_name_group
+
+pub fn link(name: str) -> str { "Unit Names/${name}" }
+pub fn sort_group(has_unit: bool, first: i32) -> i32 {
+    if has_unit { return first }
+    100
+}
+pub fn category(has_unit: bool, first: str) -> str {
+    if has_unit { return first.clone() }
+    "Other"
+}
+pub fn wiki(language: str, encoded: str) -> str {
+    "https://${language}.wikipedia.org/w/index.php?search=${encoded}"
+}
+
+pub fn main() {
+    let _ = link("Rome")
+}

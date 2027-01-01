@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/ui/components/fonts/ModFontsTests.kt
+Package { name: "mod_fonts_tests", caps: [], entry: "mod_fonts_tests.main" }

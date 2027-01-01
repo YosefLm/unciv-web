@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/multiplayerscreens/GameList.kt
+namespace game_list
+
+pub fn compare(ours: bool, other: bool, name_order: i32) -> i32 {
+    if ours == other { return name_order }
+    if ours { -1 } else { 1 }
+}
+pub fn indicators(turn: bool, error: bool) -> Vec<str> {
+    let result: Vec<str> = []
+    if turn { result.push("Turn") }
+    if error { result.push("Error") }
+    result
+}
+
+pub fn main() {
+    let _ = indicators(true, false)
+}

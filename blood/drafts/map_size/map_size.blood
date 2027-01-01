@@ -1,0 +1,26 @@
+// Original: core/src/com/unciv/logic/map/MapSize.kt
+namespace map_size
+
+pub fn smaller(radius: i32) -> str {
+    if radius >= 40 { return "Huge" }
+    if radius >= 30 { return "Large" }
+    if radius >= 20 { return "Medium" }
+    if radius >= 15 { return "Small" }
+    "Tiny"
+}
+pub fn adjusted_width(width: i32, wrap: bool) -> i32 {
+    if wrap && width % 2 != 0 { return width - 1 }
+    width
+}
+pub fn custom_error(width: i32, height: i32, radius: i32, wrap: bool) -> str {
+    let w = adjusted_width(width, wrap)
+    if wrap && w < 32 { return "World wrap requires a minimum width of 32 tiles" }
+    if w < 3 || height < 3 || radius < 2 { return "The provided map dimensions were too small" }
+    if radius > 500 { return "The provided map dimensions were too big" }
+    if height * 16 < w || w * 16 < height { return "The provided map dimensions had an unacceptable aspect ratio" }
+    ""
+}
+
+pub fn main() {
+    let _ = custom_error(33, 21, 15, true)
+}

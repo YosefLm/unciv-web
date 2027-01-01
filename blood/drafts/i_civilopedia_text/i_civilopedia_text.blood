@@ -1,0 +1,29 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/ICivilopediaText.kt
+namespace i_civilopedia_text
+
+pub fn compose(header: str, outer: Vec<str>, linked: Vec<bool>, middle: Vec<str>) -> Vec<str> {
+    let lines: Vec<str> = []
+    if header != "" {
+        lines.push(header.clone())
+        lines.push("Separator")
+    }
+    let inserted = false
+    for i in 0..outer.len() {
+        if !inserted && outer[i] != "" && linked[i] {
+            if i > 0 { lines.push("") }
+            for j in 0..middle.len() { lines.push(middle[j].clone()) }
+            lines.push("")
+            inserted = true
+        }
+        lines.push(outer[i].clone())
+    }
+    if !inserted {
+        if outer.len() > 0 { lines.push("") }
+        for j in 0..middle.len() { lines.push(middle[j].clone()) }
+    }
+    lines
+}
+
+pub fn main() {
+    let _ = compose("Title", ["Link"], [true], ["Detail"])
+}

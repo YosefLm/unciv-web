@@ -1,0 +1,184 @@
+// Original: core/src/com/unciv/logic/automation/city/ConstructionAutomation.kt
+namespace construction_automation
+
+// The host evaluates ruleset filters, simulates city stat changes, and supplies
+// the preferred military unit and workboat search result for this turn.
+pub struct Candidate {
+    pub name: str, pub cost: i32, pub remaining: i32, pub ai_weight: f32,
+    pub buildable: bool, pub disabled: bool, pub avoid: bool, pub spaceship: bool,
+    pub worker: bool, pub boat: bool, pub automated: bool, pub military_pick: bool
+}
+
+pub struct Building {
+    pub item: Candidate, pub wonder: bool, pub health: f32, pub strength: f32,
+    pub starting_experience: Vec<f32>, pub unlocks_nukes: bool, pub victory: bool,
+    pub enables_space: bool, pub wonder_personality_bonus: f32,
+    pub creates_improvement: bool, pub provides_resources: bool,
+    pub converts_resources: bool, pub uses_space_resource: bool,
+    pub delta: [f32; 7], pub unique_bonus: [f32; 7]
+}
+
+pub struct City {
+    pub name: str, pub current: str, pub perpetual: bool, pub ai: bool,
+    pub autoplay: bool, pub puppet: bool, pub resistance: bool, pub screen_open: bool,
+    pub above_average: bool, pub population_total: i32, pub cities: i32,
+    pub at_war: bool, pub exposed: bool, pub health: f32, pub strength: f32,
+    pub happiness: i32, pub culture: f32, pub tech_rank: i32,
+    pub military: i32, pub workers: f32, pub deficit: i32, pub income: f32,
+    pub gold: i32, pub fears_barbarians: bool, pub unguarded_settler: bool,
+    pub military_focus: f32, pub defense_focus: f32, pub aggression_focus: f32,
+    pub science_focus: f32, pub stat_focus: [f32; 7],
+    pub spaceship_enabled: bool, pub nearby_boat: bool, pub reachable_sea_resource: bool,
+    pub science: bool, pub gold_option: bool, pub culture_option: bool, pub faith: bool,
+    pub all_techs: bool, pub all_policies: bool
+}
+
+pub trait Host {
+    fn rank_stats(host: Self, stats: [f32]) -> f32
+    fn set_current(mut host: Self, name: str)
+    fn notify_production(mut host: Self, text: str)
+}
+
+priv struct Choice { name: str, score: f32 }
+
+priv fn eligible(city: City, item: Candidate) -> bool {
+    item.buildable && !item.avoid && (city.ai || !item.disabled)
+}
+
+priv fn consider(mut best: Option<Choice>, city: City, item: Candidate, weight: f32) {
+    let factor = if city.ai { item.ai_weight } else { 1.0f32 }
+    let score = std.num.max(weight * factor / std.num.max(1, item.remaining).to_f32(), 0.0)
+    if best is .Some(old) { if old.score >= score { return } }
+    best = .Some(Choice { name: item.name.clone(), score })
+}
+
+priv fn building_value<H: Host>(host: H, city: City, b: Building) -> f32 {
+    // Stat order: production, food, gold, science, culture, happiness, faith.
+    let stats = b.delta.clone()
+    for i in 0..7 { stats[i] += b.unique_bonus[i] }
+    stats[0] *= 2.0
+    stats[1] *= 3.0
+    stats[2] *= 2.0
+    if city.culture < 2.0 { stats[4] *= 2.0 }
+    if city.happiness < 10 || city.happiness < city.cities { stats[5] *= 3.0 }
+    for i in 0..7 { stats[i] *= city.stat_focus[i] }
+    let value = host.rank_stats(stats)
+    let war = if city.at_war { 1.0f32 } else { 0.5f32 }
+    if city.exposed { war *= 2.0 }
+    let defense = war * b.health / city.health * city.defense_focus
+    defense += war * b.strength / (city.strength + 3.0) * city.defense_focus
+    for xp in b.starting_experience {
+        let m = xp / 5.0
+        if !city.above_average { m *= 0.2 }
+        defense += m * city.military_focus * std.num.max(city.aggression_focus, 1.0)
+    }
+    if b.unlocks_nukes { defense += 10.0 * city.military_focus }
+    value += defense
+    if city.above_average {
+        if b.victory { value += 20.0 }
+        if b.enables_space { value += 10.0 * city.science_focus }
+    }
+    if b.wonder { value += b.wonder_personality_bonus - city.tech_rank.to_f32() }
+    else if b.creates_improvement { value += 5.0 }
+    else if b.provides_resources { value += 3.0 }
+    else if b.converts_resources { value += 1.5 }
+    else if b.uses_space_resource { value -= 4.0 }
+    value
+}
+
+priv fn military_weight(city: City) -> Option<f32> {
+    if city.deficit > 0 || city.gold < -50 { return .None }
+    if !city.at_war && (!city.above_average || city.income < 0.0 || city.military > std.num.max(7, city.cities * 5)) { return .None }
+    let ratio = city.cities.to_f32() / (city.military + 1).to_f32()
+    let m = 1.0f32 + ratio.to_f64().sqrt().to_f32() / 2.0
+    if city.at_war { m *= 2.0 }
+    if city.fears_barbarians { m = 2.0 }
+    if !city.above_average { m /= 5.0 }
+    if city.unguarded_settler { m = 5.0 }
+    if !city.ai && !city.autoplay { m /= 2.0 }
+    .Some(m * city.military_focus)
+}
+
+priv fn fallback(city: City) -> str {
+    if city.science && !city.all_techs { return "Science" }
+    if city.gold_option { return "Gold" }
+    if city.culture_option && !city.all_policies { return "Culture" }
+    if city.faith { return "Faith" }
+    "Nothing"
+}
+
+pub fn choose_next_construction<H: Host>(mut host: H, city: City, buildings: [Building], units: [Candidate]) {
+    if !city.perpetual { return }
+    let best: Option<Choice> = .None
+    let part: Option<Candidate> = .None
+    for b in buildings {
+        if !eligible(city, b.item) { continue }
+        if b.wonder && (city.puppet || !city.above_average || city.population_total < 12) { continue }
+        consider(mut best, city, b.item, building_value(host, city, b))
+        if !b.wonder && b.item.spaceship && part.is_none() { part = .Some(b.item.clone()) }
+    }
+    if !city.puppet {
+        let worker: Option<Candidate> = .None
+        let boat: Option<Candidate> = .None
+        let military: Option<Candidate> = .None
+        let worker_cost = 2147483647i32
+        let boat_cost = 2147483647i32
+        for unit in units {
+            if !eligible(city, unit) { continue }
+            if unit.spaceship && part.is_none() { part = .Some(unit.clone()) }
+            if unit.military_pick && military.is_none() { military = .Some(unit.clone()) }
+            if !unit.automated { continue }
+            if unit.worker && unit.cost < worker_cost { worker = .Some(unit.clone()); worker_cost = unit.cost }
+            if unit.boat && unit.cost < boat_cost { boat = .Some(unit.clone()); boat_cost = unit.cost }
+        }
+        if city.above_average && city.spaceship_enabled {
+            if part is .Some(item) { consider(mut best, city, item, 20.0) }
+        }
+        let wanted = if city.cities <= 1 { 1.0f32 } else if city.cities <= 5 { city.cities.to_f32() * 1.8f32 }
+            else { 9.0f32 + 1.3f32 * (city.cities - 5).to_f32() }
+        if city.workers < wanted {
+            if worker is .Some(item) { consider(mut best, city, item, wanted / (city.workers + 0.17)) }
+        }
+        if !city.nearby_boat && city.reachable_sea_resource {
+            if boat is .Some(item) { consider(mut best, city, item, 6.0) }
+        }
+        if military is .Some(item) {
+            if military_weight(city) is .Some(weight) { consider(mut best, city, item, weight) }
+        }
+    }
+    let chosen = if best is .Some(choice) { choice.name.clone() } else { fallback(city) }
+    host.set_current(chosen)
+    if !city.resistance && !city.ai && !city.screen_open && city.current != chosen {
+        let name = city.name
+        host.notify_production("[${name}] has started working on [${chosen}]")
+    }
+}
+
+priv struct DraftHost { choice: str }
+impl Host for DraftHost {
+    fn rank_stats(host: Self, stats: [f32]) -> f32 {
+        let sum = 0.0f32
+        for stat in stats { sum += stat }
+        sum
+    }
+    fn set_current(mut host: Self, name: str) { host.choice = name.clone() }
+    fn notify_production(mut host: Self, text: str) {}
+}
+
+pub fn main() {
+    let city = City {
+        name: "Capital", current: "Nothing", perpetual: true, ai: true, autoplay: false,
+        puppet: false, resistance: false, screen_open: false, above_average: true,
+        population_total: 5, cities: 1, at_war: false, exposed: false, health: 200.0,
+        strength: 10.0, happiness: 8, culture: 1.0, tech_rank: 0, military: 1, workers: 0.0,
+        deficit: 0, income: 1.0, gold: 20, fears_barbarians: false, unguarded_settler: false,
+        military_focus: 1.0, defense_focus: 1.0, aggression_focus: 1.0, science_focus: 1.0,
+        stat_focus: [1.0,1.0,1.0,1.0,1.0,1.0,1.0], spaceship_enabled: false,
+        nearby_boat: false, reachable_sea_resource: false, science: true, gold_option: true,
+        culture_option: false, faith: false, all_techs: false, all_policies: false
+    }
+    let host = DraftHost { choice: "" }
+    let buildings: Vec<Building> = []
+    let units: Vec<Candidate> = []
+    choose_next_construction(mut host, city, buildings, units)
+}

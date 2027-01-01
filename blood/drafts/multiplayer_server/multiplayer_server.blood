@@ -1,0 +1,94 @@
+// Original: core/src/com/unciv/logic/multiplayer/storage/MultiplayerServer.kt
+namespace multiplayer_server
+
+@derive(Copy, Eq)
+pub struct Features { pub auth_version: i32, pub chat_version: i32 }
+pub struct Server { pub identifier: Option<str>, pub headers: Option<Map<str, str>>, pub features: Features }
+pub struct Settings { pub url: str, pub authorization: str, pub user: str, pub password: Option<str> }
+pub struct Storage { pub dropbox: bool, pub url: str, pub headers: Map<str, str> }
+pub struct Status { pub success: bool, pub request_url: str, pub parsed: Option<Features> }
+pub enum Error { RateLimit, Auth, Missing, EmptyPreview, Serialization, Transport }
+pub fn Server.url(s: Server, settings: Settings) -> str { (s.identifier ?? settings.url).clone() }
+pub fn Server.storage(s: Server, settings: Settings) -> Storage {
+    let url = s.url(settings)
+    let headers: Map<str, str> = Map.new()
+    if url != "Dropbox" {
+        if s.headers is .Some(custom) { headers = custom.clone() }
+        else { headers.insert("Authorization", settings.authorization.clone()) }
+    }
+    Storage { dropbox: url == "Dropbox", url: url, headers: headers }
+}
+// Host owns transport, codecs, live game/preview handles and UI operations.
+pub trait Host {
+    fn status(mut h: Self, url: str) -> Status from {} fails { Error }
+    fn refresh_chat(mut h: Self)
+    fn authenticate(mut h: Self, storage: Storage, user: str, password: str) -> bool fails { Error }
+    fn change_password(mut h: Self, storage: Storage, password: str) -> bool fails { Error }
+    fn encode_game(mut h: Self, game: u64, zip: bool, checksum: bool) -> str from {} fails { Error }
+    fn preview(mut h: Self, game: u64) -> u64
+    fn encode_preview(h: Self, preview: u64) -> str from {} fails { Error }
+    fn save(mut h: Self, storage: Storage, key: str, data: str) fails { Error }
+    fn load_game(mut h: Self, storage: Storage, key: str) -> u64 fails { Error }
+    fn set_url(mut h: Self, game: u64, url: str)
+    fn mark_current(mut h: Self, game: u64)
+    fn load_preview(mut h: Self, storage: Storage, key: str) -> Option<u64> fails { Error }
+    fn migrate_civ_id(mut h: Self, preview: u64)
+}
+pub fn Server.check_status<H: Host>(mut s: Server, mut settings: Settings, mut h: H) -> bool fails { Error } {
+    let url = s.url(settings)
+    let response = h.status("${url}/isalive")?
+    if !response.success { return false }
+    let features = response.parsed ?? Features { auth_version: 0, chat_version: 0 }
+    if features != s.features {
+        h.refresh_chat()
+        s.features = features
+    }
+    if url == settings.url {
+        let final_url = response.request_url
+        let end = final_url.len()
+        if final_url.ends_with("/isalive") { end -= 8 }
+        settings.url = final_url[0..end].clone()
+    }
+    true
+}
+pub fn Server.authenticate<H: Host>(s: Server, mut settings: Settings, mut h: H, password: Option<str>) -> bool fails { Error } {
+    if s.features.auth_version == 0 { return true }
+    let value = password ?? (settings.password ?? "")
+    let ok = h.authenticate(s.storage(settings), settings.user, value)?
+    if ok && !password.is_none() { settings.password = password.clone() }
+    ok
+}
+pub fn Server.set_password<H: Host>(s: Server, mut settings: Settings, mut h: H, password: str) -> bool fails { Error } {
+    if s.features.auth_version <= 0 { return false }
+    let ok = h.change_password(s.storage(settings), password)?
+    if ok { settings.password = .Some(password.clone()) }
+    ok
+}
+pub fn preview_key(id: str) -> str { "${id}_Preview" }
+pub fn upload_preview<H: Host>(storage: Storage, mut h: H, id: str, preview: u64) fails { Error } {
+    let data = h.encode_preview(preview)?
+    h.save(storage, preview_key(id), data)?
+}
+pub fn upload<H: Host>(storage: Storage, mut h: H, id: str, game: u64, with_preview: bool) fails { Error } {
+    let data = h.encode_game(game, true, true)?
+    h.save(storage, id, data)?
+    if with_preview {
+        let preview = h.preview(game)
+        upload_preview(storage, mut h, id, preview)?
+    }
+}
+pub fn Server.download<H: Host>(s: Server, settings: Settings, mut h: H, id: str, mark_current: bool) -> u64 fails { Error } {
+    let game = h.load_game(s.storage(settings), id)?
+    h.set_url(game, settings.url)
+    if mark_current { h.mark_current(game) }
+    game
+}
+pub fn download_preview<H: Host>(storage: Storage, mut h: H, id: str) -> u64 fails { Error } {
+    let result = h.load_preview(storage, preview_key(id))?
+    let .Some(preview) = result else { fail Error.EmptyPreview }
+    h.migrate_civ_id(preview)
+    preview
+}
+pub fn main() {
+    let key = preview_key("example")
+}

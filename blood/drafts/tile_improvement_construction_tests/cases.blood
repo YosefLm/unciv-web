@@ -1,0 +1,112 @@
+// Original: tests/src/com/unciv/logic/map/TileImprovementConstructionTests.kt
+namespace tile_improvement_construction_tests
+
+@derive(Copy, Eq)
+pub enum Case { Landmark, ChangeTerrain, Citadel, BuildRoad, RemoveRoad, RemoveMill, KeepCamp, ForestPermission, KeepForest, YieldChange }
+pub fn cases() -> Vec<Case> {
+    let list: Vec<Case> = [.Landmark, .ChangeTerrain, .Citadel, .BuildRoad, .RemoveRoad,
+        .RemoveMill, .KeepCamp, .ForestPermission, .KeepForest, .YieldChange]
+    list
+}
+pub trait Host {
+    fn new_map(mut h: Self, radius: i32)
+    fn add_civ_with_all_techs(mut h: Self)
+    fn add_city(mut h: Self, x: i32, y: i32)
+    fn select_tile(mut h: Self, x: i32, y: i32)
+    fn set_base(mut h: Self, name: str)
+    fn base(h: Self) -> str from {}
+    fn feature(mut h: Self, name: str)
+    fn features(h: Self) -> Vec<str> from {}
+    fn resource(mut h: Self, name: str)
+    fn set_road(mut h: Self, status: str)
+    fn road(h: Self) -> str from {}
+    fn neighbors_owned(h: Self) -> bool
+    fn create(mut h: Self, unique: Option<str>, allowed: Option<str>) -> str from {}
+    fn can_build(h: Self, name: str) -> bool
+    fn build(mut h: Self, name: str, with_civ: bool)
+    fn improvement(h: Self) -> Option<str> from {}
+    // Compare all stats, treating unspecified fields as zero.
+    fn stats_equal(h: Self, food: f32, production: f32) -> bool
+    fn delta_equal(h: Self, action: str, food: f32, production: f32) -> bool
+}
+pub fn run_case<H: Host>(mut h: H, scenario: Case) -> bool {
+    h.new_map(4)
+    h.add_civ_with_all_techs()
+    h.add_city(0, 0)
+    h.select_tile(1, 1)
+    match scenario {
+        .Landmark => {
+            h.set_base("Plains")
+            h.feature("Hill")
+            h.feature("Forest")
+            let before = h.features()
+            if before.len() != 2 || before[0] != "Hill" || before[1] != "Forest" { return false }
+            h.build("Landmark", false)
+            let after = h.features()
+            after.len() == 1 && after[0] == "Hill"
+        }
+        .ChangeTerrain => {
+            let name = h.create(.Some("Turn this tile into a [Coast] tile"), .None)
+            h.build(name, true)
+            h.base() == "Coast"
+        }
+        .Citadel => {
+            if h.neighbors_owned() { return false }
+            h.build("Citadel", true)
+            h.neighbors_owned()
+        }
+        .BuildRoad => {
+            h.build("Road", false)
+            h.road() == "Road"
+        }
+        .RemoveRoad => {
+            h.set_road("Road")
+            h.build("Remove Road", false)
+            h.road() == "None"
+        }
+        .RemoveMill => {
+            h.feature("Forest")
+            h.build("Lumber mill", false)
+            if h.improvement() != .Some("Lumber mill") { return false }
+            h.build("Remove Forest", false)
+            h.features().len() == 0 && h.improvement().is_none()
+        }
+        .KeepCamp => {
+            h.feature("Forest")
+            h.resource("Deer")
+            h.set_base("Plains")
+            h.build("Camp", false)
+            if h.improvement() != .Some("Camp") { return false }
+            h.build("Remove Forest", false)
+            h.features().len() == 0 && h.improvement() == .Some("Camp")
+        }
+        .ForestPermission => {
+            h.set_base("Grassland")
+            h.feature("Forest")
+            let plain = h.create(.None, .None)
+            if h.can_build(plain) { return false }
+            let allowed = h.create(.None, .Some("Forest"))
+            if !h.can_build(allowed) { return false }
+            h.build(allowed, false)
+            h.improvement() == .Some(allowed) && h.features().contains("Forest")
+        }
+        .KeepForest => {
+            h.set_base("Grassland")
+            h.feature("Forest")
+            let name = h.create(.Some("Does not need removal of [Forest]"), .None)
+            if !h.can_build(name) { return false }
+            h.build(name, false)
+            h.improvement() == .Some(name) && h.features().contains("Forest")
+        }
+        .YieldChange => {
+            h.set_base("Grassland")
+            h.feature("Forest")
+            h.build("Lumber mill", false)
+            if h.improvement() != .Some("Lumber mill") { return false }
+            h.stats_equal(1.0f32, 3.0f32) && h.delta_equal("Remove Forest", 1.0f32, -3.0f32)
+        }
+    }
+}
+pub fn main() {
+    let scenarios = cases()
+}

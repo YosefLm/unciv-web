@@ -1,0 +1,2 @@
+// Original: android/src/com/unciv/app/MultiplayerTurnCheckWorker.kt
+Package { name: "multiplayer_turn_check_worker", caps: [], entry: "multiplayer_turn_check_worker.main" }

@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/testing/BaseTestRunner.kt
+Package { name: "base_test_runner", caps: [], entry: "base_test_runner.main" }

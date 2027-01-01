@@ -1,0 +1,56 @@
+// Original: core/src/com/unciv/json/UncivJson.kt
+namespace unciv_json
+
+pub enum Serializer { Duration, KeyCharAndCode, HexCoord, InternedString }
+pub struct Json {
+    pub ignore_deprecated: bool,
+    pub ignore_unknown_fields: bool,
+    pub serializers: Vec<Serializer>,
+    priv strings: Map<str, u64>
+}
+
+pub fn json() -> Json {
+    Json {
+        ignore_deprecated: true, ignore_unknown_fields: true,
+        serializers: [.Duration, .KeyCharAndCode, .HexCoord, .InternedString],
+        strings: Map.new()
+    }
+}
+
+pub fn write_string(value: str) -> str { std.json.encode(value) }
+
+// Host unwraps object.value and converts primitive tokens using asString.
+pub fn Json.read_string(mut parser: Json, value: Option<str>) -> Option<u64> {
+    let .Some(text) = value else { return .None }
+    if parser.strings.lookup_str(text) is .Some(id) { return .Some(id) }
+    let id = parser.strings.len()
+    parser.strings.insert(text.clone(), id)
+    .Some(id)
+}
+
+pub fn Json.string_at(parser: Json, id: u64) -> str {
+    parser.strings.keys_view()[id].clone()
+}
+
+pub enum FileKind { Internal, Local, External }
+pub struct FileHandle { pub kind: FileKind, pub name: str, pub contents: str }
+pub struct ParseError { pub message: str, pub offset: u64 }
+
+// A host file handle carries the UTF-8 data for the chosen storage location.
+pub fn Json.from_json_file<T: std.Json>(parser: Json, file: FileHandle) -> T fails { ParseError } {
+    try { std.json.decode<T>(file.contents)? } catch {
+        std.json.Bad { at, .. } => {
+            let name = file.name
+            fail ParseError { message: "Could not parse json of file ${name}", offset: at }
+        }
+    }
+}
+
+pub fn main() {
+    let parser = json()
+    let file = FileHandle { kind: .Internal, name: "asset.json", contents: write_string("Unciv") }
+    try {
+        let text = Json.from_json_file<str>(parser, file)?
+        let _ = parser.read_string(.Some(text))
+    } catch { ParseError { message, offset } => return }
+}

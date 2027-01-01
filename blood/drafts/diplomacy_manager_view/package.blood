@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/view/DiplomacyManagerView.kt
+Package { name: "diplomacy_manager_view", caps: [], entry: "diplomacy_manager_view.main" }

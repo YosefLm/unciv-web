@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/CivilopediaCategories.kt
+namespace civilopedia_categories
+
+pub fn building_visible(wonders: bool, building_type: str) -> bool {
+    if wonders { return building_type != "Building" }
+    building_type == "Building"
+}
+pub fn personality_visible(name: str, nation_personalities: Vec<str>) -> bool {
+    for personality in nation_personalities { if personality == name { return true } }
+    false
+}
+pub fn tutorial_count(tutorials: i32, global_uniques: bool) -> i32 {
+    if global_uniques { return tutorials + 1 }
+    tutorials
+}
+
+pub fn main() {
+    let _ = personality_visible("Neutral", ["Neutral"])
+}

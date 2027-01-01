@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/diplomacyscreen/OffersListScroll.kt
+namespace offers_list_scroll
+
+pub fn transferable(tradable: bool, peace: bool, research: bool, gold: i32, cost: i32) -> bool {
+    tradable && !peace && (!research || gold > cost * 2)
+}
+pub fn transfer(kind: str, amount: i32) -> i32 {
+    if kind == "Treaty" { return amount }
+    let cap: i32 = if kind == "Gold" { 50 } else { 1 }
+    if amount < cap { amount } else { cap }
+}
+
+pub fn main() {
+    let _ = transfer("Gold", 75)
+}

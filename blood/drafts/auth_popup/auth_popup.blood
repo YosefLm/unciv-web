@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/ui/popups/AuthPopup.kt
+namespace auth_popup
+
+pub enum Event { Open, Failed, Success, Cancel }
+pub struct State { pub header: str, pub callback: Option<bool>, pub closed: bool }
+pub fn transition(event: Event) -> State {
+    let result: Option<bool> = match event { .Success => .Some(true), .Cancel => .Some(false), _ => .None }
+    let header = if event is .Failed { "Authentication failed" } else { "Please enter your server password" }
+    .{ header: header.clone(), callback: result, closed: result is .Some }
+}
+
+pub fn main() {
+    let _ = transition(.Failed)
+}

@@ -1,0 +1,108 @@
+// Original: tests/src/com/unciv/logic/battle/BattleTest.kt
+namespace battle_test
+
+@derive(Copy, Eq)
+pub enum Case {
+    Withdrawal, MeleeDamage, RangedDamage, MeleeKill, RangedKill,
+    Experience, BarbarianBelowCap, BarbarianAboveCap, SpendMovement, ExtraAttack
+}
+
+pub struct Damage { pub attacker_dealt: i32, pub defender_dealt: i32 }
+
+pub trait Scenario {
+    fn new_game(mut h: Self, astar: bool, radius: i32)
+    fn add_civ(mut h: Self, barbarian: bool) -> u64
+    fn unit(mut h: Self, civ: u64, name: str, x: i32, y: i32) -> u64
+    fn melee_with_unique(mut h: Self, civ: u64, x: i32, y: i32, unique_text: str) -> u64
+    fn withdrawal_text(h: Self) -> str
+    fn set_movement(mut h: Self, id: u64, points: f32)
+    fn set_health(mut h: Self, id: u64, hp: i32)
+    fn set_xp(mut h: Self, id: u64, xp: i32)
+    fn attack(mut h: Self, attacker: u64, defender: u64) -> Damage
+    fn health(h: Self, id: u64) -> i32
+    fn xp(h: Self, id: u64) -> i32
+    fn movement(h: Self, id: u64) -> f32
+    fn at(h: Self, id: u64, x: i32, y: i32) -> bool
+    fn destroyed(h: Self, id: u64) -> bool
+    fn check(mut h: Self, ok: bool, expectation: str)
+}
+
+pub fn cases() -> Vec<Case> {
+    [.Withdrawal, .MeleeDamage, .RangedDamage, .MeleeKill, .RangedKill,
+        .Experience, .BarbarianBelowCap, .BarbarianAboveCap, .SpendMovement, .ExtraAttack]
+}
+
+// Invoke once per pathfinding setting with a fresh TestGame.
+pub fn run_case<H: Scenario>(mut h: H, kind: Case, astar: bool) {
+    h.new_game(astar, 4)
+    let ours = h.add_civ(false)
+    let theirs = h.add_civ(false)
+    let attacker = h.unit(ours, "Warrior", 1, 0)
+    h.set_movement(attacker, 2.0)
+    let defender = h.unit(theirs, "Warrior", 0, 0)
+    h.set_movement(defender, 2.0)
+    if kind == .Withdrawal {
+        // Kotlin assigns this special defender to the attacker's civ.
+        let text = h.withdrawal_text()
+        defender = h.melee_with_unique(ours, 0, 1, text)
+        h.set_movement(defender, 2.0)
+    }
+    if kind == .RangedDamage || kind == .RangedKill {
+        attacker = h.unit(ours, "Archer", 0, 1)
+        if kind == .RangedKill { h.set_movement(attacker, 2.0) }
+    }
+    if kind == .MeleeKill || kind == .RangedKill { h.set_health(defender, 1) }
+    if kind == .BarbarianBelowCap || kind == .BarbarianAboveCap {
+        let barbarians = h.add_civ(true)
+        attacker = h.unit(barbarians, "Brute", 0, 1)
+        if kind == .BarbarianAboveCap { h.set_xp(defender, 35) }
+    }
+    if kind == .ExtraAttack {
+        attacker = h.melee_with_unique(ours, 0, 1, "[1] additional attacks per turn")
+        h.set_movement(attacker, 2.0)
+    }
+    let damage = h.attack(attacker, defender)
+    if kind == .Withdrawal {
+        h.check(damage.attacker_dealt == 0, "No attack damage")
+        h.check(damage.defender_dealt == 0, "No retaliation damage")
+        let left = !h.at(defender, 0, 1)
+        let stayed = h.at(attacker, 1, 0)
+        h.check(left, "Defender withdrew")
+        h.check(stayed, "Attacker stayed in place")
+    }
+    if kind == .MeleeDamage {
+        h.check(damage.attacker_dealt == 31, "31 attack damage")
+        h.check(damage.defender_dealt == 31, "31 retaliation damage")
+        let a = h.health(attacker)
+        let d = h.health(defender)
+        h.check(a == 69, "Attacker at 69 HP")
+        h.check(d == 69, "Defender at 69 HP")
+    }
+    if kind == .RangedDamage {
+        h.check(damage.attacker_dealt == 28, "28 ranged damage")
+        h.check(damage.defender_dealt == 0, "No retaliation")
+    }
+    if kind == .MeleeKill || kind == .RangedKill {
+        let y: i32 = if kind == .MeleeKill { 0 } else { 1 }
+        let position = h.at(attacker, 0, y)
+        let killed = h.destroyed(defender)
+        h.check(position, "Only melee advances after a kill")
+        h.check(killed, "Defender destroyed")
+    }
+    if kind == .Experience || kind == .BarbarianBelowCap || kind == .BarbarianAboveCap {
+        let expected: i32 = if kind == .BarbarianAboveCap { 35 } else { 4 }
+        let a = h.xp(attacker)
+        let d = h.xp(defender)
+        h.check(a == 5, "Attacker gains five XP")
+        h.check(d == expected, "Defender XP respects barbarian cap")
+    }
+    if kind == .Withdrawal || kind == .SpendMovement || kind == .ExtraAttack {
+        let expected: f32 = if kind == .ExtraAttack { 1.0 } else { 0.0 }
+        let remaining = h.movement(attacker)
+        h.check(remaining == expected, "Remaining movement after attack")
+    }
+}
+
+pub fn main() {
+    let scenarios = cases()
+}

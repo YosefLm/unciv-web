@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt
+namespace diplomacy_manager_tests
+
+pub fn liberation(actor: f32, liberated: f32, conquered: f32, observer: f32) -> bool {
+    actor == 0.0 && liberated == 66.0 && conquered == 0.0 && observer == 6.0
+}
+
+pub fn denouncer(opinion: f32) -> bool {
+    opinion == 0.0
+}
+
+pub fn main() {
+    let _ = denouncer(0.0)
+}

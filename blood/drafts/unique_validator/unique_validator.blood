@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/models/ruleset/validation/UniqueValidator.kt
+namespace unique_validator
+
+// The host evaluates each mod filter against the enabled ruleset names.
+pub fn disabled(required_matches: Vec<bool>, forbidden_matches: Vec<bool>) -> bool {
+    for present in required_matches { if !present { return true } }
+    for present in forbidden_matches { if present { return true } }
+    false
+}
+
+pub fn main() {
+    let _ = disabled([true], [false])
+}

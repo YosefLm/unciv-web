@@ -1,0 +1,96 @@
+// Original: core/src/com/unciv/logic/map/pathingmap/PathingMapCache.kt
+namespace pathing_map_cache
+
+@derive(Copy, Eq, Hash)
+pub struct Key { pub x: i32, pub y: i32, pub remaining: i32, pub full: i32 }
+pub fn fixed(move_points: f32) -> i32 {
+    let twice = (move_points * 60.0f32).to_i32()
+    (twice >> 1) + (twice & 1)
+}
+pub fn minus_fixed(points: i32, bits: i32) -> i32 { points * 30 - bits }
+pub struct Bits { pub words: Vec<u64> }
+pub fn Bits.new(size: u64) -> Bits {
+    let words: Vec<u64> = []
+    for i in 0..((size + 63) / 64) { words.push(0) }
+    Bits { words: words }
+}
+pub fn Bits.add(mut b: Bits, index: u64) {
+    let slot = index / 64
+    b.words[slot] = b.words[slot] | (1u64 << (index % 64))
+}
+pub fn Bits.contains(b: Bits, index: u64) -> bool {
+    (b.words[index / 64] & (1u64 << (index % 64))) != 0
+}
+pub fn Bits.count(b: Bits) -> u64 {
+    let n = 0u64
+    for word in b.words {
+        let value = word
+        while value != 0 {
+            value = value & (value - 1)
+            n += 1
+        }
+    }
+    n
+}
+pub struct Step { pub parent: u64, pub cost: i32 }
+pub struct Frontier { pub key: Key, pub storage_id: u64, pub pending: Bits, pub checked: Bits }
+pub struct Cache { pub frontier: Frontier, pub routes: Vec<u64>, pub same_turn: Map<u64, Step> }
+
+// Give each backing route array a unique ID. Forks carry no route copy:
+// writers update the owner's array directly under the caller's exclusive borrow.
+pub fn Cache.new(key: Key, storage_id: u64, size: u64) -> Cache {
+    let routes: Vec<u64> = []
+    for i in 0..size { routes.push(0) }
+    let frontier = Frontier { key: key, storage_id: storage_id, pending: Bits.new(size), checked: Bits.new(size) }
+    Cache { frontier: frontier, routes: routes, same_turn: Map.new() }
+}
+pub fn Cache.valid(c: Cache, key: Key) -> bool { c.frontier.key == key }
+pub fn Cache.fork(c: Cache) -> Frontier { c.frontier.clone() }
+pub fn Cache.matches(c: Cache, update: Frontier) -> bool {
+    c.valid(update.key) && c.frontier.storage_id == update.storage_id &&
+        c.frontier.pending.words.len() == update.pending.words.len() &&
+        c.frontier.checked.words.len() == update.checked.words.len()
+}
+pub fn Cache.write_route(mut c: Cache, update: Frontier, tile: u64, node: u64) -> bool {
+    if !c.matches(update) || tile >= c.routes.len() { return false }
+    c.routes[tile] = node
+    true
+}
+pub fn Cache.merge(mut c: Cache, mut update: Frontier) -> bool {
+    if !c.matches(update) { return false }
+    for i in 0..update.checked.words.len() {
+        let done = update.checked.words[i]
+        let keep = done ^ std.u64.MAX
+        c.frontier.checked.words[i] = c.frontier.checked.words[i] | done
+        update.pending.words[i] = update.pending.words[i] & keep
+        c.frontier.pending.words[i] = (c.frontier.pending.words[i] & keep) | update.pending.words[i]
+    }
+    true
+}
+pub fn Cache.clear(mut c: Cache) {
+    for i in 0..c.frontier.pending.words.len() {
+        c.frontier.pending.words[i] = 0
+        c.frontier.checked.words[i] = 0
+    }
+    for i in 0..c.routes.len() { c.routes[i] = 0 }
+    c.same_turn = Map.new()
+}
+pub fn debug_cell(raw: Option<u64>, destination: bool) -> str {
+    let node = raw ?? return "       "
+    if node == 0 { return "  /    " }
+    let turns = (node >> 41) & 63
+    let used = (node >> 32) & 511
+    let tag = if turns == 0 && used == 0 { "S" } else if destination { "D" }
+        else if ((node >> 23) & 511) != 0 { "*" } else { " " }
+    let pad = if turns < 10 { " " } else { "" }
+    let tenths = (used + 1) / 3
+    "${pad}${turns}/${tenths / 10}.${tenths % 10}${tag}"
+}
+pub fn main() {
+    let key = Key { x: 0, y: 0, remaining: fixed(1.0f32), full: fixed(2.0f32) }
+    let cache = Cache.new(key, 1, 100)
+    let update = cache.fork()
+    update.pending.add(65)
+    let _ = cache.merge(mut update)
+    cache.clear()
+}

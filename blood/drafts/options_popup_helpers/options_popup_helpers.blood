@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/popups/options/OptionsPopupHelpers.kt
+namespace options_popup_helpers
+
+pub struct Checkbox { pub columns: i32, pub update: bool }
+pub fn checkbox(new_row: bool, refresh: bool, has_world: bool) -> Checkbox {
+    .{ columns: if new_row { 2 } else { 1 }, update: refresh && has_world }
+}
+pub fn slider_events(dragging: bool) -> Vec<str> {
+    if dragging { return ["SetProperty"] }
+    ["Action", "SetProperty"]
+}
+
+pub fn main() {
+    let _ = slider_events(false)
+}

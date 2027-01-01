@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/tile/TileStatFunctions.kt
+Package { name: "tile_stat_functions", entry: "tile_stat_functions.main", caps: [] }

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/unit/AirUnitAutomation.kt
+Package { name: "air_unit_automation", caps: [], entry: "air_unit_automation.main" }

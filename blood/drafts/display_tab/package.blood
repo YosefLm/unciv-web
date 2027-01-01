@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/options/DisplayTab.kt
+Package { name: "display_tab", caps: [], entry: "display_tab.main" }

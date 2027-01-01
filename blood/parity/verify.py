@@ -46,7 +46,7 @@ def verify_pngs(out):
         expected.extend(['options-gameplay', 'options-display', 'options-automation', 'options-language'])
     if os.environ.get('BLOOD_WORLD') == '1':
         expected.extend(['04-tutorial', '05-leader', '06-map', '07-overview',
-                         '08-overview-stats', '09-overview-units', '10-map-return',
+                         '08-overview-stats', '09-overview-units', '10-map-return', '10-warrior-route',
                          '11-settler', '12-capital', '13-tech-tree', '14-capital-return',
                          '15-construction'])
     for name in expected:
@@ -75,7 +75,9 @@ def main():
         run('capture', url, out / 'port', candidate=True)
     run('compare', out / 'original', out / 'port')
     verify_pngs(out)
+    return out
 
 
 if __name__ == '__main__':
     main()
+

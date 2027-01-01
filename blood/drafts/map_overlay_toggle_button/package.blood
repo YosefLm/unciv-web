@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/minimap/MapOverlayToggleButton.kt
+Package { name: "map_overlay_toggle_button", caps: [], entry: "map_overlay_toggle_button.main" }

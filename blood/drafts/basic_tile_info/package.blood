@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/widgets/BasicTileInfo.kt
+Package { name: "basic_tile_info", caps: [], entry: "basic_tile_info.main" }

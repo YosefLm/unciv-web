@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/VictoryScreenReplay.kt
+Package { name: "victory_screen_replay", caps: [], entry: "victory_screen_replay.main" }

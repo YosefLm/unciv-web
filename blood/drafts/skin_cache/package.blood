@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/skins/SkinCache.kt
+Package { name: "skin_cache", entry: "skin_cache.main", caps: [] }

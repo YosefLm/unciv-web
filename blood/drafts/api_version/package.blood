@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/ApiVersion.kt
+Package { name: "api_version", caps: [], entry: "api_version.main" }

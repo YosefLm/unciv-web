@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt
+Package { name: "pathing_map_test", caps: [], entry: "pathing_map_test.main" }

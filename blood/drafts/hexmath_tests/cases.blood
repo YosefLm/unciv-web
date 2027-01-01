@@ -1,0 +1,17 @@
+// Original: tests/src/com/unciv/logic/map/HexmathTests.kt
+namespace hexmath_tests
+
+pub fn scenario(center: i32, ring: i32, start: i32, indices: Vec<i32>) -> bool {
+    if center != 0 || ring <= 0 || indices.len() != (6 * ring).to_u64() { return false }
+    for index in indices {
+        if index < start || index >= start + 6 * ring { return false }
+        let hits: i32 = 0
+        for other in indices { if other == index { hits += 1 } }
+        if hits != 1 { return false }
+    }
+    true
+}
+
+pub fn main() {
+    let run: fn(i32, i32, i32, Vec<i32>) -> bool = scenario
+}

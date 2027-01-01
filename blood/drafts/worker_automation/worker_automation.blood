@@ -1,0 +1,113 @@
+// Original: core/src/com/unciv/logic/automation/unit/WorkerAutomation.kt
+namespace worker_automation
+
+// Host supplies explored tiles, legal improvements and their ruleset yield valuations.
+pub struct Tile {
+    pub id: u64, pub distance: i32, pub own: bool, pub foreign_city: bool,
+    pub yields: bool, pub fallout: bool, pub chop: bool, pub vegetation: bool,
+    pub fresh_water: bool, pub resource: bool, pub luxury: bool,
+    pub danger: bool, pub marked: bool, pub blocked: bool, pub center: bool,
+    pub planned: bool, pub buildable_road_priority: Option<f32>,
+    pub in_range: bool, pub protected_improvement: bool, pub pillaged: bool,
+    pub road_pillaged: bool, pub reachable: bool, pub working: bool,
+    pub improvement_value: Option<f32>, pub turns_spent: i32,
+    pub repair_value: Option<f32>, pub repair_turns_saved: i32
+}
+pub fn Tile.base_priority(t: Tile) -> f32 {
+    let score = 0.0f32
+    if t.own {
+        score += 1.0f32
+        if t.yields { score += 2.0f32 }
+        if t.fallout { score += 1.0f32 }
+        if t.chop { score += 0.5f32 }
+        else if t.vegetation { score -= 0.3f32 }
+        if t.fresh_water { score += 1.0f32 }
+    }
+    if t.resource {
+        score += 1.0f32
+        if t.luxury { score += 5.0f32 }
+    }
+    let distance = if t.distance > 4 { 4i32 } else { t.distance }
+    score + (2.0f32 - distance.to_f32() * 1.5f32)
+}
+pub fn Tile.workable(t: Tile) -> bool {
+    if t.danger || t.marked || t.foreign_city || t.center { return false }
+    if t.distance != 0 && t.blocked { return false }
+    t.planned || ((t.resource || t.in_range) && (!t.protected_improvement || t.pillaged))
+}
+pub struct Job { pub value: f32, pub repair: bool }
+pub fn Tile.job(t: Tile) -> Job {
+    let value = -100.0f32
+    if t.improvement_value is .Some(v) { value = v + t.turns_spent.to_f32() }
+    if t.pillaged || t.road_pillaged {
+        if t.repair_value is .Some(v) {
+            let score = v + t.repair_turns_saved.to_f32()
+            if score > value { return Job { value: score, repair: true } }
+        }
+    }
+    Job { value: value, repair: false }
+}
+pub enum Action { ContinueWork, Repair, Improve, Move(u64), Boat, Relocate(u64), Road, Wander, Idle }
+pub struct City { pub id: u64, pub distance: i32, pub workers: i32, pub eligible: bool }
+pub fn fallback(boat: bool, cities: Vec<City>, workers: i32, road: bool, minor: bool) -> Action {
+    if boat { return .Boat }
+    let nearest = 2147483647i32
+    let destination: Option<u64> = .None
+    for city in cities {
+        if city.eligible && city.workers < workers && city.distance < nearest {
+            nearest = city.distance
+            destination = .Some(city.id)
+        }
+    }
+    if destination is .Some(id) { return .Relocate(id) }
+    if road { return .Road }
+    if minor { return .Wander }
+    .Idle
+}
+// Include current tile at distance zero. Resolve equal selection groups by
+// current tile first, then full priority, then distance and input order.
+pub fn automate(tiles: Vec<Tile>, otherwise: Action) -> Action {
+    let best_group = -1.0f32
+    let best_score = -100.0f32
+    let distance = 4i32
+    let working = false
+    let result = otherwise
+    for t in tiles {
+        let here = t.distance == 0
+        let job = t.job()
+        let base = t.base_priority()
+        let full = base + job.value
+        if here && t.working && !t.marked {
+            working = true
+            if !t.danger && full >= 2.0f32 { return .ContinueWork }
+        }
+        if t.distance > 3 || !t.workable() { continue }
+        if here && base >= 3.0f32 && (t.pillaged || t.road_pillaged || t.fallout || job.value > 0.0f32) {
+            if working { return .ContinueWork }
+            if job.value <= 0.0f32 { return otherwise }
+            if job.repair { return .Repair }
+            return .Improve
+        }
+        if job.value <= 0.0f32 || (!here && !t.reachable) { continue }
+        let group = base
+        if t.buildable_road_priority is .Some(p) { if p > group { group = p } }
+        if group < 0.0f32 || group < best_group { continue }
+        if group == best_group && !here {
+            if distance == 0 || full < best_score || (full == best_score && t.distance >= distance) { continue }
+        }
+        best_group = group
+        best_score = full
+        distance = t.distance
+        if !here { result = .Move(t.id) }
+        else if job.repair { result = .Repair }
+        else { result = .Improve }
+    }
+    if working && (distance == 0 || distance == 4) { return .ContinueWork }
+    result
+}
+pub fn main() {
+    let cities: Vec<City> = [City { id: 1u64, distance: 4, workers: 0, eligible: true }]
+    let tiles: Vec<Tile> = []
+    let decision = automate(tiles, fallback(false, cities, 1, false, false))
+}
+

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/multiplayerscreens/EditFriendScreen.kt
+Package { name: "edit_friend_screen", caps: [], entry: "edit_friend_screen.main" }

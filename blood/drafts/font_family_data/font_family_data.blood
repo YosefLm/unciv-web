@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/components/fonts/FontFamilyData.kt
+namespace font_family_data
+
+pub struct FontFamilyData { pub local_name: str, pub invariant_name: str, pub file_path: Option<str> }
+pub fn default_font() -> FontFamilyData {
+    .{ local_name: "Default Font", invariant_name: "", file_path: .None }
+}
+pub fn named(name: str) -> FontFamilyData {
+    .{ local_name: name.clone(), invariant_name: name.clone(), file_path: .None }
+}
+pub fn same(a: FontFamilyData, b: FontFamilyData) -> bool { a.invariant_name == b.invariant_name }
+pub fn display(font: FontFamilyData, translate: fn(str) -> str) -> str { translate(font.local_name) }
+
+pub fn main() {
+    let _ = same(default_font(), named("Serif"))
+}

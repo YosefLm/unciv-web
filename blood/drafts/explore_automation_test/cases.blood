@@ -1,0 +1,18 @@
+// Original: tests/src/com/unciv/logic/automation/unit/ExploreAutomationTest.kt
+namespace explore_automation_test
+
+pub fn interior(unexplored: bool, count: i32) -> bool {
+    unexplored == false && count == 0
+}
+
+pub fn explored_edge(unexplored: bool, count: i32) -> bool {
+    unexplored == false && count == 0
+}
+
+pub fn new_neighbor(unexplored: bool, count: i32) -> bool {
+    unexplored == true && count == 1
+}
+
+pub fn main() {
+    let _ = new_neighbor(true, 1)
+}

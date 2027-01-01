@@ -1,0 +1,193 @@
+// Original: core/src/com/unciv/logic/automation/unit/RoadBetweenCitiesAutomation.kt
+namespace road_between_cities_automation
+
+pub const MAX_BFS_REACH_PADDING: i32 = 2
+pub const CONNECT_ROAD_PRIORITY_OFFSET: f32 = 4.0
+pub const NONE: i32 = 0
+pub const ROAD: i32 = 1
+pub const RAILROAD: i32 = 2
+
+pub struct Tile { pub road: i32, pub pillaged: bool, pub marked: bool }
+pub struct City {
+    pub center: u64, pub population: i32, pub capital: bool, pub connected: bool,
+    pub connection: i32, pub neighbors_within_eight: Vec<u64>
+}
+pub struct World { pub cities: Vec<City>, pub tiles: Vec<Tile>, pub use_astar: bool }
+pub struct Route { pub destination: u64, pub tiles: Vec<u64> }
+pub struct RoadPlan {
+    pub source: u64, pub destination: u64, pub tiles: Vec<u64>, pub priority: f32,
+    pub missing: u64, pub existing: bool, pub distance: i32
+}
+
+// Cache belongs to a single turn. An absent plan is cached too.
+pub struct Cache {
+    pub turn: i32, pub best: i32, pub plans: Map<u64, Option<RoadPlan>>,
+    pub tile_priorities: Map<u64, f32>
+}
+
+pub fn Cache.new(turn: i32, researched: i32, human: bool, automatic: bool, autoplay: Option<bool>) -> Cache {
+    let best = if human && !automatic && autoplay == .Some(false) { NONE } else { researched }
+    Cache { turn, best, plans: Map.new(), tile_priorities: Map.new() }
+}
+
+// Path searches and worker actions use the game adapter.
+pub trait Host {
+    fn distance(host: Self, a: u64, b: u64) -> i32
+    fn road_path(host: Self, source: u64, destination: u64) -> Option<Vec<u64>> from {}
+    fn path_to_any(host: Self, source: u64, connected: [u64], astar: bool, padding: i32) -> Option<Route> from {}
+    fn current(host: Self) -> u64
+    fn can_move_and_reach(host: Self, tile: u64) -> bool
+    fn has_movement(host: Self) -> bool
+    fn work_in_progress(host: Self) -> i32
+    fn head_towards(mut host: Self, tile: u64)
+    fn start_road(mut host: Self, road: i32)
+}
+
+priv fn unpillaged(tile: Tile) -> i32 { if tile.pillaged { NONE } else { tile.road } }
+
+priv fn rank(status: i32, best: i32) -> f32 {
+    if status == NONE && best != NONE { return 2.0 }
+    if status == ROAD && best != ROAD { return 1.0 }
+    0.0
+}
+
+priv fn make_plan<H: Host>(world: World, host: H, source: u64, destination: u64, tiles: [u64], best: i32, fallback: bool) -> Option<RoadPlan> {
+    let a = world.cities[source]
+    let b = world.cities[destination]
+    let worst = RAILROAD
+    let missing = 0u64
+    let existing = true
+    for id in tiles {
+        let tile = world.tiles[id]
+        let road = unpillaged(tile)
+        worst = std.num.min(worst, road)
+        if road != best { missing += 1 }
+        if tile.road == NONE && !tile.pillaged { existing = false }
+    }
+    let priority = rank(a.connection, best)
+    if fallback {
+        priority += if worst == NONE { 2.0 } else { 1.0 }
+        priority += a.population.to_f32() / 2.0
+    } else {
+        if worst == best { return .None }
+        priority = std.num.max(priority, rank(b.connection, best))
+        if worst == NONE { priority += 4.0 }
+        else if worst == ROAD && best == RAILROAD { priority += 1.0 }
+        if b.connection > a.connection { priority += 1.0 }
+        priority += (a.population + b.population).to_f32() / 4.0
+    }
+    .Some(RoadPlan { source, destination, tiles: tiles.to_vec(), priority, missing, existing,
+        distance: host.distance(a.center, b.center) })
+}
+
+priv fn prefer(a: RoadPlan, b: RoadPlan, best: i32) -> bool {
+    if best == RAILROAD && a.existing != b.existing { return a.existing }
+    if a.missing != b.missing { return a.missing < b.missing }
+    a.distance < b.distance
+}
+
+pub fn plan_city<H: Host>(world: World, host: H, mut cache: Cache, source: u64) -> Option<RoadPlan> {
+    if cache.plans.lookup(source) is .Some(cached) { return cached }
+    let city = world.cities[source]
+    let chosen: Option<RoadPlan> = .None
+    for neighbor in city.neighbors_within_eight {
+        let candidate: Option<RoadPlan> = .None
+        if cache.plans.lookup(neighbor) is .Some(.Some(old)) {
+            if old.source == source || old.destination == source { candidate = .Some(old.clone()) }
+        }
+        if candidate.is_none() && city.connection != cache.best {
+            let path = host.road_path(city.center, world.cities[neighbor].center) ?? continue
+            candidate = make_plan(world, host, source, neighbor, path, cache.best, false)
+        }
+        if candidate is .Some(plan) {
+            if chosen is .Some(previous) {
+                if !prefer(plan, previous, cache.best) { continue }
+            }
+            chosen = .Some(plan.clone())
+        }
+    }
+    if chosen.is_none() && city.connection < cache.best && !city.connected {
+        let targets: Vec<u64> = []
+        for other in world.cities {
+            if other.capital || other.connection >= cache.best { targets.push(other.center) }
+        }
+        if !targets.is_empty() {
+            if host.path_to_any(city.center, targets, world.use_astar, MAX_BFS_REACH_PADDING) is .Some(route) {
+                chosen = make_plan(world, host, source, route.destination, route.tiles, cache.best, true)
+            }
+        }
+    }
+    if chosen is .Some(plan) {
+        for id in plan.tiles {
+            let old = cache.tile_priorities.lookup(id) ?? -1.0
+            if plan.priority > old { cache.tile_priorities.insert(id, plan.priority) }
+        }
+    }
+    cache.plans.insert(source, chosen.clone())
+    chosen
+}
+
+pub fn nearby_cities<H: Host>(world: World, host: H, mut cache: Cache) -> Vec<u64> {
+    let result: Vec<u64> = []
+    if cache.best == NONE { return result }
+    for i in 0..world.cities.len() {
+        if host.distance(world.cities[i].center, host.current()) >= 20 { continue }
+        if plan_city(world, host, mut cache, i).is_some() { result.push(i) }
+    }
+    result
+}
+
+pub fn try_connecting_cities<H: Host>(world: World, mut host: H, mut cache: Cache, candidates: [u64]) -> bool {
+    if cache.best == NONE { return false }
+    let start = host.current()
+    let order: Vec<u64> = []
+    for id in candidates {
+        let distance = host.distance(world.cities[id].center, start)
+        let i = order.len()
+        order.push(id)
+        while i > 0 && host.distance(world.cities[order[i-1]].center, start) > distance {
+            order[i] = order[i-1]
+            i -= 1
+        }
+        order[i] = id
+    }
+    for id in order {
+        let plan = plan_city(world, host, mut cache, id) ?? continue
+        let selected: Option<u64> = .None
+        let score = 0.0f32
+        for tile in plan.tiles {
+            if world.tiles[tile].marked || unpillaged(world.tiles[tile]) >= cache.best { continue }
+            if tile != start && !host.can_move_and_reach(tile) { continue }
+            let value = host.distance(tile, start).to_f32() - plan.priority / 10.0
+            if selected.is_none() || value < score { score = value; selected = .Some(tile) }
+        }
+        let tile = selected ?? continue
+        if tile != start && host.has_movement() { host.head_towards(tile) }
+        if host.has_movement() && host.current() == tile && host.work_in_progress() != cache.best {
+            host.start_road(cache.best)
+        }
+        return true
+    }
+    false
+}
+
+priv struct DraftHost { tile: u64, work: i32 }
+impl Host for DraftHost {
+    fn distance(host: Self, a: u64, b: u64) -> i32 { if a == b { 0 } else { 1 } }
+    fn road_path(host: Self, source: u64, destination: u64) -> Option<Vec<u64>> { .Some([source, destination]) }
+    fn path_to_any(host: Self, source: u64, connected: [u64], astar: bool, padding: i32) -> Option<Route> { .None }
+    fn current(host: Self) -> u64 { host.tile }
+    fn can_move_and_reach(host: Self, tile: u64) -> bool { true }
+    fn has_movement(host: Self) -> bool { true }
+    fn work_in_progress(host: Self) -> i32 { host.work }
+    fn head_towards(mut host: Self, tile: u64) { host.tile = tile }
+    fn start_road(mut host: Self, road: i32) { host.work = road }
+}
+
+pub fn main() {
+    let host = DraftHost { tile: 0, work: NONE }
+    let world = World { cities: [], tiles: [], use_astar: true }
+    let cache = Cache.new(1, ROAD, false, true, .None)
+    let candidates = nearby_cities(world, host, mut cache)
+    let _ = try_connecting_cities(world, mut host, mut cache, candidates)
+}

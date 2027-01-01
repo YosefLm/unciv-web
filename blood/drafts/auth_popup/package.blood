@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/AuthPopup.kt
+Package { name: "auth_popup", caps: [], entry: "auth_popup.main" }

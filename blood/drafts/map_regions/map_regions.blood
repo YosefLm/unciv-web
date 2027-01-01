@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/mapregions/MapRegions.kt
+namespace map_regions
+
+// Negative previous means no impact of this type is recorded.
+pub fn impact(radius: i32, ring: i32, previous: i32) -> i32 {
+    if ring == 0 { return 99 }
+    if ring > radius { return previous }
+    let value = radius - ring + 1
+    if previous < 0 { return value }
+    if previous > value { value = previous }
+    if value >= 48 { return 50 }
+    value + 2
+}
+
+pub fn main() {
+    let _ = impact(4, 1, 3)
+}

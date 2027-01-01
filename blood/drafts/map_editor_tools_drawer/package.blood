@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/MapEditorToolsDrawer.kt
+Package { name: "map_editor_tools_drawer", caps: [], entry: "map_editor_tools_drawer.main" }

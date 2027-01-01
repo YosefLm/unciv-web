@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/city/managers/CityEspionageManager.kt
+Package { name: "city_espionage_manager", entry: "city_espionage_manager.main", caps: [] }

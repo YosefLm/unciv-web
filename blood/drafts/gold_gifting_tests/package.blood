@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt
+Package { name: "gold_gifting_tests", caps: [], entry: "gold_gifting_tests.main" }

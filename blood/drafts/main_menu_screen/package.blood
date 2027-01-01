@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/mainmenuscreen/MainMenuScreen.kt
+Package { name: "main_menu_screen", caps: [], entry: "main_menu_screen.main" }

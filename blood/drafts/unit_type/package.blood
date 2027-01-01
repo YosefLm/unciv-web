@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/unit/UnitType.kt
+Package { name: "unit_type", caps: [], entry: "unit_type.main" }

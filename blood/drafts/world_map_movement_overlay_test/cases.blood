@@ -1,0 +1,15 @@
+// Original: tests/src/com/unciv/ui/screens/worldscreen/worldmap/WorldMapMovementOverlayTest.kt
+namespace world_map_movement_overlay_test
+
+// Coordinates encoded as from-x, from-y, to-x, to-y.
+pub fn enemy_history(visible: bool, include_city_attack: bool) -> Vec<i32> {
+    if !visible { return [] }
+    if include_city_attack { return [-1,0,0,0, 0,0,1,0, 2,0,2,1] }
+    [-1,0,0,0, 0,0,1,0]
+}
+pub fn own_plans() -> Vec<i32> { [0,0,1,0, -3,0,-2,0] }
+pub fn selected_history() -> Vec<i32> { [-1,0,0,0, 0,0,0,1, 3,0,0,0] }
+
+pub fn main() {
+    let _ = enemy_history(true, true)
+}

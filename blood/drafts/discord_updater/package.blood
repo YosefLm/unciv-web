@@ -1,0 +1,2 @@
+// Original: desktop/src/com/unciv/app/desktop/DiscordUpdater.kt
+Package { name: "discord_updater", entry: "discord_updater.main", caps: [] }

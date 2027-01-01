@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/RenderEvent.kt
+namespace render_event
+
+pub struct Layout { pub label_width: f32, pub text: bool, pub encyclopedia: bool, pub valid: bool }
+pub fn layout(stage_width: f32, matching: bool, text: str, has_lines: bool) -> Layout {
+    .{ label_width: stage_width * 0.5, text: matching && text != "", encyclopedia: matching && has_lines, valid: matching }
+}
+pub fn show_unique(triggerable: bool, comment: bool, hidden: bool) -> bool { (triggerable || comment) && !hidden }
+pub fn activation(known_key: bool) -> Vec<str> {
+    if known_key { return ["shortcut", "tooltip", "onChoice", "triggerChoice"] }
+    ["onChoice", "triggerChoice"]
+}
+
+pub fn main() {
+    let _ = layout(900.0, true, "Event", false)
+}

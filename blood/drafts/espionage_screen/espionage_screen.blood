@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/espionage/EspionageScreen.kt
+namespace espionage_screen
+
+pub fn split(stage: f32, handle: f32, spies: f32, locations: f32) -> f32 {
+    let free = stage - handle - spies - locations
+    if free < handle { free = handle }
+    let ratio = (spies + free / 2.0) / stage
+    if ratio < 0.3 { return 0.3 }
+    if ratio > 0.7 { 0.7 } else { ratio }
+}
+pub fn move_enabled(change: bool, alive: bool, defeated: bool) -> bool { change && alive && !defeated }
+
+pub fn main() {
+    let _ = split(800.0, 10.0, 300.0, 250.0)
+}

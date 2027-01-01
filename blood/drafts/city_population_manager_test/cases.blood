@@ -1,0 +1,12 @@
+// Original: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt
+namespace city_population_manager_test
+
+pub fn scenario(required: fn(i32, str, bool) -> i32) -> bool {
+    let standard = required(1, "Standard", false)
+    standard < required(2, "Standard", false) && required(1, "Quick", false) < standard &&
+    standard < required(1, "Epic", false) && standard < required(1, "Standard", true)
+}
+
+pub fn main() {
+    let run: fn(fn(i32, str, bool) -> i32) -> bool = scenario
+}

@@ -1,0 +1,50 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/AlertPopup.kt
+namespace alert_popup
+
+pub fn handler(alert: str) -> str {
+    if alert == "CityConquered" { return "addCityConquered" }
+    if alert == "CityTraded" { return "addCityTraded" }
+    if alert == "DiplomaticMarriage" { return "addDiplomaticMarriage" }
+    if alert == "FirstContact" { return "addFirstContact" }
+    if alert == "WarDeclaration" { return "addWarDeclaration" }
+    if alert == "BorderConflict" { return "addBorderConflict" }
+    if alert == "TilesStolen" { return "addTilesStolen" }
+    if alert == "Denounced" { return "addDenouncement" }
+    if alert == "DemandToStopSettlingCitiesNear" { return "addDemand" }
+    if alert == "CitySettledNearOtherCivDespiteOurPromise" { return "addDemandViolationNoticed" }
+    if alert == "DemandToStopSpreadingReligion" { return "addDemand" }
+    if alert == "ReligionSpreadDespiteOurPromise" { return "addDemandViolationNoticed" }
+    if alert == "DemandToStopSpyingOnUs" { return "addDemand" }
+    if alert == "SpyingOnUsDespiteOurPromise" { return "addDemand" }
+    if alert == "DemandToNotAttackUs" { return "addDemand" }
+    if alert == "AttackedUsDespitePromise" { return "addDemandViolationNoticed" }
+    if alert == "AcceptingDemand" { return "addAcceptingDemand" }
+    if alert == "RejectingDemand" { return "addRejectingDemand" }
+    if alert == "DeclarationOfFriendship" { return "addDeclarationOfFriendship" }
+    if alert == "Defeated" { return "addDefeated" }
+    if alert == "WonderBuilt" { return "addWonderBuilt" }
+    if alert == "TechResearched" { return "addTechResearched" }
+    if alert == "GoldenAge" { return "addGoldenAge" }
+    if alert == "StartIntro" { return "addStartIntro" }
+    if alert == "RecapturedCivilian" { return "addRecapturedCivilian" }
+    if alert == "GameHasBeenWon" { return "addGameHasBeenWon" }
+    if alert == "Event" { return "addEvent" }
+
+    ""
+}
+pub fn demand_type(alert: str) -> str {
+    if alert == "DemandToStopSettlingCitiesNear" { return "DoNotSettleNearUs" }
+    if alert == "CitySettledNearOtherCivDespiteOurPromise" { return "DoNotSettleNearUs" }
+    if alert == "DemandToStopSpreadingReligion" { return "DoNotSpreadReligion" }
+    if alert == "ReligionSpreadDespiteOurPromise" { return "DoNotSpreadReligion" }
+    if alert == "DemandToStopSpyingOnUs" { return "DontSpyOnUs" }
+    if alert == "SpyingOnUsDespiteOurPromise" { return "DontSpyOnUs" }
+    if alert == "DemandToNotAttackUs" { return "DoNotAttackUs" }
+    if alert == "AttackedUsDespitePromise" { return "DoNotAttackUs" }
+
+    ""
+}
+
+pub fn main() {
+    let _ = handler("FirstContact")
+}

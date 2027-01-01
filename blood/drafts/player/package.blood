@@ -1,0 +1,6 @@
+// Original: core/src/com/unciv/models/metadata/Player.kt
+Package {
+    name: "player"
+    caps: []
+    entry: "player.main"
+}

@@ -1,0 +1,2 @@
+// Original: desktop/src/com/unciv/app/desktop/DesktopFont.kt
+Package { name: "desktop_font", caps: [], entry: "desktop_font.main" }

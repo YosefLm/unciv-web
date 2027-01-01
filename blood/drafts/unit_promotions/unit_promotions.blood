@@ -1,0 +1,219 @@
+// Original: core/src/com/unciv/logic/map/mapunit/UnitPromotions.kt
+namespace unit_promotions
+
+// The host supplies candidates in ruleset order and evaluates conditionals
+// against the unit's current state before each operation.
+pub struct Promotion {
+    pub name: str
+    pub matches_base_type: bool
+    pub matches_current_type: bool
+    pub prerequisites: Vec<str>
+    pub unavailable: bool = false
+    pub unmet_only_available: bool = false
+    pub free: bool = false
+    pub skip: bool = false
+    pub ai_weight: f32 = 1.0
+    pub unique_ids: Vec<u64>
+}
+
+pub struct AvailablePromotion {
+    pub index: u64
+    pub adopted: bool
+    pub blocked: bool
+    pub available: bool
+    pub ai_weight: f32
+}
+
+pub struct UnitPromotions {
+    pub xp: i32 = 0
+    pub number_of_promotions: i32 = 0
+    priv names: Vec<str>
+    priv unit: Option<u64> = .None
+}
+
+pub fn UnitPromotions.new() -> UnitPromotions { UnitPromotions { names: [] } }
+pub fn UnitPromotions.set_transients(mut p: UnitPromotions, unit: u64) { p.unit = .Some(unit) }
+pub fn UnitPromotions.duplicate(p: UnitPromotions, unit: Option<u64> = .None) -> UnitPromotions {
+    UnitPromotions { xp: p.xp, number_of_promotions: p.number_of_promotions, names: p.names.clone(), unit }
+}
+
+pub fn UnitPromotions.has(p: UnitPromotions, name: str) -> bool {
+    for owned in p.names { if owned == name { return true } }
+    false
+}
+
+impl std.Eq for UnitPromotions {
+    fn eq(a: UnitPromotions, b: UnitPromotions) -> bool {
+        if a.xp != b.xp || a.number_of_promotions != b.number_of_promotions || a.names.len() != b.names.len() { return false }
+        for name in a.names { if !b.has(name) { return false } }
+        true
+    }
+}
+
+priv fn lookup(rules: [Promotion], name: str) -> Option<u64> {
+    for i in 0..rules.len() { if rules[i].name == name { return .Some(i) } }
+    .None
+}
+
+pub fn UnitPromotions.get_promotions(p: UnitPromotions, rules: [Promotion], sorted: bool = false) -> Vec<u64> {
+    let result: Vec<u64> = []
+    if sorted && p.names.len() > 1 {
+        for i in 0..rules.len() { if p.has(rules[i].name) { result.push(i) } }
+    } else {
+        for name in p.names { if lookup(rules, name) is .Some(i) { result.push(i) } }
+    }
+    result
+}
+
+pub fn cost_modifier(changes: [f32]) -> f32 {
+    let factor: f32 = 1.0
+    for change in changes { factor *= 1.0 + change / 100.0 }
+    factor
+}
+
+@overflow(wrap)
+priv fn xp_cost(number: i32, factor: f32) -> i32 {
+    let amount = (number * 10).to_f32() * factor
+    if amount >= 2147483648.0 { return 2147483647 }
+    if amount <= -2147483648.0 { return -2147483648 }
+    if amount != amount { return 0 }
+    amount.to_i32()
+}
+
+@overflow(wrap)
+pub fn UnitPromotions.xp_for_next_promotion(p: UnitPromotions, factor: f32) -> i32 {
+    xp_cost(p.number_of_promotions + 1, factor)
+}
+
+@overflow(wrap)
+pub fn UnitPromotions.xp_for_next_n_promotions(p: UnitPromotions, count: i32, factor: f32) -> i32 {
+    let sum: i32 = 0
+    let i: i32 = 0
+    while i < count {
+        i += 1
+        sum += xp_cost(p.number_of_promotions + i, factor)
+    }
+    sum
+}
+
+pub fn UnitPromotions.can_afford_promotions(p: UnitPromotions, count: i32, factor: f32) -> bool {
+    p.xp >= p.xp_for_next_n_promotions(count, factor)
+}
+
+@overflow(wrap)
+pub fn UnitPromotions.total_xp_produced(p: UnitPromotions) -> i32 {
+    p.xp + p.number_of_promotions * (p.number_of_promotions + 1) * 5
+}
+
+// An invalid modifier that never charges XP cannot produce a finite score.
+pub fn UnitPromotions.value_of_promotions_and_xp(p: UnitPromotions, factor: f32) -> Option<f32> {
+    if !(factor > 0.0) { return .None }
+    let effective = p.number_of_promotions
+    let remaining = p.xp
+    let cost = xp_cost(effective + 1, factor)
+    while remaining >= cost {
+        if cost < 0 { return .None }
+        effective += 1
+        remaining -= cost
+        cost = xp_cost(effective + 1, factor)
+    }
+    let free = p.names.len().to_i32() - p.number_of_promotions
+    .Some((effective + free).to_f32() + remaining.to_f32() / cost.to_f32())
+}
+
+pub fn UnitPromotions.is_available(p: UnitPromotions, rule: Promotion) -> bool {
+    if p.has(rule.name) || !rule.matches_current_type || rule.unavailable || rule.unmet_only_available { return false }
+    if rule.prerequisites.is_empty() { return true }
+    for name in rule.prerequisites { if p.has(name) { return true } }
+    false
+}
+
+pub fn UnitPromotions.get_available_promotions(p: UnitPromotions, rules: [Promotion]) -> Vec<u64> {
+    let result: Vec<u64> = []
+    for i in 0..rules.len() { if p.is_available(rules[i]) { result.push(i) } }
+    result
+}
+
+pub fn UnitPromotions.can_be_promoted(p: UnitPromotions, rules: [Promotion], factor: f32) -> bool {
+    for rule in rules {
+        if p.is_available(rule) && (p.xp >= p.xp_for_next_promotion(factor) || rule.free) { return true }
+    }
+    false
+}
+
+pub fn UnitPromotions.get_promotion_tree_candidates(p: UnitPromotions, rules: [Promotion]) -> Vec<AvailablePromotion> {
+    let result: Vec<AvailablePromotion> = []
+    for i in 0..rules.len() {
+        let rule = rules[i]
+        let adopted = p.has(rule.name)
+        if !rule.matches_base_type && !adopted { continue }
+        result.push(AvailablePromotion { index: i, adopted, blocked: rule.unavailable || rule.unmet_only_available,
+            available: p.is_available(rule), ai_weight: rule.ai_weight })
+    }
+    result
+}
+
+// Host implements trigger filters and evaluates each direct unique at execution.
+// Return zero for unmet conditions or a unique with a trigger conditional.
+pub trait PromotionHost {
+    fn upon_promotion(mut h: Self, unit: u64)
+    fn on_gain(mut h: Self, unit: u64, name: str)
+    fn on_loss(mut h: Self, unit: u64, name: str)
+    fn multiplier(h: Self, unit: u64, unique_id: u64) -> i32
+    fn unit_name(h: Self, unit: u64) -> str
+    fn trigger(mut h: Self, unit: u64, unique_id: u64, reason: str)
+    fn update_uniques(mut h: Self, unit: u64)
+    fn update_visible_tiles(mut h: Self, unit: u64)
+}
+
+@overflow(wrap)
+pub fn UnitPromotions.add_promotion<H: PromotionHost>(mut p: UnitPromotions, mut host: H, rules: [Promotion], name: str, factor: f32, is_free: bool = false) {
+    if p.has(name) { return }
+    let index = lookup(rules, name) ?? return
+    let unit = p.unit ?? return
+    let rule = rules[index]
+    if !is_free {
+        if !rule.free {
+            let cost = p.xp_for_next_promotion(factor)
+            p.xp -= cost
+            p.number_of_promotions += 1
+        }
+        host.upon_promotion(unit)
+    }
+    host.on_gain(unit, name)
+    if !rule.skip { p.names.push(name.clone()) }
+    for id in rule.unique_ids {
+        let count = host.multiplier(unit, id)
+        let i: i32 = 0
+        while i < count {
+            let reason = "due to our [${host.unit_name(unit)}] being promoted"
+            host.trigger(unit, id, reason)
+            i += 1
+        }
+    }
+    host.update_uniques(unit)
+    host.update_visible_tiles(unit)
+}
+
+pub fn UnitPromotions.remove_promotion<H: PromotionHost>(mut p: UnitPromotions, mut host: H, rules: [Promotion], name: str) {
+    if lookup(rules, name) is .None || !p.has(name) { return }
+    let unit = p.unit ?? return
+    let retained: Vec<str> = []
+    for owned in p.names { if owned != name { retained.push(owned.clone()) } }
+    p.names = move retained
+    host.update_uniques(unit)
+    host.update_visible_tiles(unit)
+    host.on_loss(unit, name)
+}
+
+pub fn main() {
+    let p = UnitPromotions.new()
+    p.set_transients(1)
+    p.xp = 50
+    let rules: Vec<Promotion> = [Promotion { name: "Drill I", matches_base_type: true, matches_current_type: true, prerequisites: [], unique_ids: [] }]
+    let factor = cost_modifier([-10.0])
+    let _ = p.get_promotion_tree_candidates(rules)
+    let _ = p.can_be_promoted(rules, factor)
+    let _ = p.can_afford_promotions(2, factor)
+    let _ = p.value_of_promotions_and_xp(factor)
+}

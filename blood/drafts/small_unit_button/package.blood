@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/SmallUnitButton.kt
+Package { name: "small_unit_button", caps: [], entry: "small_unit_button.main" }

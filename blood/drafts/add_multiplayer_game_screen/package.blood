@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/multiplayerscreens/AddMultiplayerGameScreen.kt
+Package { name: "add_multiplayer_game_screen", caps: [], entry: "add_multiplayer_game_screen.main" }

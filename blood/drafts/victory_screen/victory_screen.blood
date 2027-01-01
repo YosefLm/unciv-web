@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/VictoryScreen.kt
+namespace victory_screen
+
+pub fn can_view_stats(victory: bool, spectator: bool, hide_others: bool, same: bool) -> bool {
+    victory || spectator || !hide_others || same
+}
+pub fn show_tab(hidden: bool, secret: bool, keys: bool) -> bool { !hidden || (secret && keys) }
+pub fn compact(panel: f32, difficulty: f32, header: f32, stage: f32) -> bool {
+    let side = if panel > difficulty { panel } else { difficulty }
+    side * 2.0 + header > stage
+}
+
+pub fn main() {
+    let _ = can_view_stats(false, false, true, true)
+}

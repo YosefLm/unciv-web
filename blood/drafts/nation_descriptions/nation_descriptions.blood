@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/NationDescriptions.kt
+namespace nation_descriptions
+
+pub struct Bias { pub text: str, pub link: str, pub indent: i32 }
+pub fn bias(first: bool, translated: str, raw: str, placeholder: str) -> Bias {
+    let target = if placeholder == "" { raw.clone() } else { placeholder.clone() }
+    let prefix = if first { "[Start bias:] " } else { "" }
+    .{ text: "${prefix}${translated}", link: "Terrain/${target}", indent: if first { 0 } else { 1 } }
+}
+
+pub fn main() {
+    let _ = bias(true, "Hill", "Hill", "")
+}

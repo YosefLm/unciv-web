@@ -1,0 +1,11 @@
+// Original: tests/src/com/unciv/logic/GameSerializationTests.kt
+namespace game_serialization_tests
+
+pub fn plain_json(length: i32, first: str) -> bool { length > 0 && first == "{" }
+pub fn restored(id: str, loaded: str, turns: i32, loaded_turns: i32, version: i32, current: i32) -> bool {
+    id == loaded && turns == loaded_turns && version == current
+}
+
+pub fn main() {
+    let _ = plain_json(2, "{")
+}

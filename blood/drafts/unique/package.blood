@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/unique/Unique.kt
+Package { name: "unique", caps: [], entry: "unique.main" }

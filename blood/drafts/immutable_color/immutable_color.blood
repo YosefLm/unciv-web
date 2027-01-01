@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/models/ImmutableColor.kt
+namespace immutable_color
+
+// Mutation is restricted to the returned copy.
+pub struct ImmutableColor { priv r: f32, priv g: f32, priv b: f32, priv a: f32 }
+pub fn rgba(r: f32, g: f32, b: f32, a: f32) -> ImmutableColor { ImmutableColor { r: r, g: g, b: b, a: a } }
+pub fn apply(color: ImmutableColor) -> Vec<f32> {
+    [color.r, color.g, color.b, color.a]
+}
+
+pub fn main() {
+    let _ = rgba(1.0, 1.0, 1.0, 1.0)
+    let run: fn(ImmutableColor) -> Vec<f32> = apply
+}
+

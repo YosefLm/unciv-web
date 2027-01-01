@@ -1,0 +1,82 @@
+// Original: core/src/com/unciv/logic/automation/civilization/BarbarianEncampment.kt
+namespace barbarian_encampment
+
+@derive(Copy, Eq)
+pub struct HexCoord { pub x: i32, pub y: i32 }
+
+// The game host is transient and never part of the cloned camp.
+pub trait GameHost {
+    fn spawn_barbarian(mut host: Self, position: HexCoord) -> bool
+    fn next_int(mut host: Self, stream: str, bound: i32) -> i32
+    fn raging(host: Self) -> bool
+    fn spawn_delay(host: Self) -> i32
+    fn barbarian_modifier(host: Self) -> f32
+}
+
+@derive(Copy)
+pub struct BarbarianEncampment {
+    pub position: HexCoord,
+    pub countdown: i32,
+    pub spawned_units: i32,
+    pub destroyed: bool
+}
+
+pub fn BarbarianEncampment.new(position: HexCoord) -> BarbarianEncampment {
+    BarbarianEncampment { position, countdown: 0, spawned_units: -1, destroyed: false }
+}
+
+pub fn BarbarianEncampment.default() -> BarbarianEncampment {
+    BarbarianEncampment.new(HexCoord { x: 0, y: 0 })
+}
+
+@overflow(wrap)
+priv fn reset_countdown<H: GameHost>(mut camp: BarbarianEncampment, mut host: H) {
+    let turns = 8 + host.next_int("BarbarianManager.resetCooldown", 5)
+    if host.raging() { turns /= 2 }
+    turns += host.spawn_delay()
+    turns -= std.num.min(camp.spawned_units, 3)
+    let scaled = turns.to_f32() * host.barbarian_modifier()
+    camp.countdown = if scaled != scaled { 0 }
+        else if scaled >= 2147483648.0 { 2147483647 }
+        else if scaled <= -2147483648.0 { -2147483647 - 1 }
+        else { scaled.to_i32() }
+}
+
+@overflow(wrap)
+pub fn BarbarianEncampment.update<H: GameHost>(mut camp: BarbarianEncampment, mut host: H) {
+    if camp.countdown > 0 {
+        camp.countdown -= 1
+    } else if !camp.destroyed && host.spawn_barbarian(camp.position) {
+        camp.spawned_units += 1
+        reset_countdown(mut camp, mut host)
+    }
+}
+
+pub fn BarbarianEncampment.was_attacked(mut camp: BarbarianEncampment) {
+    if !camp.destroyed { camp.countdown /= 2 }
+}
+
+pub fn BarbarianEncampment.was_destroyed(mut camp: BarbarianEncampment) {
+    if !camp.destroyed {
+        camp.countdown = 15
+        camp.destroyed = true
+    }
+}
+
+priv struct DraftHost { spawned: bool }
+impl GameHost for DraftHost {
+    fn spawn_barbarian(mut host: Self, position: HexCoord) -> bool { host.spawned = true; true }
+    fn next_int(mut host: Self, stream: str, bound: i32) -> i32 { 0 }
+    fn raging(host: Self) -> bool { false }
+    fn spawn_delay(host: Self) -> i32 { 0 }
+    fn barbarian_modifier(host: Self) -> f32 { 1.0 }
+}
+
+pub fn main() {
+    let host = DraftHost { spawned: false }
+    let camp = BarbarianEncampment.default()
+    camp.update(mut host)
+    camp.was_attacked()
+    let copy = camp.clone()
+    copy.was_destroyed()
+}

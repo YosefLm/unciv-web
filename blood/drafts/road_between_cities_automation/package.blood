@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/unit/RoadBetweenCitiesAutomation.kt
+Package { name: "road_between_cities_automation", caps: [], entry: "road_between_cities_automation.main" }

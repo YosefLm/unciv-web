@@ -222,6 +222,18 @@ pub fn hex_distance(x1: i32, y1: i32, x2: i32, y2: i32) -> i32 {
     distance(coord(x1, y1), coord(x2, y2))
 }
 
-// The cdylib entry must reach both exports.
+// The host supplies disjoint buffers. Lengths count i32 elements, not bytes.
+// Validate both slices before writing so a malformed batch leaves output intact.
+@export("hex_distance_batch")
+pub fn hex_distance_batch(pairs: [i32], mut out: [i32]) -> i32 {
+    let count = pairs.len() / 4
+    if pairs.len() % 4 != 0 || out.len() < count { return -1 }
+    for row in 0..count {
+        let i = row * 4
+        out[row] = hex_distance(pairs[i], pairs[i + 1], pairs[i + 2], pairs[i + 3])
+    }
+    count.to_i32()
+}
+
 @export("hex_enclosing_count")
 pub fn enclosing_count(x: i32, y: i32) -> i32 { hex_count(hex_distance(0, 0, x, y)) }

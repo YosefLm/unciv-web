@@ -1,0 +1,146 @@
+// Original: core/src/com/unciv/view/CityView.kt
+namespace city_view
+
+// Host identity handles refer to objects within the current game view.
+@derive(Copy)
+pub struct CityView {
+    pub city: u64
+    pub owner: u64
+    pub viewer: u64
+    pub current_player: bool
+    pub spectator: bool
+    pub espionage: bool
+}
+
+pub struct City {
+    pub id: u64
+    pub owner: u64
+    pub distance: i32
+}
+
+pub struct Tile {
+    pub id: u64
+    pub owner: Option<u64>
+    pub city: Option<u64>
+    pub distance: i32
+    pub explored: bool
+}
+
+pub struct Population {
+    pub free: i32
+    pub food_stored: i32
+    pub food_to_next: i32
+    pub next_turn: i32
+    pub turns_to_starvation: Option<i32>
+    pub turns_to_growth: Option<i32>
+    pub manual_specialists: bool
+    pub max_specialists: Map<str, i32>
+    pub new_specialists: Map<str, i32>
+}
+
+pub fn starving(p: Population) -> bool { p.next_turn < 0 }
+pub fn growing(p: Population) -> bool { p.next_turn > 0 }
+
+pub fn viewable(v: CityView, owners_cities: [City], spy_cities: [City]) -> Vec<u64> {
+    let ids: Vec<u64> = []
+    if v.owner != v.viewer && v.espionage && !v.spectator {
+        for c in spy_cities { if c.owner != v.viewer { ids.push(c.id) } }
+    } else {
+        for c in owners_cities { ids.push(c.id) }
+    }
+    ids
+}
+
+pub fn neighboring(v: CityView, cities: [City], max_distance: i32) -> Vec<u64> {
+    let ids: Vec<u64> = []
+    for c in cities {
+        if c.id != v.city && c.owner == v.owner && c.distance <= max_distance { ids.push(c.id) }
+    }
+    ids
+}
+
+pub fn owned(v: CityView, t: Tile) -> bool { t.city == .Some(v.city) }
+
+pub fn workable(v: CityView, tiles: [Tile], work_range: i32) -> Vec<u64> {
+    let ids: Vec<u64> = []
+    for t in tiles {
+        if t.explored && t.distance <= work_range && t.owner == .Some(v.owner) { ids.push(t.id) }
+    }
+    ids
+}
+
+pub enum Context { Civilization(u64), City(u64) }
+
+pub fn resource_context(v: CityView, base_unit: bool, stockpiled: bool) -> Context {
+    if base_unit && !stockpiled { return .Civilization(v.owner) }
+    .City(v.city)
+}
+
+pub fn can_change(v: CityView) -> bool { v.owner == v.viewer && v.current_player }
+
+pub enum Command {
+    Lock(u64), Unlock(u64), Buy(u64), Work(u64), StopWorking(u64),
+    QueueName(str), Remove(i32, bool), Rename(str), Annex, SetRazing(bool),
+    QueueTile(u64, u64), SavedPromotion(str, bool), Sell(u64), Top(i32), End(i32),
+    QueueConstruction(u64, bool), RemoveAll(str), Disable(str), Enable(str),
+    Reassign(bool), ToggleAvoidGrowth, ManualSpecialists(bool), Assign(str),
+    Unassign(str), Focus(u64), UpdateTileStats, UpdateCityStats
+}
+
+pub struct Damage { pub attacker: i32, pub defender: i32 }
+
+// The live adapter supplies the underlying primitive operation only. Lock,
+// unlock, work and stop-working forward their actual boolean results.
+pub trait Host {
+    fn worked(h: Self, city: u64, tile: u64) -> bool
+    fn buyable(h: Self, city: u64, tile: u64) -> bool
+    fn execute(mut h: Self, city: u64, command: Command) -> bool
+    fn priority(mut h: Self, city: u64, index: i32, raise: bool) -> Option<i32>
+    fn attack_or_nuke(mut h: Self, city: u64, target: u64) -> Damage
+}
+
+pub fn change<H: Host>(mut h: H, v: CityView, cmd: Command) -> bool {
+    if cmd is .UpdateTileStats { h.execute(v.city, .UpdateTileStats); return true }
+    if cmd is .UpdateCityStats { h.execute(v.city, .UpdateCityStats); return true }
+    if !can_change(v) { return false }
+    if cmd is .Lock(tile) {
+        if !h.worked(v.city, tile) { return false }
+        return h.execute(v.city, .Lock(tile))
+    }
+    if cmd is .Buy(tile) {
+        if !h.buyable(v.city, tile) { return false }
+    }
+    if cmd is .Unlock(tile) { return h.execute(v.city, .Unlock(tile)) }
+    if cmd is .Work(tile) { return h.execute(v.city, .Work(tile)) }
+    if cmd is .StopWorking(tile) { return h.execute(v.city, .StopWorking(tile)) }
+    let reassign = false
+    let specialist = false
+    if cmd is .ToggleAvoidGrowth { reassign = true }
+    if cmd is .Focus(_) { reassign = true }
+    if cmd is .ManualSpecialists(enabled) { reassign = !enabled }
+    if cmd is .Assign(_) { specialist = true }
+    if cmd is .Unassign(_) { specialist = true }
+    h.execute(v.city, cmd)
+    if reassign { h.execute(v.city, .Reassign(false)) }
+    if specialist {
+        h.execute(v.city, .ManualSpecialists(true))
+        h.execute(v.city, .UpdateCityStats)
+    }
+    true
+}
+
+pub fn priority<H: Host>(mut h: H, v: CityView, index: i32, raise: bool) -> Option<i32> {
+    if !can_change(v) { return .None }
+    h.priority(v.city, index, raise)
+}
+
+// Caller has already validated bombardment prerequisites.
+pub fn bombard<H: Host>(mut h: H, v: CityView, target: u64) -> Damage {
+    h.attack_or_nuke(v.city, target)
+}
+
+pub fn main() {
+    let v = CityView { city: 1, owner: 2, viewer: 2, current_player: true, spectator: false, espionage: true }
+    let tiles: Vec<Tile> = [Tile { id: 3, owner: .Some(2), city: .Some(1), distance: 2, explored: true }]
+    let available = workable(v, tiles, 3)
+}

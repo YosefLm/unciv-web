@@ -1,0 +1,20 @@
+// Original: desktop/src/com/unciv/app/desktop/CreateGameFromSettings.kt
+namespace create_game_from_settings
+
+pub fn plan(online: bool, status: str) -> Vec<str> {
+    let result: Vec<str> = []
+    if online {
+        if status == "UNAUTHORIZED" { return ["InvalidCredentials"] }
+        if status == "UNREGISTERED" { result.push("Authenticate") }
+        if status == "UNKNOWN" { result.push("Warn") }
+    }
+    result.push("StartNewGame")
+    result.push("EnableAllVictories")
+    if online { result.push("UploadWithPreview") }
+    result.push("ReturnGameId")
+    result
+}
+
+pub fn main() {
+    let _ = plan(false, "")
+}

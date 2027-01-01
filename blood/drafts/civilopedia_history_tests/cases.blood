@@ -1,0 +1,16 @@
+// Original: tests/src/com/unciv/ui/CivilopediaHistoryTests.kt
+namespace civilopedia_history_tests
+
+pub fn scenario(clear: fn(), push: fn(str, f32), back: fn(f32), forward: fn(), current: fn() -> str, scroll: fn(i32) -> f32, position: fn() -> i32) -> bool {
+    clear()
+    push("Agriculture", 120.0)
+    push("Pottery", 0.0)
+    back(30.0)
+    if current() != "Agriculture" || scroll(0) != 120.0 || scroll(1) != 30.0 { return false }
+    forward()
+    position() == 1 && current() == "Pottery"
+}
+
+pub fn main() {
+    let run: fn(fn(), fn(str, f32), fn(f32), fn(), fn() -> str, fn(i32) -> f32, fn() -> i32) -> bool = scenario
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/fonts/MipmappedFontTexture.kt
+Package { name: "mipmapped_font_texture", caps: [], entry: "mipmapped_font_texture.main" }

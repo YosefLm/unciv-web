@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/layers/TileLayerTerrain.kt
+Package { name: "tile_layer_terrain", entry: "tile_layer_terrain.main", caps: [] }

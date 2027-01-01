@@ -1,0 +1,20 @@
+// Original: tests/src/com/unciv/uniques/ExpressionTests.kt
+namespace expression_tests
+
+pub fn scenario(evaluate: fn(str) -> f64) -> bool {
+    evaluate("4 - 2 + 4 + 30 + 6") == 42.0 &&
+    evaluate("2 + 4 * 10") == 42.0 &&
+    evaluate("2 * 4 + 10") == 18.0 &&
+    evaluate("42 / 7 / 2") == 3.0 &&
+    evaluate("42 / 2 / 7") == 3.0 &&
+    evaluate("42424 * -1 % 7") == 3.0 &&
+    evaluate("2 ^ 3 ^ 2") == 512.0 &&
+    evaluate("max(0,1)") == 1.0 &&
+    evaluate("min(0,1)") == 0.0 &&
+    evaluate("max(5,3,7,2)") == 7.0 &&
+    evaluate("√[[Your] Cities]") == 1.0
+}
+
+pub fn main() {
+    let run: fn(fn(str) -> f64) -> bool = scenario
+}

@@ -1,0 +1,11 @@
+// Original: core/src/com/unciv/ui/components/MapArrowType.kt
+namespace map_arrow_type
+
+pub enum UnitMovementMemoryType { UnitMoved, UnitAttacked, UnitWithdrew, UnitTeleported }
+pub enum MiscArrowTypes { UnitMoving, UnitHasAttacked }
+pub enum MapArrowType { Memory(UnitMovementMemoryType), Misc(MiscArrowTypes), Tinted([f32; 4]) }
+pub fn persisted(a: MapArrowType) -> bool { a is .Memory(_) }
+
+pub fn main() {
+    let _ = persisted(.Memory(.UnitMoved))
+}

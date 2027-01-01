@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/MapEditorWesnothImporter.kt
+Package { name: "map_editor_wesnoth_importer", caps: [], entry: "map_editor_wesnoth_importer.main" }

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/city/CityConstructions.kt
+Package { name: "city_constructions", caps: [], entry: "city_constructions.main" }

@@ -1,0 +1,85 @@
+// Original: core/src/com/unciv/utils/Concurrency.kt
+namespace concurrency
+
+@derive(Copy, Eq)
+pub enum Queue { Daemon, NonDaemon, GL, EventLoop }
+pub struct Dispatcher {
+    pub loop_installed: bool = false
+    pub initialized: bool = false
+    pub stopped: bool = false
+    pub gl_disposed: bool = false
+}
+pub fn install_loop(mut d: Dispatcher) -> bool {
+    if d.initialized || d.loop_installed { return false }
+    d.loop_installed = true
+    return true
+}
+// Host owns job handles, crash reporting and the actual queues.
+pub struct Host {
+    pub open: fn(bool)
+    pub close: fn()
+    pub cancel: fn(i32, str)
+    pub submit: fn(Queue, i32) -> i32
+    pub join: fn(i32) -> bool
+    pub inline_task: fn(i32) -> bool
+    pub report: fn(i32)
+}
+pub fn stop(mut d: Dispatcher, host: Host) {
+    if d.initialized && !d.stopped {
+        let close = host.close
+        d.stopped = true
+        close()
+    }
+}
+pub fn launch(mut d: Dispatcher, host: Host, requested: Queue, task: i32) -> i32 {
+    if !d.initialized || d.stopped {
+        let open = host.open
+        open(d.loop_installed)
+        d.initialized = true
+        d.stopped = false
+        d.gl_disposed = false
+    }
+    let submit = host.submit
+    if requested == .GL {
+        if !d.gl_disposed { return submit(.GL, task) }
+        let cancel = host.cancel
+        cancel(task, "GDX GL thread is not handling runnables anymore")
+        // A cancelled GL continuation must still run on the fallback dispatcher.
+        if d.loop_installed { return submit(.EventLoop, task) }
+        return submit(.Daemon, task)
+    }
+    if d.loop_installed { return submit(.EventLoop, task) }
+    return submit(requested, task)
+}
+
+// A synchronous browser caller cannot wait for its own event loop.
+pub fn parallelize(mut d: Dispatcher, host: Host, tasks: Vec<i32>, parallel: bool) {
+    let report = host.report
+    let join = host.join
+    if d.loop_installed {
+        let run = host.inline_task
+        for task in tasks {
+            if !run(task) {
+                report(task)
+                if !parallel { break }
+            }
+        }
+        return
+    }
+    let jobs: Vec<i32> = []
+    for task in tasks {
+        let job = launch(mut d, host, .NonDaemon, task)
+        if parallel { jobs.push(job) }
+        else if !join(job) {
+            report(task)
+            return
+        }
+    }
+    for i in 0..jobs.len() {
+        if !join(jobs[i]) { report(tasks[i]) }
+    }
+}
+pub fn main() {
+    let dispatcher = Dispatcher {}
+    let installed = install_loop(mut dispatcher)
+}

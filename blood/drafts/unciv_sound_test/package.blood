@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/models/UncivSoundTest.kt
+Package { name: "unciv_sound_test", caps: [], entry: "unciv_sound_test.main" }

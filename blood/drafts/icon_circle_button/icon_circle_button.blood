@@ -1,0 +1,25 @@
+// Original: core/src/com/unciv/ui/components/widgets/IconCircleButton.kt
+namespace icon_circle_button
+
+pub struct Button { pub texture: str, pub size: f32, pub icon: f32, pub disabled: bool, pub alpha: f32,
+    pub listener: Option<i32>, pub saved: Option<i32>, pub back: bool }
+pub fn close_button(size: f32) -> Button {
+    .{ texture: "OtherIcons/Close", size, icon: size - 20.0, disabled: false, alpha: 1.0, listener: .None, saved: .None, back: true }
+}
+pub fn disable(mut b: Button, disabled: bool) {
+    b.disabled = disabled
+    b.alpha = if disabled { 0.5 } else { 1.0 }
+    if disabled && b.listener is .Some {
+        b.saved = b.listener
+        b.listener = .None
+    } else if !disabled && b.saved is .Some {
+        b.listener = b.saved
+        b.saved = .None
+    }
+}
+
+pub fn main() {
+    let b = close_button(50.0)
+    disable(mut b, true)
+    disable(mut b, false)
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/DevConsoleCommand.kt
+Package { name: "dev_console_command", caps: [], entry: "dev_console_command.main" }

@@ -1,0 +1,66 @@
+// Original: core/src/com/unciv/models/ruleset/validation/Suppression.kt
+namespace suppression
+
+// Kotlin counts UTF-16 code units. Both reference patterns are ASCII,
+// so supplementary characters only need to preserve their width.
+fn units(text: str) -> Vec<u32> {
+    let result: Vec<u32> = []
+    for c: u32 in text.chars() {
+        result.push(c)
+        if c > 65535 { result.push(c) }
+    }
+    return result
+}
+fn common(x: Vec<u32>, pattern: str) -> bool {
+    let y = units(std.text.lower(pattern))
+    let i = 0u64
+    // Kotlin uses "until length - 12" on both strings, excluding the last start.
+    while i + 12 < x.len() {
+        let j = 0u64
+        while j + 12 < y.len() {
+            let k = 0u64
+            while k < 12 && x[i+k] == y[j+k] { k += 1 }
+            if k == 12 { return true }
+            j += 1
+        }
+        i += 1
+    }
+    return false
+}
+pub fn valid_filter(text: str) -> bool {
+    if text.contains("{") || text.contains("<") { return false }
+    if text.starts_with("*") != text.ends_with("*") || units(text).len() < 14 { return false }
+    let folded = units(std.text.lower(text))
+    if common(folded, "unique \"~\" is deprecated as of ~, replace with") { return false }
+    return !common(folded, "unique \"~\" not found in Unciv's unique types, and is not used as a filtering unique")
+}
+
+fn matches(text: str, pattern: str) -> bool {
+    if text == pattern { return true }
+    if !pattern.starts_with("*") || !pattern.ends_with("*") { return false }
+    if pattern == "*" { return text.contains("*") }
+    return std.text.lower(text).contains(std.text.lower(pattern[1..pattern.len() - 1]))
+}
+fn scoped(text: str, patterns: Vec<str>) -> bool {
+    for pattern in patterns {
+        if pattern.starts_with("*") {
+            if matches(text, pattern) { return true }
+        } else if matches(text, "*${pattern}*") { return true }
+    }
+    return false
+}
+
+// The host extracts SuppressWarnings parameters with conditionals ignored.
+// Only the final Error level is fatal. ErrorOptionsOnly remains suppressible.
+pub struct Filters { pub global: Vec<str>, pub has_object: bool, pub local: Vec<str>, pub modifiers: Vec<str> }
+pub fn is_error_suppressed(text: str, fatal: bool, filters: Filters) -> bool {
+    if fatal || (!filters.has_object && filters.global.len() == 0) { return false }
+    for pattern in filters.global {
+        if matches(text, pattern) { return true }
+    }
+    if filters.has_object && scoped(text, filters.local) { return true }
+    return scoped(text, filters.modifiers)
+}
+pub fn main() {
+    let valid = valid_filter("*is supposed to automatically upgrade*")
+}

@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/PromotionPickerScreen.kt
+namespace promotion_picker_screen
+
+pub fn cell_width(stage: f32, columns: f32, widest: f32) -> f32 {
+    let cap = (stage - 80.0) / columns
+    if cap > 300.0 { cap = 300.0 }
+    if cap < 190.0 { cap = 190.0 }
+    let width = widest + 10.0
+    if width < 190.0 { return 190.0 }
+    if width > cap { cap } else { width }
+}
+pub fn repeat_sound(count: i32) -> i32 { if count > 2 { 2 } else { count } }
+pub fn reopen(close_on_pick: bool, promotable: bool) -> bool { !close_on_pick || promotable }
+
+pub fn main() {
+    let _ = cell_width(800.0, 3.0, 250.0)
+}

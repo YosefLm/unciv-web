@@ -1,0 +1,23 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/mainmenu/WorldScreenMenuPopup.kt
+namespace world_screen_menu_popup
+
+pub fn buttons(online: bool, music: bool, expert: bool) -> Vec<str> {
+    let rows: Vec<str> = ["Main menu", "Civilopedia"]
+    if !online { rows.push("Save game") }
+    rows.push("Load game")
+    rows.push("Start new game")
+    rows.push("Victory status")
+    rows.push("Options")
+    if music { rows.push("Music") }
+    if !online && expert { rows.push("Developer Console") }
+    rows.push("Exit")
+    rows.push("Close")
+    rows
+}
+pub fn single_column(cramped: bool, width: f32, max_width: f32, empty: f32, first: f32, count: f32, max_height: f32) -> bool {
+    cramped || 2.0 * width > max_width || count * (first - empty) + empty < max_height
+}
+
+pub fn main() {
+    let _ = buttons(false, true, true)
+}

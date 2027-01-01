@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/logic/map/MapGenerationTests.kt
+namespace map_generation_tests
+
+pub fn approximately(value: i32, target: i32) -> bool {
+    value >= target / 2 - 1 && value <= target * 2 + 1
+}
+pub fn terrain(ocean: i32, coast: i32, grass: i32, plains: i32) -> bool {
+    approximately(ocean, 4079) && approximately(coast, 2443) && approximately(grass, 2140) && approximately(plains, 2263)
+}
+pub fn average(value: i32) -> bool { value >= 9 && value <= 17 }
+
+pub fn main() {
+    let _ = average(13)
+}

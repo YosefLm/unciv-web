@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/tile/TileImprovementFunctions.kt
+Package { name: "tile_improvement_functions", caps: [], entry: "tile_improvement_functions.main" }

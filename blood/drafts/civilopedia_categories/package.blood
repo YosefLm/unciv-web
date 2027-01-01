@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/CivilopediaCategories.kt
+Package { name: "civilopedia_categories", caps: [], entry: "civilopedia_categories.main" }

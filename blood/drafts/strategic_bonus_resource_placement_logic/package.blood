@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/resourceplacement/StrategicBonusResourcePlacementLogic.kt
+Package { name: "strategic_bonus_resource_placement_logic", entry: "strategic_bonus_resource_placement_logic.main", caps: [] }

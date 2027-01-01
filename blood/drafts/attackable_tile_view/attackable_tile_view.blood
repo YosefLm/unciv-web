@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/view/AttackableTileView.kt
+namespace attackable_tile_view
+
+pub enum Target { Unit(i32), City(i32), Other }
+pub struct AttackableTileView {
+    pub from_tile: i32, pub target_tile: i32, pub remaining: f32, pub target: Option<Target>
+}
+pub fn combatant(view: AttackableTileView, unit_view: fn(i32) -> i32, city_view: fn(i32) -> i32) -> Option<i32> {
+    if view.target is .Some(target) {
+        match target {
+            .Unit(id) => .Some(unit_view(id)),
+            .City(id) => .Some(city_view(id)),
+            .Other => .None,
+        }
+    } else { .None }
+}
+priv fn handle(id: i32) -> i32 { id }
+
+pub fn main() {
+    let v = AttackableTileView { from_tile: 1, target_tile: 2, remaining: 0.5, target: .Some(.Unit(3)) }
+    let _ = combatant(v, handle, handle)
+}

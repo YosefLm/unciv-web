@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/widgets/WrappableLabel.kt
+Package { name: "wrappable_label", caps: [], entry: "wrappable_label.main" }

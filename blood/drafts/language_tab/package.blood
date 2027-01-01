@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/options/LanguageTab.kt
+Package { name: "language_tab", caps: [], entry: "language_tab.main" }

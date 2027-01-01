@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/LoadGameTest.kt
+Package { name: "load_game_test", entry: "load_game_test.main", caps: [] }

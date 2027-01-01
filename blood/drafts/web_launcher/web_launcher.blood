@@ -1,0 +1,84 @@
+// Original: web/src/main/kotlin/com/unciv/app/web/WebLauncher.kt
+namespace web_launcher
+
+pub struct Configuration {
+    pub canvas: str = "canvas"
+    pub width: i32 = 0
+    pub height: i32 = 0
+    pub use_gl30: bool = true
+    pub storage_prefix: str = "unciv"
+    pub local_storage_prefix: str = "unciv"
+}
+
+pub struct Game {
+    pub online_multiplayer: bool = false
+    pub gc_count: Option<i32> = .None
+    pub download_from_url: bool = false
+    pub java_file_access: bool = false
+}
+
+pub struct Mode { pub id: i32, pub label: str }
+pub struct LogBackend { pub release: bool }
+
+pub trait Browser {
+    fn install_event_loop_factory(mut h: Self)
+    fn install_display(mut h: Self)
+    fn install_font(mut h: Self)
+    fn is_release(h: Self) -> bool
+    fn install_log(mut h: Self, backend: LogBackend)
+    fn block_shortcuts(mut h: Self, letters: str, keys: str)
+    fn start(mut h: Self, game: Game, config: Configuration)
+    fn translate(h: Self, name: str) -> str
+    fn save_mode(mut h: Self, id: i32)
+    fn fullscreen(h: Self) -> bool
+    fn width(h: Self) -> i32
+    fn height(h: Self) -> i32
+    fn windowed(mut h: Self, width: i32, height: i32)
+    fn console(mut h: Self, error: bool, message: str)
+    fn system_info(h: Self) -> str
+}
+
+pub fn configuration() -> Configuration { Configuration {} }
+
+pub fn launch<H: Browser>(mut h: H) {
+    h.install_event_loop_factory()
+    h.install_display()
+    h.install_font()
+    let release = h.is_release()
+    h.install_log(LogBackend { release: release })
+    h.block_shortcuts("cvx", "F5,F6,F7,F10")
+    h.start(Game {}, configuration())
+}
+
+pub fn screen_modes<H: Browser>(h: H) -> Vec<Mode> {
+    [Mode { id: 0, label: h.translate("Windowed") }]
+}
+
+// The browser exposes a single responsive mode, including for stale saved IDs.
+pub fn set_screen_mode<H: Browser>(mut h: H, requested: i32) {
+    h.save_mode(0)
+    if h.fullscreen() {
+        let width = h.width()
+        let height = h.height()
+        h.windowed(width, height)
+    }
+}
+
+pub fn log_message(thread: str, tag: str, message: str, error: bool) -> str {
+    if error { return "[$thread] [$tag] [ERROR] $message" }
+    "[$thread] [$tag] $message"
+}
+
+pub fn log<H: Browser>(mut h: H, thread: str, tag: str, message: str, error: bool) {
+    h.console(error, log_message(thread, tag, message, error))
+}
+
+pub fn system_info<H: Browser>(h: H) -> str {
+    let info = h.system_info()
+    "$info\nNote: browser privacy settings may alter or hide some of these values."
+}
+
+pub fn main() {
+    let config = configuration()
+    let message = log_message("main", "WebLauncher", config.canvas, false)
+}

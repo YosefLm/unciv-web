@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/PromotionButton.kt
+namespace promotion_button
+
+pub enum Color { Selected, Promoted, Path, Prerequisite, Pickable, Default }
+pub struct Style { pub color: Color, pub adopted_label: bool }
+pub fn style(selected: bool, adopted: bool, path: bool, prerequisite: bool, pickable: bool) -> Style {
+    let color: Color = if selected { .Selected } else if adopted { .Promoted }
+        else if path { .Path } else if prerequisite { .Prerequisite }
+        else if pickable { .Pickable } else { .Default }
+    .{ color: move color, adopted_label: !selected && adopted }
+}
+
+pub fn main() {
+    let _ = style(false, true, true, false, true)
+}

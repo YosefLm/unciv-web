@@ -1,0 +1,34 @@
+// Original: core/src/com/unciv/ui/audio/MusicMood.kt
+namespace rules
+
+// Case-sensitive suffixes used by the music track chooser.
+pub const MUSIC_THEME: str = "Theme"
+pub const MUSIC_PEACE: str = "Peace"
+pub const MUSIC_WAR: str = "War"
+pub const MUSIC_DEFEAT: str = "Defeat"
+pub const MUSIC_MENU: str = "Menu"
+pub const MUSIC_AMBIENT: str = "Ambient"
+pub const MUSIC_GOLDEN: str = "Golden"
+pub const MUSIC_WONDER: str = "Wonder"
+pub const MUSIC_RESEARCHED: str = "Researched"
+pub const MUSIC_VICTORY: str = "Victory"
+
+pub const MUSIC_THEME_OR_PEACE: [str; 2] = [MUSIC_THEME, MUSIC_PEACE]
+
+pub fn music_peace_or_war(is_at_war: bool) -> str {
+    if is_at_war { MUSIC_WAR } else { MUSIC_PEACE }
+}
+
+test "MusicMood preserves all track suffixes and nation selection order" {
+    assert MUSIC_THEME == "Theme" && MUSIC_PEACE == "Peace" && MUSIC_WAR == "War"
+    assert MUSIC_DEFEAT == "Defeat" && MUSIC_MENU == "Menu" && MUSIC_AMBIENT == "Ambient"
+    assert MUSIC_GOLDEN == "Golden" && MUSIC_WONDER == "Wonder"
+    assert MUSIC_RESEARCHED == "Researched" && MUSIC_VICTORY == "Victory"
+    let selection: [str; 2] = MUSIC_THEME_OR_PEACE
+    assert selection[0] == MUSIC_THEME && selection[1] == MUSIC_PEACE
+}
+
+test "MusicMood switches between peace and war" {
+    assert music_peace_or_war(false) == "Peace"
+    assert music_peace_or_war(true) == "War"
+}

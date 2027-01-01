@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/ZoomButtonPair.kt
+namespace zoom_button_pair
+
+pub struct Button { pub label: str, pub pad_right: f32, pub font_size: i32, pub centered: bool, pub zoom_in: bool }
+pub fn buttons() -> [Button; 2] {
+    [Button { label: "+", pad_right: 10.0, font_size: 30, centered: true, zoom_in: true },
+     Button { label: "–", pad_right: 0.0, font_size: 30, centered: true, zoom_in: false }]
+}
+pub fn click(b: Button, zoom_in: fn() -> (), zoom_out: fn() -> ()) {
+    if b.zoom_in { zoom_in() } else { zoom_out() }
+}
+
+pub fn main() {
+    let _ = buttons()
+}

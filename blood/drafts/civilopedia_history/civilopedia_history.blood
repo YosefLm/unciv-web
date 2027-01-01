@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/CivilopediaHistory.kt
+namespace civilopedia_history
+
+// Plan the stack change before the host stores the new scroll position.
+pub struct Push { pub retained: i32, pub drop_first: bool, pub position: i32, pub update_only: bool }
+pub fn push_plan(position: i32, size: i32, same: bool) -> Push {
+    if position >= 0 && position < size && same {
+        return Push { retained: size, drop_first: false, position: position, update_only: true }
+    }
+    if position + 1 >= 50 { return Push { retained: 49, drop_first: true, position: 49, update_only: false } }
+    Push { retained: position + 1, drop_first: false, position: position + 1, update_only: false }
+}
+
+pub fn main() {
+    let _ = push_plan(49, 50, false)
+}

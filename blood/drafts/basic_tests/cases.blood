@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/testing/BasicTests.kt
+namespace basic_tests
+
+pub fn environment(default_log: bool, atlas_png: bool, json_loaded: bool, debug: bool) -> bool {
+    default_log == true && atlas_png == true && json_loaded == true && debug == false
+}
+
+pub fn obsolescence(all_have_upgrades: bool) -> bool {
+    all_have_upgrades == true
+}
+
+pub fn main() {
+    let _ = obsolescence(true)
+}

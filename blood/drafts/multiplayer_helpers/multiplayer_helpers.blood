@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/multiplayerscreens/MultiplayerHelpers.kt
+namespace multiplayer_helpers
+
+pub fn remaining(count: i32, current: i32, us: i32) -> i32 {
+    if count < 4 || current == us || current < 0 || us < 0 { return -1 }
+    (us - current + count) % count
+}
+pub fn estimate_available(turns: Vec<i32>) -> bool {
+    if turns.len() < 4 { return false }
+    for i in 0..turns.len() { if turns[i] < 5 { return false } }
+    true
+}
+
+pub fn main() {
+    let _ = remaining(6, 5, 2)
+}

@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/components/input/KeyShortcutDispatcherVeto.kt
+namespace key_shortcut_dispatcher_veto
+
+pub enum ResultKind { Accept, Skip, SkipWithChildren }
+pub fn popup(has_actor: bool, descendant: bool) -> ResultKind {
+    if !has_actor { .Skip } else if descendant { .Accept } else { .SkipWithChildren }
+}
+pub fn tile_map(is_tile_group: bool) -> ResultKind {
+    if is_tile_group { .SkipWithChildren } else { .Accept }
+}
+
+pub fn main() {
+    let _ = popup(true, false)
+    let _ = tile_map(true)
+}

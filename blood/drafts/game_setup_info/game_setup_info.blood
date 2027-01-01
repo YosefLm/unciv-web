@@ -1,0 +1,55 @@
+// Original: core/src/com/unciv/models/metadata/GameSetupInfo.kt
+namespace game_setup_info
+
+// Draft projections of the parameter types owned by the game and map packages.
+pub struct GameParameters { pub difficulty: str, pub espionage_enabled: bool }
+pub struct MapParameters { pub shape: str, pub world_wrap: bool, pub seed: i64 }
+
+pub struct GameSetupInfo {
+    pub game_parameters: GameParameters,
+    pub map_parameters: MapParameters,
+    pub map_file: Option<str>
+}
+
+pub fn GameSetupInfo.new(game: GameParameters, map: MapParameters) -> GameSetupInfo {
+    GameSetupInfo { game_parameters: game.clone(), map_parameters: map.clone(), map_file: .None }
+}
+
+pub fn GameSetupInfo.default(now_ms: i64) -> GameSetupInfo {
+    GameSetupInfo.new(
+        GameParameters { difficulty: "Prince", espionage_enabled: false },
+        MapParameters { shape: "Hexagonal", world_wrap: false, seed: now_ms }
+    )
+}
+
+// Pass the running game parameters and tile map parameters without reseeding.
+pub fn GameSetupInfo.from_game(game: GameParameters, tile_map: MapParameters) -> GameSetupInfo {
+    GameSetupInfo.new(game, tile_map)
+}
+
+pub fn GameSetupInfo.from_setup(setup: GameSetupInfo) -> GameSetupInfo {
+    GameSetupInfo.new(setup.game_parameters, setup.map_parameters)
+}
+
+// The desktop host supplies settings.lastGameSetup and System.currentTimeMillis().
+pub fn GameSetupInfo.from_settings(saved: Option<GameSetupInfo>, default_difficulty: Option<str>, now_ms: i64) -> GameSetupInfo {
+    if saved is .Some(previous) {
+        let setup = GameSetupInfo.from_setup(previous)
+        setup.map_parameters.seed = now_ms
+        return setup
+    }
+    let setup = GameSetupInfo.default(now_ms)
+    if default_difficulty is .Some(difficulty) {
+        setup.game_parameters.difficulty = difficulty.clone()
+    }
+    setup.map_parameters.shape = "Rectangular"
+    setup.map_parameters.world_wrap = true
+    setup.game_parameters.espionage_enabled = true
+    setup
+}
+
+pub fn main() {
+    let first = GameSetupInfo.from_settings(.None, .Some("Settler"), 1)
+    let game = GameSetupInfo.from_game(first.game_parameters, first.map_parameters)
+    let _ = GameSetupInfo.from_settings(.Some(game), .None, 2)
+}

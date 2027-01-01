@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/components/widgets/IconCircleGroup.kt
+namespace icon_circle_group
+
+pub struct Layout {
+    pub size: f32, pub image: str, pub tint: u32, pub actor: i32,
+    pub width: f32, pub height: f32, pub x: f32, pub y: f32,
+    pub origin_x: f32, pub origin_y: f32
+}
+pub fn layout(actor: i32, size: f32, width: f32, height: f32, resize: bool, tint: u32, image: str) -> Layout {
+    let w = if resize { size * 0.75 } else { width }
+    let h = if resize { size * 0.75 } else { height }
+    .{ size, image: image.clone(), tint, actor, width: w, height: h,
+       x: (size - w) / 2.0, y: (size - h) / 2.0, origin_x: w / 2.0, origin_y: h / 2.0 }
+}
+pub fn draw_alpha(parent: f32, group_alpha: f32) -> f32 { parent * group_alpha }
+
+pub fn main() {
+    let _ = layout(2, 80.0, 0.0, 0.0, true, 0xffffffff, "OtherIcons/Circle")
+    let _ = draw_alpha(1.0, 0.5)
+}

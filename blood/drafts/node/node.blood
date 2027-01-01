@@ -1,0 +1,76 @@
+// Original: core/src/com/unciv/models/ruleset/unique/expressions/Node.kt
+namespace node
+
+// Parser owns the expression arena. Child indices refer to nodes in the same tree.
+pub enum Node {
+    Constant(f64),
+    Unary(fn(f64) -> f64, u64),
+    Binary(fn(f64, f64) -> f64, u64, u64),
+    Countable(str, Option<i32>),
+    FunctionCall(fn(Vec<f64>) -> f64, Vec<u64>)
+}
+pub struct Context {
+    pub has_ruleset: bool
+    pub lookup: fn(str) -> Option<i32>
+    pub count: fn(i32, str) -> Option<f64>
+}
+
+fn resolve(text: str, invariant: Option<i32>, ctx: Context) -> Option<i32> {
+    if invariant is .Some(id) { return .Some(id) }
+    let lookup = ctx.lookup
+    return lookup(text)
+}
+pub fn eval(nodes: Vec<Node>, index: u64, ctx: Context) -> f64 {
+    match nodes[index] {
+        .Constant(value) => value
+        .Unary(op, child) => op(eval(nodes, child, ctx))
+        .Binary(op, left, right) => {
+            let a = eval(nodes, left, ctx)
+            let b = eval(nodes, right, ctx)
+            op(a, b)
+        }
+        .Countable(text, invariant) => {
+            if !ctx.has_ruleset { return 0.0 }
+            let .Some(id) = resolve(text, invariant, ctx) else { return 0.0 }
+            let count = ctx.count
+            let .Some(value) = count(id, text) else { return 0.0 }
+            value
+        }
+        .FunctionCall(op, args) => {
+            let values: Vec<f64> = []
+            for arg in args { values.push(eval(nodes, arg, ctx)) }
+            op(values)
+        }
+    }
+}
+
+fn collect(nodes: Vec<Node>, index: u64, ctx: Context, mut errors: Vec<str>) {
+    match nodes[index] {
+        .Constant(value) => {}
+        .Unary(op, child) => collect(nodes, child, ctx, mut errors)
+        .Binary(op, left, right) => {
+            collect(nodes, left, ctx, mut errors)
+            collect(nodes, right, ctx, mut errors)
+        }
+        .Countable(text, invariant) => {
+            if resolve(text, invariant, ctx).is_none() { errors.push("Unknown countable: ${text}") }
+        }
+        .FunctionCall(op, args) => {
+            for arg in args { collect(nodes, arg, ctx, mut errors) }
+        }
+    }
+}
+pub fn get_errors(nodes: Vec<Node>, index: u64, ctx: Context) -> Vec<str> {
+    let errors: Vec<str> = []
+    collect(nodes, index, ctx, mut errors)
+    return errors
+}
+fn unknown(text: str) -> Option<i32> { return .None }
+fn missing(id: i32, text: str) -> Option<f64> { return .None }
+fn sum(a: f64, b: f64) -> f64 { return a + b }
+pub fn main() {
+    let ctx = Context { has_ruleset: true, lookup: unknown, count: missing }
+    let nodes: Vec<Node> = [.Constant(1.0), .Countable("Cities", .None), .Binary(sum, 0, 1)]
+    let result = eval(nodes, 2, ctx)
+    let errors = get_errors(nodes, 2, ctx)
+}

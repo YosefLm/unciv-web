@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/uniques/ResourceTests.kt
+Package { name: "resource_tests", caps: [], entry: "resource_tests.main" }

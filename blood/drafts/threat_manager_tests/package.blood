@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt
+Package { name: "threat_manager_tests", caps: [], entry: "threat_manager_tests.main" }

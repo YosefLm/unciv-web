@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/GlobalPoliticsOverviewTable.kt
+namespace global_politics_overview_table
+
+pub fn unknown_count(random_count: bool, known: i32, maximum: i32, revealed: bool) -> bool {
+    random_count && known < maximum && !revealed
+}
+pub fn can_contact(defeated: bool, spectator: bool, self_civ: bool) -> bool {
+    !defeated && !spectator && !self_civ
+}
+pub fn show_location(located: bool, visible: bool) -> bool { located && visible }
+
+pub fn main() {
+    let _ = unknown_count(true, 3, 8, false)
+}

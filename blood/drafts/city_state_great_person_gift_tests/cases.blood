@@ -1,0 +1,11 @@
+// Original: tests/src/com/unciv/logic/civilization/diplomacy/CityStateGreatPersonGiftTests.kt
+namespace city_state_great_person_gift_tests
+
+pub fn landlocked(gift: str) -> bool { gift == "Great Engineer" }
+pub fn coastal(naval: bool, gift: str, spawned: i32, center: i32) -> bool {
+    naval && gift == "Great Admiral" && spawned == center
+}
+
+pub fn main() {
+    let _ = coastal(true, "Great Admiral", 1, 2)
+}

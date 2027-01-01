@@ -1,0 +1,2 @@
+// Original: desktop/src/com/unciv/app/desktop/CreateGameFromSettings.kt
+Package { name: "create_game_from_settings", caps: [], entry: "create_game_from_settings.main" }

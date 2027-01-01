@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/popups/UnitUpgradeMenu.kt
+namespace unit_upgrade_menu
+
+pub fn shortage(per_unit: i32, count: i32, available: i32) -> i32 {
+    let missing = per_unit * count - available
+    if missing > 0 { missing } else { 0 }
+}
+pub fn upgrade_all(count: i32, cost: i32, gold: i32, missing: bool) -> bool {
+    count > 1 && gold >= count * cost && !missing
+}
+pub fn caption(count: i32, unit: str, cost: i32) -> str {
+    let total = count * cost
+    "Upgrade all [${count}] [${unit}] ([${total}] gold)"
+}
+
+pub fn main() {
+    let _ = shortage(3, 5, 10)
+}

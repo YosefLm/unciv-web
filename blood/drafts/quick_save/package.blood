@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/savescreens/QuickSave.kt
+Package { name: "quick_save", caps: [], entry: "quick_save.main" }

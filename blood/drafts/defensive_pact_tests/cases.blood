@@ -1,0 +1,13 @@
+// Original: tests/src/com/unciv/logic/civilization/DefensivePactTests.kt
+namespace defensive_pact_tests
+
+pub fn scenario(sign: fn(i32), declare: fn(str, str), at_war: fn(str, str) -> bool, pact: fn() -> bool) -> bool {
+    sign(100)
+    if !pact() { return false }
+    declare("C", "B")
+    at_war("C", "B") && at_war("C", "A") && at_war("A", "C") && at_war("B", "C") && pact()
+}
+
+pub fn main() {
+    let run: fn(fn(i32), fn(str, str), fn(str, str) -> bool, fn() -> bool) -> bool = scenario
+}

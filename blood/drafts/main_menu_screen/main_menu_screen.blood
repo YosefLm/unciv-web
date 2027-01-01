@@ -1,0 +1,23 @@
+// Original: core/src/com/unciv/ui/screens/mainmenuscreen/MainMenuScreen.kt
+namespace main_menu_screen
+
+pub fn entries(resume: bool, cramped: bool, column: i32) -> Vec<str> {
+    let result: Vec<str> = []
+    if column == 1 {
+        if resume { result.push("Resume") }
+        result.push("Quickstart")
+        result.push("New game")
+        result.push("Load game")
+    }
+    if (cramped && column == 1) || (!cramped && column == 2) {
+        result.push("Multiplayer")
+        result.push("Map editor")
+        result.push("Mods")
+        result.push("Options")
+    }
+    result
+}
+
+pub fn main() {
+    let _ = entries(true, false, 1)
+}

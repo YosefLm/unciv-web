@@ -1,0 +1,188 @@
+// Original: core/src/com/unciv/logic/automation/civilization/TradeAutomation.kt
+namespace trade_automation
+
+@derive(Copy, Eq)
+pub enum Kind { Gold, GoldPerTurn, Luxury, Strategic, City, Treaty, Other }
+
+// Host supplies stable names, inflation-adjusted prices and city demand counts.
+@derive(Copy)
+pub struct Offer {
+    pub name: u64, pub kind: Kind, pub amount: i32, pub duration: i32,
+    pub tradable: bool, pub value: i32, pub unit_price: i32,
+    pub minimum_full_price_amount: i32, pub demand: i32
+}
+
+pub struct Trade { pub ours: Vec<Offer>, pub theirs: Vec<Offer> }
+pub struct Request { pub other: u64, pub trade: Trade, pub available: Trade, pub delta: i32 }
+
+priv fn has_kind(offers: [Offer], kind: Kind) -> bool {
+    for offer in offers { if offer.kind == kind { return true } }
+    false
+}
+
+priv fn contains(offers: [Offer], item: Offer) -> bool {
+    for offer in offers {
+        if offer.kind == item.kind && offer.name == item.name { return true }
+    }
+    false
+}
+
+priv fn eligible(request: Request, offer: Offer) -> bool {
+    if !offer.tradable || offer.value <= 0 { return false }
+    if offer.kind == .City || offer.kind == .Luxury || offer.kind == .Treaty { return false }
+    if (offer.kind == .Gold || offer.kind == .GoldPerTurn) && has_kind(request.trade.ours, offer.kind) { return false }
+    !contains(request.trade.theirs, offer)
+}
+
+// The returned trade is already reversed for the recipient.
+pub fn counteroffer(request: Request) -> Option<Trade> {
+    let delta = request.delta
+    if delta > 0 { delta = (delta.to_f32() / 1.1f32).to_i32() }
+    let candidates: Vec<Offer> = []
+    for offer in request.available.theirs {
+        if !eligible(request, offer) { continue }
+        let i = candidates.len()
+        candidates.push(offer)
+        while i > 0 && candidates[i-1].value > offer.value {
+            candidates[i] = candidates[i-1]
+            i -= 1
+        }
+        candidates[i] = offer
+    }
+    let asks: Vec<Offer> = []
+    for offer in candidates {
+        if delta >= 0 { break }
+        asks.push(offer)
+        delta += offer.value
+    }
+    if delta < 0 { return .None }
+    // Descending traversal removes the largest affordable ask first.
+    let i = asks.len()
+    while i > 0 {
+        i -= 1
+        if asks[i].value <= delta {
+            delta -= asks[i].value
+            let _ = asks.remove(i) ?? return .None
+        }
+    }
+    for j in 0..asks.len() {
+        if asks[j].kind == .Strategic {
+            asks[j].amount = std.num.clamp(asks[j].minimum_full_price_amount, 1, asks[j].amount)
+        }
+    }
+    let currencies: [Kind; 2] = [.GoldPerTurn, .Gold]
+    for currency in currencies {
+        for j in 0..asks.len() {
+            let ask = asks[j]
+            if ask.kind != currency || ask.unit_price <= 0 { continue }
+            let reduce = delta / ask.unit_price
+            if reduce >= ask.amount {
+                delta -= ask.value
+                // Kotlin queues this ask for removal but never applies that list.
+            } else {
+                delta -= ask.unit_price * reduce
+                asks[j].amount -= reduce
+            }
+        }
+    }
+    let result = Trade { ours: request.trade.theirs.clone(), theirs: request.trade.ours.clone() }
+    if delta >= 100 {
+        delta = delta * 2 / 3
+        for currency in currencies {
+            if has_kind(request.trade.theirs, currency) || has_kind(asks, currency) { continue }
+            for offer in request.available.ours {
+                if !offer.tradable || offer.kind != currency || offer.unit_price <= 0 { continue }
+                let gift = offer.clone()
+                gift.amount = std.num.min(delta / offer.unit_price, offer.amount)
+                delta -= gift.amount * offer.unit_price
+                if gift.amount > 0 { result.theirs.push(gift) }
+            }
+        }
+    }
+    for ask in asks { result.ours.push(ask) }
+    .Some(result)
+}
+
+pub enum Reply { Accepted, Counteroffer, Denied }
+pub trait TradeHost {
+    fn snapshot(host: Self) -> Vec<u64> from {}
+    fn valid(host: Self, id: u64) -> bool
+    fn remove_request(mut host: Self, id: u64)
+    fn acceptable(host: Self, id: u64) -> bool
+    fn request(host: Self, id: u64) -> Request from {}
+    fn accept(mut host: Self, id: u64)
+    fn decline(mut host: Self, id: u64)
+    fn notify(mut host: Self, id: u64, reply: Reply)
+    fn send(mut host: Self, recipient: u64, trade: Trade)
+    fn clear_requests(mut host: Self)
+}
+
+pub fn respond_to_trade_requests<H: TradeHost>(mut host: H, trade_and_change_state: bool) {
+    let ids = host.snapshot()
+    for id in ids {
+        if !trade_and_change_state || !host.valid(id) { continue }
+        // Release reserved resources before evaluation. Handles remain valid until clear.
+        host.remove_request(id)
+        if host.acceptable(id) {
+            host.accept(id)
+            host.notify(id, .Accepted)
+        } else {
+            let request = host.request(id)
+            if counteroffer(request) is .Some(trade) {
+                host.notify(id, .Counteroffer)
+                host.send(request.other, trade)
+            } else {
+                host.notify(id, .Denied)
+                host.decline(id)
+            }
+        }
+    }
+    host.clear_requests()
+}
+
+pub struct Partner {
+    pub id: u64, pub major: bool, pub war: bool, pub declined: bool,
+    pub enemy: bool, pub pending: bool, pub available: Trade
+}
+
+pub fn potential_luxury_trades(available: Trade) -> Vec<Trade> {
+    let ours: Vec<Offer> = []
+    let theirs: Vec<Offer> = []
+    for offer in available.ours {
+        if offer.kind == .Luxury && offer.amount > 1 && !contains(available.theirs, offer) { ours.push(offer) }
+    }
+    for offer in available.theirs {
+        if offer.kind != .Luxury || offer.amount <= 1 || contains(available.ours, offer) { continue }
+        let i = theirs.len()
+        theirs.push(offer)
+        while i > 0 && theirs[i-1].demand < offer.demand {
+            theirs[i] = theirs[i-1]
+            i -= 1
+        }
+        theirs[i] = offer
+    }
+    let trades: Vec<Trade> = []
+    for i in 0..std.num.min(ours.len(), theirs.len()) {
+        ours[i].amount = 1
+        theirs[i].amount = 1
+        trades.push(Trade { ours: [ours[i]], theirs: [theirs[i]] })
+    }
+    trades
+}
+
+pub fn exchange_luxuries<H: TradeHost>(mut host: H, partners: [Partner]) {
+    for partner in partners {
+        if !partner.major || partner.war || partner.declined || partner.enemy || partner.pending { continue }
+        for trade in potential_luxury_trades(partner.available) {
+            host.send(partner.id, Trade { ours: trade.theirs.clone(), theirs: trade.ours.clone() })
+        }
+    }
+}
+
+pub fn main() {
+    let trade = Trade { ours: [], theirs: [] }
+    let request = Request { other: 1, trade: trade.clone(), available: trade.clone(), delta: -10 }
+    let _ = counteroffer(request)
+    let _ = potential_luxury_trades(trade)
+}
+

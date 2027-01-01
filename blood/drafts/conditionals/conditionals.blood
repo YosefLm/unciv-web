@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/models/ruleset/unique/Conditionals.kt
+namespace conditionals
+
+pub fn compare(a: Option<i32>, b: Option<i32>, operator: str) -> bool {
+    match a {
+        .None => false,
+        .Some(left) => match b {
+            .None => false,
+            .Some(right) => {
+                if operator == "<" { return left < right }
+                if operator == ">" { return left > right }
+                if operator == "!=" { return left != right }
+                operator == "==" && left == right
+            }
+        }
+    }
+}
+
+pub fn main() {
+    let _ = compare(.Some(3), .Some(5), "<")
+}

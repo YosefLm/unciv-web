@@ -1,0 +1,24 @@
+// Original: core/src/com/unciv/logic/map/OdMapImport.kt
+namespace od_map_import
+
+pub fn pixel(index: i32, raster: i32, cells: i32) -> i32 {
+    if raster <= 0 || cells <= 0 { return -1 }
+    let p = ((index.to_f64() + 0.5) * raster.to_f64() / cells.to_f64()).to_i32()
+    if p < 0 { return 0 }
+    if p >= raster { return raster - 1 }
+    p
+}
+pub fn terrain(id: i32, sea: bool, stated: str, absolute_latitude: f64) -> str {
+    if id == 0 || sea { return "Ocean" }
+    if stated != "" { return stated.clone() }
+    if absolute_latitude >= 75.0 { return "Snow" }
+    if absolute_latitude >= 60.0 { return "Tundra" }
+    if absolute_latitude >= 35.0 { return "Plains" }
+    if absolute_latitude >= 30.0 { return "Desert" }
+    if absolute_latitude >= 23.0 { return "Plains" }
+    "Grassland"
+}
+
+pub fn main() {
+    let _ = pixel(2, 100, 10)
+}

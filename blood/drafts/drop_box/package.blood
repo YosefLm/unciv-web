@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/storage/DropBox.kt
+Package { name: "drop_box", caps: [], entry: "drop_box.main" }

@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/worldmap/OverlayButtonData.kt
+namespace overlay_button_data
+
+pub struct Move { pub paradrop: bool, pub turns: i32, pub alpha: f32, pub single: bool }
+pub fn button(turns: Vec<i32>, preparing: Vec<bool>, movable: Vec<bool>) -> Move {
+    let drop_all = true
+    let longest: i32 = 0
+    let any_move = false
+    for i in 0..turns.len() {
+        if !preparing[i] { drop_all = false }
+        if movable[i] { any_move = true }
+        if turns[i] > longest { longest = turns[i] }
+    }
+    .{ paradrop: drop_all, turns: longest, alpha: if any_move { 1.0 } else { 0.5 }, single: turns.len() == 1 }
+}
+
+pub fn main() {
+    let _ = button([3], [false], [true])
+}

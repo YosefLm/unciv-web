@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/UnitTable.kt
+namespace unit_table
+
+pub fn select(current: str, military: bool, civilian: bool, explored: bool, swap: bool, sweep: bool) -> str {
+    if !explored || swap || sweep { return current.clone() }
+    if current == "Civilian" && military { return "" }
+    if current == "Military" && civilian { return "Civilian" }
+    if military { return "Military" }
+    if civilian { return "Civilian" }
+    ""
+}
+
+pub fn main() {
+    let _ = select("Military", true, true, true, false, false)
+}

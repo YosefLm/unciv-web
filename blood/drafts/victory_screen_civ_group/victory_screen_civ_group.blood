@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/VictoryScreenCivGroup.kt
+namespace victory_screen_civ_group
+
+pub fn reveal_name(known: bool, same: bool, defeated: bool, player_lost: bool) -> bool {
+    known || same || defeated || player_lost
+}
+pub fn portrait(defeated: bool, style: str, spectator: bool, same: bool, known: bool, lost: bool, won: bool) -> str {
+    if defeated && style == "GREYED_OUT" { return "OtherIcons/DisbandUnit" }
+    if spectator || (defeated && style == "REGULAR") || same || known || lost || won { return "Nation" }
+    "Random"
+}
+
+pub fn main() {
+    let _ = reveal_name(false, false, true, false)
+}

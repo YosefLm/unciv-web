@@ -1,0 +1,121 @@
+// Original: core/src/com/unciv/models/ruleset/tile/ResourceSupplyList.kt
+namespace resource_supply_list
+
+// Host IDs preserve TileResource identity independently of name-based merging.
+// Rows are owned values, so reading or copying a row does not create JVM aliases.
+pub struct ResourceSupply { pub id: i32, pub name: str, pub origin: str, pub amount: i32 }
+pub struct ResourceSupplyList { pub rows: Vec<ResourceSupply>, priv keep_zero: bool }
+
+pub fn ResourceSupply.is_city_state_or_trade_origin(row: ResourceSupply) -> bool {
+    row.amount > 0 && (row.origin == "City-States" || row.origin == "Trade")
+}
+pub fn ResourceSupply.to_string(row: ResourceSupply) -> str {
+    let n = row.amount
+    let name = row.name.clone()
+    let source = row.origin.clone()
+    "${n} ${name} from ${source}"
+}
+pub fn ResourceSupplyList.new(keep_zero: bool = false) -> ResourceSupplyList {
+    ResourceSupplyList { rows: [], keep_zero }
+}
+priv fn ResourceSupplyList.index_of(s: ResourceSupplyList, name: str, origin: str) -> Option<u64> {
+    for i in 0..s.rows.len() {
+        if s.rows[i].name == name && s.rows[i].origin == origin { return .Some(i) }
+    }
+    .None
+}
+pub fn ResourceSupplyList.get(s: ResourceSupplyList, name: str, origin: str) -> Option<ResourceSupply> {
+    let .Some(i) = s.index_of(name, origin) else { return .None }
+    .Some(s.rows[i].clone())
+}
+@overflow(wrap)
+pub fn ResourceSupplyList.sum_by_name(s: ResourceSupplyList, name: str) -> i32 {
+    let n = 0i32
+    for row in s.rows { if row.name == name { n += row.amount } }
+    n
+}
+@overflow(wrap)
+pub fn ResourceSupplyList.sum_by_id(s: ResourceSupplyList, id: i32) -> i32 {
+    let n = 0i32
+    for row in s.rows { if row.id == id { n += row.amount } }
+    n
+}
+pub fn ResourceSupplyList.origins(s: ResourceSupplyList) -> Vec<str> {
+    let names: Vec<str> = []
+    let seen: Map<str, bool> = Map.new()
+    for row in s.rows {
+        if seen.contains(row.origin) { continue }
+        seen.insert(row.origin.clone(), true)
+        names.push(row.origin.clone())
+    }
+    names
+}
+@overflow(wrap)
+pub fn ResourceSupplyList.add(mut s: ResourceSupplyList, row: ResourceSupply) -> bool {
+    if s.index_of(row.name, row.origin) is .Some(i) {
+        s.rows[i].amount += row.amount
+        if s.keep_zero || s.rows[i].amount != 0 { return false }
+        try { let _ = s.rows.remove(i)? } catch { std.NotFound { .. } => return false }
+    } else {
+        if !s.keep_zero && row.amount == 0 { return false }
+        s.rows.push(row.clone())
+    }
+    true
+}
+pub fn ResourceSupplyList.add_amount(mut s: ResourceSupplyList, id: i32, name: str, origin: str, amount: i32 = 1) {
+    let _ = s.add(ResourceSupply { id, name: name.clone(), origin: origin.clone(), amount })
+}
+pub fn ResourceSupplyList.add_all(mut s: ResourceSupplyList, source: ResourceSupplyList) {
+    for row in source.rows { let _ = s.add(row) }
+}
+@overflow(wrap)
+pub fn ResourceSupplyList.subtract_resource_requirements(mut s: ResourceSupplyList, needs_map: Map<str, i32>,
+        resources: Map<str, i32>, origin: str) {
+    for i in 0..needs_map.len() {
+        let name = needs_map.keys_view()[i].clone()
+        if resources.lookup_str(name) is .Some(id) { s.add_amount(id, name, origin, -needs_map.values_view()[i]) }
+    }
+}
+pub fn ResourceSupplyList.add_by_resource(mut s: ResourceSupplyList, source: ResourceSupplyList, origin: str,
+        positive_only: bool = false) {
+    for row in source.rows {
+        if positive_only && row.amount <= 0 { continue }
+        s.add_amount(row.id, row.name, origin, row.amount)
+    }
+}
+pub fn ResourceSupplyList.sum_by_resource(s: ResourceSupplyList, origin: str) -> ResourceSupplyList {
+    let result = ResourceSupplyList.new(s.keep_zero)
+    result.add_by_resource(s, origin)
+    result
+}
+pub fn ResourceSupplyList.remove_all(mut s: ResourceSupplyList, origin: str) {
+    let kept: Vec<ResourceSupply> = []
+    for row in s.rows { if row.origin != origin { kept.push(row.clone()) } }
+    s.rows = kept
+}
+
+priv fn kotlin_int(x: f32) -> i32 {
+    if x != x { return 0 }
+    if x >= 2147483648.0 { return 2147483647 }
+    if x <= -2147483648.0 { return -2147483647 - 1 }
+    x.to_i32()
+}
+pub fn ResourceSupplyList.apply_modifiers(mut s: ResourceSupplyList, modifiers: Map<str, f32>) {
+    for i in 0..s.rows.len() {
+        if modifiers.lookup_str(s.rows[i].name) is .Some(factor) {
+            let amount = s.rows[i].amount.to_f32() * factor
+            s.rows[i].amount = kotlin_int(amount)
+        }
+    }
+}
+
+pub fn main() {
+    let s = ResourceSupplyList.new()
+    s.add_amount(1, "Iron", "Trade", 3)
+    s.add_amount(1, "Iron", "Units", -1)
+    let modifiers: Map<str, f32> = Map.new()
+    modifiers.insert("Iron", 1.5)
+    s.apply_modifiers(modifiers)
+    let summary = s.sum_by_resource("All")
+    let _ = summary.sum_by_name("Iron")
+}

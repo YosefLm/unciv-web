@@ -1,0 +1,149 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/resourceplacement/MapRegionResources.kt
+namespace map_region_resources
+
+@derive(Copy, Eq)
+pub enum Kind { Strategic, Bonus, Luxury }
+@derive(Copy)
+pub struct Resource { pub id: i32, pub kind: Kind }
+@derive(Copy)
+pub struct Choice { pub id: i32, pub weight: f32 }
+
+// The host resolves tile and resource IDs, updates live impacts and returns
+// a state-based RNG handle shared by the weighted draw and impact draw.
+pub struct World {
+    pub occupied: fn(i32) -> bool,
+    pub natural: fn(i32, i32) -> bool,
+    pub weight: fn(i32, i32) -> Option<f32>,
+    pub impact: fn(i32, Kind) -> Option<i32>,
+    pub seed: fn(i32, str) -> i32,
+    pub weighted: fn(i32, [Choice]) -> i32,
+    pub next_int: fn(i32, i32) -> i32,
+    pub place: fn(i32, i32, bool) -> (),
+    pub mark: fn(i32, Kind, i32) -> ()
+}
+
+priv fn eligible(w: World, tile: i32, choices: [Choice]) -> Vec<Choice> {
+    let natural = w.natural
+    let out: Vec<Choice> = []
+    for c in choices { if natural(tile, c.id) { out.push(c) } }
+    out
+}
+
+@overflow(wrap)
+priv fn deposit(w: World, tile: i32, kind: Kind, choices: [Choice], base: i32, random: i32,
+        major: bool, mut counts: Map<i32, i32>) {
+    let seed = w.seed
+    let weighted = w.weighted
+    let place = w.place
+    let mark = w.mark
+    let next = w.next_int
+    let rng = seed(tile, "MapRegionResources.placeResourcesInTiles")
+    let id = weighted(rng, choices)
+    place(tile, id, major)
+    mark(tile, kind, base + next(rng, random + 1))
+    let previous = counts.lookup(id) ?? 0
+    counts.insert(id, previous + 1)
+}
+
+@overflow(wrap)
+pub fn place_resources_in_tiles(w: World, frequency: i32, tiles: [i32], options: [Resource],
+        base: i32 = 0, random: i32 = 0, major: bool = false) -> Map<i32, i32> {
+    let counts: Map<i32, i32> = Map.new()
+    if tiles.len() == 0 || options.len() == 0 || frequency == 0 { return counts }
+    let kind = options[0].kind
+    let weight = w.weight
+    let occupied = w.occupied
+    let impact = w.impact
+    let choices: Vec<Choice> = []
+    for item in options {
+        choices.push(Choice { id: item.id, weight: weight(tiles[0], item.id) ?? 1.0 })
+        counts.insert(item.id, 0)
+    }
+    let goal = tiles.len().to_i32() / frequency + 1
+    let added = 0i32
+    let fallback: Vec<i32> = []
+    for tile in tiles {
+        if occupied(tile) { continue }
+        let candidates = eligible(w, tile, choices)
+        if candidates.is_empty() { continue }
+        if impact(tile, kind) is .Some(_) { fallback.push(tile); continue }
+        deposit(w, tile, kind, candidates, base, random, major, mut counts)
+        added += 1
+        if added >= goal { return counts }
+    }
+    // Re-evaluate impacts after every placement, keeping the first tie.
+    while added < goal && !fallback.is_empty() {
+        let best = 0u64
+        let lowest = 2147483647i32
+        for i in 0..fallback.len() {
+            let score = impact(fallback[i], kind) ?? 2147483647
+            if score < lowest { lowest = score; best = i }
+        }
+        let tile = fallback[best]
+        try { let _ = fallback.remove(best)? } catch { std.NotFound { .. } => return counts }
+        let candidates = eligible(w, tile, choices)
+        deposit(w, tile, kind, candidates, base, random, major, mut counts)
+        added += 1
+    }
+    counts
+}
+
+@overflow(wrap)
+pub fn try_adding_resource_to_tiles(w: World, resource: Resource, amount: i32, tiles: [i32],
+        ratio: f32 = 1.0, respect: bool = false, base: i32 = -1, random: i32 = 0, major: bool = false) -> i32 {
+    if amount <= 0 { return 0 }
+    let occupied = w.occupied
+    let natural = w.natural
+    let impact = w.impact
+    let place = w.place
+    let mark = w.mark
+    let seed = w.seed
+    let next = w.next_int
+    let added = 0i32
+    let progress = 1.0f32
+    for tile in tiles {
+        if occupied(tile) || !natural(tile, resource.id) { continue }
+        if progress >= 1.0 && !(respect && impact(tile, resource.kind) is .Some(_)) {
+            place(tile, resource.id, major)
+            progress -= 1.0
+            added += 1
+            if base + random >= 0 {
+                let rng = seed(tile, "MapRegionResources.tryAddingResourceToTiles")
+                mark(tile, resource.kind, base + next(rng, random + 1))
+            }
+            if added >= amount { break }
+        }
+        progress += ratio
+    }
+    added
+}
+
+// Caller resolves the target terrain and its anonymized rule for these callbacks.
+pub fn place_major_deposits(w: World, tiles: [i32], resources: [Resource], frequency: Option<i32>,
+        fallback: bool, terrain_match: fn(i32) -> bool, rule_match: fn(i32) -> bool,
+        base: i32, random: i32) -> Map<i32, i32> {
+    if tiles.len() == 0 { return Map.new() }
+    let options: Vec<Resource> = []
+    for r in resources {
+        if r.kind == .Strategic && ((fallback && terrain_match(r.id)) || rule_match(r.id)) { options.push(r) }
+    }
+    place_resources_in_tiles(w, frequency ?? 25, tiles, options, base, random, true)
+}
+
+priv fn occupied(tile: i32) -> bool { false }
+priv fn natural(tile: i32, id: i32) -> bool { true }
+priv fn weight(tile: i32, id: i32) -> Option<f32> { .None }
+priv fn impact(tile: i32, kind: Kind) -> Option<i32> { .None }
+priv fn seed(tile: i32, label: str) -> i32 { tile }
+priv fn weighted(rng: i32, choices: [Choice]) -> i32 { choices[0].id }
+priv fn next_int(rng: i32, bound: i32) -> i32 { 0 }
+priv fn place(tile: i32, id: i32, major: bool) {}
+priv fn mark(tile: i32, kind: Kind, value: i32) {}
+priv fn matches(id: i32) -> bool { true }
+pub fn main() {
+    let w = World { occupied, natural, weight, impact, seed, weighted, next_int, place, mark }
+    let tiles = [1i32, 2i32]
+    let iron = Resource { id: 1, kind: .Strategic }
+    let _ = place_major_deposits(w, tiles, [iron], .None, false, matches, matches, 1, 0)
+    let _ = try_adding_resource_to_tiles(w, iron, 1, tiles)
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/tile/ResourceSupplyList.kt
+Package { name: "resource_supply_list", entry: "resource_supply_list.main", caps: [] }

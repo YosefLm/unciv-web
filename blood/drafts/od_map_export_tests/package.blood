@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/OdMapExportTests.kt
+Package { name: "od_map_export_tests", caps: [], entry: "od_map_export_tests.main" }

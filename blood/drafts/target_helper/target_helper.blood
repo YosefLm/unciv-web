@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/logic/battle/TargetHelper.kt
+namespace target_helper
+
+pub fn stationary(stay: bool, air: bool) -> bool { stay || air }
+pub fn origin_allowed(melee: bool, escorting: bool, reachable: bool, movement: f32, cost: f32) -> bool {
+    if melee && escorting { return reachable && movement - cost > 0.0 }
+    true
+}
+pub fn range_mode(melee: bool, air: bool, nuclear: bool, indirect: bool) -> str {
+    if melee { return "neighbors" }
+    if air || nuclear || indirect { return "radius" }
+    "line_of_sight"
+}
+
+pub fn main() {
+    let _ = range_mode(false, false, false, true)
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/SmallButtonStyle.kt
+Package { name: "small_button_style", caps: [], entry: "small_button_style.main" }

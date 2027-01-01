@@ -1,0 +1,71 @@
+// Original: core/src/com/unciv/logic/civilization/managers/ReligionManager.kt
+namespace religion_manager
+
+@derive(Copy, Eq)
+pub enum State { None, Pantheon, FoundingReligion, Religion, EnhancingReligion, EnhancedReligion }
+@derive(Copy)
+pub struct Manager {
+    pub state: State, pub faith: i32
+    pub free_pantheons: i32 = 0
+    pub choose_pantheon: bool = false
+    pub founding_city: i32 = -1
+}
+// Host supplies ruleset-adjusted prices, counts and availability.
+@derive(Copy)
+pub struct World {
+    pub enabled: bool, pub major: bool, pub limit: i32, pub founded: i32,
+    pub followers: i32, pub founders: i32, pub enhancers: i32,
+    pub pantheons: i32, pub any_enhanced: bool, pub civs_with_pantheon: i32,
+    pub pantheon_cost: i32
+}
+
+pub fn end_turn(m: Manager, income: i32) -> Manager {
+    let next = m.clone()
+    next.faith += income
+    return next
+}
+pub fn majority(following: i32, cities: i32) -> bool { return following > cities / 2 }
+pub fn remaining(w: World) -> i32 {
+    let count = w.limit - w.founded
+    if w.followers < count { count = w.followers }
+    if w.founders < count { count = w.founders }
+    return count
+}
+fn before_religion(s: State) -> bool {
+    return s == .None || s == .Pantheon || s == .FoundingReligion
+}
+pub fn using_free_beliefs(m: Manager, cost: i32) -> bool {
+    return (m.state == .None && m.faith < cost) || m.state == .Pantheon ||
+        m.state == .Religion || m.state == .EnhancedReligion
+}
+pub fn can_pantheon(m: Manager, w: World) -> bool {
+    if !w.enabled || !w.major || w.pantheons == 0 { return false }
+    if m.state != .None && m.state != .Pantheon { return false }
+    if w.any_enhanced && w.civs_with_pantheon >= w.limit { return false }
+    return (m.state == .None && m.faith >= w.pantheon_cost) || m.free_pantheons > 0
+}
+pub fn can_generate_prophet(m: Manager, w: World, available: bool, forbidden: bool, cost: i32, ignore_faith: bool) -> bool {
+    if !w.enabled || !available || !w.major || forbidden { return false }
+    if !ignore_faith && m.faith < cost { return false }
+    return !before_religion(m.state) || remaining(w) != 0
+}
+// A nonnegative city id denotes the city center under the prophet.
+pub fn begin_founding(m: Manager, w: World, city: i32, holy: bool) -> Manager {
+    let next = m.clone()
+    if !w.enabled || !w.major || !before_religion(m.state) || remaining(w) == 0 { return m }
+    if city < 0 || holy { return m }
+    if m.state == .None { next.choose_pantheon = true }
+    next.state = .FoundingReligion
+    next.founding_city = city
+    return next
+}
+pub fn begin_enhancement(m: Manager, w: World, has_religion: bool, center: bool) -> Manager {
+    let next = m.clone()
+    if !w.enabled || !w.major || !has_religion || !center || m.state != .Religion { return m }
+    if w.followers != 0 && w.enhancers != 0 { next.state = .EnhancingReligion }
+    return next
+}
+pub fn main() {
+    let m = end_turn(Manager { state: .None, faith: 3 }, 4)
+    let free = using_free_beliefs(m, 10)
+}

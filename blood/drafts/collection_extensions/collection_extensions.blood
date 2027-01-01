@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/utils/CollectionExtensions.kt
+namespace collection_extensions
+
+pub fn apply(size: u64, weights: Vec<f32>, draw: f64) -> Option<u64> {
+    if size == 0 || size != weights.len() { return .None }
+    let total: f32 = 0.0
+    for weight in weights { total += weight }
+    let cumulative: f32 = 0.0
+    let index: u64 = 0
+    for weight in weights {
+        cumulative += weight / total
+        if draw <= cumulative.to_f64() { return .Some(index) }
+        index += 1
+    }
+    .Some(size - 1)
+}
+
+pub fn main() {
+    let run: fn(u64, Vec<f32>, f64) -> Option<u64> = apply
+}

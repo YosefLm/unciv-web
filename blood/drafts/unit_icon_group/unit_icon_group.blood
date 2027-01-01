@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/ui/components/widgets/UnitIconGroup.kt
+namespace unit_icon_group
+
+pub fn flag(embarked: bool, fortified: bool, guarding: bool, civilian: bool, inner: bool) -> str {
+    let variant = if embarked { "Embark" } else if fortified || guarding { "Fortify" } else if civilian { "Civilian" } else { "" }
+    let suffix = if inner { "Inner" } else { "" }
+    "UnitFlagIcons/UnitFlag${variant}${suffix}"
+}
+pub fn icon_size(size: f32, civilian: bool) -> f32 { if civilian { size * 0.5 } else { size * 0.65 } }
+pub fn health_bar(health: i32) -> bool { health < 100 }
+
+pub fn main() {
+    let _ = flag(false, false, true, false, true)
+}

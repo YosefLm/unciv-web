@@ -1,0 +1,23 @@
+// Original: core/src/com/unciv/models/ruleset/unique/LocalUniqueCache.kt
+namespace local_unique_cache
+
+pub struct Cache { pub enabled: bool, pub entries: Map<str, Vec<i32>> }
+pub fn lookup(mut cache: Cache, key: str, candidates: Vec<i32>) -> Vec<i32> {
+    if !cache.enabled { return candidates.clone() }
+    if cache.entries.lookup_str(key) is .Some(ids) { return ids.clone() }
+    cache.entries.insert(key.clone(), candidates.clone())
+    candidates.clone()
+}
+// Multiplication and conditionals are context dependent and never cached.
+pub fn expand(ids: [i32], multiplicity: fn(i32) -> u64) -> Vec<i32> {
+    let result: Vec<i32> = Vec.new()
+    for id in ids { for i in 0..multiplicity(id) { result.push(id) } }
+    result
+}
+priv fn once(id: i32) -> u64 { 1 }
+
+pub fn main() {
+    let cache = Cache { enabled: true, entries: Map.new<str, Vec<i32>>() }
+    let ids = lookup(mut cache, "city-1-growth", Vec.new<i32>())
+    let _ = expand([1,2], once)
+}

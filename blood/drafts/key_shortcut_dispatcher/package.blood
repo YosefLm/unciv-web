@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/input/KeyShortcutDispatcher.kt
+Package { name: "key_shortcut_dispatcher", entry: "key_shortcut_dispatcher.main", caps: [] }

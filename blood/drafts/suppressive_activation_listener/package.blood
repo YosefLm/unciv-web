@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/input/SuppressiveActivationListener.kt
+Package { name: "suppressive_activation_listener", caps: [], entry: "suppressive_activation_listener.main" }

@@ -1,0 +1,137 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/layers/TileLayerMisc.kt
+// Original: core/src/com/unciv/ui/components/extensions/Scene2dExtensions.kt
+namespace tile_layer_misc
+
+pub struct Rect { pub x: f32, pub y: f32, pub width: f32, pub height: f32 }
+pub struct Point { pub x: f32, pub y: f32 }
+
+pub fn yield_position(tile: Rect, width: f32, height: f32, world: bool,
+    enabled: bool, editor_icon: bool, viewer: bool) -> Option<Point> {
+    if (world && !enabled) || editor_icon || !viewer { return .None }
+    // Host measures after setting city-specific stats and applies scale 0.7.
+    .Some(Point { x: tile.x + (tile.width - width) / 2.0,
+        y: tile.y + tile.height * 0.25 - height / 2.0 })
+}
+
+pub struct Icon {
+    pub remove_old: bool
+    pub create: bool
+    pub visible: bool
+    pub position: Point
+    pub alpha: f32
+    pub provided_star: bool
+}
+
+// ID is the resource name or improvement name with the optional -Pillaged suffix.
+// Use zero amounts for improvements. Pass the actual portrait dimensions.
+pub fn icon(tile: Rect, portrait: Rect, resource: bool, world: bool, enabled: bool,
+    forced: bool, revealed: bool, viewable: bool, owned_and_provided: bool,
+    old_id: Option<u64>, id: Option<u64>, old_amount: i32, amount: i32, allocated: bool) -> Icon {
+    let changed = old_id != id || (resource && old_amount != amount)
+    let show = (!world || enabled) && (!resource || forced || revealed) && id is .Some(_)
+    let y = tile.y + (tile.height - portrait.height) / 2.0
+    if resource { y += 10.0 } else { y -= 12.0 }
+    Icon {
+        remove_old: allocated && changed,
+        create: show && (!allocated || changed),
+        visible: show,
+        position: Point { x: tile.x + (tile.width - portrait.width) / 2.0 - 22.0, y: y },
+        alpha: if resource && !viewable { 0.5 } else { 1.0 },
+        provided_star: resource && show && owned_and_provided
+    }
+}
+
+pub fn star_position(portrait: Rect) -> Point {
+    // Top-right aligned 12px black star, centered 10px gold star.
+    Point { x: portrait.x + portrait.width - 9.0, y: portrait.y + portrait.height - 9.0 }
+}
+
+pub struct Arrow {
+    pub bounds: Rect
+    pub origin: Point
+    pub rotation: f32
+}
+
+// Host supplies wrap-aware relative world position and resolves named or tinted generic arrows.
+pub fn arrow(tile: Rect, same_position: bool, dx: f32, dy: f32) -> Option<Arrow> {
+    if same_position { return .None }
+    let distance = (dx * dx + dy * dy).to_f64().sqrt().to_f32()
+    let angle = dy.to_f64().atan2(dx.to_f64())
+    .Some(Arrow {
+        bounds: Rect { x: tile.x + 25.0, y: tile.y - 5.0, width: 40.0 * distance, height: 60.0 },
+        origin: Point { x: 0.0, y: 30.0 },
+        rotation: (57.29577951308232 * angle).to_f32()
+    })
+}
+
+pub struct Nation {
+    pub id: u64
+    pub city_state: bool
+    pub name_order: u64
+}
+pub struct Portrait { pub nation: u64, pub position: Point, pub alpha: f32 }
+pub struct Starts {
+    pub coordinates: bool
+    pub portraits: Vec<Portrait>
+    pub count_label: Option<u64>
+}
+
+pub fn starts(tile: Rect, nations: [Nation], world: bool, editor_icon: bool,
+    coords: bool, scores: bool, reset: bool) -> Starts {
+    let result = Starts { coordinates: false, portraits: [], count_label: .None }
+    if reset || editor_icon || (world && !coords && !scores) { return result }
+    result.coordinates = coords
+    // Input excludes missing ruleset nations. Name order follows Kotlin string ordering.
+    let order: Vec<u64> = []
+    for i in 0..nations.len() {
+        let n = nations[i]
+        let j = order.len()
+        order.push(i)
+        while j > 0 {
+            let prev = nations[order[j - 1]]
+            if prev.city_state == n.city_state {
+                if prev.name_order <= n.name_order { break }
+            } else if !prev.city_state { break }
+            order[j] = order[j - 1]
+            j -= 1
+        }
+        order[j] = i
+    }
+    let count = order.len()
+    if count > 3 { result.count_label = .Some(count); count = 3 }
+    if count == 0 { return result }
+    let x = tile.x + (tile.width - 20.0) / 2.0 + (count - 1).to_f32() * 4.0
+    let y = tile.y + (tile.height - 20.0) / 2.0 + (count - 1).to_f32() * 2.0
+    while count > 0 {
+        count -= 1
+        result.portraits.push(Portrait { nation: nations[order[count]].id, position: Point { x: x, y: y }, alpha: 0.6 })
+        x -= 8.0
+        y -= 4.0
+    }
+    result
+}
+
+pub struct Color { pub r: f32, pub g: f32, pub b: f32, pub a: f32 }
+
+pub fn overlay(c: Color, alpha: Option<f32>) -> Color {
+    if alpha is .Some(a) { return Color { r: c.r, g: c.g, b: c.b, a: a } }
+    let light = c.r
+    if c.g > light { light = c.g }
+    if c.b > light { light = c.b }
+    let ratio = (light + 0.3 * (1.0 - light)) / light
+    Color { r: c.r * ratio, g: c.g * ratio, b: c.b * ratio, a: 0.4 }
+}
+
+pub fn visible(worked: bool, outline: bool, arrows: bool, locations: bool, terrain: bool) -> bool {
+    worked || outline || arrows || locations || terrain
+}
+
+pub fn dim_alpha(population: bool, dim: bool) -> f32 {
+    if !dim { return 1.0 }
+    if population { 0.4 } else { 0.5 }
+}
+
+pub fn main() {
+    let tile = Rect { x: 0.0, y: 0.0, width: 50.0, height: 50.0 }
+    let layout = arrow(tile, false, 1.0, 0.0)
+}

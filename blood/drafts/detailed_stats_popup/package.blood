@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/DetailedStatsPopup.kt
+Package { name: "detailed_stats_popup", caps: [], entry: "detailed_stats_popup.main" }

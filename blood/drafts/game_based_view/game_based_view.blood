@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/view/GameBasedView.kt
+namespace game_based_view
+
+pub struct GameBasedView<T> {
+    pub wrapped: T,
+    pub viewer: i32,
+    pub spectator_mode: bool,
+    pub game_view: i32
+}
+pub fn make_view<T>(move wrapped: T, viewer: i32, game_view: i32, spectator_mode: bool = false) -> GameBasedView<T> {
+    GameBasedView<T> { wrapped: move wrapped, viewer, spectator_mode, game_view }
+}
+
+pub fn main() {
+    let _ = make_view(5i32, 1, 2)
+}

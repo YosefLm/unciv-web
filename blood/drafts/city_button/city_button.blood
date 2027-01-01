@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/citybutton/CityButton.kt
+namespace city_button
+
+pub fn open_directly(view: bool, cycling_air: bool, direct: bool) -> bool {
+    view && !cycling_air && direct
+}
+pub fn select_city(own: bool, mobile: bool, selected: bool, same_tile: bool, spy: bool) -> bool {
+    own && !mobile && !selected && !same_tile && !spy
+}
+pub fn diplomacy_only(religion: bool, espionage: bool) -> bool { !religion && !espionage }
+pub fn health_bar(health: i32, maximum: i32) -> bool { health < maximum }
+
+pub fn main() {
+    let _ = diplomacy_only(false, false)
+}

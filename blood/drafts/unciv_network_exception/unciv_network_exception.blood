@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/UncivNetworkException.kt
+namespace unciv_network_exception
+
+pub struct UncivNetworkException { pub text: str, pub cause: Option<i32> }
+pub fn with_message(text: str, cause: Option<i32>) -> UncivNetworkException {
+    .{ text: text.clone(), cause }
+}
+pub fn from_cause(cause: i32) -> UncivNetworkException {
+    with_message("An unexpected network error occurred.", .Some(cause))
+}
+
+pub fn main() {
+    let _ = from_cause(1)
+}

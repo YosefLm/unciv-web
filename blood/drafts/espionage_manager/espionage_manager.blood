@@ -1,0 +1,151 @@
+// Original: core/src/com/unciv/logic/civilization/managers/EspionageManager.kt
+namespace espionage_manager
+
+// The host owns spy objects, civilization data and the state-based RNG.
+pub trait SpyHost {
+    fn copy_spy(mut host: Self, spy: u64) -> u64
+    fn bind(mut host: Self, spy: u64, civ: u64)
+    fn end_turn(mut host: Self, spy: u64)
+    fn name(host: Self, spy: u64) -> str from {}
+    fn choose(host: Self, stream: str, count: u64) -> u64
+    fn create(mut host: Self, name: str, rank: i32) -> u64
+    fn city(host: Self, spy: u64) -> Option<u64>
+    fn set_up(host: Self, spy: u64) -> bool
+    fn idle(host: Self, spy: u64) -> bool
+    fn tiles_in_distance_one(host: Self, city: u64) -> Vec<u64> from {}
+    fn move_to_hideout(mut host: Self, spy: u64)
+}
+
+pub struct MissingCivilization {}
+
+pub struct EspionageManager {
+    pub spies: Vec<u64>,
+    pub eras_spy_earned_for: Set<str>,
+    pub civ: Option<u64>,
+    pub dismissed_should_move_spies: bool
+}
+
+pub fn EspionageManager.new() -> EspionageManager {
+    EspionageManager { spies: [], eras_spy_earned_for: Set.new(), civ: .None, dismissed_should_move_spies: false }
+}
+
+pub fn EspionageManager.copy_for_undo<H: SpyHost>(m: EspionageManager, mut host: H) -> EspionageManager {
+    let result = EspionageManager.new()
+    result.eras_spy_earned_for = m.eras_spy_earned_for.clone()
+    for spy in m.spies { result.spies.push(host.copy_spy(spy)) }
+    result
+}
+
+pub fn EspionageManager.set_transients<H: SpyHost>(mut m: EspionageManager, civ: u64, mut host: H) {
+    m.civ = .Some(civ)
+    for spy in m.spies { host.bind(spy, civ) }
+}
+
+pub fn EspionageManager.end_turn<H: SpyHost>(m: EspionageManager, mut host: H) {
+    let snapshot = m.spies.clone()
+    for spy in snapshot { host.end_turn(spy) }
+}
+
+pub fn EspionageManager.get_spy_name<H: SpyHost>(m: EspionageManager, names: [str], host: H) -> str {
+    let used: Set<str> = Set.new()
+    for spy in m.spies { used.insert(host.name(spy)) }
+    let available: Vec<str> = []
+    for name in names {
+        if !used.contains(name) { available.push(name.clone()) }
+    }
+    let number = m.spies.len() + 1
+    if available.is_empty() { return "Spy ${number}" }
+    // The original spelling is part of the deterministic stream identity.
+    let index = host.choose("EspianageManager.getSpyName", available.len())
+    available[index].clone()
+}
+
+@overflow(wrap)
+pub fn starting_spy_rank(bonuses: [i32]) -> i32 {
+    let rank = 1i32
+    for bonus in bonuses { rank += bonus }
+    rank
+}
+
+pub fn EspionageManager.add_spy<H: SpyHost>(mut m: EspionageManager, names: [str], bonuses: [i32], mut host: H) -> u64 fails { MissingCivilization } {
+    let .Some(civ) = m.civ else { fail MissingCivilization {} }
+    let name = m.get_spy_name(names, host)
+    let spy = host.create(name, starting_spy_rank(bonuses))
+    host.bind(spy, civ)
+    m.spies.push(spy)
+    spy
+}
+
+pub fn EspionageManager.cities_with_our_spies<H: SpyHost>(m: EspionageManager, host: H) -> Vec<u64> {
+    let result: Vec<u64> = []
+    for spy in m.spies {
+        if !host.set_up(spy) { continue }
+        if host.city(spy) is .Some(city) { result.push(city) }
+    }
+    result
+}
+
+pub fn EspionageManager.visible_tiles<H: SpyHost>(m: EspionageManager, host: H) -> Vec<u64> {
+    let tiles: Vec<u64> = []
+    for city in m.cities_with_our_spies(host) {
+        for tile in host.tiles_in_distance_one(city) { tiles.push(tile) }
+    }
+    tiles
+}
+
+pub fn techs_to_steal(other: [str], researched: Set<str>, researchable: Set<str>) -> Set<str> {
+    let result: Set<str> = Set.new()
+    for tech in other {
+        if !researched.contains(tech) && researchable.contains(tech) { result.insert(tech.clone()) }
+    }
+    result
+}
+
+pub fn EspionageManager.spies_in_city<H: SpyHost>(m: EspionageManager, city: u64, host: H) -> Vec<u64> {
+    let result: Vec<u64> = []
+    for spy in m.spies {
+        if host.city(spy) == .Some(city) { result.push(spy) }
+    }
+    result
+}
+
+pub fn EspionageManager.assigned_spy<H: SpyHost>(m: EspionageManager, city: u64, host: H) -> Option<u64> {
+    for spy in m.spies {
+        if host.city(spy) == .Some(city) { return .Some(spy) }
+    }
+    .None
+}
+
+pub fn EspionageManager.idle_spies<H: SpyHost>(m: EspionageManager, host: H) -> Vec<u64> {
+    let result: Vec<u64> = []
+    for spy in m.spies { if host.idle(spy) { result.push(spy) } }
+    result
+}
+
+pub fn EspionageManager.should_show_move_spies<H: SpyHost>(m: EspionageManager, explored_cities: [u64], host: H) -> bool {
+    if m.dismissed_should_move_spies || m.idle_spies(host).is_empty() { return false }
+    for city in explored_cities {
+        if m.assigned_spy(city, host).is_none() { return true }
+    }
+    false
+}
+
+pub fn EspionageManager.remove_all_spies<H: SpyHost>(m: EspionageManager, mut host: H) {
+    for spy in m.spies { host.move_to_hideout(spy) }
+}
+
+pub fn EspionageManager.recall_all_spies_from<H: SpyHost>(m: EspionageManager, cities: Set<u64>, mut host: H) {
+    let recall: Vec<u64> = []
+    for spy in m.spies {
+        if host.city(spy) is .Some(city) {
+            if cities.contains(city) { recall.push(spy) }
+        }
+    }
+    for spy in recall { host.move_to_hideout(spy) }
+}
+
+pub fn main() {
+    let manager = EspionageManager.new()
+    manager.eras_spy_earned_for.insert("Renaissance")
+    let _ = starting_spy_rank([1i32])
+}

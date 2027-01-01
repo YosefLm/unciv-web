@@ -1,0 +1,78 @@
+﻿Module,Export,Screen calls,Calls after screens,Status,Implementation,Source references
+backend,backend_delta,980,1,Observed,blood/backend/graphics.blood,web/src/main/kotlin/com/unciv/app/web/WebLauncher.kt
+backend,backend_int,1290509,1464,Observed,blood/backend/numeric.blood,
+backend,backend_pixels,2,0,Observed,blood/backend/graphics.blood,web/src/main/kotlin/com/unciv/app/web/WebLauncher.kt
+backend,backend_ppi,1,0,Observed,blood/backend/graphics.blood,web/src/main/kotlin/com/unciv/app/web/WebLauncher.kt
+backend,backend_sample,980,1,Observed,blood/backend/graphics.blood,web/src/main/kotlin/com/unciv/app/web/WebLauncher.kt
+battle,battle_damage,0,0,Unobserved,blood/battle/damage.blood,core/src/com/unciv/logic/battle/BattleDamage.kt | core/src/com/unciv/logic/battle/BattleConstants.kt
+battle,battle_health,0,0,Unobserved,blood/battle/damage.blood,core/src/com/unciv/logic/battle/BattleDamage.kt | core/src/com/unciv/logic/battle/BattleConstants.kt
+calendar,calendar_turn,7,0,Observed,blood/calendar/speed.blood,core/src/com/unciv/models/ruleset/Speed.kt | core/src/com/unciv/logic/GameInfo.kt
+calendar,calendar_year,0,0,Unobserved,blood/calendar/speed.blood,core/src/com/unciv/models/ruleset/Speed.kt | core/src/com/unciv/logic/GameInfo.kt
+calendar,maya_tuns,0,0,Unobserved,blood/calendar/maya_calendar.blood,core/src/com/unciv/ui/components/MayaCalendar.kt
+city,city_excess_production,1,0,Observed,blood/city/yields.blood,core/src/com/unciv/logic/city/CityStats.kt | core/src/com/unciv/models/stats/Stats.kt
+city,city_food_base,12,0,Observed,blood/city/population.blood,core/src/com/unciv/logic/city/managers/CityPopulationManager.kt | core/src/com/unciv/logic/city/City.kt
+city,city_food_carry,0,0,Unobserved,blood/city/population.blood,core/src/com/unciv/logic/city/managers/CityPopulationManager.kt | core/src/com/unciv/logic/city/City.kt
+city,city_trade_gold,0,0,Unobserved,blood/city/yields.blood,core/src/com/unciv/logic/city/CityStats.kt | core/src/com/unciv/models/stats/Stats.kt
+glyph,glyph_baseline,342,0,Observed,blood/glyph/glyph.blood,web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt | web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+glyph,glyph_clip_warning,342,0,Observed,blood/glyph/glyph.blood,web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt | web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+glyph,glyph_extent,684,0,Observed,blood/glyph/glyph.blood,web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt | web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+glyph,glyph_has_header,342,0,Observed,blood/glyph/glyph.blood,web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt | web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+glyph,glyph_left,342,0,Observed,blood/glyph/glyph.blood,web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt | web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+glyph,glyph_metric,14,0,Observed,blood/glyph/glyph.blood,web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt | web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+glyph,glyph_right,342,0,Observed,blood/glyph/glyph.blood,web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt | web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+glyph,glyph_round,14,0,Observed,blood/glyph/glyph.blood,web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt | web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+glyph,glyph_valid_bounds,342,0,Observed,blood/glyph/glyph.blood,web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt | web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+glyph,glyph_valid_dimensions,342,0,Observed,blood/glyph/glyph.blood,web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt | web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+glyph,glyph_valid_metrics,7,0,Observed,blood/glyph/glyph.blood,web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt | web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+glyph,glyph_valid_payload,342,0,Observed,blood/glyph/glyph.blood,web/src/main/kotlin/com/unciv/app/web/WebFontRasterizer.kt | web/src/main/kotlin/com/unciv/app/web/WebFont.kt
+hex,hex_column,18769,0,Observed,blood/hex/generated_coordinates.blood,core/src/com/unciv/logic/map/HexMath.kt
+hex,hex_count,12,0,Observed,blood/hex/hex.blood,core/src/com/unciv/logic/map/HexMath.kt
+hex,hex_distance,323,0,Observed,blood/hex/hex.blood,core/src/com/unciv/logic/map/HexMath.kt
+hex,hex_distance_batch,0,0,Unobserved,blood/hex/hex.blood,core/src/com/unciv/logic/map/HexMath.kt
+hex,hex_enclosing_count,0,0,Unobserved,blood/hex/hex.blood,core/src/com/unciv/logic/map/HexMath.kt
+hex,hex_latitude,7920,0,Observed,blood/hex/generated_coordinates.blood,core/src/com/unciv/logic/map/HexMath.kt
+hex,hex_longitude,5772,0,Observed,blood/hex/generated_coordinates.blood,core/src/com/unciv/logic/map/HexMath.kt
+hex,hex_matrix_offset,193393,28,Observed,blood/hex/generated_lookup.blood,core/src/com/unciv/logic/map/TileMap.kt
+hex,hex_neighbor_clock,9729,7,Observed,blood/hex/generated_neighbor.blood,core/src/com/unciv/logic/map/TileMap.kt
+hex,hex_priority_pack,0,6,Unobserved,blood/hex/route_node.blood,core/src/com/unciv/logic/map/pathingmap/RouteNode.kt | core/src/com/unciv/logic/map/pathingmap/PrioritizedNode.kt | core/src/com/unciv/logic/map/TileMap.kt | core/src/com/unciv/logic/civilization/diplomacy/DiplomacyManager.kt
+hex,hex_priority_total,0,0,Unobserved,blood/hex/route_node.blood,core/src/com/unciv/logic/map/pathingmap/RouteNode.kt | core/src/com/unciv/logic/map/pathingmap/PrioritizedNode.kt | core/src/com/unciv/logic/map/TileMap.kt | core/src/com/unciv/logic/civilization/diplomacy/DiplomacyManager.kt
+hex,hex_route_damage,0,14,Unobserved,blood/hex/route_exports.blood,core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
+hex,hex_route_direction,0,1,Unobserved,blood/hex/route_exports.blood,core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
+hex,hex_route_initialized,0,82,Unobserved,blood/hex/route_exports.blood,core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
+hex,hex_route_safe,0,0,Unobserved,blood/hex/route_exports.blood,core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
+hex,hex_route_since_stop,0,4,Unobserved,blood/hex/route_exports.blood,core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
+hex,hex_route_turns,0,18,Unobserved,blood/hex/route_exports.blood,core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
+hex,hex_route_used,0,10,Unobserved,blood/hex/route_exports.blood,core/src/com/unciv/logic/map/pathingmap/RouteNode.kt
+hex,hex_row,0,0,Unobserved,blood/hex/generated_coordinates.blood,core/src/com/unciv/logic/map/HexMath.kt
+hex,hex_world_angle,2,0,Observed,blood/hex/generated_coordinates.blood,core/src/com/unciv/logic/map/HexMath.kt
+hex,hex_world_component,15262,8,Observed,blood/hex/world.blood,core/src/com/unciv/logic/map/HexMath.kt
+hex,hex_wrap_x,6936,10,Observed,blood/hex/generated_lookup.blood,core/src/com/unciv/logic/map/TileMap.kt
+hex,hex_wrap_y,6936,10,Observed,blood/hex/generated_lookup.blood,core/src/com/unciv/logic/map/TileMap.kt
+identifiers,identifiers_with_hash,7081,0,Observed,blood/identifiers/generated_hash.blood,core/src/com/unciv/utils/Randomness.kt
+language,language_fraction,94,0,Observed,blood/language/completion.blood,core/src/com/unciv/models/translations/CompletionPercentage.kt
+language,language_width,1,0,Observed,blood/language/picker.blood,core/src/com/unciv/ui/screens/LanguagePickerScreen.kt
+movement,movement_compare,0,14,Unobserved,blood/movement/exports.blood,core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
+movement,movement_compare_int,0,21,Unobserved,blood/movement/exports.blood,core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
+movement,movement_equal,0,0,Unobserved,blood/movement/exports.blood,core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
+movement,movement_limit,0,14,Unobserved,blood/movement/exports.blood,core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
+movement,movement_minus,0,1,Unobserved,blood/movement/exports.blood,core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
+movement,movement_plus,0,14,Unobserved,blood/movement/exports.blood,core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
+movement,movement_web_bits,0,12,Unobserved,blood/movement/exports.blood,core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
+movement,movement_web_value,0,0,Unobserved,blood/movement/exports.blood,core/src/com/unciv/logic/map/pathingmap/FixedPointMovement.kt
+perlin,perlin_fade,0,0,Unobserved,blood/perlin/exports.blood,core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
+perlin,perlin_grad3,0,0,Unobserved,blood/perlin/exports.blood,core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
+perlin,perlin_lerp,0,0,Unobserved,blood/perlin/exports.blood,core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
+perlin,perlin_noise,0,0,Unobserved,blood/perlin/exports.blood,core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
+perlin,perlin_noise3d,866,0,Observed,blood/perlin/exports.blood,core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
+perlin,perlin_ridged_noise3d,0,2,Unobserved,blood/perlin/exports.blood,core/src/com/unciv/logic/map/mapgenerator/Perlin.kt
+perlin,perlin_wrapped,5180,4,Observed,blood/perlin/wrapped.blood,core/src/com/unciv/logic/map/mapgenerator/MapGenerationRandomness.kt
+research,research_agreement,0,0,Unobserved,blood/research/research.blood,core/src/com/unciv/logic/civilization/managers/TechManager.kt
+research,research_cities,80,0,Observed,blood/research/research.blood,core/src/com/unciv/logic/civilization/managers/TechManager.kt
+research,research_discount,80,0,Observed,blood/research/research.blood,core/src/com/unciv/logic/civilization/managers/TechManager.kt
+research,research_overflow,0,0,Unobserved,blood/research/research.blood,core/src/com/unciv/logic/civilization/managers/TechManager.kt
+research,research_remaining,80,0,Observed,blood/research/research.blood,core/src/com/unciv/logic/civilization/managers/TechManager.kt
+research,research_total,80,0,Observed,blood/research/research.blood,core/src/com/unciv/logic/civilization/managers/TechManager.kt
+research,research_turns,80,0,Observed,blood/research/research.blood,core/src/com/unciv/logic/civilization/managers/TechManager.kt
+stats,stats_empty,2899,0,Observed,blood/stats/web.blood,core/src/com/unciv/models/stats/Stats.kt
+stats,stats_sum,103,0,Observed,blood/stats/web.blood,core/src/com/unciv/models/stats/Stats.kt
+update_key,update_key_mix,44193,0,Observed,blood/update_key/update_key.blood,core/src/com/unciv/ui/components/tilegroups/UpdateKey.kt

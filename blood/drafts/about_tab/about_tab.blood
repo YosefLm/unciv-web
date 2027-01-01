@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/ui/popups/options/AboutTab.kt
+namespace about_tab
+
+pub const REPO: str = "https://github.com/yairm210/Unciv/"
+pub const WIKI: str = "https://yairm210.github.io/Unciv/"
+pub fn anchor(version: str) -> str {
+    let text = version.replace(".", "")
+    let parts = text.split("-patch")
+    if parts.len() == 2 && parts[1].len() > 0 {
+        for c: u32 in parts[1].chars() { if c < 48 || c > 57 { return text.clone() } }
+        return parts[0].clone()
+    }
+    text.clone()
+}
+pub fn changelog(version: str) -> str {
+    let tag = anchor(version)
+    "${REPO}blob/master/changelog.md#${tag}"
+}
+
+pub fn main() {
+    let _ = changelog("4.9.1-patch3")
+}

@@ -1,0 +1,32 @@
+// Original: core/src/com/unciv/models/ruleset/nation/PersonalityValue.kt
+namespace personality_value
+
+pub struct TraitInfo { pub name: str, pub description: str, pub property: str }
+pub fn traits() -> [TraitInfo; 15] {
+    [
+        TraitInfo { name: "Production", description: "Productive", property: "production" },
+        TraitInfo { name: "Food", description: "Prolific", property: "food" },
+        TraitInfo { name: "Gold", description: "Greedy", property: "gold" },
+        TraitInfo { name: "Science", description: "Rational", property: "science" },
+        TraitInfo { name: "Culture", description: "Cultured", property: "culture" },
+        TraitInfo { name: "Happiness", description: "Hedonistic", property: "happiness" },
+        TraitInfo { name: "Faith", description: "Religious", property: "faith" },
+        TraitInfo { name: "Military", description: "Militaristic", property: "military" },
+        TraitInfo { name: "Aggressive", description: "Pushy", property: "aggressive" },
+        TraitInfo { name: "DeclareWar", description: "Warmonger", property: "declareWar" },
+        TraitInfo { name: "Commerce", description: "Trader", property: "commerce" },
+        TraitInfo { name: "Diplomacy", description: "Negotiator", property: "diplomacy" },
+        TraitInfo { name: "Loyal", description: "Stalwart", property: "loyal" },
+        TraitInfo { name: "Expansion", description: "Expansionistic", property: "expansion" },
+        TraitInfo { name: "DenounceWillingness", description: "Denouncer", property: "denounceWillingness" }
+    ]
+}
+pub fn stat_index(stat: str) -> Option<u64> {
+    let values = traits()
+    for i in 0..7u64 { if values[i].name == stat { return .Some(i) } }
+    .None
+}
+
+pub fn main() {
+    let _ = stat_index("Faith")
+}

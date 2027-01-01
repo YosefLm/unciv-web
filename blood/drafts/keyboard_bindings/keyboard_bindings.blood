@@ -1,0 +1,87 @@
+// Original: core/src/com/unciv/ui/components/input/KeyboardBindings.kt
+namespace keyboard_bindings
+
+@derive(Copy, Eq)
+pub struct Key { pub character: u32, pub code: i32 }
+pub struct Binding { pub name: str, pub default_key: Key }
+pub struct KeyboardBindings { priv overrides: Map<str, Key> }
+pub fn KeyboardBindings.new() -> KeyboardBindings {
+    return KeyboardBindings { overrides: Map.new() }
+}
+pub fn KeyboardBindings.get(keys: KeyboardBindings, binding: Binding) -> Key {
+    return keys.overrides.lookup(binding.name) ?? binding.default_key
+}
+// Return the previous stored override, excluding the implicit default.
+pub fn KeyboardBindings.put(mut keys: KeyboardBindings, binding: Binding, key: Key) -> Option<Key> {
+    let previous = keys.overrides.lookup(binding.name)
+    if key == binding.default_key {
+        let _ = keys.overrides.shift_remove(binding.name)
+    } else {
+        keys.overrides.insert(binding.name.clone(), key)
+    }
+    return previous
+}
+
+// Bind these functions to KeyboardBinding and KeyCharAndCode in the host.
+pub struct Codec {
+    pub find: fn(str) -> Option<Binding>
+    pub parse: fn(str) -> Option<Key>
+    pub format: fn(Key) -> str
+}
+pub fn put_text(mut keys: KeyboardBindings, binding: Binding, text: str, codec: Codec) {
+    if text.is_empty() {
+        let _ = keys.overrides.shift_remove(binding.name)
+        return
+    }
+    let parse = codec.parse
+    if parse(text) is .Some(key) {
+        let _ = keys.put(binding, key)
+    }
+}
+// Merge into existing settings. Empty and non-object documents leave them intact.
+pub fn read(mut keys: KeyboardBindings, text: str, codec: Codec) -> bool {
+    let stream = std.json.Cursor.new(text)
+    let .Some(doc) = stream.next_doc() ?? return false else { return false }
+    let kind = doc.kind() ?? return false
+    if !(kind is .Object) { return true }
+    let find = codec.find
+    loop {
+        let .Some(entry) = doc.next_field() ?? return false else { break }
+        let name = entry.key_str() ?? return false
+        let .Some(binding) = find(name) else { continue }
+        let value_kind = entry.value.kind() ?? return false
+        let raw = if value_kind is .Object { entry.value.field("value") ?? return false } else { entry.value }
+        let value = raw.as_str() ?? return false
+        put_text(mut keys, binding, value, codec)
+    }
+    return stream.at_end()
+}
+pub fn write(keys: KeyboardBindings, codec: Codec) -> str {
+    let format = codec.format
+    let fields: Map<str, str> = Map.new()
+    for (name, key) in keys.overrides.entries() { fields.insert(name.clone(), format(key).clone()) }
+    return std.json.encode(fields)
+}
+
+// Resolve the active settings on each call so switching profiles takes effect.
+pub struct Settings {
+    pub current: fn() -> KeyboardBindings
+    pub save: fn(KeyboardBindings)
+}
+pub fn global_get(settings: Settings, binding: Binding) -> Key {
+    let current = settings.current
+    return current().get(binding)
+}
+pub fn global_set(settings: Settings, binding: Binding, key: Key) {
+    let current = settings.current
+    let save = settings.save
+    let keys = current()
+    let _ = keys.put(binding, key)
+    save(keys)
+}
+pub fn main() {
+    let keys = KeyboardBindings.new()
+    let binding = Binding { name: "NextTurn", default_key: Key { character: 0, code: 66 } }
+    let previous = keys.put(binding, Key { character: 0, code: 62 })
+    let restored = keys.put(binding, binding.default_key)
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/BFS.kt
+Package { name: "bfs", entry: "bfs.main", caps: [] }

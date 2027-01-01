@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/models/ruleset/unique/TemporaryUnique.kt
+namespace temporary_unique
+
+pub fn end_turn(turns: i32) -> i32 {
+    if turns >= 0 { return turns - 1 }
+    turns
+}
+pub fn retain(turns: i32) -> bool { end_turn(turns) != 0 }
+pub fn matches(kind: str, requested: str, applies: bool) -> bool { kind == requested && applies }
+
+pub fn main() {
+    let _ = retain(1)
+}

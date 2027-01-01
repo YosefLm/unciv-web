@@ -1,0 +1,13 @@
+// Original: tests/src/com/unciv/uniques/TimedUniquesTests.kt
+namespace timed_uniques_tests
+
+pub fn policy() -> str { "[+42]% Strength <when attacking> <for [Military] units> <for [1] turns>" }
+pub fn scenario(trigger: fn(str) -> bool, modifiers: fn() -> i32, end_turn: fn()) -> bool {
+    if !trigger(policy()) || modifiers() != 42 { return false }
+    end_turn()
+    modifiers() == 0
+}
+
+pub fn main() {
+    let _ = policy()
+}

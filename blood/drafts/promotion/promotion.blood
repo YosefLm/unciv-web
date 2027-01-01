@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/models/ruleset/unit/Promotion.kt
+namespace promotion
+
+pub fn prerequisites(required: Vec<str>, allowed: Vec<str>) -> Vec<str> {
+    let result: Vec<str> = []
+    for name in required {
+        for candidate in allowed {
+            if candidate == name { result.push(name.clone())
+                break
+            }
+        }
+    }
+    result
+}
+pub fn link(name: str) -> str { "Promotion/${name}" }
+
+pub fn main() {
+    let _ = prerequisites(["A", "B"], ["B"])
+}

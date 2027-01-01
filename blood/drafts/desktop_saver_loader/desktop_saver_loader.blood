@@ -1,0 +1,20 @@
+// Original: desktop/src/com/unciv/app/desktop/DesktopSaverLoader.kt
+namespace desktop_saver_loader
+
+pub struct Dialog { pub save: bool, pub selected: Option<str>, pub directory: Option<str> }
+pub fn picker(suggested: Option<str>, data_folder: str) -> Dialog {
+    if suggested is .Some(path) {
+        return Dialog { save: true, selected: .Some(path.clone()), directory: .None }
+    }
+    .{ save: false, selected: .None, directory: .Some(data_folder.clone()) }
+}
+pub enum ResultKind { Cancelled, OpenInput(str), OpenOutput(str), Failure(i32) }
+pub fn finish(d: Dialog, cancelled: bool, absolute: str, error: Option<i32>) -> ResultKind {
+    if error is .Some(code) { return .Failure(code) }
+    if cancelled { return .Cancelled }
+    if d.save { .OpenOutput(absolute.clone()) } else { .OpenInput(absolute.clone()) }
+}
+
+pub fn main() {
+    let _ = finish(picker(.None, "data"), true, "", .None)
+}

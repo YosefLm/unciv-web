@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/models/ruleset/validation/RulesetValidator.kt
+namespace ruleset_validator
+
+pub fn building_errors(name: str, has_tech: bool, cost: i32, unbuildable: bool, replaces: str, unique_to: str) -> Vec<str> {
+    let errors: Vec<str> = []
+    if !has_tech && cost == -1 && !unbuildable {
+        errors.push("${name} is buildable and therefore should either have an explicit cost or reference an existing tech!")
+    }
+    if replaces != "" && unique_to == "" {
+        errors.push("${name} should replace ${replaces} but does not have uniqueTo assigned!")
+    }
+    errors
+}
+
+pub fn main() {
+    let _ = building_errors("Library", false, -1, false, "", "")
+}

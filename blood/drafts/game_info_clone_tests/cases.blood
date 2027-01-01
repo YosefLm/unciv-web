@@ -1,0 +1,10 @@
+// Original: tests/src/com/unciv/logic/GameInfoCloneTests.kt
+namespace game_info_clone_tests
+
+pub fn votes(cast: i32, processed: bool) -> bool { cast == 0 && !processed }
+pub fn trade_turn(before: i32, original: i32, cloned: i32) -> bool { original == before && cloned == before - 1 }
+pub fn fields(lost: i32) -> bool { lost == 0 }
+
+pub fn main() {
+    let _ = trade_turn(5, 5, 4)
+}

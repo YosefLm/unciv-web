@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/SmallUnitButton.kt
+namespace small_unit_button
+
+pub struct Button { pub label: str, pub image: str, pub cycle_key: bool, pub reset_due: bool, pub visible: bool, pub enabled: bool }
+pub fn update(skip: bool, setting: bool, next_visible: bool, next_unit: bool, selected: bool, next_enabled: bool, due: bool, idle: bool) -> Button {
+    let visible = setting && next_visible && next_unit && selected
+    .{ label: if skip { "Skip" } else { "Cycle" }, image: if skip { "OtherIcons/Skip" } else { "OtherIcons/Loading" },
+       cycle_key: !skip, reset_due: skip, visible, enabled: visible && next_enabled && due && idle }
+}
+
+pub fn main() {
+    let _ = update(false, true, true, true, true, true, true, true)
+}

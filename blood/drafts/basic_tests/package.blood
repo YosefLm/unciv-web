@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/testing/BasicTests.kt
+Package { name: "basic_tests", caps: [], entry: "basic_tests.main" }

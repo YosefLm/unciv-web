@@ -1,0 +1,25 @@
+// Original: core/src/com/unciv/models/metadata/ModCategories.kt
+namespace mod_categories
+
+pub struct Category { pub label: str, pub topic: str, pub hidden: bool, pub created: str, pub modified: str }
+pub fn all_mods() -> Category { .{ label: "All mods", topic: "unciv-mod", hidden: false, created: "", modified: "" } }
+pub fn selected(categories: [Category], label: str) -> str {
+    for c in categories { if !c.hidden && c.label == label { return c.topic.clone() } }
+    "unciv-mod"
+}
+pub fn merge(mut items: Vec<Category>, move incoming: Category) -> bool {
+    for i in 0..items.len() {
+        if items[i].topic == incoming.topic {
+            items[i].modified = incoming.modified.clone()
+            return false
+        }
+    }
+    items.push(move incoming)
+    true
+}
+
+pub fn main() {
+    let items: Vec<Category> = Vec.new()
+    let _ = merge(mut items, all_mods())
+    let _ = selected([all_mods()], "All mods")
+}

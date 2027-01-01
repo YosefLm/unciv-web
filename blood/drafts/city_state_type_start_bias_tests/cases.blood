@@ -1,0 +1,12 @@
+// Original: tests/src/com/unciv/logic/map/CityStateTypeStartBiasTests.kt
+namespace city_state_type_start_bias_tests
+
+pub fn scenario(grass: Vec<str>, hill: Vec<str>, coastal: bool, hill_tile: i32, hill_only: Vec<i32>, avoid_snow: Vec<i32>) -> bool {
+    grass.len() == 2 && grass[0] == "Grassland" && grass[1] == "Coast" &&
+    hill.len() == 2 && hill[0] == "Hills" && hill[1] == "Coast" && coastal &&
+    hill_only.len() == 1 && hill_only[0] == hill_tile && avoid_snow.len() == 1 && avoid_snow[0] == hill_tile
+}
+
+pub fn main() {
+    let run: fn(Vec<str>, Vec<str>, bool, i32, Vec<i32>, Vec<i32>) -> bool = scenario
+}

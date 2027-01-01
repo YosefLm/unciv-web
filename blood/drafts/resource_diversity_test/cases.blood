@@ -1,0 +1,18 @@
+// Original: tests/src/com/unciv/logic/map/ResourceDiversityTest.kt
+namespace resource_diversity_test
+
+pub fn pangaea(size: str, unique: i32, entropy: f32) -> bool {
+    if size == "Tiny" { return unique >= 20 && entropy >= 0.85 }
+    if size == "Small" { return unique >= 24 && entropy >= 0.84 }
+    if size == "Medium" { return unique >= 25 && entropy >= 0.85 }
+    unique >= 25 && entropy >= 0.86
+}
+pub fn large(kind: str, unique: i32, entropy: f32) -> bool {
+    if kind == "Boreal" { return unique >= 22 && entropy >= 0.84 }
+    if kind == "Archipelago" { return unique >= 24 && entropy >= 0.85 }
+    unique >= 25 && entropy >= 0.85
+}
+
+pub fn main() {
+    let _ = pangaea("Tiny", 20, 0.85)
+}

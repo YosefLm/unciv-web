@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/dev/OjhBenchmark.kt
+Package { name: "ojh_benchmark", caps: [], entry: "ojh_benchmark.main" }

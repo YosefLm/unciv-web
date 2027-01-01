@@ -1,0 +1,131 @@
+// Original: core/src/com/unciv/logic/map/tile/TileNormalizer.kt
+// Original: core/src/com/unciv/logic/map/tile/Tile.kt
+namespace tile_normalizer
+
+pub struct Terrain {
+    pub name: str
+    pub passable_land: bool = false
+    pub turns_into: Option<str> = .None
+    pub occurs_on: Vec<str>
+}
+
+pub struct Ruleset {
+    pub terrains: Vec<Terrain>
+    pub resource_terrains: Map<str, Vec<str>>
+    pub improvements: Vec<str>
+}
+
+pub struct QueueEntry { pub improvement: str, pub turns: i32 }
+pub struct Tile {
+    pub base: str
+    pub wonder: Option<str> = .None
+    pub features: Vec<str>
+    pub resource: Option<str> = .None
+    pub improvement: Option<str> = .None
+    pub queue: Vec<QueueEntry>
+    pub remove_road: bool = false
+}
+
+// Host evaluates current terrain and buildability against the updated tile.
+// Use GameContext.IgnoreConditionals and isNormalizeCheck = true.
+pub trait NormalizationHost {
+    fn can_build(host: Self, tile: Tile, improvement: str) -> bool
+    fn water_or_impassable(host: Self, tile: Tile) -> bool
+}
+
+priv fn includes(names: [str], target: str) -> bool {
+    for name in names { if name == target { return true } }
+    false
+}
+
+priv fn terrain_index(rules: Ruleset, name: str) -> Option<u64> {
+    for i in 0..rules.terrains.len() {
+        if rules.terrains[i].name == name { return .Some(i) }
+    }
+    .None
+}
+
+priv fn clear_improvement(mut tile: Tile) {
+    tile.improvement = .None
+    // Negative turns mark a building's reserved improvement.
+    if !tile.queue.is_empty() && tile.queue[0].turns >= 0 { tile.queue.clear() }
+}
+
+// False signals a missing fallback land terrain (Kotlin first() would throw).
+pub fn normalize_to_ruleset<H: NormalizationHost>(mut tile: Tile, rules: Ruleset, host: H) -> bool {
+    if tile.wonder.clone() is .Some(name) {
+        if terrain_index(rules, name) is .Some(i) {
+            let wonder = rules.terrains[i]
+            if wonder.turns_into is .Some(base) {
+                tile.base = base.clone()
+                tile.features.clear()
+            } else {
+                let retained: Vec<str> = []
+                for feature in tile.features {
+                    if includes(wonder.occurs_on, feature) { retained.push(feature.clone()) }
+                }
+                tile.features = move retained
+            }
+            tile.resource = .None
+            clear_improvement(mut tile)
+        } else { tile.wonder = .None }
+    }
+    if terrain_index(rules, tile.base) is .None {
+        let found = false
+        for terrain in rules.terrains {
+            if terrain.passable_land {
+                tile.base = terrain.name.clone()
+                found = true
+                break
+            }
+        }
+        if !found { return false }
+    }
+    let features: Vec<str> = []
+    for name in tile.features {
+        if terrain_index(rules, name) is .Some(i) {
+            let allowed = rules.terrains[i].occurs_on
+            if allowed.is_empty() || includes(allowed, tile.base) { features.push(name.clone()) }
+        }
+    }
+    if features.len() != tile.features.len() { tile.features = move features }
+    if tile.resource.clone() is .Some(resource) {
+        let valid = false
+        if rules.resource_terrains.lookup_str(resource) is .Some(allowed) {
+            for name in allowed {
+                if name == tile.base || includes(tile.features, name) { valid = true; break }
+            }
+        }
+        if !valid { tile.resource = .None }
+    }
+    if tile.improvement.clone() is .Some(name) {
+        if !includes(rules.improvements, name) || !host.can_build(tile, name) {
+            clear_improvement(mut tile)
+        }
+    }
+    if !tile.queue.is_empty() {
+        let old = tile.queue.clone()
+        tile.queue.clear()
+        for entry in old {
+            if includes(rules.improvements, entry.improvement) && host.can_build(tile, entry.improvement) {
+                tile.queue.push(entry.clone())
+            }
+        }
+    }
+    // The host applies removeRoad to update ownership and pillage state.
+    tile.remove_road = host.water_or_impassable(tile)
+    true
+}
+
+priv struct PlainsHost {}
+impl NormalizationHost for PlainsHost {
+    fn can_build(host: PlainsHost, tile: Tile, improvement: str) -> bool { tile.base == "Plains" }
+    fn water_or_impassable(host: PlainsHost, tile: Tile) -> bool { tile.base != "Plains" }
+}
+
+pub fn main() {
+    let rules = Ruleset { terrains: [Terrain { name: "Plains", passable_land: true, occurs_on: [] }],
+        resource_terrains: Map.new(), improvements: ["Farm"] }
+    let tile = Tile { base: "Plains", features: [], queue: [QueueEntry { improvement: "Farm", turns: 5 }] }
+    let _ = normalize_to_ruleset(mut tile, rules, PlainsHost {})
+}

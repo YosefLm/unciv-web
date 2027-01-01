@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/OdMapExport.kt
+Package { name: "od_map_export", caps: [], entry: "od_map_export.main" }

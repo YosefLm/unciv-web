@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/utils/Log.kt
+namespace log
+
+pub fn apply(error: bool, release: bool, tag: str, disabled: Vec<str>, enabled: Vec<str>, contains: fn(str, str) -> bool, format_message: fn() -> str, emit: fn(bool, str, str)) -> bool {
+    if !error {
+        if release { return false }
+        for part in disabled { if contains(tag, part) { return false } }
+        let allowed = enabled.len() == 0
+        for part in enabled { if contains(tag, part) { allowed = true } }
+        if !allowed { return false }
+    }
+    emit(error, tag, format_message())
+    true
+}
+
+pub fn main() {
+    let run: fn(bool, bool, str, Vec<str>, Vec<str>, fn(str, str) -> bool, fn() -> str, fn(bool, str, str)) -> bool = apply
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/images/ImageGetter.kt
+Package { name: "image_getter", entry: "image_getter.main", caps: [] }

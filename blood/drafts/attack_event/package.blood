@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/battle/AttackEvent.kt
+Package { name: "attack_event", caps: [], entry: "attack_event.main" }

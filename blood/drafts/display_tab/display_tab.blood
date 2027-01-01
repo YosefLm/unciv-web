@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/popups/options/DisplayTab.kt
+namespace display_tab
+
+pub fn sync_unit_set(old_tiles: str, new_tiles: str, units: str, available: Vec<str>) -> str {
+    if old_tiles == units {
+        for i in 0..available.len() {
+            if available[i] == new_tiles { return new_tiles.clone() }
+        }
+    }
+    units.clone()
+}
+pub fn unit_choice(value: str, disabled: str) -> str {
+    if value == disabled { return "" }
+    value.clone()
+}
+
+pub fn main() {
+    let _ = sync_unit_set("A", "B", "A", ["B"])
+}

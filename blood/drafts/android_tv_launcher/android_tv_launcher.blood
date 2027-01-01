@@ -1,0 +1,12 @@
+// Original: android/src/com/unciv/app/AndroidTvLauncher.kt
+namespace android_tv_launcher
+
+pub fn apply(launch_android: fn(str), intent: str) -> bool {
+    // The Android manifest registers this proxy for the Leanback launcher.
+    launch_android(intent)
+    true
+}
+
+pub fn main() {
+    let run: fn(fn(str), str) -> bool = apply
+}

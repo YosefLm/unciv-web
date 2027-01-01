@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/battle/AttackRecorder.kt
+Package { name: "attack_recorder", entry: "attack_recorder.main", caps: [] }

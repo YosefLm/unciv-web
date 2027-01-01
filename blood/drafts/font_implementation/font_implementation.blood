@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/ui/components/fonts/FontImplementation.kt
+namespace font_implementation
+
+// Platform owns setup job, pixmap, family and texture handles.
+pub trait FontImplementation {
+    fn start_setup(mut h: Self, setup: i32) -> i32
+    fn join(mut h: Self, job: i32)
+    fn set_family(mut h: Self, family: i32, size: i32)
+    fn size(h: Self) -> i32
+    fn pixmap(mut h: Self, symbol: str) -> i32
+    fn system_fonts(h: Self) -> Vec<i32>
+    fn mod_fonts(h: Self, directory: i32) -> Vec<i32>
+    fn metrics(h: Self) -> [f32; 4]
+}
+pub struct BitmapFont { pub data: i32, pub regions: i32, pub flipped: bool, pub owns_texture: bool }
+pub fn bitmap(data: i32, regions: i32) -> BitmapFont {
+    .{ data, regions, flipped: false, owns_texture: true }
+}
+
+pub fn main() {
+    let _ = bitmap(2, 3)
+}

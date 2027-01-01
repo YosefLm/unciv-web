@@ -1,0 +1,18 @@
+// Original: tests/src/com/unciv/logic/civilization/managers/ThreatManagerTests.kt
+namespace threat_manager_tests
+
+pub fn empty_radius_five(distance: i32, tiles: i32, units: i32) -> bool {
+    distance == 5 && tiles == 0 && units == 0
+}
+
+pub fn cached_enemy(first: i32, second: i32) -> bool {
+    first == 3 && second == 3
+}
+
+pub fn bounded_search(radius_two: i32, radius_four: i32, radius_five: i32) -> bool {
+    radius_two == 2 && radius_four == 4 && radius_five == 4
+}
+
+pub fn main() {
+    let _ = bounded_search(2, 4, 4)
+}

@@ -1,0 +1,124 @@
+// Original: core/src/com/unciv/logic/simulation/Simulation.kt
+namespace simulation
+
+pub struct Config {
+    pub threads: i32, pub per_thread: i32, pub max_turns: i32, pub checkpoints: Vec<i32>,
+    pub major_civs: Vec<str>, pub experiment: Vec<str>
+}
+pub struct Sample { pub civ: str, pub turn: i32, pub population: i32, pub production: i32, pub cities: i32 }
+pub struct Step { pub turns: i32, pub winner: Option<str>, pub victory: Option<str>, pub samples: Vec<Sample> }
+pub struct Stat { pub sum: i32, pub count: i32 }
+pub fn Stat.zero() -> Stat { Stat { sum: 0, count: 0 } }
+pub fn Stat.add(mut s: Stat, value: i32) {
+    if value != -1 {
+        s.sum += value
+        s.count += 1
+    }
+}
+pub fn Stat.average(s: Stat) -> f32 { s.sum.to_f32() / s.count.to_f32() }
+pub struct Summary { pub population: Stat, pub production: Stat, pub cities: Stat, pub average_city: Stat }
+pub fn Summary.empty() -> Summary {
+    Summary { population: Stat.zero(), production: Stat.zero(), cities: Stat.zero(), average_city: Stat.zero() }
+}
+pub fn Summary.record(mut s: Summary, row: Sample) {
+    s.population.add(row.population)
+    s.production.add(row.production)
+    s.cities.add(row.cities)
+    if row.turn == -1 || (row.population != -1 && row.cities != -1) {
+        if row.cities != 0 { s.average_city.sum += row.population / row.cities }
+        s.average_city.count += 1
+    }
+}
+pub struct Totals { pub games: i32, pub turns: i32, pub wins: i32, pub victory_wins: i32, pub victory_turns: i32 }
+pub fn Totals.empty() -> Totals {
+    Totals { games: 0, turns: 0, wins: 0, victory_wins: 0, victory_turns: 0 }
+}
+// A single civ is a group of size one. Draws count toward the denominator.
+pub fn Totals.add(mut t: Totals, step: Step, group: Vec<str>, victory: str) {
+    t.games += 1
+    t.turns += step.turns
+    let winner = step.winner ?? return
+    if !group.contains(winner) { return }
+    t.wins += 1
+    if step.victory == .Some(victory.clone()) {
+        t.victory_wins += 1
+        t.victory_turns += step.turns
+    }
+}
+pub fn Totals.speed(t: Totals, elapsed_ms: i64) -> f32 {
+    t.turns.to_f32() / (elapsed_ms / 1000).to_f32()
+}
+pub fn Totals.mean_ms(t: Totals, elapsed_ms: i64) -> f64 {
+    if t.games == 0 { return elapsed_ms.to_f64() }
+    elapsed_ms.to_f64() / t.games.to_f64()
+}
+pub fn Totals.win_percent(t: Totals) -> f32 {
+    if t.games == 0 { return 0.0f32 }
+    t.wins.to_f32() * 100.0f32 / t.games.to_f32()
+}
+pub fn Totals.victory_percent(t: Totals) -> i32 {
+    if t.wins == 0 { return 0 }
+    t.victory_wins * 100 / t.wins
+}
+pub fn Totals.mean_victory_turn(t: Totals) -> i32 {
+    if t.victory_wins == 0 { return 0 }
+    t.victory_turns / t.victory_wins
+}
+
+// Host launches one worker per thread, serializes commits and supplies clock,
+// engine and platform math. A checkpoint update returns true on victory.
+pub trait Host {
+    fn start_game(mut h: Self, seed: i32, shuffle: bool, until_win: bool)
+    fn advance(mut h: Self, limit: i32)
+    fn update(mut h: Self) -> bool
+    fn snapshot(mut h: Self, turn: i32)
+    fn finish(mut h: Self, won: bool) -> Step from {}
+    fn commit(mut h: Self, result: Step, total: i32)
+    fn sqrt(h: Self, x: f64) -> f64
+    fn exp(h: Self, x: f64) -> f64
+}
+pub fn worker<H: Host>(config: Config, mut h: H) {
+    let n = 0i32
+    while n < config.per_thread {
+        h.start_game(0, true, true)
+        for turn in config.checkpoints {
+            h.advance(turn)
+            if h.update() { break }
+            h.snapshot(turn)
+        }
+        let won = h.update()
+        if !won {
+            h.advance(config.max_turns)
+            won = h.update()
+        }
+        if won { h.snapshot(-1) }
+        let result = h.finish(won)
+        h.commit(result, config.threads * config.per_thread)
+        n += 1
+    }
+}
+pub fn upper_tail<H: Host>(h: H, totals: Totals, expected: f64) -> Option<f64> {
+    let trials = totals.games.to_f64()
+    let mean = trials * expected
+    if mean < 10.0 || trials * (1.0 - expected) < 10.0 { return .None }
+    let z = (totals.wins.to_f64() - mean) / h.sqrt(mean * (1.0 - expected))
+    let x = z / h.sqrt(2.0)
+    let magnitude = if x < 0.0 { -x } else { x }
+    let t = 1.0 / (1.0 + 0.5 * magnitude)
+    let poly = -0.82215223 + t * 0.17087277
+    poly = 1.48851587 + t * poly
+    poly = -1.13520398 + t * poly
+    poly = 0.27886807 + t * poly
+    poly = -0.18628806 + t * poly
+    poly = 0.09678418 + t * poly
+    poly = 0.37409196 + t * poly
+    poly = 1.00002368 + t * poly
+    let tau = t * h.exp(-x * x - 1.26551223 + t * poly)
+    if x >= 0.0 { return .Some(tau / 2.0) }
+    .Some(1.0 - tau / 2.0)
+}
+pub fn main() {
+    let summary = Summary.empty()
+    summary.record(Sample { civ: "Example", turn: 50, population: 15, production: 10, cities: 2 })
+}
+

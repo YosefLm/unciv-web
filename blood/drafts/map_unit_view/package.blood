@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/view/MapUnitView.kt
+Package { name: "map_unit_view", caps: [], entry: "map_unit_view.main" }

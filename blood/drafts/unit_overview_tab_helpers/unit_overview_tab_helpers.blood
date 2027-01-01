@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/UnitOverviewTabHelpers.kt
+namespace unit_overview_tab_helpers
+
+pub fn per_line(promotions: i32, star: bool) -> i32 {
+    if promotions <= 0 { return 0 }
+    let count = promotions
+    if star { count += 1 }
+    let lines = (count - 1) / 8 + 1
+    (count - 1) / lines + 1
+}
+pub fn action(raw: str, worker: str, fortified: bool, guarding: bool, moving: bool, automated: bool, icon: str) -> str {
+    if raw == "" { return worker.clone() }
+    if fortified { return "Fortify" }
+    if guarding { return "Guard" }
+    if moving { return "Moving" }
+    if automated && worker != "" { return "[${worker}] ${icon}" }
+    raw.clone()
+}
+
+pub fn main() {
+    let _ = per_line(8, true)
+}

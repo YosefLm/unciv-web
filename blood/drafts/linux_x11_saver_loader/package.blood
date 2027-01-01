@@ -1,0 +1,2 @@
+// Original: desktop/src/com/unciv/app/desktop/LinuxX11SaverLoader.kt
+Package { name: "linux_x11_saver_loader", caps: [], entry: "linux_x11_saver_loader.main" }

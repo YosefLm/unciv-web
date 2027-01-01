@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/logic/trade/TradeOffer.kt
+namespace trade_offer
+
+pub fn duration(immediate: bool, treaty: bool, kind: str, peace: i32, normal: i32) -> i32 {
+    if immediate { return -1 }
+    if treaty || kind == "PeaceProposal" { return peace }
+    normal
+}
+pub fn tradable(amount: i32) -> bool { amount > 0 }
+pub fn label(kind: str, name: str) -> str {
+    if kind == "WarDeclaration" { return "Declare war on [${name}]" }
+    if kind == "PeaceProposal" { return "Make peace with [${name}]" }
+    if kind == "Introduction" { return "Introduction to [${name}]" }
+    name.clone()
+}
+
+pub fn main() {
+    let _ = duration(false, true, "", 10, 30)
+}

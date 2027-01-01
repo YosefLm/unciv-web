@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/ISortableGridContentProvider.kt
+Package { name: "i_sortable_grid_content_provider", caps: [], entry: "i_sortable_grid_content_provider.main" }

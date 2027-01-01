@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/ParticleEffectFireworks.kt
+Package { name: "particle_effect_fireworks", caps: [], entry: "particle_effect_fireworks.main" }

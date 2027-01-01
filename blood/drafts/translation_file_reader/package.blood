@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/translations/TranslationFileReader.kt
+Package { name: "translation_file_reader", caps: [], entry: "translation_file_reader.main" }

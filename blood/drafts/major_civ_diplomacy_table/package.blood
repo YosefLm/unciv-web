@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/diplomacyscreen/MajorCivDiplomacyTable.kt
+Package { name: "major_civ_diplomacy_table", caps: [], entry: "major_civ_diplomacy_table.main" }

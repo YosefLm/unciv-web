@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/civilization/BarbarianAutomation.kt
+Package { name: "barbarian_automation", caps: [], entry: "barbarian_automation.main" }

@@ -1,0 +1,529 @@
+// Original: web/src/main/kotlin/com/unciv/app/web/FetchHttpClientEngine.kt
+namespace fetch_http_client_engine
+
+pub struct FetchHttpClientEngineContainer {}
+pub struct FetchHttpClientEngineFactory {}
+
+pub struct HttpClientEngineConfig {
+    pub dispatcher: Option<str> = .None,
+}
+
+pub struct FetchHttpClientEngine {
+    pub config: HttpClientEngineConfig,
+    pub dispatcher: str,
+    pub name: str = "Fetch",
+    pub supports_http_timeout: bool = true,
+}
+
+pub fn FetchHttpClientEngineContainer.factory(container: FetchHttpClientEngineContainer) -> FetchHttpClientEngineFactory {
+    FetchHttpClientEngineFactory {}
+}
+
+pub fn FetchHttpClientEngineFactory.create(factory: FetchHttpClientEngineFactory, config: HttpClientEngineConfig) -> FetchHttpClientEngine {
+    let dispatcher = match config.dispatcher {
+        .Some(value) => value.clone(),
+        .None => "Default",
+    }
+    FetchHttpClientEngine { config: config.clone(), dispatcher }
+}
+
+pub struct Header {
+    pub name: str,
+    pub value: str,
+}
+
+pub fn Header.new(name: str, value: str) -> Header {
+    Header { name: name.clone(), value: value.clone() }
+}
+
+pub enum OutgoingContent {
+    NoContent,
+    Bytes(Vec<u8>),
+    Channel(Vec<Vec<u8>>),
+    ReadChannel,
+    Unsupported(str),
+}
+
+pub struct FetchRequest {
+    pub url: str,
+    pub method: str,
+    pub headers: Vec<Header> = [],
+    pub body: OutgoingContent = .NoContent,
+    pub connect_timeout_millis: Option<i64> = .None,
+    pub socket_timeout_millis: Option<i64> = .None,
+    pub request_timeout_millis: Option<i64> = .None,
+    pub cancelled: bool = false,
+    pub abort_controller: u64,
+    pub call_context: u64 = 0,
+}
+
+pub fn FetchRequest.new(url: str, method: str, controller: u64) -> FetchRequest {
+    FetchRequest { url: url.clone(), method: method.clone(), abort_controller: controller }
+}
+
+pub struct HostResponse {
+    pub status: i32,
+    pub status_text: str,
+    pub same_origin: bool,
+    pub headers: Vec<Header> = [],
+    pub reader: Option<u64>,
+    pub timestamp_millis: i64,
+}
+
+pub fn HostResponse.new(status: i32, status_text: str, same_origin: bool, reader: Option<u64>, timestamp_millis: i64) -> HostResponse {
+    HostResponse { status, status_text: status_text.clone(), same_origin, reader, timestamp_millis }
+}
+
+pub enum Rejection {
+    Throwable(str),
+    JsObject { message: Option<str>, string_value: str },
+    Other(str),
+}
+
+@derive(Copy, Eq)
+pub enum FetchErrorKind {
+    SeparateTimeouts,
+    UnsupportedBody,
+    RequestReadFailed,
+    FetchFailed,
+    Cancelled,
+    ResponseFailed,
+}
+
+pub struct FetchError {
+    pub kind: FetchErrorKind,
+    pub message: str,
+    pub cause: Option<str> = .None,
+}
+
+@derive(Copy, Eq)
+pub enum Phase {
+    Preparing,
+    ReadingRequest,
+    Fetching,
+    Reading,
+    Writing,
+    Closed,
+    Failed,
+    BodyFailed,
+}
+
+pub enum Command {
+    ReadRequest(u64),
+    NewAbortController(u64),
+    WatchExecution(u64),
+    Signal(u64),
+    Fetch { url: str, method: str, header_names: Vec<str>, header_values: Vec<str>, body: Option<Vec<u8>>, signal: u64 },
+    Abort(u64),
+    NewBodyChannel(bool),
+    GetReader(u64),
+    WatchReader(u64),
+    LaunchCopy(u64),
+    Read(u64),
+    Write(Vec<u8>),
+    CloseBody,
+    CancelBody(Option<str>),
+    CancelReader(u64),
+    ReleaseLock(u64),
+}
+
+pub enum HostEvent {
+    RequestChunk(Vec<u8>),
+    RequestEnd,
+    RequestReadFailed(str),
+    Resolved(HostResponse),
+    FetchRejected(Rejection),
+    ExecutionCompleted(Option<str>),
+    AwaitCancelled(str),
+    Chunk(Vec<u8>),
+    Written,
+    Done,
+    ReadRejected(Rejection),
+    WriteFailed(str),
+    CancelBody(Option<str>),
+    CopyCancelled(str),
+    ResponseFailed(str),
+}
+
+pub struct FetchSession {
+    pub phase: Phase = .Preparing,
+    pub commands: Vec<Command> = [],
+    pub controller: u64,
+    pub call_context: u64,
+    pub url: str,
+    pub method: str,
+    pub request_headers: Vec<Header> = [],
+    pub request_bytes: Vec<u8> = [],
+    pub execution_cancelled: bool = false,
+    pub execution_completed: bool = false,
+    pub controller_registered: bool = false,
+    pub reader_registered: bool = false,
+    pub status: i32 = 0,
+    pub status_text: str = "",
+    pub timestamp_millis: i64 = 0,
+    pub protocol: str = "HTTP/1.1",
+    pub headers: Vec<Header> = [],
+    pub response_ready: bool = false,
+    pub reader: Option<u64> = .None,
+    pub lock_released: bool = false,
+    pub body: Vec<u8> = [],
+    pub pending_write: Vec<u8> = [],
+    pub body_cancelled: bool = false,
+    pub body_error: Option<str> = .None,
+    pub error_kind: Option<FetchErrorKind> = .None,
+    pub error_message: str = "",
+    pub error_cause: Option<str> = .None,
+    pub rejection: Option<Rejection> = .None,
+}
+
+priv fn ascii_lower(b: u8) -> u8 {
+    if b >= 65 && b <= 90 { b + 32 } else { b }
+}
+
+priv fn same_name(a: str, b: str) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() {
+        if ascii_lower(a.byte(i)) != ascii_lower(b.byte(i)) { return false }
+    }
+    true
+}
+
+priv fn decoded_coding(coding: str) -> bool {
+    same_name(coding, "gzip") || same_name(coding, "x-gzip") || same_name(coding, "deflate") || same_name(coding, "br") || same_name(coding, "zstd")
+}
+
+pub fn FetchHttpClientEngine.timeouts_supported(connect: Option<i64>, socket: Option<i64>) -> bool {
+    (connect is .None) && (socket is .None)
+}
+
+pub fn FetchHttpClientEngine.request_headers(input: Vec<Header>) -> Vec<Header> {
+    let output: Vec<Header> = []
+    let names: Vec<str> = []
+    for header in input {
+        if same_name(header.name, "User-Agent") { continue }
+        let seen = false
+        for name in names {
+            if same_name(name, header.name) { seen = true }
+        }
+        if !seen { names.push(header.name.clone()) }
+    }
+    for name in names {
+        for header in input {
+            if same_name(name, header.name) {
+                output.push(Header.new(name, header.value))
+            }
+        }
+    }
+    output
+}
+
+pub fn FetchHttpClientEngine.request_body(content: OutgoingContent) -> Result<Vec<u8>, FetchError> {
+    match content {
+        .NoContent => .Ok([]),
+        .Bytes(bytes) => .Ok(bytes.clone()),
+        .Channel(chunks) => {
+            let output: Vec<u8> = []
+            for chunk in chunks {
+                for b in chunk { output.push(b) }
+            }
+            .Ok(output)
+        },
+        .ReadChannel => .Ok([]),
+        .Unsupported(type_name) => .Err(FetchError {
+            kind: .UnsupportedBody,
+            message: "Fetch engine cannot send ${type_name} request bodies",
+        }),
+    }
+}
+
+pub fn FetchHttpClientEngine.response_has_body(stream_present: bool, method: str, status: i32) -> bool {
+    stream_present && method != "HEAD" && status != 204 && status != 205 && status != 304
+}
+
+pub fn FetchHttpClientEngine.response_headers(headers: Vec<Header>, same_origin: bool, has_body: bool) -> Vec<Header> {
+    if !has_body { return headers.clone() }
+    let non_identity = false
+    let all_decoded = true
+    for header in headers {
+        if same_name(header.name, "content-encoding") {
+            for raw in header.value.split(",") {
+                let coding = raw.trim()
+                if coding.len() == 0 || same_name(coding, "identity") { continue }
+                non_identity = true
+                if !decoded_coding(coding) { all_decoded = false }
+            }
+        }
+    }
+    let output: Vec<Header> = []
+    for header in headers {
+        if same_name(header.name, "content-length") && (!same_origin || non_identity) { continue }
+        if same_name(header.name, "content-encoding") && non_identity && all_decoded { continue }
+        output.push(header.clone())
+    }
+    output
+}
+
+pub fn FetchHttpClientEngine.rejection_message(reason: Rejection) -> str {
+    match reason {
+        .Throwable(message) => message.clone(),
+        .JsObject { message, string_value } => {
+            if message is .Some(value) {
+                if value.len() > 0 { return value.clone() }
+            }
+            string_value.clone()
+        },
+        .Other(value) => "Browser promise rejected: ${value}",
+    }
+}
+
+priv fn set_failure(mut session: FetchSession, kind: FetchErrorKind, message: str, cause: Option<str>) {
+    session.phase = .Failed
+    session.error_kind = .Some(kind)
+    session.error_message = message.clone()
+    session.error_cause = cause.clone()
+}
+
+priv fn begin_fetch(mut session: FetchSession) {
+    let names: Vec<str> = []
+    let values: Vec<str> = []
+    for header in session.request_headers {
+        names.push(header.name.clone())
+        values.push(header.value.clone())
+    }
+    let payload: Option<Vec<u8>> = .None
+    if session.request_bytes.len() > 0 { payload = .Some(session.request_bytes.clone()) }
+    let controller = session.controller
+    session.commands.push(.NewAbortController(controller))
+    session.commands.push(.WatchExecution(controller))
+    session.controller_registered = true
+    if session.execution_cancelled { session.commands.push(.Abort(controller)) }
+    session.commands.push(.Signal(controller))
+    session.commands.push(.Fetch {
+        url: session.url.clone(),
+        method: session.method.clone(),
+        header_names: names,
+        header_values: values,
+        body: payload,
+        signal: controller,
+    })
+    session.phase = .Fetching
+}
+
+pub fn FetchHttpClientEngine.execute(request: FetchRequest) -> FetchSession {
+    let session = FetchSession {
+        controller: request.abort_controller,
+        call_context: request.call_context,
+        url: request.url.clone(),
+        method: request.method.clone(),
+        execution_cancelled: request.cancelled,
+        execution_completed: request.cancelled,
+    }
+    if !FetchHttpClientEngine.timeouts_supported(request.connect_timeout_millis, request.socket_timeout_millis) {
+        set_failure(mut session, .SeparateTimeouts, "Browser Fetch does not support separate connect or socket timeouts; use requestTimeoutMillis", .None)
+        return session
+    }
+    session.request_headers = FetchHttpClientEngine.request_headers(request.headers)
+    if request.body is .ReadChannel {
+        session.phase = .ReadingRequest
+        session.commands.push(.ReadRequest(8192))
+        return session
+    }
+    match FetchHttpClientEngine.request_body(request.body) {
+        .Ok(bytes) => { session.request_bytes = bytes.clone() },
+        .Err(problem) => {
+            set_failure(mut session, problem.kind, problem.message, problem.cause)
+            return session
+        },
+    }
+    begin_fetch(mut session)
+    session
+}
+
+priv fn abort_reader(mut session: FetchSession) {
+    if session.reader is .Some(reader) {
+        session.commands.push(.Abort(session.controller))
+        session.commands.push(.CancelReader(reader))
+    }
+}
+
+priv fn release_reader(mut session: FetchSession) {
+    if session.lock_released { return }
+    if session.reader is .Some(reader) {
+        session.commands.push(.ReleaseLock(reader))
+        session.lock_released = true
+    }
+}
+
+priv fn fail_copy(mut session: FetchSession, message: str) {
+    if session.phase != .Reading && session.phase != .Writing { return }
+    session.commands.push(.CancelBody(.Some(message.clone())))
+    if !session.body_cancelled { session.body_error = .Some(message.clone()) }
+    session.body_cancelled = true
+    session.pending_write = []
+    abort_reader(mut session)
+    release_reader(mut session)
+    session.phase = .BodyFailed
+}
+
+priv fn resolve_response(mut session: FetchSession, response: HostResponse) {
+    let present = response.reader is .Some(_)
+    let has_body = FetchHttpClientEngine.response_has_body(present, session.method, response.status)
+    session.status = response.status
+    session.status_text = response.status_text.clone()
+    session.timestamp_millis = response.timestamp_millis
+    session.headers = FetchHttpClientEngine.response_headers(response.headers, response.same_origin, has_body)
+    session.commands.push(.NewBodyChannel(true))
+    session.reader = response.reader
+    if response.reader is .Some(reader) {
+        session.commands.push(.GetReader(reader))
+        session.commands.push(.WatchReader(reader))
+        session.reader_registered = true
+        if session.execution_cancelled { abort_reader(mut session) }
+        session.commands.push(.LaunchCopy(session.call_context))
+        session.commands.push(.Read(reader))
+        session.phase = .Reading
+    } else {
+        session.commands.push(.CloseBody)
+        session.phase = .Closed
+    }
+    session.response_ready = true
+}
+
+priv fn reject_fetch(mut session: FetchSession, reason: Rejection) {
+    let message = FetchHttpClientEngine.rejection_message(reason)
+    session.rejection = .Some(reason.clone())
+    if session.execution_cancelled {
+        set_failure(mut session, .Cancelled, message, .None)
+    } else {
+        let description = "Fetch failed for ${session.method} ${session.url}"
+        set_failure(mut session, .FetchFailed, description, .Some(message))
+    }
+}
+
+pub fn FetchSession.accept(mut session: FetchSession, event: HostEvent) {
+    match event {
+        .RequestChunk(bytes) => {
+            if session.phase != .ReadingRequest { return }
+            for b in bytes { session.request_bytes.push(b) }
+            session.commands.push(.ReadRequest(8192))
+        },
+        .RequestEnd => {
+            if session.phase == .ReadingRequest { begin_fetch(mut session) }
+        },
+        .RequestReadFailed(message) => {
+            if session.phase == .ReadingRequest {
+                set_failure(mut session, .RequestReadFailed, message, .None)
+            }
+        },
+        .ExecutionCompleted(cause) => {
+            if session.execution_completed { return }
+            session.execution_completed = true
+            if cause is .Some(_) {
+                session.execution_cancelled = true
+                if session.controller_registered { session.commands.push(.Abort(session.controller)) }
+                if session.reader_registered { abort_reader(mut session) }
+            }
+        },
+        .Resolved(response) => {
+            if session.phase == .Fetching { resolve_response(mut session, response) }
+        },
+        .FetchRejected(reason) => {
+            if session.phase == .Fetching { reject_fetch(mut session, reason) }
+        },
+        .AwaitCancelled(message) => {
+            if session.phase == .Fetching {
+                reject_fetch(mut session, .Throwable(message.clone()))
+            } else if session.phase == .Reading {
+                fail_copy(mut session, message)
+            } else if session.phase == .ReadingRequest {
+                set_failure(mut session, .Cancelled, message, .None)
+            }
+        },
+        .Chunk(bytes) => {
+            if session.phase != .Reading { return }
+            session.pending_write = bytes.clone()
+            session.commands.push(.Write(bytes.clone()))
+            session.phase = .Writing
+        },
+        .Written => {
+            if session.phase != .Writing { return }
+            for b in session.pending_write { session.body.push(b) }
+            session.pending_write = []
+            if session.reader is .Some(reader) { session.commands.push(.Read(reader)) }
+            session.phase = .Reading
+        },
+        .Done => {
+            if session.phase != .Reading { return }
+            session.commands.push(.CloseBody)
+            release_reader(mut session)
+            session.phase = .Closed
+        },
+        .ReadRejected(reason) => {
+            if session.phase != .Reading { return }
+            let message = FetchHttpClientEngine.rejection_message(reason)
+            session.rejection = .Some(reason.clone())
+            fail_copy(mut session, message)
+        },
+        .WriteFailed(message) => {
+            if session.phase == .Writing { fail_copy(mut session, message) }
+        },
+        .CancelBody(cause) => {
+            if !session.response_ready { return }
+            if session.reader is .Some(_) { abort_reader(mut session) }
+            session.commands.push(.CancelBody(cause.clone()))
+            if !session.body_cancelled { session.body_error = cause.clone() }
+            session.body_cancelled = true
+        },
+        .CopyCancelled(message) => { fail_copy(mut session, message) },
+        .ResponseFailed(message) => {
+            if session.phase == .Fetching {
+                set_failure(mut session, .ResponseFailed, message, .None)
+            }
+        },
+    }
+}
+
+pub fn FetchSession.next(session: FetchSession, event: HostEvent) -> FetchSession {
+    let updated = session.clone()
+    updated.accept(event)
+    updated
+}
+
+// Hand off commands once per browser event. The host dispatches them in order.
+pub fn FetchSession.take_commands(mut session: FetchSession) -> Vec<Command> {
+    let batch = session.commands.clone()
+    session.commands = []
+    batch
+}
+
+// Consume bytes acknowledged by the channel without retaining the full response.
+pub fn FetchSession.take_body(mut session: FetchSession) -> Vec<u8> {
+    let bytes = session.body.clone()
+    session.body = []
+    bytes
+}
+
+pub fn FetchSession.dispatch(mut session: FetchSession, event: HostEvent) -> Vec<Command> {
+    session.accept(event)
+    session.take_commands()
+}
+
+// Offline example. No browser host is attached.
+pub fn main() {
+    let container = FetchHttpClientEngineContainer {}
+    let engine = container.factory().create(HttpClientEngineConfig {})
+    let request = FetchRequest.new("/example", "POST", 1)
+    request.headers.push(Header.new("Content-Type", "application/octet-stream"))
+    request.body = .ReadChannel
+    let session = FetchHttpClientEngine.execute(request)
+    let initial = session.take_commands()
+    let read = session.dispatch(.RequestChunk([1,2,3]))
+    let fetch = session.dispatch(.RequestEnd)
+    let response = HostResponse.new(200, "OK", true, .Some(2), 0)
+    response.headers.push(Header.new("Content-Encoding", "gzip"))
+    let start = session.dispatch(.Resolved(response))
+    let write = session.dispatch(.Chunk([4,5]))
+    let more = session.dispatch(.Written)
+    let bytes = session.take_body()
+    let closed = session.next(.Done)
+}

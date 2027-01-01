@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/utils/LongPriorityQueue.kt
+Package { name: "long_priority_queue", caps: [], entry: "long_priority_queue.main" }

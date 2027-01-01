@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/MultiplayerStatusPopup.kt
+namespace multiplayer_status_popup
+
+pub struct Picker { pub width: f32, pub min_height: f32, pub max_height: f32, pub selected: Option<i32>, pub label: str, pub description: str }
+pub fn open_picker(height: f32) -> Picker {
+    .{ width: 700.0, min_height: height * 0.5, max_height: height * 0.8, selected: .None, label: "Load game", description: "" }
+}
+pub fn select_game(mut p: Picker, game: i32, name: str, description: str) {
+    p.selected = .Some(game)
+    p.label = "Load [${name}]"
+    p.description = description.clone()
+}
+pub fn load(p: Picker, close: fn() -> (), launch: fn(i32) -> ()) {
+    close()
+    if p.selected is .Some(id) { launch(id) }
+}
+
+pub fn main() {
+    let p = open_picker(720.0)
+    select_game(mut p, 1, "A", "Turn 3")
+}

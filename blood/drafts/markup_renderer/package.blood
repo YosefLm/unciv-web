@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/MarkupRenderer.kt
+Package { name: "markup_renderer", caps: [], entry: "markup_renderer.main" }

@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/logic/map/MapParameters.kt
+namespace map_parameters
+
+pub fn area(hex_or_flat: bool, radius: i32, width: i32, height: i32, wrap: bool) -> i32 {
+    if hex_or_flat { return 1 + 3 * radius * (radius + 1) }
+    if wrap && width % 2 != 0 { return (width - 1) * height }
+    width * height
+}
+pub fn legacy_setting(enabled: bool, resources: str, old_label: str) -> bool {
+    enabled || resources == old_label
+}
+
+pub fn main() {
+    let _ = area(false, 10, 33, 21, true)
+}

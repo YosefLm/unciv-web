@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/basescreen/StageMouseOverDebug.kt
+namespace stage_mouse_over_debug
+
+pub fn prefix_length(length: i32, newline_index: i32) -> i32 {
+    let limit = if newline_index < 0 { length } else { newline_index + 1 }
+    if limit > 20 { 20 } else { limit }
+}
+pub fn scan_count(children: i32) -> i32 { if children > 10 { 10 } else { children } }
+pub fn show_text(has_name: bool, label: bool, button: bool, blank: bool) -> bool {
+    !has_name && (label || button) && !blank
+}
+
+pub fn main() {
+    let _ = prefix_length(24, 8)
+}

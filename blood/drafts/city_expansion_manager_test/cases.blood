@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/logic/city/managers/CityExpansionManagerTest.kt
+namespace city_expansion_manager_test
+
+pub fn expansion(initial: i32, expanded: i32) -> bool {
+    initial == 7 && expanded == 8
+}
+
+pub fn stored(culture: i32) -> bool {
+    culture == 10
+}
+
+pub fn main() {
+    let _ = stored(10)
+}

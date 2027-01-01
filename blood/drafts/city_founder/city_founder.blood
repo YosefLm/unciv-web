@@ -1,0 +1,31 @@
+// Original: core/src/com/unciv/logic/city/managers/CityFounder.kt
+namespace city_founder
+
+pub fn taken(name: str, used: Vec<str>) -> bool {
+    for item in used { if item == name { return true } }
+    false
+}
+pub fn city_name(names: Vec<str>, used: Vec<str>, prefixes: Vec<str>, borrow: bool, borrowed: str) -> str {
+    for name in names { if !taken(name, used) { return name.clone() } }
+    if borrow { return borrowed.clone() }
+    let depth: i32 = 1
+    while depth <= 10 {
+        for prefix in prefixes {
+            for name in names {
+                let candidate = name.clone()
+                let i: i32 = 0
+                while i < depth {
+                    candidate = "${prefix} [${candidate}]"
+                    i += 1
+                }
+                if !taken(candidate, used) { return candidate }
+            }
+        }
+        depth += 1
+    }
+    ""
+}
+
+pub fn main() {
+    let _ = city_name(["Rome"], ["Rome"], ["New"], false, "")
+}

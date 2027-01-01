@@ -1,0 +1,15 @@
+// Original: tests/src/com/unciv/logic/city/CityConquestFunctionsTest.kt
+namespace city_conquest_functions_test
+
+pub fn scenario(capture: fn(i32) -> i32, owner: fn() -> str, previous_owner: fn() -> str) -> bool {
+    let medium = capture(10)
+    if owner() != "attacker" || previous_owner() != "defender" { return false }
+    let large = capture(20)
+    let small = capture(5)
+    medium >= 120 && medium < 160 && large >= 220 && large < 260 &&
+    small >= 70 && small < 110 && large > small
+}
+
+pub fn main() {
+    let run: fn(fn(i32) -> i32, fn() -> str, fn() -> str) -> bool = scenario
+}

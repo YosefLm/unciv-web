@@ -1,0 +1,162 @@
+// Original: core/src/com/unciv/logic/city/managers/CityTurnManager.kt
+namespace city_turn_manager
+
+pub enum Focus { None, Production, Gold }
+pub struct Resource {
+    pub name: str, pub luxury: bool, pub city_state_only: bool, pub on_map: bool,
+    pub within_work_range: bool, pub owned: bool, pub available: i32
+}
+
+pub struct City {
+    pub name: str, pub flags: Map<str, i32>, pub demanded: str, pub resources: Vec<Resource>,
+    pub speed: f32, pub capital: bool, pub puppet: bool, pub ai: bool,
+    pub attacked: bool, pub reassign: bool, pub population: i32, pub focus: Focus,
+    pub building_wonder: bool, pub spaceship_part: bool, pub razing: bool,
+    pub raze_multipliers: Vec<i32>, pub food: i32, pub growth_threshold: i32,
+    pub religion_enabled: bool, pub alive: bool, pub health: i32, pub max_health: i32
+}
+
+// The host applies each city subsystem operation before the next decision.
+pub enum Operation {
+    ClearCaches, GainCityStockpiles, TriggerLocalStart, ConstructIfEnough, UpdateRoad,
+    ReassignAll, Reassign, UpdateStats, TriggerLocalEnd, FinishConstruction, Expand,
+    RemoveSpies, Destroy, AddPopulation(i32), PopulationTurn, ReligionTurn, UnassignExtra
+}
+
+pub trait Host {
+    fn apply(mut host: Self, mut city: City, op: Operation)
+    fn next_int(host: Self, stream: str, bound: u64) -> u64
+    fn notify(mut host: Self, message: str, icon: str)
+}
+
+pub fn choose_city_focus(city: City) -> Focus {
+    if city.population > 3 && (city.building_wonder || city.spaceship_part) { .Production } else { .None }
+}
+
+priv fn cooldown<H: Host>(mut city: City, host: H, new_city: bool) {
+    let duration = 15 + host.next_int("CityTurnManager.setWltkResourceDemandCooldown", 10).to_i32()
+    if new_city && city.capital { duration += 10 }
+    city.flags.insert("ResourceDemand", (duration.to_f32() * city.speed + 0.5).to_i32())
+}
+
+priv fn demand_new_resource<H: Host>(mut city: City, mut host: H) {
+    let candidates: Vec<str> = []
+    let missing: Vec<str> = []
+    for r in city.resources {
+        if !r.luxury || r.city_state_only || !r.on_map || r.within_work_range || r.name == city.demanded { continue }
+        candidates.push(r.name.clone())
+        if !r.owned { missing.push(r.name.clone()) }
+    }
+    let stream = "CityTurnManager.demandNewResource"
+    if missing.is_empty() {
+        city.demanded = if candidates.is_empty() { "" } else { candidates[host.next_int(stream, candidates.len())].clone() }
+        return
+    }
+    city.demanded = missing[host.next_int(stream, missing.len())].clone()
+    cooldown(mut city, host, false)
+    let name = city.name
+    let resource = city.demanded
+    if !resource.is_empty() { host.notify("[${name}] demands [${resource}]!", "ResourceIcons/${resource}") }
+}
+
+priv fn try_celebration<H: Host>(mut city: City, mut host: H) {
+    if city.demanded.is_empty() || city.flags.contains_str("WeLoveTheKing") { return }
+    let available = false
+    for r in city.resources {
+        if r.name == city.demanded && r.available > 0 { available = true; break }
+    }
+    if !available { return }
+    city.flags.insert("WeLoveTheKing", (20.0 * city.speed + 0.5).to_i32() + 1)
+    let _ = city.flags.shift_remove("ResourceDemand")
+    let name = city.name
+    let resource = city.demanded
+    host.notify("Because they have [${resource}], the citizens of [${name}] are celebrating We Love The King Day!", "Happiness")
+}
+
+priv fn advance_flags<H: Host>(mut city: City, mut host: H) {
+    let flags = city.flags.keys_view().to_vec()
+    for flag in flags {
+        let turns = city.flags.lookup_str(flag) ?? continue
+        if turns > 0 { turns -= 1; city.flags.insert(flag.clone(), turns) }
+        if turns != 0 { continue }
+        let _ = city.flags.shift_remove(flag)
+        let name = city.name.clone()
+        if flag == "ResourceDemand" {
+            if !city.flags.contains_str("WeLoveTheKing") { demand_new_resource(mut city, mut host) }
+        } else if flag == "WeLoveTheKing" {
+            host.notify("We Love The King Day in [${name}] has ended.", "City")
+            demand_new_resource(mut city, mut host)
+        } else if flag == "Resistance" {
+            city.reassign = true
+            host.notify("The resistance in [${name}] has ended!", "StatIcons/Resistance")
+        }
+    }
+}
+
+pub fn start_turn<H: Host>(mut city: City, mut host: H) {
+    host.apply(mut city, .ClearCaches)
+    host.apply(mut city, .GainCityStockpiles)
+    host.apply(mut city, .TriggerLocalStart)
+    host.apply(mut city, .ConstructIfEnough)
+    host.apply(mut city, .UpdateRoad)
+    city.attacked = false
+    try_celebration(mut city, mut host)
+    advance_flags(mut city, mut host)
+    if city.puppet {
+        city.focus = .Gold
+        host.apply(mut city, .ReassignAll)
+    } else if city.reassign || city.ai {
+        if city.ai { city.focus = choose_city_focus(city) }
+        host.apply(mut city, .Reassign)
+    } else { host.apply(mut city, .UpdateStats) }
+    if city.demanded.is_empty() && !city.flags.contains_str("ResourceDemand") {
+        cooldown(mut city, host, true)
+    }
+}
+
+pub fn end_turn<H: Host>(mut city: City, mut host: H) {
+    host.apply(mut city, .TriggerLocalEnd)
+    host.apply(mut city, .FinishConstruction)
+    host.apply(mut city, .Expand)
+    if city.razing {
+        let removed = 1i32
+        for multiplier in city.raze_multipliers { removed += multiplier - 1 }
+        if city.population <= removed {
+            host.apply(mut city, .RemoveSpies)
+            let name = city.name.clone()
+            host.notify("[${name}] has been razed to the ground!", "OtherIcons/Fire")
+            host.apply(mut city, .Destroy)
+        } else {
+            host.apply(mut city, .AddPopulation(-removed))
+            if city.food >= city.growth_threshold { city.food = city.growth_threshold - 1 }
+        }
+    } else { host.apply(mut city, .PopulationTurn) }
+    if city.religion_enabled { host.apply(mut city, .ReligionTurn) }
+    if city.alive {
+        city.health = std.num.min(city.health + 20, city.max_health)
+        host.apply(mut city, .UnassignExtra)
+    }
+    host.apply(mut city, .ClearCaches)
+}
+
+priv struct DraftHost {}
+impl Host for DraftHost {
+    fn apply(mut host: Self, mut city: City, op: Operation) {
+        if op is .Destroy { city.alive = false }
+        if op is .AddPopulation(amount) { city.population += amount }
+    }
+    fn next_int(host: Self, stream: str, bound: u64) -> u64 { 0 }
+    fn notify(mut host: Self, message: str, icon: str) {}
+}
+
+pub fn main() {
+    let host = DraftHost {}
+    let city = City {
+        name: "Capital", flags: Map.new(), demanded: "", resources: [], speed: 1.0, capital: true,
+        puppet: false, ai: true, attacked: false, reassign: false, population: 4, focus: .None,
+        building_wonder: true, spaceship_part: false, razing: false, raze_multipliers: [],
+        food: 0, growth_threshold: 20, religion_enabled: true, alive: true, health: 100, max_health: 200
+    }
+    start_turn(mut city, mut host)
+    end_turn(mut city, mut host)
+}

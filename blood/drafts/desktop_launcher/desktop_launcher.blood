@@ -1,0 +1,17 @@
+// Original: desktop/src/com/unciv/app/desktop/DesktopLauncher.kt
+namespace desktop_launcher
+
+pub fn launch(create_game: bool, first: str) -> str {
+    if create_game { return "CreateGame" }
+    if first == "mod-ci" { return "CheckMods" }
+    if first == "--version" { return "Version" }
+    "Desktop"
+}
+pub fn mod_exit(severities: Vec<str>) -> i32 {
+    for i in 0..severities.len() { if severities[i] == "Error" { return 1 } }
+    0
+}
+
+pub fn main() {
+    let _ = launch(false, "--version")
+}

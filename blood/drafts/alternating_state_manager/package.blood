@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/AlternatingStateManager.kt
+Package { name: "alternating_state_manager", entry: "alternating_state_manager.main", caps: [] }

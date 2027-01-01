@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/options/GameplayTab.kt
+Package { name: "gameplay_tab", caps: [], entry: "gameplay_tab.main" }

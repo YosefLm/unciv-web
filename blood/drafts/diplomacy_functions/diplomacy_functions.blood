@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyFunctions.kt
+namespace diplomacy_functions
+
+pub fn contact_gold(city_state: bool, major: bool, war: bool, aggressor: bool, majors_met: i32) -> i32 {
+    if !city_state || !major || war || aggressor { return 0 }
+    if majors_met == 1 { return 30 }
+    15
+}
+
+pub fn main() {
+    let _ = contact_gold(true, true, false, false, 1)
+}

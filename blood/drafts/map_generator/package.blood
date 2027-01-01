@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/MapGenerator.kt
+Package { name: "map_generator", caps: [], entry: "map_generator.main" }

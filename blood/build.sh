@@ -8,7 +8,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 cp perlin/*.blood "$stage/"
 sed -i 's/symbols: \["perlin_\*"\]/&, common: Link { ld_flags: ["--allow-undefined"] }/' "$stage/package.blood"
-for pkg in movement perlin glyph hex stats calendar language research battle city backend identifiers; do
+for pkg in update_key movement perlin glyph hex stats calendar language research battle city backend identifiers; do
     source_dir="$pkg"
     if [[ "$pkg" == perlin ]]; then source_dir="$stage"; fi
     output="$PWD/../web/build/blood/$pkg.wasm"

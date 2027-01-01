@@ -1,0 +1,9 @@
+// Original: tests/src/com/unciv/logic/civilization/DiplomacyActionTest.kt
+namespace diplomacy_action_test
+
+pub fn clone_action(rome_has_action: bool, previous_retained: bool) -> bool { rome_has_action && !previous_retained }
+pub fn restored(other_id: i32, saved_id: i32, show_trade: bool) -> bool { other_id == saved_id && show_trade }
+
+pub fn main() {
+    let _ = clone_action(true, false)
+}

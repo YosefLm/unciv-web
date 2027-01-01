@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/models/skins/SkinStrings.kt
+namespace skin_strings
+
+pub fn resolve(primary: Vec<str>, fallback: Vec<str>) -> str {
+    for i in 0..primary.len() { if primary[i] != "" { return primary[i].clone() } }
+    for i in 0..fallback.len() { if fallback[i] != "" { return fallback[i].clone() } }
+    ""
+}
+pub fn skin_path(skin: str, image: str) -> str { "Skins/${skin}/${image}" }
+
+pub fn main() {
+    let _ = resolve(["", "Button", "Default"], ["Fallback"])
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/view/TileMapView.kt
+Package { name: "tile_map_view", caps: [], entry: "tile_map_view.main" }

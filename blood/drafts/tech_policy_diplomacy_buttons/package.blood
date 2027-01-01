@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/TechPolicyDiplomacyButtons.kt
+Package { name: "tech_policy_diplomacy_buttons", caps: [], entry: "tech_policy_diplomacy_buttons.main" }

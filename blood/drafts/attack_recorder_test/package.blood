@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/battle/AttackRecorderTest.kt
+Package { name: "attack_recorder_test", entry: "attack_recorder_test.main", caps: [] }

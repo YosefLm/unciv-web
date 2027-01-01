@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/components/widgets/AutoScrollPane.kt
+namespace auto_scroll_pane
+
+pub fn apply(entering: bool, descendant: bool, stage: bool, pane: i32, focus: i32, saved: i32) -> Vec<i32> {
+    // -1 denotes no focus. Return stage focus followed by saved focus.
+    if !stage || descendant { return [focus, saved] }
+    if entering {
+        if saved == -1 { return [pane, focus] }
+        return [pane, saved]
+    }
+    if focus == pane { return [saved, -1] }
+    [focus, -1]
+}
+
+pub fn main() {
+    let run: fn(bool, bool, bool, i32, i32, i32) -> Vec<i32> = apply
+}

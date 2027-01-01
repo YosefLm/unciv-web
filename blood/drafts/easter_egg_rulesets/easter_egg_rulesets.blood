@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/mainmenuscreen/EasterEggRulesets.kt
+namespace easter_egg_rulesets
+
+pub fn temperature(month: i32) -> f32 {
+    if month == 1 { return -1.4 }
+    if month == 2 || month == 12 { return -1.3 }
+    if month == 3 { return 0.4 }
+    if month == 8 { return -0.4 }
+    if month == 11 { return -0.7 }
+    0.0
+}
+pub fn seasonal(holiday: str) -> bool { holiday == "Easter" || holiday == "Samhain" || holiday == "Xmas" }
+
+pub fn main() {
+    let _ = temperature(12)
+}

@@ -38,3 +38,51 @@ test "SkinConfig Kotlin behavior" {
     assert copy.skin_variants.len() == 2
     assert copy.base_color == 0x004085bf
 }
+
+test "SkinConfig update mutates the receiver and replaces entire elements" {
+    let target = SkinConfig.new(0)
+    target.default_variant_tint = .Some(123)
+    let previous = SkinElement.empty()
+    previous.image = .Some("old")
+    previous.alpha = .Some(0.9)
+    target.skin_variants.insert("button", previous)
+    target.skin_variants.insert("retained", SkinElement.empty())
+
+    let patch = SkinConfig.defaults()
+    patch.fallback_skin = .None
+    patch.base_color = 42
+    patch.clear_color = 17
+    let replacement = SkinElement.empty()
+    replacement.tint = .Some(0xff001122)
+    replacement.foreground_color = .Some(19)
+    replacement.icon_color = .Some(91)
+    patch.skin_variants.insert("button", replacement)
+    target.update_config(patch)
+    assert patch.skin_variants.len() == 1
+    patch.skin_variants.clear()
+    patch.base_color = 0
+    assert target.base_color == 42 && target.clear_color == 17
+    assert target.default_variant_tint is .None && target.fallback_skin is .None
+    assert target.skin_variants.len() == 2
+    assert target.skin_variants.lookup_str("retained") is .Some(_)
+    let .Some(button) = target.skin_variants.lookup_str("button") else { assert false; return }
+    assert button.image is .None && button.alpha is .None
+    assert button.tint == .Some(0xff001122)
+    assert button.foreground_color == .Some(19) && button.icon_color == .Some(91)
+}
+
+test "SkinConfig duplicate retains custom fallback and owned image names" {
+    let source = SkinConfig.defaults()
+    source.fallback_skin = .Some("Classic")
+    source.default_variant_tint = .Some(0x10203040)
+    let element = SkinElement.empty()
+    element.image = .Some("Icons/Star")
+    source.skin_variants.insert("marker", element)
+    let copy = source.duplicate()
+    source.update_config(SkinConfig.defaults())
+    source.skin_variants.clear()
+    assert copy.fallback_skin == .Some("Classic")
+    assert copy.default_variant_tint == .Some(0x10203040)
+    let .Some(marker) = copy.skin_variants.lookup_str("marker") else { assert false; return }
+    assert marker.image == .Some("Icons/Star")
+}

@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/utils/DebugUtils.kt
+namespace debug_utils
+
+pub struct DebugState {
+    pub visible_map: bool, pub tile_coords: bool, pub image_locations: bool, pub show_scores: bool,
+    pub scores: Vec<f32>, pub supercharged: bool, pub fps: bool, pub simulate_until: i32, pub experiment_ids: Vec<str>
+}
+pub fn defaults() -> DebugState {
+    DebugState { visible_map: false, tile_coords: false, image_locations: false, show_scores: false,
+        scores: [], supercharged: false, fps: false, simulate_until: 0, experiment_ids: [] }
+}
+
+pub fn main() {
+    let _ = defaults()
+}

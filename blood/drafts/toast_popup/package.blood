@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/ToastPopup.kt
+Package { name: "toast_popup", caps: [], entry: "toast_popup.main" }

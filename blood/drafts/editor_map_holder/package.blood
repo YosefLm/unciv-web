@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/EditorMapHolder.kt
+Package { name: "editor_map_holder", caps: [], entry: "editor_map_holder.main" }

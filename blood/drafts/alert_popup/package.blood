@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/AlertPopup.kt
+Package { name: "alert_popup", caps: [], entry: "alert_popup.main" }

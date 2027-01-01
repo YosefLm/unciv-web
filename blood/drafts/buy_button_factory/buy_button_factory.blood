@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/BuyButtonFactory.kt
+namespace buy_button_factory
+
+pub fn show(usable: bool, selected: bool, perpetual: bool, purchasable: bool, gold: bool, any_stat: bool) -> bool {
+    usable && selected && !perpetual && (purchasable || (gold && !any_stat))
+}
+pub fn purchase_action(building: bool, creates_improvement: bool, queue_index: i32) -> str {
+    if !building || !creates_improvement { return "Confirm" }
+    if queue_index < 0 { return "PickTile" }
+    "ConfirmQueuedTile"
+}
+
+pub fn main() {
+    let _ = purchase_action(true, true, -1)
+}

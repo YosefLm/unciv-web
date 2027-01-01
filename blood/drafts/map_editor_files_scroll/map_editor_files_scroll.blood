@@ -1,0 +1,28 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/MapEditorFilesScroll.kt
+namespace map_editor_files_scroll
+
+pub struct File { pub name: str, pub modified: i64, pub mod_order: i32 }
+// Zero means local. Positive IDs preserve ruleset folder traversal order.
+priv fn before(a: File, b: File) -> bool {
+    if a.mod_order != b.mod_order { return a.mod_order < b.mod_order }
+    if a.mod_order == 0 { a.modified > b.modified } else { a.name < b.name }
+}
+pub fn sorted(files: [File], include_mods: bool) -> Vec<u64> {
+    let result: Vec<u64> = Vec.new()
+    for i in 0..files.len() {
+        if !include_mods && files[i].mod_order != 0 { continue }
+        let j = result.len()
+        result.push(i)
+        while j > 0 && before(files[i], files[result[j-1]]) {
+            let prior = result[j-1]
+            result[j] = prior
+            j = j - 1
+        }
+        result[j] = i
+    }
+    result
+}
+
+pub fn main() {
+    let _ = sorted([File { name: "A", modified: 12, mod_order: 0 }], true)
+}

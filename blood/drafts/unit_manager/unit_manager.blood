@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/logic/civilization/managers/UnitManager.kt
+namespace unit_manager
+
+// IDs are selected by the host RNG within each eligible city pool. -1 means absent.
+pub fn spawn_city(water: bool, requested: i32, naval: bool, peaceful_naval: i32, any_naval: i32, peaceful: i32, any_city: i32) -> i32 {
+    if any_city < 0 { return -1 }
+    if water {
+        if requested >= 0 && naval { return requested }
+        if peaceful_naval >= 0 { return peaceful_naval }
+        return any_naval
+    }
+    if requested >= 0 { return requested }
+    if peaceful >= 0 { return peaceful }
+    any_city
+}
+
+pub fn main() {
+    let _ = spawn_city(true, 1, false, 2, 3, 4, 5)
+}

@@ -1,0 +1,98 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/ApiV2Wrapper.kt
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/Conf.kt
+namespace api_v2_wrapper
+
+pub enum Endpoint { Account, Auth, Chat, Friend, Game, Invite, Lobby }
+
+pub struct Config {
+    pub base: str
+    pub user_agent_component: str = "Multiplayer-v2"
+    pub request_ms: i64 = 10000
+    pub connect_ms: i64 = 5000
+    pub pretty_json: bool = true
+    pub lenient_json: bool = true
+    pub automatic_cookies: bool = false
+    pub automatic_ping: bool = false
+}
+
+pub fn config(url: str) -> Config {
+    let base = if url.ends_with("/") { url.clone() } else { "$url/" }
+    Config { base: base }
+}
+
+// Adapter parses the original authority, including bracketed IPv6 hosts.
+// Path, query and fragment are intentionally absent from the socket origin.
+pub struct Authority {
+    pub host: str
+    pub secure: bool
+    pub explicit_port: Option<i32>
+}
+
+pub struct SocketRequest {
+    pub protocol: str
+    pub host: str
+    pub port: i32
+    pub path: str = "api/v2/ws"
+    pub auth_helper: u64
+}
+
+pub fn socket_request(server: Authority, auth: u64) -> SocketRequest {
+    let protocol = if server.secure { "wss" } else { "ws" }
+    let default_port: i32 = if server.secure { 443 } else { 80 }
+    SocketRequest { protocol: protocol, host: server.host.clone(),
+        port: server.explicit_port ?? default_port, auth_helper: auth }
+}
+
+pub struct Wrapper {
+    pub client: u64
+    pub auth: u64
+    pub server: Authority
+    pub jobs: Vec<u64> = []
+}
+
+pub enum SocketResult { Opened(u64), SerializationError, ConnectionError }
+pub enum VersionResult { Response(u64), Failure(u64) }
+pub struct ApiException { pub error: u64, pub status_message: str }
+
+// The embedding app provides transport, shared auth, hook execution and
+// synchronization. This package contains no network client or credentials.
+pub trait Adapter {
+    fn endpoint(mut h: Self, client: u64, auth: u64, kind: Endpoint) -> u64
+    fn version_get(mut h: Self, client: u64, relative: str) -> VersionResult
+    fn open_raw(mut h: Self, client: u64, request: SocketRequest, handler: u64) -> SocketResult
+    fn job_created(mut h: Self, callback: u64, job: u64)
+    fn log_socket_failure(mut h: Self, serialization: bool)
+}
+
+pub fn endpoint<H: Adapter>(w: Wrapper, mut h: H, kind: Endpoint) -> u64 {
+    h.endpoint(w.client, w.auth, kind)
+}
+
+pub fn version<H: Adapter>(w: Wrapper, mut h: H) -> VersionResult {
+    h.version_get(w.client, "api/version")
+}
+
+// open_raw returns the handler job launched on the non-daemon pool.
+// Kotlin discards the coroutineScope boolean and returns true even on error.
+pub fn websocket<H: Adapter>(mut w: Wrapper, mut h: H, handler: u64, callback: Option<u64>) -> bool {
+    let result = h.open_raw(w.client, socket_request(w.server, w.auth), handler)
+    if result is .Opened(job) {
+        w.jobs.push(job)
+        if callback is .Some(cb) { h.job_created(cb, job) }
+    } else {
+        h.log_socket_failure(result is .SerializationError)
+    }
+    true
+}
+
+pub fn response_summary(status: str, start: i64, end: i64, secure: bool) -> str {
+    let elapsed = end - start
+    let suffix = if secure { "" } else { ", insecure!" }
+    "$status ($elapsed ms$suffix)"
+}
+
+pub fn main() {
+    let settings = config("https://example.invalid")
+    let server = Authority { host: "example.invalid", secure: true, explicit_port: .None }
+    let request = socket_request(server, 0)
+}

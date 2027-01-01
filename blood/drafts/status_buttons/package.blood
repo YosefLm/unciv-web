@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/StatusButtons.kt
+Package { name: "status_buttons", caps: [], entry: "status_buttons.main" }

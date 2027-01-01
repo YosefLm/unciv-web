@@ -1,0 +1,13 @@
+// Original: tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt
+namespace victory_availability_tests
+
+pub fn scenario(complete: fn(str, bool) -> str) -> bool {
+    for rule in ["Only available <for [Human player] Civilizations>", "Unavailable <for [AI player] Civilizations>"] {
+        if complete(rule, false) != "" || complete(rule, true) != "Reach the goal" { return false }
+    }
+    complete("", false) == "Reach the goal" && complete("", true) == "Reach the goal"
+}
+
+pub fn main() {
+    let run: fn(fn(str, bool) -> str) -> bool = scenario
+}

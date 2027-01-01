@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/DescriptionHelpers.kt
+Package { name: "description_helpers", caps: [], entry: "description_helpers.main" }

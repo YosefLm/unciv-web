@@ -1,0 +1,11 @@
+// Original: tests/src/com/unciv/utils/DispatcherTest.kt
+namespace dispatcher_test
+
+pub fn pools(daemon: bool, worker: bool, daemon_prefix: str, worker_prefix: str) -> bool {
+    daemon && !worker && daemon_prefix == "threadpool-daemon-" && worker_prefix == "threadpool-nondaemon-"
+}
+pub fn restarted(old_id: i32, new_id: i32, daemon: bool) -> bool { old_id != new_id && !daemon }
+
+pub fn main() {
+    let _ = restarted(1, 2, false)
+}

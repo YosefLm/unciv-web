@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/models/ruleset/Speed.kt
+namespace speed
+
+pub struct Interval { pub length: f32, pub end_turn: i32 }
+pub fn year(start: f32, turn: i32, intervals: Vec<Interval>) -> f32 {
+    let result = start
+    let previous: i32 = 0
+    let last: f32 = 0.0
+    for interval in intervals {
+        if previous >= turn { return result }
+        last = interval.length
+        if turn <= interval.end_turn { return result + (turn - previous).to_f32() * last }
+        result += (interval.end_turn - previous).to_f32() * last
+        previous = interval.end_turn
+    }
+    if turn > previous { result += (turn - previous).to_f32() * last }
+    result
+}
+
+pub fn main() {
+    let _ = year(-4000.0, 4, [Interval { length: 40.0, end_turn: 10 }])
+}

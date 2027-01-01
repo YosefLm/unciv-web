@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/logic/map/tile/Tile.kt
+namespace tile
+
+pub struct Progress { pub name: str, pub turns: i32, pub pending: bool }
+pub fn count_down(improvement: str, turns: i32) -> Progress {
+    let next: i32 = 0
+    if turns > 0 { next = turns - 1 }
+    Progress { name: improvement.clone(), turns: next, pending: next > 0 }
+}
+
+pub fn main() {
+    let _ = count_down("Farm", 2)
+}

@@ -1,0 +1,15 @@
+// Original: tests/src/com/unciv/ui/components/tilegroups/TileLayerTerrainTest.kt
+namespace tile_layer_terrain_test
+
+pub fn styled(base_locations: Vec<str>, style: str, actual: Vec<str>) -> bool {
+    if base_locations.len() == 0 || base_locations.len() != actual.len() { return false }
+    for i in 0..base_locations.len() {
+        let base = base_locations[i].clone()
+        if actual[i] != "${base}-${style}" { return false }
+    }
+    true
+}
+
+pub fn main() {
+    let _ = styled(["Grassland"], "Rome", ["Grassland-Rome"])
+}

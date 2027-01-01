@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/LoadingPopup.kt
+Package { name: "loading_popup", caps: [], entry: "loading_popup.main" }

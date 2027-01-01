@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/AcceptModErrorsPopup.kt
+Package { name: "accept_mod_errors_popup", caps: [], entry: "accept_mod_errors_popup.main" }

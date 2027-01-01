@@ -12,6 +12,12 @@ export function integrateGameplay(app) {
         app = parts.join(after);
     }
 
+    // Original: core/src/com/unciv/logic/map/HexMath.kt
+    // Kotlin's generated HexCoord hash uses the same wrapping multiply-add as withHash.
+    const hash = 'culm_HexCoord_hashCode = $this => {\n    return ';
+    substitute(hash + '($this.$x2 * 31 | 0) + $this.$y2 | 0;',
+        hash + 'uncivBlood.identifiers_with_hash($this.$x2, $this.$y2);');
+
     substitute('var$7 / (1.0 + var$8 / var$10 * 0.30000001192092896)',
         'uncivBlood.research_discount(var$7, var$8, var$10)', 5);
     substitute('($count$iv - 1 | 0) * $mapSizePredef.$techCostPerCityModifier',
@@ -39,6 +45,19 @@ export function integrateGameplay(app) {
     assert.ok(body.includes(power) && body.trimEnd().endsWith('return (24.0 + 12.0 * $randomnessFactor) * $ratioModifier;'));
     substitute(start + body, start +
         '\n    return uncivBlood.battle_damage($attackerToDefenderRatio, $damageToAttacker, $randomnessFactor);');
+
+    // Preserve both null checks and TeaVM's reassignment of the capital local.
+    // The two population reads are in one uninterrupted continuation.
+    const trade = [
+        'var$2 = ($rt_nullCheck(($rt_nullCheck($capitalForTradeRoutePurposes)).$population)).$population0 * 0.15000000596046448;',
+        '$capitalForTradeRoutePurposes = $rt_nullCheck($this.$city2);',
+        '$stats.$gold = var$2 + ($rt_nullCheck($capitalForTradeRoutePurposes.$population)).$population0 * 1.100000023841858 - 1.0;'
+    ];
+    substitute(trade.join('\n            '), [
+        trade[0].split(' * ')[0] + ';',
+        trade[1],
+        '$stats.$gold = uncivBlood.city_trade_gold(var$2, ($rt_nullCheck($capitalForTradeRoutePurposes.$population)).$population0);'
+    ].join('\n            '));
 
     substitute('(15 + (8 * var$1 | 0) | 0) + Math.floor(jl_Math_pow(var$1, 1.5))',
         'uncivBlood.city_food_base($this.$population0)');

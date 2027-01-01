@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/FormattedLineListBuilder.kt
+namespace formatted_line_list_builder
+
+pub struct Line { pub text: str, pub link: str, pub indent: i32, pub separator: bool, pub size: i32, pub color: str }
+pub fn separator(size: i32, color: str) -> Line {
+    Line { text: "", link: "", indent: 0, separator: true, size: size, color: color.clone() }
+}
+pub fn append(lines: Vec<Line>, line: Line) -> Vec<Line> {
+    let result = lines.clone()
+    result.push(line.clone())
+    result
+}
+
+pub fn main() {
+    let _ = append([], separator(2, "white"))
+}

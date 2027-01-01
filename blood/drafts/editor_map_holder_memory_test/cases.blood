@@ -1,0 +1,54 @@
+// Original: tests/src/com/unciv/ui/components/tilegroups/EditorMapHolderMemoryTest.kt
+namespace editor_map_holder_memory_test
+
+pub enum Component { TileGroup, Group, YieldGroup, Image, HashMap, ArrayList }
+pub struct Host {
+    // Initialize TestGame, desktop font, ruleset images and tile set configs.
+    pub setup: fn()
+    // Prepare a rectangular map and null-viewer map view outside measurement.
+    pub prepare: fn(i32, i32) -> i64
+    // Retain all objects through the allocation snapshot and return bytes.
+    pub measure: fn(Component, i64) -> i64
+}
+pub struct Sample { pub tiles: i64, pub allocated: i64, pub per_tile: i64, pub passed: bool }
+pub fn summarize(n: i64, total: i64) -> Sample {
+    let rate: i64 = if n > 0 { total / n } else { 0 }
+    return Sample { tiles: n, allocated: total, per_tile: rate, passed: total < 209715200 }
+}
+pub fn tile_group_memory(host: Host) -> Sample {
+    let setup = host.setup
+    let prepare = host.prepare
+    let measure = host.measure
+    setup()
+    let n = prepare(100, 100)
+    return summarize(n, measure(.TileGroup, n))
+}
+
+// Optional diagnostic only. Independent reference costs may exceed the baseline.
+pub struct Breakdown {
+    pub baseline: Sample, pub groups: i64, pub yields: i64, pub images: i64,
+    pub maps: i64, pub lists: i64, pub edges: i64, pub owned: i64,
+    pub subtotal: i64, pub remainder: i64
+}
+pub fn breakdown(host: Host) -> Option<Breakdown> {
+    let sample = tile_group_memory(host)
+    let n = sample.tiles
+    if n <= 0 { return .None }
+    let measure = host.measure
+    let prepare = host.prepare
+    let groups = measure(.Group, n * 12) / n
+    let yields = measure(.YieldGroup, n) / n
+    let images = measure(.Image, n) / n
+    let maps = measure(.HashMap, n * 3) / n
+    let lists = measure(.ArrayList, n * 3) / n
+    let single = prepare(1, 1)
+    if single <= 0 { return .None }
+    let edges = sample.per_tile - measure(.TileGroup, single) / single
+    let owned = measure(.ArrayList, n * 10) / n
+    let subtotal = groups + yields + images + maps + lists + edges + owned
+    let remainder = sample.per_tile - subtotal
+    return .Some(Breakdown { baseline: sample, groups, yields, images, maps, lists, edges, owned, subtotal, remainder })
+}
+pub fn main() {
+    let empty = summarize(0, 0)
+}

@@ -1,0 +1,222 @@
+// Original: core/src/com/unciv/logic/automation/civilization/UseGoldAutomation.kt
+namespace use_gold_automation
+
+pub struct Construction {
+    pub gold_cost: i32
+    pub purchase_allowed: bool
+    pub hurry_modifier: i32
+    pub invested: i32
+}
+
+pub struct City {
+    pub id: u64
+    pub production: f32
+    pub puppet: bool
+    pub razing: bool
+}
+
+pub struct Tile {
+    pub id: u64
+    pub distance: i32
+    pub visible: bool
+    pub unowned: bool
+    pub adjacent_to_city: bool
+    pub wonder: bool
+    pub luxury: bool
+    pub strategic: bool
+    pub resource_visible: bool
+    pub stock: i32
+    pub food: f32
+    pub production: f32
+    pub expansion_rank: i32
+}
+
+@derive(Copy)
+pub struct Target { pub tile: u64, pub city: u64, pub distance: i32, pub priority: i32 }
+
+// All monetary queries are live. Return None for perpetual or unpriced constructions.
+// The host supplies known city states with nonpositive motivation to attack.
+pub trait Economy {
+    fn units(h: Self) -> Vec<u64>
+    fn upgrade(mut h: Self, unit: u64)
+    fn major(h: Self) -> bool
+    fn gold(h: Self) -> i32
+    fn happiness(h: Self) -> i32
+    fn city_states(h: Self) -> Vec<u64>
+    fn marriage_unique(h: Self) -> bool
+    fn can_marry(h: Self, state: u64) -> bool
+    fn marry(mut h: Self, state: u64)
+    fn allied(h: Self, state: u64) -> bool
+    fn alliance_value(h: Self, state: u64) -> f32
+    fn influence(h: Self, state: u64) -> f32
+    fn gift(mut h: Self, state: u64, amount: i32)
+    fn cities(h: Self) -> Vec<City>
+    fn construction(h: Self, city: u64) -> Option<Construction>
+    fn purchase_and_auto_choose(mut h: Self, city: u64)
+    fn turn(h: Self) -> i32
+    fn science_speed(h: Self) -> f32
+    fn gold_speed(h: Self) -> f32
+    fn next_tile_price(h: Self, city: u64) -> Option<i32>
+    fn tiles(h: Self, city: u64, radius: i32) -> Vec<Tile>
+    // BFS through unowned or city-owned tiles, unowned steps only, source first.
+    fn purchase_path(h: Self, city: u64, target: u64) -> Vec<u64>
+    fn price(h: Self, city: u64, tile: u64) -> i32
+    fn buy(mut h: Self, city: u64, tile: u64)
+    fn relinquish(mut h: Self, city: u64, tile: u64)
+    fn refund(mut h: Self, amount: i32)
+}
+
+pub fn gift_amount(gold: i32, influence: f32, value: f32) -> i32 {
+    if gold < 500 || influence < 10.0 || influence > 60.0 + 2.0 * value { return 0 }
+    if gold >= 1000 { 1000 } else { 500 }
+}
+
+priv fn city_states<H: Economy>(mut h: H) {
+    let states = h.city_states()
+    if h.gold() >= 330 && h.happiness() > 0 && h.marriage_unique() {
+        for state in states {
+            if h.can_marry(state) { h.marry(state) }
+            if h.happiness() <= 0 { break }
+        }
+    }
+    if h.gold() < 500 { return }
+    let best: Option<u64> = .None
+    let highest: f32 = 0.0
+    for state in states {
+        if h.allied(state) { continue }
+        let value = h.alliance_value(state)
+        if value > highest { best = .Some(state); highest = value }
+    }
+    if best is .Some(state) {
+        let amount = gift_amount(h.gold(), h.influence(state), h.alliance_value(state))
+        if amount > 0 { h.gift(state, amount) }
+    }
+}
+
+pub fn desirable(tile: Tile, eager: bool, rank: i32) -> bool {
+    if !tile.visible || !tile.unowned || !tile.adjacent_to_city { return false }
+    if tile.wonder { return true }
+    if tile.resource_visible && (tile.luxury || tile.strategic) && (eager || tile.stock < 2) { return true }
+    if eager { rank < 300 } else { tile.food + tile.production >= 3.0 }
+}
+
+priv fn priority(tile: Tile) -> i32 {
+    let value: i32 = 0
+    if tile.wonder { value += 4 }
+    if tile.luxury { value += 2 }
+    if tile.strategic { value += 1 }
+    value
+}
+
+priv fn scan<H: Economy>(h: H, cities: [City], eager: bool, mut ranks: Map<u64, i32>) -> Vec<Target> {
+    let targets: Vec<Target> = []
+    let radius: i32 = if eager { 3 } else { 2 }
+    for city in cities {
+        if city.puppet || city.razing { continue }
+        for tile in h.tiles(city.id, radius) {
+            if !tile.visible || !tile.unowned || !tile.adjacent_to_city { continue }
+            let rank = ranks.lookup(tile.id) ?? tile.expansion_rank
+            if !tile.wonder && !(tile.resource_visible && (tile.luxury || tile.strategic) && (eager || tile.stock < 2)) {
+                ranks.insert(tile.id, rank)
+            }
+            if !desirable(tile, eager, rank) { continue }
+            let candidate = Target { tile: tile.id, city: city.id, distance: tile.distance, priority: priority(tile) }
+            let found = false
+            for i in 0..targets.len() {
+                if targets[i].tile != tile.id { continue }
+                if tile.distance < targets[i].distance { targets[i] = candidate }
+                found = true
+                break
+            }
+            if found { continue }
+            // Kotlin getTileRank(null) returns a constant, so ties keep iteration order.
+            let j = targets.len()
+            targets.push(candidate)
+            while j > 0 && targets[j - 1].priority < candidate.priority {
+                targets[j] = targets[j - 1]
+                j -= 1
+            }
+            targets[j] = candidate
+        }
+    }
+    targets
+}
+
+priv fn buy_path<H: Economy>(mut h: H, target: Target) {
+    let path = h.purchase_path(target.city, target.tile)
+    let spent: i32 = 0
+    for tile in path {
+        let price = h.price(target.city, tile)
+        if price > h.gold() {
+            for step in path { h.relinquish(target.city, step) }
+            h.refund(spent)
+            return
+        }
+        h.buy(target.city, tile)
+        spent += price
+    }
+}
+
+priv fn maybe_buy_tiles<H: Economy>(mut h: H) {
+    if h.gold() <= 0 || h.turn() < (h.science_speed() * 20.0).to_i32() { return }
+    let cities = h.cities()
+    let ranks: Map<u64, i32> = Map.new()
+    let regular = scan(h, cities, false, mut ranks)
+    if !regular.is_empty() {
+        for target in regular { buy_path(mut h, target) }
+        return
+    }
+    let production: i32 = 0
+    let count: i32 = 0
+    let prices: i32 = 0
+    for city in cities {
+        if city.puppet || city.razing { continue }
+        if h.construction(city.id) is .Some(c) { production += c.gold_cost }
+        if h.next_tile_price(city.id) is .Some(price) { prices += price; count += 1 }
+    }
+    let average = if count == 0 { 1 } else { prices / count }
+    let factor = (50.0 * h.gold_speed()).to_i32() + average
+    if factor <= 0 { return }
+    let limit = (h.gold() - production - factor) / factor
+    if limit <= 0 { return }
+    let eager = scan(h, cities, true, mut ranks)
+    for i in 0..eager.len() {
+        if i.to_i32() >= limit { break }
+        buy_path(mut h, eager[i])
+    }
+}
+
+pub fn use_gold<H: Economy>(mut h: H) {
+    let units = h.units()
+    for unit in units { h.upgrade(unit) }
+    if h.major() { city_states(mut h) }
+    let threshold = if h.gold() > 0 { h.gold() / 100 } else { 0 }
+    let cities = h.cities()
+    let order: Vec<u64> = []
+    for i in 0..cities.len() {
+        let j = order.len()
+        order.push(i)
+        while j > 0 && cities[order[j - 1]].production < cities[i].production {
+            order[j] = order[j - 1]
+            j -= 1
+        }
+        order[j] = i
+    }
+    for i in order {
+        let id = cities[i].id
+        if h.construction(id) is .Some(c) {
+            if c.purchase_allowed && h.gold() >= c.gold_cost && c.hurry_modifier <= threshold && c.invested <= 0 {
+                h.purchase_and_auto_choose(id)
+            }
+        }
+    }
+    maybe_buy_tiles(mut h)
+}
+
+pub fn main() {
+    let _ = gift_amount(800, 35.0, 10.0)
+    let tile = Tile { id: 1, distance: 2, visible: true, unowned: true, adjacent_to_city: true,
+        wonder: false, luxury: true, strategic: false, resource_visible: true, stock: 0,
+        food: 1.0, production: 0.0, expansion_rank: 120 }
+    let _ = desirable(tile, false, tile.expansion_rank)
+}

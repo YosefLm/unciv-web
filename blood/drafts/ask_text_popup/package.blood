@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/AskTextPopup.kt
+Package { name: "ask_text_popup", caps: [], entry: "ask_text_popup.main" }

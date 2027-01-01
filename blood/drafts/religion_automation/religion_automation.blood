@@ -1,0 +1,78 @@
+// Original: core/src/com/unciv/logic/automation/civilization/ReligionAutomation.kt
+namespace religion_automation
+
+pub enum Purchase { Prophet, GreatPerson, ReligiousBuilding, Missionary, Inquisitor(i32) }
+pub struct City { pub id: i32, pub converted: bool, pub deficit: i32, pub holy: bool, pub protected_city: bool }
+pub struct Faith {
+    pub cities: Vec<City>, pub enhanced: bool, pub past_pantheon: bool, pub remaining: i32,
+    pub spread_or_remove: i32, pub spreaders: i32, pub defenders: i32, pub threshold: i32
+}
+
+// Host tries purchases in order, checking affordability after each attempt.
+pub fn spend_faith_on_religion(civ: Faith) -> Vec<Purchase> {
+    let plan: Vec<Purchase> = []
+    if civ.cities.len() == 0 { return plan }
+    if !civ.enhanced && (civ.remaining != 0 || civ.past_pantheon) {
+        plan.push(.Prophet)
+        return plan
+    }
+    if civ.remaining == 0 {
+        plan.push(.GreatPerson)
+        plan.push(.ReligiousBuilding)
+        return plan
+    }
+    let count: i32 = 0
+    let deficit: i32 = 0
+    let target: i32 = 0
+    let holy: Option<i32> = .None
+    for city in civ.cities {
+        if city.holy && !city.protected_city { holy = .Some(city.id) }
+        if city.converted { continue }
+        if count == 0 || city.deficit > deficit {
+            target = city.id
+            deficit = city.deficit
+        }
+        count += 1
+    }
+    if count > 4 * civ.spread_or_remove {
+        if deficit >= civ.threshold { plan.push(.Inquisitor(target)) }
+        plan.push(.Missionary)
+        return plan
+    }
+    if civ.defenders == 0 {
+        if holy is .Some(id) {
+            plan.push(.Inquisitor(id))
+            return plan
+        }
+    }
+    if civ.spreaders < 4 { plan.push(.Missionary) }
+    return plan
+}
+
+@derive(Copy, Eq)
+pub enum Kind { None, Pantheon, Founder, Follower, Enhancer, Any }
+// Host supplies ruleset order, availability conditions and contextual rating.
+pub struct Candidate { pub id: i32, pub kind: Kind, pub available: bool, pub taken: bool, pub rating: f32 }
+pub fn choose_beliefs(slots: Vec<Kind>, candidates: Vec<Candidate>) -> Vec<i32> {
+    let chosen: Vec<i32> = []
+    for slot in slots {
+        if slot == .None { continue }
+        let best: Option<i32> = .None
+        let score: f32 = 0.0
+        for item in candidates {
+            if slot != .Any && slot != item.kind { continue }
+            if !item.available || item.taken || chosen.contains(item.id) { continue }
+            if best.is_none() || item.rating > score {
+                best = .Some(item.id)
+                score = item.rating
+            }
+        }
+        if best is .Some(id) { chosen.push(id) }
+    }
+    return chosen
+}
+
+pub fn main() {
+    let ids = choose_beliefs([.Any], [Candidate { id: 1, kind: .Founder, available: true, taken: false, rating: 1.0 }])
+    let count = ids.len()
+}

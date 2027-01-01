@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/minimap/MinimapHolder.kt
+namespace minimap_holder
+
+pub fn refresh(size_changed: bool, explored: bool, cutout_changed: bool) -> bool {
+    size_changed || explored || cutout_changed
+}
+pub fn padding(height: f32, button_heights: Vec<f32>) -> f32 {
+    let total: f32 = 0.0
+    for i in 0..button_heights.len() { total += button_heights[i] }
+    let gap = (height - total) / 3.0
+    if gap < 0.0 { return 0.0 }
+    if gap > 5.0 { 5.0 } else { gap }
+}
+pub fn drag_allowed(dragging: bool, maximized: bool) -> bool { dragging && !maximized }
+
+pub fn main() {
+    let _ = padding(90.0, [30.0, 40.0])
+}

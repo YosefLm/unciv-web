@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapunit/actions/UnitActions.kt
+Package { name: "unit_actions", entry: "unit_actions.main", caps: [] }

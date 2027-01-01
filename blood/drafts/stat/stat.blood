@@ -1,0 +1,31 @@
+// Original: core/src/com/unciv/models/stats/Stat.kt
+namespace stat
+
+pub fn city_wide(name: str) -> bool { name == "Food" || name == "Production" }
+pub fn purchase(name: str) -> bool {
+    name == "Gold" || name == "Food" || name == "Science" || name == "Culture" || name == "Faith"
+}
+pub fn sound(name: str) -> str {
+    if name == "Production" { return "Click" }
+    if name == "Food" { return "Click" }
+    if name == "Gold" { return "Coin" }
+    if name == "Science" { return "Chimes" }
+    if name == "Culture" { return "Paper" }
+    if name == "Happiness" { return "Click" }
+    if name == "Faith" { return "Choir" }
+    ""
+}
+pub fn rgb(name: str) -> i32 {
+    if name == "Production" { return 12668160 }
+    if name == "Food" { return 2401096 }
+    if name == "Gold" { return 16771967 }
+    if name == "Science" { return 9215487 }
+    if name == "Culture" { return 9134335 }
+    if name == "Happiness" { return 16766976 }
+    if name == "Faith" { return 13361151 }
+    -1
+}
+
+pub fn main() {
+    let _ = rgb("Food")
+}

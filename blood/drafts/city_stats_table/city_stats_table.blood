@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/CityStatsTable.kt
+namespace city_stats_table
+
+pub fn expansion(needed: f32, stored: f32, culture: f32, tiles: bool) -> i32 {
+    if culture <= 0.0 || !tiles { return 0 }
+    let turns = (needed - stored) / culture
+    if turns <= 1.0 { return 1 }
+    let whole = turns.to_i32()
+    if whole.to_f32() < turns { return whole + 1 }
+    whole
+}
+pub fn growth(starving: bool, converts: bool, growing: bool, loss: i32, gain: i32) -> str {
+    if starving { return "[${loss}] turns to lose population" }
+    if converts { return "Food converts to production" }
+    if growing { return "[${gain}] turns to new population" }
+    "Stopped population growth"
+}
+
+pub fn main() {
+    let _ = expansion(22.0, 3.0, 4.0, true)
+}

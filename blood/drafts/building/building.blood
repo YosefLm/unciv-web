@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/models/ruleset/Building.kt
+namespace building
+
+pub fn production(base: i32, built: i32, cities: i32, per_copy: Vec<i32>, per_city: Vec<i32>, modifiers: Vec<f32>, state: bool, human: bool, wonder: bool, human_cost: f32, ai_cost: f32, ai_wonder: f32, speed: f32) -> i32 {
+    let cost = base.to_f32()
+    for extra in per_copy { cost += (built * extra).to_f32() }
+    for extra in per_city { cost += (cities * extra).to_f32() }
+    for percent in modifiers { cost *= 1.0 + percent / 100.0 }
+    if state { cost *= 1.5 }
+    else if human { if !wonder { cost *= human_cost } }
+    else if wonder { cost *= ai_wonder }
+    else { cost *= ai_cost }
+    (cost * speed).to_i32()
+}
+
+pub fn main() {
+    let _ = production(80, 1, 2, [], [], [], false, true, false, 1.0, 1.0, 1.0, 1.0)
+}

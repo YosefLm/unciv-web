@@ -1,0 +1,49 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/UpdateKey.kt
+namespace update_key
+
+@overflow(wrap)
+pub fn mix_int(seed: i64, value: i32) -> i64 {
+    seed * 31 + value.to_i64()
+}
+
+@overflow(wrap)
+pub fn mix_bool(seed: i64, value: bool) -> i64 {
+    if value {
+        mix_int(seed, 1)
+    } else {
+        mix_int(seed, 0)
+    }
+}
+
+@overflow(wrap)
+// Pass the precomputed Kotlin hashCode, or .None for null.
+pub fn mix_hash(seed: i64, hash: Option<i32>) -> i64 {
+    match hash {
+        .Some(value) => mix_int(seed, value),
+        .None => mix_int(seed, 0),
+    }
+}
+
+@export("update_key_mix")
+pub fn update_key_mix(seed: i64, value: i32) -> i64 {
+    mix_int(seed, value)
+}
+
+test "update key widens signed integers and wraps like Kotlin Long" {
+    assert mix_int(2, -2147483648) == -2147483586
+    assert mix_int(2, 2147483647) == 2147483709
+    assert mix_int(9223372036854775807, 42) == -9223372036854775797
+    assert mix_int(-9223372036854775808, -1) == 9223372036854775807
+}
+
+test "update key mixes booleans as zero or one" {
+    assert mix_bool(2, false) == 62
+    assert mix_bool(2, true) == 63
+}
+
+test "update key mixes nullable Kotlin object hashes" {
+    assert mix_hash(2, .None) == 62
+    assert mix_hash(2, .Some(0)) == 62
+    assert mix_hash(2, .Some(-3)) == 59
+    assert mix_hash(mix_bool(2, true), .Some(42)) == 1995
+}

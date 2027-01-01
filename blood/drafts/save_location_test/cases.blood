@@ -1,0 +1,78 @@
+// Original: tests/src/com/unciv/logic/files/SaveLocationTest.kt
+namespace save_location_test
+
+// Each callback creates a new virtual backend. Handle IDs preserve reference
+// identity. The preference is scoped to the call so no global restore is needed.
+pub struct Listing {
+    pub save: u64
+    pub returned: Vec<u64>
+    pub external_calls: i32
+    pub native_calls: i32
+}
+
+pub struct Lookup {
+    pub local: u64
+    pub external: Option<u64>
+    pub returned: u64
+    pub external_calls: i32
+    pub native_calls: i32
+    pub parent_mkdirs: Vec<u64>
+}
+
+pub struct Request {
+    pub game: str = "game"
+    pub path: str = "SaveFiles/game"
+    pub external_available: bool = false
+    pub prefer_external: bool = false
+    pub local_exists: bool = false
+    pub external_exists: bool = false
+}
+
+pub struct Host {
+    pub list_virtual: fn(str, str) -> Listing
+    pub lookup: fn(Request) -> Lookup
+}
+
+pub fn lists_virtual_local_saves_without_native_files(host: Host) -> bool {
+    let list: fn(str, str) -> Listing = host.list_virtual
+    let result = list("SaveFiles", "SaveFiles/game")
+    result.returned.len() == 1 && result.returned[0] == result.save &&
+        result.external_calls == 0 && result.native_calls == 0
+}
+
+priv fn created_parent(result: Lookup, expected: u64) -> bool {
+    let calls: i32 = 0
+    for handle in result.parent_mkdirs { if handle == expected { calls += 1 } }
+    calls == 1
+}
+
+pub fn unavailable_external_storage_uses_virtual_local_handle(host: Host) -> bool {
+    let lookup: fn(Request) -> Lookup = host.lookup
+    let result = lookup(Request {})
+    result.returned == result.local && result.external_calls == 0 &&
+        result.native_calls == 0 && created_parent(result, result.local)
+}
+
+pub fn available_storage_preserves_existing_save_and_preference_selection(host: Host) -> bool {
+    let lookup: fn(Request) -> Lookup = host.lookup
+    let values: Vec<bool> = [false, true]
+    for prefer in values {
+        for local in values {
+            for external in values {
+                let result = lookup(Request { external_available: true, prefer_external: prefer,
+                    local_exists: local, external_exists: external })
+                let other = result.external ?? return false
+                let choose_external = if local != external { external } else { prefer }
+                let expected = if choose_external { other } else { result.local }
+                if result.returned != expected || !created_parent(result, expected) { return false }
+            }
+        }
+    }
+    true
+}
+
+pub fn main() {
+    let listing: fn(Host) -> bool = lists_virtual_local_saves_without_native_files
+    let unavailable: fn(Host) -> bool = unavailable_external_storage_uses_virtual_local_handle
+    let available: fn(Host) -> bool = available_storage_preserves_existing_save_and_preference_selection
+}

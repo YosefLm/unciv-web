@@ -1,0 +1,232 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/resourceplacement/LuxuryResourcePlacementLogic.kt
+// Original: core/src/com/unciv/logic/map/mapgenerator/mapregions/MapRegions.kt
+namespace luxury_resource_placement_logic
+
+// Luxury IDs index the ruleset-order luxury list, including special resources.
+pub struct Luxury {
+    pub special: bool
+    pub city_state_only: bool
+    pub water_only: bool
+    pub has_nonwater_terrain: bool
+    pub has_region_weights: bool
+    pub city_weight: Option<f32>
+}
+
+pub struct Region {
+    pub priority: i32
+    pub coastal_tiles: i32
+    pub coastal_start: bool
+    pub fertility: i32
+    pub area: i32
+    pub weights: Map<u64, f32>
+}
+
+pub struct Settings {
+    pub tile_count: i32
+    pub random_percent: i32
+    pub regional_delta: i32
+    pub special_factor: f32
+    pub sparse: bool
+    pub legendary: bool
+    pub strategic_balance: bool
+}
+
+pub struct Assignment {
+    pub regional: Map<u64, u64>
+    pub city_states: Vec<u64>
+    pub random: Vec<u64>
+}
+
+pub struct Weighted { pub id: u64, pub weight: f32 }
+pub enum Area {
+    MajorInner(u64), MajorExtended(u64), Minor(u64), Regional(u64, bool), World, Extra(u64)
+}
+
+// Weighted draws use the area_info's seeded RNG or the global stream for None.
+// Host maps placement areas to MapRegionResources.tryAddingResourceToTiles:
+// MajorInner = shuffled fertility-ascending rings 1-2; MajorExtended reuses
+// that order then appends sorted ring 3. Minor and Extra use rings 1-2.
+// Regional uses area_info land or continent shoreline ordered by distance + RNG*20.
+// World uses shuffled map tiles. Wide placements apply impacts (4,2), specials (6,0).
+pub trait PlacementHost {
+    fn weighted(mut h: Self, area_info: Option<u64>, options: [Weighted]) -> u64
+    fn shuffle(mut h: Self, ids: [u64]) -> Vec<u64>
+    fn minor_regions(h: Self) -> Vec<Option<u64>>
+    fn minor_roll(mut h: Self) -> i32
+    fn random_extra(mut h: Self, region_count: i32) -> i32
+    fn place(mut h: Self, area: Area, id: u64, count: i32, frequency: f32, impact: i32, variance: i32) -> i32
+}
+
+priv fn root_power(size: i32, exponent: f32) -> f32 {
+    std.f64.pow(size.to_f32().to_f64(), exponent.to_f64()).to_f32()
+}
+
+pub fn assign<H: PlacementHost>(mut h: H, regions: [Region], resources: [Luxury], tile_count: i32) -> Assignment {
+    let result = Assignment { regional: Map.new(), city_states: [], random: [] }
+    let fallback = true
+    let ids: Vec<u64> = []
+    let counts: Vec<i32> = []
+    for i in 0..resources.len() {
+        let r = resources[i]
+        if r.has_region_weights || r.city_weight is .Some(_) { fallback = false }
+        if !r.special && !r.city_state_only { ids.push(i) }
+        counts.push(0)
+    }
+    let cap: i32 = if regions.len() > 14 { 3 } else if regions.len() > 10 { 2 } else { 1 }
+    let order: Vec<u64> = []
+    for i in 0..regions.len() {
+        let j = order.len()
+        order.push(i)
+        while j > 0 && regions[order[j - 1]].priority > regions[i].priority {
+            order[j] = order[j - 1]
+            j -= 1
+        }
+        order[j] = i
+    }
+    for i in order {
+        let area_info = regions[i]
+        let pool: Vec<Weighted> = []
+        for pass in 0..3 {
+            for id in ids {
+                if counts[id] >= cap { continue }
+                let weight = area_info.weights.lookup(id)
+                if pass == 0 {
+                    if !fallback && weight is .None { continue }
+                    if resources[id].water_only && (area_info.coastal_tiles < 12 || !area_info.coastal_start) { continue }
+                }
+                if pass == 1 && area_info.coastal_tiles < 12 && !resources[id].has_nonwater_terrain { continue }
+                pool.push(Weighted { id, weight: (weight ?? 1.0f32) / (1.0 + counts[id].to_f32()) })
+            }
+            if !pool.is_empty() { break }
+        }
+        if pool.is_empty() { continue }
+        let id = h.weighted(.Some(i), pool)
+        result.regional.insert(i, id)
+        counts[id] += 1
+    }
+    for _i in 0..4 {
+        let pool: Vec<Weighted> = []
+        for id in ids {
+            if counts[id] != 0 { continue }
+            if !fallback && resources[id].city_weight is .None { continue }
+            pool.push(Weighted { id, weight: resources[id].city_weight ?? 1.0f32 })
+        }
+        if pool.is_empty() { break }
+        let id = h.weighted(.None, pool)
+        counts[id] = 1
+        result.city_states.push(id)
+    }
+    let remaining: Vec<u64> = []
+    for id in ids { if counts[id] == 0 { remaining.push(id) } }
+    let disabled = 100 - std.num.min(root_power(tile_count, 0.2) * 16.0, 100.0f32).to_i32()
+    let skip = remaining.len().to_i32() * disabled / 100
+    let shuffled = h.shuffle(remaining)
+    for i in 0..shuffled.len() { if i.to_i32() >= skip { result.random.push(shuffled[i]) } }
+    result
+}
+
+pub fn regional_target(settings: Settings, count: i32) -> i32 {
+    let ideal = std.num.max(2, settings.tile_count / 500)
+    let difference = if count > ideal { count - ideal } else { ideal - count }
+    let target = settings.tile_count / 600 - (0.3f32 * difference.to_f32()).to_i32() + settings.regional_delta
+    std.num.min(count - 3, std.num.max(1, target))
+}
+
+pub fn random_target(size: u64, index: u64, total: i32, minimum: i32) -> i32 {
+    if size > 8 { return total / 10 }
+    let ratios: Vec<f32> = match size {
+        1 => [1.0]
+        2 => [0.55, 0.45]
+        3 => [0.40, 0.33, 0.27]
+        4 => [0.35, 0.25, 0.25, 0.15]
+        5 => [0.25, 0.25, 0.20, 0.15, 0.15]
+        6 => [0.20, 0.20, 0.20, 0.15, 0.15, 0.10]
+        7 => [0.20, 0.20, 0.15, 0.15, 0.10, 0.10, 0.10]
+        _ => [0.20, 0.15, 0.15, 0.10, 0.10, 0.10, 0.10, 0.10]
+    }
+    std.num.max(std.num.max(3, minimum - index.to_i32()), (total.to_f32() * ratios[index] + 0.5).to_i32())
+}
+
+priv fn append(mut ids: Vec<u64>, more: [u64]) { for id in more { ids.push(id) } }
+
+pub fn place_luxuries<H: PlacementHost>(mut h: H, regions: [Region], resources: [Luxury], a: Assignment, settings: Settings) {
+    if regions.is_empty() { return }
+    let count = regions.len().to_i32()
+    let fertility: i32 = 0
+    let area: i32 = 0
+    for area_info in regions { fertility += area_info.fertility; area += area_info.area }
+    let average = fertility.to_f32() / area.to_f32()
+    let region_ids: Vec<u64> = []
+    for i in 0..regions.len() {
+        let .Some(id) = a.regional.lookup(i) else { continue }
+        region_ids.push(id)
+        let target: i32 = if settings.legendary { 3 } else { 2 }
+        if regions[i].fertility.to_f32() / regions[i].area.to_f32() < average { target += 1 }
+        target -= h.place(.MajorInner(i), id, target, 0.5, 0, 0)
+        if target > 0 { target -= h.place(.MajorExtended(i), id, target, 1.0, 0, 0) }
+        if target > 0 {
+            for alt in a.random {
+                if h.place(.MajorInner(i), alt, 1, 1.0, 0, 0) > 0 { break }
+            }
+        }
+    }
+    let minors = h.minor_regions()
+    for i in 0..minors.len() {
+        let global = a.random.clone()
+        if minors[i] is .Some(area_info) {
+            if a.regional.lookup(area_info) is .Some(id) { global.push(id) }
+        }
+        let choices: Vec<u64> = []
+        if h.minor_roll() >= 25 {
+            append(mut choices, h.shuffle(a.city_states))
+            append(mut choices, h.shuffle(global))
+        } else {
+            append(mut choices, h.shuffle(global))
+            append(mut choices, h.shuffle(a.city_states))
+        }
+        for id in choices { if h.place(.Minor(i), id, 1, 1.0, 0, 0) > 0 { break } }
+    }
+    let regional = regional_target(settings, count)
+    for i in 0..regions.len() {
+        if a.regional.lookup(i) is .Some(id) {
+            let _ = h.place(.Regional(i, resources[id].water_only), id, regional, 0.4, 4, 2)
+        }
+    }
+    if !a.random.is_empty() {
+        let total = root_power(settings.tile_count, 0.45).to_i32() * settings.random_percent / 100 + h.random_extra(count)
+        let minimum = root_power(settings.tile_count, 0.2).to_i32()
+        let random = h.shuffle(a.random)
+        for i in 0..random.len() {
+            let target = random_target(random.len(), i, total, minimum)
+            let _ = h.place(.World, random[i], target, 0.25, 4, 2)
+        }
+    }
+    let special: Vec<u64> = []
+    let placed: Vec<i32> = []
+    for i in 0..resources.len() {
+        if resources[i].special { special.push(i) }
+        placed.push(0)
+    }
+    if !settings.sparse {
+        for i in 0..regions.len() {
+            let choices = h.shuffle(a.random)
+            if !settings.strategic_balance { append(mut choices, h.shuffle(special)) }
+            append(mut choices, h.shuffle(a.city_states))
+            append(mut choices, h.shuffle(region_ids))
+            for id in choices {
+                if h.place(.Extra(i), id, 1, 1.0, 0, 0) > 0 { placed[id] += 1; break }
+            }
+        }
+    }
+    for id in special {
+        let target = std.num.max(2, (count.to_f32() * settings.special_factor).to_i32() - placed[id])
+        let _ = h.place(.World, id, target, 1.0, 6, 0)
+    }
+}
+
+pub fn main() {
+    let settings = Settings { tile_count: 5000, random_percent: 100, regional_delta: 0,
+        special_factor: 0.5, sparse: false, legendary: false, strategic_balance: false }
+    let _ = regional_target(settings, 8)
+    let _ = random_target(4, 1, 25, 5)
+}

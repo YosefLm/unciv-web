@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/ui/screens/diplomacyscreen/LeaderIntroTable.kt
+namespace leader_intro_table
+
+pub struct Intro { pub portrait: Option<str>, pub indicator_first: bool, pub label: str, pub greeting: Option<str>, pub nation_link: str }
+pub fn intro(leader: str, exists: bool, display: str, hello: str, link: str) -> Intro {
+    let show = leader != "" && exists
+    .{ portrait: if show { .Some("LeaderIcons/${leader}") } else { .None },
+       indicator_first: !show, label: display.clone(), greeting: if hello == "" { .None } else { .Some(hello.clone()) },
+       nation_link: link.clone() }
+}
+
+pub fn main() {
+    let _ = intro("Augustus", true, "Augustus", "", "Nation/Rome")
+}

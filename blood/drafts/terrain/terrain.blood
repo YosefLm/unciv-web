@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/models/ruleset/tile/Terrain.kt
+namespace terrain
+
+pub fn matches(filter: str, name: str, kind: str, rough: bool, impassable: bool) -> bool {
+    if filter == "all" || filter == "All" || filter == "Terrain" { return true }
+    if filter == "Impassable" { return impassable }
+    if filter == "Open terrain" { return !rough }
+    if filter == "Rough terrain" { return rough }
+    if filter == "Natural Wonder" { return kind == "NaturalWonder" }
+    if filter == "Terrain Feature" { return kind == "TerrainFeature" }
+    filter == name || filter == kind
+}
+pub fn damage(modifiers: Vec<i32>) -> i32 {
+    let total: i32 = 0
+    for value in modifiers { total += value }
+    total
+}
+
+pub fn main() {
+    let _ = damage([2, 3])
+}

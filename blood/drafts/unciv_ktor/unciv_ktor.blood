@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/logic/UncivKtor.kt
+namespace unciv_ktor
+
+pub struct ClientConfig {
+    pub follow_redirects: bool, pub retries: i32, pub retry_on_exception: bool,
+    pub progress: bool, pub user_agent: str
+}
+pub fn client(user_agent: str) -> ClientConfig {
+    .{ follow_redirects: true, retries: 3, retry_on_exception: true, progress: true, user_agent: user_agent.clone() }
+}
+// Transport supplies a response handle and status, or None on exception.
+pub fn get_or_null(response: Option<i32>, status: i32) -> Option<i32> {
+    if status >= 200 && status < 300 { response } else { .None }
+}
+
+pub fn main() {
+    let _ = client("Unciv")
+    let _ = get_or_null(.Some(1), 200)
+}

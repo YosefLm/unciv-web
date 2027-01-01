@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/models/ruleset/Victory.kt
+namespace victory
+
+pub fn countable_percent(ours: i32, theirs: i32) -> f32 {
+    if theirs <= 0 {
+        if ours > theirs { return 100.1 }
+        return 0.0
+    }
+    ours.to_f32() / theirs.to_f32() * 100.0
+}
+pub fn enables_max_turns(milestones: Vec<str>) -> bool {
+    for milestone in milestones { if milestone == "ScoreAfterTimeOut" { return true } }
+    false
+}
+
+pub fn main() {
+    let _ = countable_percent(1, 0)
+}

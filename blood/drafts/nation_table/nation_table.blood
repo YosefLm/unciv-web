@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/NationTable.kt
+namespace nation_table
+
+pub fn title(has_rules: bool, special: bool, nation: str, leader: str) -> str {
+    if !has_rules || special { return nation.clone() }
+    leader.clone()
+}
+pub fn leader_width(width: f32) -> f32 { width - 30.0 - 70.0 }
+pub fn wrap_title(width: f32, preferred: f32) -> bool { preferred > leader_width(width) - 2.0 }
+
+pub fn main() {
+    let _ = wrap_title(300.0, 220.0)
+}

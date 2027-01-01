@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/testing/GdxTestRunner.kt
+namespace gdx_test_runner
+
+pub fn completion(interrupted: bool, pending: bool) -> str {
+    if interrupted { return "RestoreInterruptAndRemove" }
+    if pending { "Wait10ms" } else { "Done" }
+}
+pub fn shutdown(alive_after_join: bool) -> str {
+    if alive_after_join { "Interrupt" } else { "Stopped" }
+}
+
+pub fn main() {
+    let _ = completion(false, true)
+}

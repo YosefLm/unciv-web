@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/utils/DebugUtils.kt
+Package { name: "debug_utils", caps: [], entry: "debug_utils.main" }

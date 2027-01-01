@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/components/widgets/TabbedPager.kt
+namespace tabbed_pager
+
+pub struct Measure { pub low: f32, pub pref: f32, pub high: f32 }
+pub fn expand(old: f32, input: f32, floor_value: f32, limit: f32) -> f32 {
+    let value = if input < floor_value { floor_value } else { input }
+    if value > limit { value = limit }
+    if value > old { value } else { old }
+}
+pub fn measure(old: Measure, incoming: Measure, grow: bool, limit: f32) -> Measure {
+    let low = expand(old.low, incoming.low, old.low, limit)
+    let pref = expand(old.pref, incoming.pref, low, limit)
+    let high = if grow { expand(old.high, incoming.high, pref, limit) } else { old.high }
+    .{ low: low, pref: pref, high: high }
+}
+
+pub fn main() {
+    let _ = expand(1.0, 20.0, 3.0, 10.0)
+}

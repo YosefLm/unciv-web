@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/layers/TileLayerCityButton.kt
+namespace tile_layer_city_button
+
+pub struct Layer { pub button: bool, pub transform: bool, pub scale: f32, pub origin: f32 }
+pub enum Change { Keep, Remove, Create(bool), Refresh(bool) }
+pub fn update(mut layer: Layer, world: bool, city: bool, viewer: bool, center: bool, debug: bool, visible: bool, size: f32) -> Change {
+    if !world { return .Keep }
+    if !city && layer.button { layer.button = false; return .Remove }
+    if !viewer || !city || !center { return .Keep }
+    if layer.button { return .Refresh(debug || visible) }
+    layer.button = true
+    layer.transform = false
+    layer.scale = 1.0
+    layer.origin = size / 2.0
+    .Create(debug || visible)
+}
+
+pub fn main() {
+    let l = Layer { button: false, transform: false, scale: 1.0, origin: 0.0 }
+    let _ = update(mut l, true, true, true, true, false, true, 64.0)
+}

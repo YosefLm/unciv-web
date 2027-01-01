@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyFunctions.kt
+Package { name: "diplomacy_functions", caps: [], entry: "diplomacy_functions.main" }

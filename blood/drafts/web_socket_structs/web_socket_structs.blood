@@ -1,0 +1,152 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/WebSocketStructs.kt
+namespace web_socket_structs
+
+@derive(Copy, Eq)
+pub enum FriendshipEvent { Accepted, Rejected, Deleted }
+pub fn FriendshipEvent.parse(value: str) -> Option<FriendshipEvent> {
+    if value == "accepted" { return .Some(.Accepted) }
+    if value == "rejected" { return .Some(.Rejected) }
+    if value == "deleted" { return .Some(.Deleted) }
+    .None
+}
+pub fn FriendshipEvent.wire(event: FriendshipEvent) -> str {
+    match event {
+        .Accepted => "accepted"
+        .Rejected => "rejected"
+        .Deleted => "deleted"
+    }
+}
+
+@derive(Copy, Eq)
+pub enum WebSocketMessageType { InvalidMessage, GameStarted, UpdateGameData, ClientDisconnected, ClientReconnected, IncomingChatMessage, IncomingInvite, IncomingFriendRequest, FriendshipChanged, LobbyJoin, LobbyClosed, LobbyLeave, LobbyKick, AccountUpdated }
+pub fn WebSocketMessageType.parse(value: str) -> Option<WebSocketMessageType> {
+    if value == "invalidMessage" { return .Some(.InvalidMessage) }
+    if value == "gameStarted" { return .Some(.GameStarted) }
+    if value == "updateGameData" { return .Some(.UpdateGameData) }
+    if value == "clientDisconnected" { return .Some(.ClientDisconnected) }
+    if value == "clientReconnected" { return .Some(.ClientReconnected) }
+    if value == "incomingChatMessage" { return .Some(.IncomingChatMessage) }
+    if value == "incomingInvite" { return .Some(.IncomingInvite) }
+    if value == "incomingFriendRequest" { return .Some(.IncomingFriendRequest) }
+    if value == "friendshipChanged" { return .Some(.FriendshipChanged) }
+    if value == "lobbyJoin" { return .Some(.LobbyJoin) }
+    if value == "lobbyClosed" { return .Some(.LobbyClosed) }
+    if value == "lobbyLeave" { return .Some(.LobbyLeave) }
+    if value == "lobbyKick" { return .Some(.LobbyKick) }
+    if value == "accountUpdated" { return .Some(.AccountUpdated) }
+    .None
+}
+pub fn WebSocketMessageType.wire(event: WebSocketMessageType) -> str {
+    match event {
+        .InvalidMessage => "invalidMessage"
+        .GameStarted => "gameStarted"
+        .UpdateGameData => "updateGameData"
+        .ClientDisconnected => "clientDisconnected"
+        .ClientReconnected => "clientReconnected"
+        .IncomingChatMessage => "incomingChatMessage"
+        .IncomingInvite => "incomingInvite"
+        .IncomingFriendRequest => "incomingFriendRequest"
+        .FriendshipChanged => "friendshipChanged"
+        .LobbyJoin => "lobbyJoin"
+        .LobbyClosed => "lobbyClosed"
+        .LobbyLeave => "lobbyLeave"
+        .LobbyKick => "lobbyKick"
+        .AccountUpdated => "accountUpdated"
+    }
+}
+
+// Wire projections for referenced account and chat types. UUID and Instant
+// values retain their serialized string representation.
+@derive(std.Json)
+pub struct AccountResponse { pub username: str, pub display_name: str, pub uuid: str }
+@derive(std.Json)
+pub struct ChatMessage { pub uuid: str, pub sender: AccountResponse, pub message: str, pub created_at: str }
+
+// String discriminators carry the API spelling. Use the enum parsers above
+// to reject unknown values before dispatch.
+@derive(std.Json)
+pub struct GameStarted { pub game_uuid: str, pub game_chat_uuid: str, pub lobby_uuid: str, pub lobby_chat_uuid: str }
+
+@derive(std.Json)
+pub struct UpdateGameData { pub game_uuid: str, pub game_data: str, pub game_data_id: i64 }
+
+@derive(std.Json)
+pub struct ClientDisconnected { pub game_uuid: str, pub uuid: str }
+
+@derive(std.Json)
+pub struct ClientReconnected { pub game_uuid: str, pub uuid: str }
+
+@derive(std.Json)
+pub struct IncomingChatMessage { pub chat_uuid: str, pub message: ChatMessage }
+
+@derive(std.Json)
+pub struct IncomingInvite { pub invite_uuid: str, pub from: AccountResponse, pub lobby_uuid: str }
+
+@derive(std.Json)
+pub struct IncomingFriendRequest { pub from: AccountResponse }
+
+@derive(std.Json)
+pub struct FriendshipChanged { pub friend: AccountResponse, pub event: str }
+
+@derive(std.Json)
+pub struct LobbyJoin { pub lobby_uuid: str, pub player: AccountResponse }
+
+@derive(std.Json)
+pub struct LobbyClosed { pub lobby_uuid: str }
+
+@derive(std.Json)
+pub struct LobbyLeave { pub lobby_uuid: str, pub player: AccountResponse }
+
+@derive(std.Json)
+pub struct LobbyKick { pub lobby_uuid: str, pub player: AccountResponse }
+
+@derive(std.Json)
+pub struct AccountUpdated { pub account: AccountResponse }
+
+@derive(std.Json)
+pub struct InvalidMessage { pub type: str }
+
+@derive(std.Json)
+pub struct GameStartedMessage { pub type: str, pub content: GameStarted }
+
+@derive(std.Json)
+pub struct UpdateGameDataMessage { pub type: str, pub content: UpdateGameData }
+
+@derive(std.Json)
+pub struct ClientDisconnectedMessage { pub type: str, pub content: ClientDisconnected }
+
+@derive(std.Json)
+pub struct ClientReconnectedMessage { pub type: str, pub content: ClientReconnected }
+
+@derive(std.Json)
+pub struct IncomingChatMessageMessage { pub type: str, pub content: IncomingChatMessage }
+
+@derive(std.Json)
+pub struct IncomingInviteMessage { pub type: str, pub content: IncomingInvite }
+
+@derive(std.Json)
+pub struct IncomingFriendRequestMessage { pub type: str, pub content: IncomingFriendRequest }
+
+@derive(std.Json)
+pub struct FriendshipChangedMessage { pub type: str, pub content: FriendshipChanged }
+
+@derive(std.Json)
+pub struct LobbyJoinMessage { pub type: str, pub content: LobbyJoin }
+
+@derive(std.Json)
+pub struct LobbyClosedMessage { pub type: str, pub content: LobbyClosed }
+
+@derive(std.Json)
+pub struct LobbyLeaveMessage { pub type: str, pub content: LobbyLeave }
+
+@derive(std.Json)
+pub struct LobbyKickMessage { pub type: str, pub content: LobbyKick }
+
+@derive(std.Json)
+pub struct AccountUpdatedMessage { pub type: str, pub content: AccountUpdated }
+
+pub fn main() {
+    let kind = WebSocketMessageType.InvalidMessage
+    let frame = InvalidMessage { type: kind.wire() }
+    let encoded = std.json.encode(frame)
+}

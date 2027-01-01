@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/NextTurnMenu.kt
+Package { name: "next_turn_menu", caps: [], entry: "next_turn_menu.main" }

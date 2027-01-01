@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/logic/battle/MapUnitCombatant.kt
+namespace map_unit_combatant
+
+pub fn defeated(health: i32) -> bool { health <= 0 }
+pub fn strength(ranged: bool, melee_power: i32, ranged_power: i32, extra: i32) -> i32 {
+    if ranged { return ranged_power + extra }
+    melee_power + extra
+}
+pub fn defense(embarked: bool, civilian: bool, embark_defense: i32, ranged: bool, incoming_ranged: bool, melee_power: i32, ranged_power: i32, extra: i32) -> i32 {
+    if embarked && !civilian { return embark_defense }
+    strength(ranged && incoming_ranged, melee_power, ranged_power, extra)
+}
+
+pub fn main() {
+    let _ = defeated(0)
+}

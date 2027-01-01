@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+Package { name: "hex_math", caps: [], entry: "hex_math.main" }

@@ -1,0 +1,13 @@
+// Original: tests/src/com/unciv/uniques/DeprecatedUniquesTest.kt
+namespace deprecated_uniques_test
+
+pub fn current(found: bool, annotation: bool, deprecated_placeholder: bool) -> bool {
+    found && !annotation && !deprecated_placeholder
+}
+pub fn maintenance_chain(intermediate: str, building_maintenance_old: str, found: bool, annotation: bool, deprecated_placeholder: bool) -> bool {
+    intermediate == building_maintenance_old && current(found, annotation, deprecated_placeholder)
+}
+
+pub fn main() {
+    let _ = current(true, false, false)
+}

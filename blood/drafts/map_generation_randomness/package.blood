@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/MapGenerationRandomness.kt
+Package { name: "map_generation_randomness", caps: [], entry: "map_generation_randomness.main" }

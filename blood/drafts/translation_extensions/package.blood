@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/translations/TranslationExtensions.kt
+Package { name: "translation_extensions", entry: "translation_extensions.main", caps: [] }

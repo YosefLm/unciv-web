@@ -1,0 +1,16 @@
+// Original: tests/src/com/unciv/logic/TutorialTranslationTests.kt
+namespace tutorial_translation_tests
+
+pub fn text(steps: i32, civilopedia_lines: i32) -> bool { steps > 0 || civilopedia_lines > 0 }
+pub fn covered(normalized_triggers: Vec<str>, entries: Vec<str>) -> bool {
+    for trigger in normalized_triggers {
+        let found = false
+        for name in entries { if name == trigger { found = true } }
+        if !found { return false }
+    }
+    true
+}
+
+pub fn main() {
+    let _ = text(1, 0)
+}

@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/components/ISortableGridContentProvider.kt
+namespace i_sortable_grid_content_provider
+
+pub fn compare(left: i32, right: i32) -> i32 {
+    if left < right { return -1 }
+    if left > right { 1 } else { 0 }
+}
+pub fn total(values: Vec<i32>) -> i32 {
+    let sum: i32 = 0
+    for i in 0..values.len() { sum += values[i] }
+    sum
+}
+pub struct Label { pub text: str, pub centered: bool }
+pub fn centered(value: i32) -> Label { .{ text: "${value}", centered: true } }
+
+pub fn main() {
+    let _ = centered(total([1, 2]))
+}

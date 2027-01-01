@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/validation/TextSimilarity.kt
+Package { name: "text_similarity", caps: [], entry: "text_similarity.main" }

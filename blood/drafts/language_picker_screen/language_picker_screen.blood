@@ -1,0 +1,91 @@
+// Original: core/src/com/unciv/ui/screens/LanguagePickerScreen.kt
+namespace language_picker_screen
+
+pub struct Row { pub actor: u64, pub language: str }
+pub struct Picker {
+    pub chosen: str
+    pub rows: Vec<Row>
+    pub enabled: bool = false
+}
+
+// The stage routes row clicks to click(), shortcut selections to shortcut(),
+// and both button activation and Return to pick_language().
+pub trait Screen {
+    fn system_language(h: Self) -> str
+    fn stage_width(h: Self) -> f32
+    fn hide_close(mut h: Self)
+    fn add_language_tables(mut h: Self, width: f32) -> Vec<Row>
+    fn bind_click(mut h: Self, actor: u64, index: u64)
+    fn bind_language_keys(mut h: Self, rows: [Row])
+    fn set_translated_button(mut h: Self, key: str)
+    fn bind_activation(mut h: Self)
+    fn bind_return(mut h: Self)
+    fn enable_button(mut h: Self)
+    fn update_row(mut h: Self, actor: u64, chosen: str)
+    fn scroll_to(mut h: Self, actor: u64, center: bool)
+    fn set_language(mut h: Self, language: str)
+    fn update_locale(mut h: Self)
+    fn set_freshly_created(mut h: Self, value: bool)
+    fn save_settings(mut h: Self)
+    fn try_read_translation(mut h: Self)
+    fn replace_with_main_menu(mut h: Self)
+}
+
+pub fn picker_width(stage_width: f32) -> f32 { stage_width - 60.0 }
+
+pub fn update<H: Screen>(p: Picker, mut h: H) {
+    for row in p.rows { h.update_row(row.actor, p.chosen) }
+}
+
+priv fn on_choice<H: Screen>(mut p: Picker, mut h: H) {
+    p.enabled = true
+    h.enable_button()
+    update(p, mut h)
+}
+
+pub fn initialize<H: Screen>(mut h: H) -> Picker {
+    let chosen = h.system_language()
+    h.hide_close()
+    let width = picker_width(h.stage_width())
+    let rows = h.add_language_tables(width)
+    let picker = Picker { chosen: chosen, rows: rows }
+    for i in 0..picker.rows.len() { h.bind_click(picker.rows[i].actor, i) }
+    h.bind_language_keys(picker.rows)
+    h.set_translated_button("Pick language")
+    h.bind_activation()
+    h.bind_return()
+    if picker.chosen != "" { on_choice(mut picker, mut h) }
+    picker
+}
+
+pub fn click<H: Screen>(mut p: Picker, mut h: H, index: u64) {
+    if index >= p.rows.len() { return }
+    p.chosen = p.rows[index].language.clone()
+    on_choice(mut p, mut h)
+}
+
+// Shortcut navigation reads the current selection each time. Only keyboard
+// changes center the first matching row in the scroll pane.
+pub fn shortcut<H: Screen>(mut p: Picker, mut h: H, language: str) {
+    p.chosen = language.clone()
+    on_choice(mut p, mut h)
+    for row in p.rows {
+        if row.language == language { h.scroll_to(row.actor, true); return }
+    }
+}
+
+pub fn pick_language<H: Screen>(p: Picker, mut h: H) -> bool {
+    if !p.enabled { return false }
+    h.set_language(p.chosen)
+    h.update_locale()
+    h.set_freshly_created(false)
+    h.save_settings()
+    h.try_read_translation()
+    h.replace_with_main_menu()
+    true
+}
+
+pub fn main() {
+    let width = picker_width(1280.0)
+    let picker = Picker { chosen: "", rows: [] }
+}

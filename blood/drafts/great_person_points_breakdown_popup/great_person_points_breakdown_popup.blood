@@ -1,0 +1,36 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/GreatPersonPointsBreakdownPopup.kt
+namespace great_person_points_breakdown_popup
+
+pub struct Amount { pub person: str, pub value: i32 }
+pub fn signed(value: i32, percent: bool) -> str {
+    let sign = if value > 0 { "+" } else { "" }
+    let suffix = if percent { "%" } else { "" }
+    "${sign}${value}${suffix}"
+}
+pub fn line(source: str, amounts: [Amount], all: bool, percent: bool, person: Option<str>) -> Option<str> {
+    if person is .Some(name) {
+        for a in amounts {
+            if a.person == name && a.value != 0 {
+                let text = signed(a.value, percent)
+                return .Some("{${source}}: ${text}")
+            }
+        }
+        return .None
+    }
+    if all {
+        let text = signed(if amounts.len() == 0 { 0 } else { amounts[0].value }, percent)
+        return .Some("{${source}}: ${text}")
+    }
+    let result = "{${source}}: "
+    for i in 0..amounts.len() {
+        let sep = if i == 0 { "" } else { ", " }
+        let text = signed(amounts[i].value, percent)
+        let key = amounts[i].person
+        result = "${result}${sep}${text} {${key}}"
+    }
+    .Some(move result)
+}
+
+pub fn main() {
+    let _ = line("City", [Amount { person: "Artist", value: 2 }], false, false, .None)
+}

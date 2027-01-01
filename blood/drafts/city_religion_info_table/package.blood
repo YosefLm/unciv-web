@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/CityReligionInfoTable.kt
+Package { name: "city_religion_info_table", caps: [], entry: "city_religion_info_table.main" }

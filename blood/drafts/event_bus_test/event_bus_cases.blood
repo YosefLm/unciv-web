@@ -1,0 +1,13 @@
+// Original: tests/src/com/unciv/logic/event/EventBusTest.kt
+namespace event_bus_test
+
+pub fn check_counts(parent: i32, grandparent: i32, child_on_parent: i32, stopped: i32) -> bool {
+    parent == 1 && grandparent == 1 && child_on_parent == 0 && stopped == 1
+}
+pub fn deliveries(receiver_depth: i32, event_depth: i32, listening: bool) -> i32 {
+    if listening && event_depth >= receiver_depth { 1 } else { 0 }
+}
+
+pub fn main() {
+    let _ = check_counts(1, 1, 0, 1)
+}

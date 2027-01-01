@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/AStar.kt
+Package { name: "a_star", caps: [], entry: "a_star.main" }

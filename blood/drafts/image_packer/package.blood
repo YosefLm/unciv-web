@@ -1,0 +1,2 @@
+// Original: desktop/src/com/unciv/app/desktop/ImagePacker.kt
+Package { name: "image_packer", caps: [], entry: "image_packer.main" }

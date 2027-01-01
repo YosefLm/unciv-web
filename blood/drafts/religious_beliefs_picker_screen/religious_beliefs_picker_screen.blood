@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/ReligiousBeliefsPickerScreen.kt
+namespace religious_beliefs_picker_screen
+
+pub fn ready(has_name: bool, has_display: bool, choices: Vec<bool>) -> bool {
+    if !has_name || !has_display { return false }
+    for i in 0..choices.len() { if !choices[i] { return false } }
+    true
+}
+pub fn slots(counts: Vec<i32>) -> Vec<i32> {
+    let result: Vec<i32> = []
+    for i in 0..counts.len() {
+        for j in 0..counts[i] { result.push(i.to_i32()) }
+    }
+    result
+}
+
+pub fn main() {
+    let _ = slots([1, 2])
+}

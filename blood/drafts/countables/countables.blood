@@ -1,0 +1,187 @@
+// Original: core/src/com/unciv/models/ruleset/unique/Countables.kt
+namespace countables
+
+@derive(Copy, Eq)
+pub enum Kind {
+    Integer,
+    Turns,
+    Year,
+    Cities,
+    Units,
+    Stats,
+    StatOrResourcePerTurn,
+    PolicyBranches,
+    FilteredCities,
+    FilteredUnits,
+    Carried,
+    FilteredBuildings,
+    FilteredBuildingsByCivs,
+    FilteredPopulation,
+    FilteredCitiesByCivs,
+    FilteredPolicies,
+    FilteredPoliciesByCivs,
+    FilteredTechnologies,
+    KnownCivs,
+    RemainingCivs,
+    WorkedTilesCity,
+    WorkedTiles,
+    OwnedTiles,
+    TileFilterTiles,
+    TileResources,
+    TileResourcesByCivs,
+    CityStates,
+    EraNumber,
+    GameSpeedModifier,
+    Expression
+}
+pub const ORDER: [Kind; 30] = [
+    .Integer,
+    .Turns,
+    .Year,
+    .Cities,
+    .Units,
+    .Stats,
+    .StatOrResourcePerTurn,
+    .PolicyBranches,
+    .FilteredCities,
+    .FilteredUnits,
+    .Carried,
+    .FilteredBuildings,
+    .FilteredBuildingsByCivs,
+    .FilteredPopulation,
+    .FilteredCitiesByCivs,
+    .FilteredPolicies,
+    .FilteredPoliciesByCivs,
+    .FilteredTechnologies,
+    .KnownCivs,
+    .RemainingCivs,
+    .WorkedTilesCity,
+    .WorkedTiles,
+    .OwnedTiles,
+    .TileFilterTiles,
+    .TileResources,
+    .TileResourcesByCivs,
+    .CityStates,
+    .EraNumber,
+    .GameSpeedModifier,
+    .Expression
+]
+pub fn template(kind: Kind) -> str {
+    match kind {
+        .Integer => ""
+        .Turns => "turns"
+        .Year => "year"
+        .Cities => "Cities"
+        .Units => "Units"
+        .Stats => ""
+        .StatOrResourcePerTurn => "[stat/resource] Per Turn"
+        .PolicyBranches => "Completed Policy branches"
+        .FilteredCities => "[cityFilter] Cities"
+        .FilteredUnits => "[mapUnitFilter] Units"
+        .Carried => "Carried [mapUnitFilter] units"
+        .FilteredBuildings => "[buildingFilter] Buildings"
+        .FilteredBuildingsByCivs => "[buildingFilter] Buildings by [civFilter] Civilizations"
+        .FilteredPopulation => "[populationFilter] in [cityFilter] Cities"
+        .FilteredCitiesByCivs => "[cityFilter] Cities of [civFilter] Civilizations"
+        .FilteredPolicies => "Adopted [policyFilter] Policies"
+        .FilteredPoliciesByCivs => "Adopted [policyFilter] Policies by [civFilter] Civilizations"
+        .FilteredTechnologies => "Researched [techFilter] Technologies"
+        .KnownCivs => "Known [civFilter] Civilizations"
+        .RemainingCivs => "Remaining [civFilter] Civilizations"
+        .WorkedTilesCity => "Worked [tileFilter] Tiles in this city"
+        .WorkedTiles => "Worked [tileFilter] Tiles"
+        .OwnedTiles => "Owned [tileFilter] Tiles"
+        .TileFilterTiles => "[tileFilter] Tiles"
+        .TileResources => ""
+        .TileResourcesByCivs => "[resourceFilter] resource of [civFilter] Civilizations"
+        .CityStates => "City-States"
+        .EraNumber => "Era number"
+        .GameSpeedModifier => "Speed modifier for [stat]"
+        .Expression => ""
+    }
+}
+pub enum Severity { PossibleFilteringUnique, RulesetSpecific, RulesetInvariant }
+// The host supplies the translation parser, expression engine and game context.
+pub struct Context {
+    pub ruleset: Option<i32>
+    pub is_stat: fn(str) -> bool
+    pub is_resource: fn(str) -> bool
+    pub expression: fn(str) -> bool
+    pub placeholder: fn(str) -> str
+    pub parameters: fn(str) -> Vec<str>
+    pub validate: fn(Kind, str) -> Option<Severity>
+    pub evaluate: fn(Kind, str) -> Option<i32>
+    pub suggestions: fn(Kind) -> Vec<str>
+}
+fn integer(text: str) -> Option<i32> {
+    let n = std.num.parse_i32(text) ?? return .None
+    return .Some(n)
+}
+pub fn matching(text: str, ctx: Context) -> Option<Kind> {
+    if integer(text).is_some() { return .Some(.Integer) }
+    let stat = ctx.is_stat
+    let resource = ctx.is_resource
+    let expression = ctx.expression
+    let placeholder = ctx.placeholder
+    let parameters = ctx.parameters
+    let available = ctx.ruleset.is_some()
+    let key = placeholder(text)
+    for kind in ORDER {
+        if kind == .Integer { continue }
+        if kind == .Stats {
+            if stat(text) { return .Some(kind) }
+        } else if kind == .StatOrResourcePerTurn {
+            if available && text.starts_with("[") && text.ends_with("] Per Turn") {
+                let params = parameters(text)
+                if params.len() > 0 && (stat(params[0]) || resource(params[0])) { return .Some(kind) }
+            }
+        } else if kind == .TileResources {
+            if available && resource(text) { return .Some(kind) }
+        } else if kind == .Expression {
+            if available && expression(text) { return .Some(kind) }
+        } else {
+            let pattern = template(kind)
+            if pattern.contains("[") {
+                if key == placeholder(pattern) { return .Some(kind) }
+            } else if text == pattern { return .Some(kind) }
+        }
+    }
+    return .None
+}
+pub fn amount(text: str, ctx: Context) -> Option<i32> {
+    let .Some(kind) = matching(text, ctx) else { return .None }
+    if kind == .Integer { return integer(text) }
+    let evaluate = ctx.evaluate
+    return evaluate(kind, text)
+}
+pub fn error_severity(text: str, ctx: Context) -> Option<Severity> {
+    let .Some(kind) = matching(text, ctx) else { return .Some(.RulesetSpecific) }
+    if kind == .Integer { return .None }
+    let validate = ctx.validate
+    return validate(kind, text)
+}
+pub struct Cache { pub by_ruleset: Map<i32, Vec<str>> }
+pub fn autocomplete(mut cache: Cache, ctx: Context) -> Vec<str> {
+    let .Some(id) = ctx.ruleset else { return [] }
+    if cache.by_ruleset.lookup(id) is .Some(saved) { return saved }
+    let suggestions = ctx.suggestions
+    let result: Vec<str> = []
+    let seen: Set<str> = Set.new()
+    for kind in ORDER {
+        if kind == .Integer || kind == .Expression { continue }
+        let pattern = template(kind)
+        if !pattern.is_empty() && !pattern.contains("[") {
+            if seen.insert(pattern.clone()) { result.push(pattern.clone()) }
+            continue
+        }
+        for value in suggestions(kind) {
+            if seen.insert(value.clone()) { result.push(value.clone()) }
+        }
+    }
+    cache.by_ruleset.insert(id, result.clone())
+    return result
+}
+pub fn main() {
+    let example = template(.FilteredCitiesByCivs)
+    let number = integer("123")
+}

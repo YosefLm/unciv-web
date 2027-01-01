@@ -1,0 +1,157 @@
+// Original: core/src/com/unciv/logic/map/BFS.kt
+namespace bfs
+
+@derive(Copy, Eq, Show)
+pub enum SearchEvent {
+    Neighbors(i32),
+    Predicate(i32),
+    Checked(i32),
+    Reached(i32),
+    Ended
+}
+
+@derive(Copy, Eq)
+priv enum SearchMode { Single, Exhaust, Until(i32) }
+
+@derive(Copy, Eq)
+priv enum SearchPhase { Idle, WaitingNeighbors, WaitingPredicate }
+
+pub struct BFS {
+    pub starting_point: i32,
+    pub max_size: i32,
+    priv reached: Vec<i32>,
+    priv parents: Vec<u64>,
+    priv head: u64,
+    priv current: u64,
+    priv pending: Vec<i32>,
+    priv position: u64,
+    priv mode: SearchMode,
+    priv phase: SearchPhase
+}
+
+pub fn BFS.new(starting_point: i32) -> BFS {
+    let reached: Vec<i32> = [starting_point]
+    let parents: Vec<u64> = [0]
+    let pending: Vec<i32> = []
+    BFS {
+        starting_point,
+        max_size: 2147483647,
+        reached,
+        parents,
+        head: 0,
+        current: 0,
+        pending,
+        position: 0,
+        mode: .Single,
+        phase: .Idle
+    }
+}
+
+pub fn BFS.get_max_size(b: BFS) -> i32 { b.max_size }
+
+pub fn BFS.set_max_size(mut b: BFS, value: i32) {
+    b.max_size = value
+}
+
+priv fn BFS.index_of(b: BFS, tile: i32) -> Option<u64> {
+    for i in 0..b.reached.len() {
+        if b.reached[i] == tile { return .Some(i) }
+    }
+    .None
+}
+
+pub fn BFS.has_reached_tile(b: BFS, tile: i32) -> bool {
+    b.index_of(tile) is .Some(_)
+}
+
+pub fn BFS.size(b: BFS) -> u64 { b.reached.len() }
+
+pub fn BFS.has_ended(b: BFS) -> bool { b.head == b.reached.len() }
+
+pub fn BFS.get_reached_tiles(b: BFS) -> Vec<i32> {
+    b.reached.clone()
+}
+
+pub fn BFS.get_path_to(b: BFS, destination: i32) -> Vec<i32> {
+    let path: Vec<i32> = []
+    let .Some(index) = b.index_of(destination) else { return path }
+    let node = index
+    while true {
+        path.push(b.reached[node])
+        if node == 0 { break }
+        node = b.parents[node]
+    }
+    path
+}
+
+// The unprocessed suffix of discovery order is the FIFO queue.
+priv fn BFS.advance(mut b: BFS) -> SearchEvent {
+    b.phase = .Idle
+    if b.mode is .Until(destination) {
+        if b.has_reached_tile(destination) { return .Reached(destination) }
+    }
+    if b.reached.len().to_i64() >= b.max_size.to_i64() {
+        b.head = b.reached.len()
+        return .Ended
+    }
+    if b.has_ended() { return .Ended }
+    b.current = b.head
+    b.head = b.head + 1
+    b.phase = .WaitingNeighbors
+    .Neighbors(b.reached[b.current])
+}
+
+pub fn BFS.next_step(mut b: BFS) -> SearchEvent {
+    assert b.phase == .Idle
+    b.mode = .Single
+    b.advance()
+}
+
+pub fn BFS.step_to_end(mut b: BFS) -> SearchEvent {
+    assert b.phase == .Idle
+    b.mode = .Exhaust
+    b.advance()
+}
+
+pub fn BFS.step_until_destination(mut b: BFS, destination: i32) -> SearchEvent {
+    assert b.phase == .Idle
+    b.mode = .Until(destination)
+    b.advance()
+}
+
+// Finish every neighbor of the current tile before testing the limit or destination.
+priv fn BFS.scan_neighbors(mut b: BFS) -> SearchEvent {
+    while b.position < b.pending.len() {
+        let tile = b.pending[b.position]
+        if !b.has_reached_tile(tile) {
+            b.phase = .WaitingPredicate
+            return .Predicate(tile)
+        }
+        b.position = b.position + 1
+    }
+    b.phase = .Idle
+    if b.mode == .Single { return .Checked(b.reached[b.current]) }
+    b.advance()
+}
+
+pub fn BFS.supply_neighbors(mut b: BFS, neighbors: Vec<i32>) -> SearchEvent {
+    assert b.phase == .WaitingNeighbors
+    b.pending = neighbors.clone()
+    b.position = 0
+    b.scan_neighbors()
+}
+
+pub fn BFS.supply_predicate(mut b: BFS, accepted: bool) -> SearchEvent {
+    assert b.phase == .WaitingPredicate
+    let tile = b.pending[b.position]
+    b.position = b.position + 1
+    if accepted {
+        let parent = b.current
+        b.reached.push(tile)
+        b.parents.push(parent)
+    }
+    b.scan_neighbors()
+}
+
+// Standalone build entry. The game host supplies tile IDs, neighbors and predicate decisions.
+pub fn main() { let search = BFS.new(0); let _ = search.next_step() }

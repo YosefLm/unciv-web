@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/civilization/diplomacy/DiplomacyManagerTests.kt
+Package { name: "diplomacy_manager_tests", caps: [], entry: "diplomacy_manager_tests.main" }

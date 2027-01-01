@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/tabs/MapEditorEditSubTabs.kt
+namespace map_editor_edit_sub_tabs
+
+pub fn resource_amount(same: bool, strategic: bool, current: i32, rolled: i32) -> i32 {
+    if !same || !strategic { return rolled }
+    if current >= 42 { 42 } else { current + 1 }
+}
+pub fn road(current: str, clicked: str) -> str {
+    if current == clicked { return "None" }
+    clicked.clone()
+}
+
+pub fn main() {
+    let _ = resource_amount(true, true, 41, 2)
+}

@@ -1,0 +1,64 @@
+// Original: core/src/com/unciv/utils/EnumLookup.kt
+namespace rules
+
+// Blood enums supply the Kotlin Enum.name property through this trait.
+pub trait EnumName {
+    fn enum_name(value: Self) -> str from {}
+}
+
+impl EnumName for PlayerType {
+    fn enum_name(value: Self) -> str { value.name() }
+}
+
+pub struct EnumLookup<E> { priv values_as_map: Map<str, E> }
+
+pub fn EnumLookup.new_default<E: EnumName + std.Clone>(values: [E]) -> EnumLookup<E> {
+    EnumLookup.new(values, { value => value.enum_name() })
+}
+
+// Map insertion preserves the first position of each key and replaces the
+// associated value on collisions, as Kotlin associateBy does.
+pub fn EnumLookup.new<E: std.Clone>(values: [E], key: E -> str) -> EnumLookup<E> {
+    let map: Map<str, E> = Map.new()
+    for value in values {
+        map.insert(key(value.clone()), value.clone())
+    }
+    EnumLookup<E> { values_as_map: map }
+}
+
+pub fn EnumLookup.safe_value_of<E: std.Clone>(lookup: EnumLookup<E>, name: str) -> Option<E> {
+    lookup.values_as_map.lookup_str(name)
+}
+
+pub fn EnumLookup.is_valid<E>(lookup: EnumLookup<E>, name: str) -> bool {
+    lookup.values_as_map.contains_str(name)
+}
+
+pub fn EnumLookup.names<E>(lookup: EnumLookup<E>) -> [str] {
+    lookup.values_as_map.keys_view()
+}
+
+test "EnumLookup uses exact enum names and snapshots the input" {
+    let values: Vec<PlayerType> = [.Human, .AI]
+    let lookup = EnumLookup.new_default(values)
+    values.clear()
+    assert lookup.safe_value_of("Human") == .Some(.Human)
+    assert lookup.is_valid("AI")
+    assert !lookup.is_valid("ai")
+    assert lookup.safe_value_of(" AI") == .None
+    assert lookup.names().len() == 2
+    assert lookup.names()[0] == "Human" && lookup.names()[1] == "AI"
+}
+
+test "EnumLookup custom keys preserve order and last value wins" {
+    let lookup = EnumLookup.new(TERRAIN_TYPE_ENTRIES, { t => if t == .Water { "" } else { "dry" } })
+    assert lookup.names().len() == 2
+    assert lookup.names()[0] == "dry" && lookup.names()[1] == ""
+    assert lookup.safe_value_of("dry") == .Some(.NaturalWonder)
+    assert lookup.safe_value_of("") == .Some(.Water)
+    assert !lookup.is_valid("Land")
+    let empty: Vec<PlayerType> = []
+    let none = EnumLookup.new_default(empty)
+    assert none.names().len() == 0
+    assert !none.is_valid("") && none.safe_value_of("") == .None
+}

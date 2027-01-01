@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/fonts/FontFamilyData.kt
+Package { name: "font_family_data", caps: [], entry: "font_family_data.main" }

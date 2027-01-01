@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/fonts/FontRulesetIcons.kt
+Package { name: "font_ruleset_icons", entry: "font_ruleset_icons.main", caps: [] }

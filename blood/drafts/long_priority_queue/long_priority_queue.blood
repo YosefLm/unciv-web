@@ -1,0 +1,277 @@
+// Original: core/src/com/unciv/utils/LongPriorityQueue.kt
+namespace long_priority_queue
+
+// Default ascending long comparator. The backing buffer persists across clear().
+pub struct LongPriorityQueue {
+    priv data: Vec<i64>
+    priv comparator: Option<fn(i64, i64) -> i32> = .None
+    priv count: u64 = 0
+    priv revision: u64 = 0
+}
+
+pub fn LongPriorityQueue.new(capacity: u64 = 100) -> LongPriorityQueue {
+    let data: Vec<i64> = []
+    while data.len() < capacity { data.push(0) }
+    LongPriorityQueue { data }
+}
+
+pub fn LongPriorityQueue.with_comparator(capacity: u64, compare: fn(i64, i64) -> i32) -> LongPriorityQueue {
+    let q = LongPriorityQueue.new(capacity)
+    q.comparator = .Some(compare)
+    q
+}
+
+pub fn LongPriorityQueue.clear(mut q: LongPriorityQueue) { q.count = 0; q.revision += 1 }
+pub fn LongPriorityQueue.size(q: LongPriorityQueue) -> u64 { q.count }
+pub fn LongPriorityQueue.peek(q: LongPriorityQueue) -> Option<i64> {
+    if q.count == 0 { .None } else { .Some(q.data[0]) }
+}
+
+priv fn bubble_up(mut q: LongPriorityQueue, start: u64) {
+    let i = start
+    while i > 0 {
+        let parent = (i - 1) / 2
+        if q.comparator is .Some(compare) {
+            if compare(q.data[parent], q.data[i]) < 0 { break }
+        } else if q.data[parent] < q.data[i] { break }
+        let tmp = q.data[i]
+        q.data[i] = q.data[parent]
+        q.data[parent] = tmp
+        i = parent
+    }
+}
+
+priv fn append_value(mut q: LongPriorityQueue, value: i64) {
+    if q.count == q.data.len() { let capacity = q.count * 3 / 2 + 1; q.data.push(value); while q.data.len() < capacity { q.data.push(0) } }
+    else { q.data[q.count] = value }
+    q.count += 1; q.revision += 1
+}
+
+pub fn LongPriorityQueue.add(mut q: LongPriorityQueue, value: i64) {
+    append_value(mut q, value)
+    bubble_up(mut q, q.count - 1)
+}
+
+pub fn LongPriorityQueue.add_all(mut q: LongPriorityQueue, values: [i64]) -> bool {
+    q.revision += 1
+    let i = q.count
+    for v in values { append_value(mut q, v) }
+    while i < q.count {
+        bubble_up(mut q, i)
+        i += 1
+    }
+    false
+}
+
+pub fn LongPriorityQueue.poll(mut q: LongPriorityQueue) -> i64 {
+    assert q.count > 0
+    let top = q.data[0]
+    fill_hole(mut q, 0)
+    top
+}
+
+priv fn fill_hole(mut q: LongPriorityQueue, start: u64) {
+    let i = start
+    while true {
+        let left = i * 2 + 1
+        let right = left + 1
+        if left >= q.count { break }
+        if right >= q.count {
+            q.data[i] = q.data[left]
+            break
+        }
+        let first = if q.comparator is .Some(compare) {
+            compare(q.data[left], q.data[right]) <= 0
+        } else { q.data[left] <= q.data[right] }
+        let next = if first { left } else { right }
+        q.data[i] = q.data[next]
+        i = next
+    }
+    q.count -= 1; q.revision += 1
+    if i != q.count {
+        q.data[i] = q.data[q.count]
+        bubble_up(mut q, i)
+    }
+}
+
+// Snapshot the occupied prefix in heap order, without sorting or polling.
+pub fn LongPriorityQueue.iterator(q: LongPriorityQueue) -> Vec<i64> {
+    let out: Vec<i64> = []
+    let i = 0u64
+    while i < q.count {
+        out.push(q.data[i])
+        i += 1
+    }
+    out
+}
+
+pub fn LongPriorityQueue.stream(q: LongPriorityQueue) -> Vec<i64> {
+    q.iterator()
+}
+
+pub fn LongPriorityQueue.is_empty(q: LongPriorityQueue) -> bool { q.count == 0 }
+pub fn LongPriorityQueue.is_not_empty(q: LongPriorityQueue) -> bool { q.count != 0 }
+
+pub fn LongPriorityQueue.offer(mut q: LongPriorityQueue, value: i64) -> bool {
+    q.add(value)
+    true
+}
+
+pub fn LongPriorityQueue.contains(q: LongPriorityQueue, value: i64) -> bool {
+    let i = 0u64
+    while i < q.count {
+        if q.data[i] == value { return true }
+        i += 1
+    }
+    false
+}
+
+pub fn LongPriorityQueue.contains_all(q: LongPriorityQueue, values: [i64]) -> bool {
+    for v in values { if !q.contains(v) { return false } }
+    true
+}
+
+// Kotlin remove(value) always removes the root, even for an absent value.
+pub fn LongPriorityQueue.remove(mut q: LongPriorityQueue, value: i64) -> bool {
+    if q.is_empty() { return false }
+    fill_hole(mut q, 0)
+    true
+}
+
+priv fn filter_values(mut q: LongPriorityQueue, values: [i64], retain: bool) -> bool {
+    let i = 0u64
+    while i < q.count {
+        let found = false
+        for v in values {
+            if q.data[i] == v { found = true; break }
+        }
+        if found == retain { i += 1 }
+        else { fill_hole(mut q, i) }
+    }
+    true
+}
+
+pub fn LongPriorityQueue.remove_all(mut q: LongPriorityQueue, values: [i64]) -> bool {
+    q.revision += 1
+    if values.len() > q.count { return filter_values(mut q, values, false) }
+    for v in values { if !q.remove(v) { return false } }
+    true
+}
+
+pub fn LongPriorityQueue.retain_all(mut q: LongPriorityQueue, values: [i64]) -> bool {
+    q.revision += 1
+    filter_values(mut q, values, true)
+}
+
+// Kotlin Collection insertion visits the former last element as well.
+// Index -1 is a no-op in bubbleUp, as is index zero.
+pub fn LongPriorityQueue.add_collection(mut q: LongPriorityQueue, values: [i64]) -> bool {
+    q.revision += 1; let old_size = q.count
+    for v in values { append_value(mut q, v) }
+    let i = q.count
+    while i > 1 && i >= old_size {
+        i -= 1
+        bubble_up(mut q, i)
+    }
+    false
+}
+
+pub enum QueueError { Empty, OutOfBounds, Modified, Exhausted, CannotRemove }
+pub fn LongPriorityQueue.element(q: LongPriorityQueue) -> i64 fails { QueueError } {
+    if q.count == 0 { fail QueueError.Empty }
+    q.data[0]
+}
+pub fn LongPriorityQueue.get(q: LongPriorityQueue, index: i32) -> i64 fails { QueueError } {
+    if index < 0 || index.to_u64() >= q.count { fail QueueError.OutOfBounds }
+    q.data[index.to_u64()]
+}
+pub fn LongPriorityQueue.remove_if(mut q: LongPriorityQueue, predicate: fn(i64) -> bool) -> bool {
+    q.revision += 1
+    let i = 0u64
+    while i < q.count {
+        if predicate(q.data[i]) { fill_hole(mut q, i) }
+        else { i += 1 }
+    }
+    true
+}
+pub fn LongPriorityQueue.to_array(q: LongPriorityQueue, mut target: Vec<i64>) {
+    for i in 0..q.count {
+        if i < target.len() { target[i] = q.data[i] }
+        else { target.push(q.data[i]) }
+    }
+}
+pub fn LongPriorityQueue.for_each(q: LongPriorityQueue, action: fn(i64) -> ()) {
+    for i in 0..q.count { action(q.data[i]) }
+}
+pub fn LongPriorityQueue.describe(q: LongPriorityQueue) -> str {
+    let size = q.count
+    let top = if size == 0 { "null" } else { "${q.data[0]}" }
+    "LongPriorityQueue[size=${size} top=${top}]"
+}
+// Comparator identity and its JVM hash are supplied by the embedding layer.
+pub fn same_heap(a: LongPriorityQueue, b: LongPriorityQueue, same_comparator: bool) -> bool {
+    if !same_comparator || a.count != b.count { return false }
+    for i in 0..a.count { if a.data[i] != b.data[i] { return false } }
+    true
+}
+@overflow(wrap)
+pub fn LongPriorityQueue.hash_code(q: LongPriorityQueue, comparator_hash: i32) -> i32 {
+    let hash = 31 + comparator_hash
+    for i in 0..q.count {
+        let value = q.data[i]
+        hash = 961 + 31 * hash + (value ^ (value >> 32)).to_i32()
+    }
+    hash
+}
+// Half-open heap ranges. Callers pass the originating queue to each operation.
+pub struct Cursor { priv revision: u64, priv index: u64, priv end: u64, priv removable: bool }
+pub fn LongPriorityQueue.cursor(q: LongPriorityQueue) -> Cursor {
+    Cursor { revision: q.revision, index: 0, end: q.count, removable: false }
+}
+pub fn Cursor.estimate_size(c: Cursor) -> u64 { c.end - c.index }
+pub fn Cursor.has_next(c: Cursor, q: LongPriorityQueue) -> bool fails { QueueError } {
+    if c.revision != q.revision { fail QueueError.Modified }
+    c.index < c.end
+}
+pub fn Cursor.next(mut c: Cursor, q: LongPriorityQueue) -> i64 fails { QueueError } {
+    let more = c.has_next(q)?
+    if !more { fail QueueError.Exhausted }
+    let value = q.data[c.index]
+    c.index += 1
+    c.removable = true
+    value
+}
+pub fn Cursor.remove(mut c: Cursor, mut q: LongPriorityQueue) fails { QueueError } {
+    if c.revision != q.revision { fail QueueError.Modified }
+    if !c.removable { fail QueueError.CannotRemove }
+    fill_hole(mut q, c.index - 1)
+    c.revision = q.revision
+    c.end -= 1
+    if c.index > c.end { c.index = c.end }
+    c.removable = false
+}
+pub fn Cursor.try_split(mut c: Cursor, q: LongPriorityQueue) -> Option<Cursor> fails { QueueError } {
+    if c.revision != q.revision { fail QueueError.Modified }
+    if c.estimate_size() < 2 { return .None }
+    let mid = c.index + c.estimate_size() / 2
+    let suffix = Cursor { revision: c.revision, index: mid, end: c.end, removable: false }
+    c.end = mid
+    .Some(suffix)
+}
+pub fn Cursor.try_advance(mut c: Cursor, q: LongPriorityQueue, action: fn(i64) -> ()) -> bool fails { QueueError } {
+    let more = c.has_next(q)?
+    if !more { return false }
+    let value = c.next(q)?
+    action(value)
+    true
+}
+pub fn main() {
+    let q = LongPriorityQueue.new()
+    q.add(4)
+    q.add(2)
+    let cursor = q.cursor()
+    try {
+        let _ = cursor.next(q)?
+        cursor.remove(mut q)?
+    } catch { _ => return }
+}

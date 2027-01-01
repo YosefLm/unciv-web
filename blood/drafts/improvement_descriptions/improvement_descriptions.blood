@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/ImprovementDescriptions.kt
+namespace improvement_descriptions
+
+pub fn build_turns(old: i32, new_turns: i32) -> str {
+    if old == new_turns { return "" }
+    "{Turns to build} [${new_turns}] vs [${old}]"
+}
+pub fn added(current: Vec<str>, original: Vec<str>) -> Vec<str> {
+    let result: Vec<str> = []
+    for i in 0..current.len() {
+        let seen = false
+        for j in 0..original.len() { if current[i] == original[j] { seen = true } }
+        if !seen { result.push(current[i].clone()) }
+    }
+    result
+}
+
+pub fn main() {
+    let _ = added(["Hill", "Forest"], ["Forest"])
+}

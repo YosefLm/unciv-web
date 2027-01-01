@@ -1,0 +1,23 @@
+// Original: core/src/com/unciv/ui/components/input/OnClickListener.kt
+namespace on_click_listener
+
+@derive(Copy)
+pub struct Action { pub sound: i32, pub callback: i32 }
+pub struct Listener { pub interval: f32, pub actions: Map<i32, Action> }
+pub fn register(mut listener: Listener, taps: i32, action: Action) { listener.actions.insert(taps, action) }
+pub fn clicked(listener: Listener, taps: i32) -> Option<Action> {
+    let best: Option<i32> = .None
+    for key in listener.actions.keys_view() {
+        if key > taps { continue }
+        if best is .Some(old) { if old >= key { continue } }
+        best = .Some(key)
+    }
+    if best is .Some(n) { return listener.actions.lookup(n) }
+    .None
+}
+
+pub fn main() {
+    let listener = Listener { interval: 0.0, actions: Map.new<i32, Action>() }
+    register(mut listener, 1, Action { sound: 1, callback: 5 })
+    let _ = clicked(listener, 2)
+}

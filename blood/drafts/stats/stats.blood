@@ -1,0 +1,23 @@
+// Original: core/src/com/unciv/models/stats/Stats.kt
+namespace stats
+
+pub struct Stats { pub production: f32, pub food: f32, pub gold: f32, pub science: f32, pub culture: f32, pub happiness: f32, pub faith: f32 }
+pub fn empty(s: Stats) -> bool {
+    s.production == 0.0 && s.food == 0.0 && s.gold == 0.0 && s.science == 0.0 && s.culture == 0.0 && s.happiness == 0.0 && s.faith == 0.0
+}
+pub fn scale(s: Stats, factor: f32) -> Stats {
+    Stats {
+        production: s.production * factor,
+        food: s.food * factor,
+        gold: s.gold * factor,
+        science: s.science * factor,
+        culture: s.culture * factor,
+        happiness: s.happiness * factor,
+        faith: s.faith * factor
+    }
+}
+pub fn zero() -> Stats { Stats { production: 0.0, food: 0.0, gold: 0.0, science: 0.0, culture: 0.0, happiness: 0.0, faith: 0.0 } }
+
+pub fn main() {
+    let _ = empty(zero())
+}

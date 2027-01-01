@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/widgets/ScalingTableWrapper.kt
+Package { name: "scaling_table_wrapper", caps: [], entry: "scaling_table_wrapper.main" }

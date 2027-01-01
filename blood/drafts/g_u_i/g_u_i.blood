@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/GUI.kt
+namespace g_u_i
+
+pub struct Gui { pub initialized: bool, pub world: Option<i32>, pub players_turn: bool, pub update: bool, pub keyboard: Option<bool> }
+pub fn is_my_turn(g: Gui) -> bool { g.initialized && (g.world is .Some) && g.players_turn }
+pub fn request_update(mut g: Gui) { if g.world is .Some { g.update = true } }
+pub fn keyboard_available(mut g: Gui, hardware: Option<bool>) -> bool {
+    if g.keyboard is .None { g.keyboard = hardware }
+    g.keyboard ?? false
+}
+pub fn open_pedia(screen: Option<i32>, link: str, open: fn(i32, str) -> ()) {
+    if screen is .Some(id) { open(id, link) }
+}
+
+pub fn main() {
+    let g = Gui { initialized: true, world: .Some(1), players_turn: true, update: false, keyboard: .None }
+    request_update(mut g)
+    let _ = keyboard_available(mut g, .Some(true))
+    let _ = is_my_turn(g)
+}

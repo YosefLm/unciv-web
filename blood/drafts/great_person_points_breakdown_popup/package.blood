@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/GreatPersonPointsBreakdownPopup.kt
+Package { name: "great_person_points_breakdown_popup", caps: [], entry: "great_person_points_breakdown_popup.main" }

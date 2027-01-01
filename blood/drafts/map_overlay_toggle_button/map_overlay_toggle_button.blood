@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/minimap/MapOverlayToggleButton.kt
+namespace map_overlay_toggle_button
+
+pub struct Button { pub icon: str, pub size: f32, pub circle_size: f32, pub tint: u32, pub alpha: f32 }
+pub fn update(icon: str, size: f32, enabled: bool) -> Button {
+    .{ icon: icon.clone(), size, circle_size: size + 2.0, tint: 0x111111ff, alpha: if enabled { 1.0 } else { 0.5 } }
+}
+pub fn toggle(getter: fn() -> bool, setter: fn(bool) -> (), refresh: fn() -> ()) {
+    setter(!getter())
+    refresh()
+}
+
+pub fn main() {
+    let _ = update("overlay", 30.0, false)
+}

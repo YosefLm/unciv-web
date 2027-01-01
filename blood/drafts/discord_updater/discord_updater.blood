@@ -1,0 +1,87 @@
+// Original: desktop/src/com/unciv/app/desktop/DiscordUpdater.kt
+namespace discord_updater
+
+pub struct DiscordGameInfo {
+    pub game_nation: str = ""
+    pub game_leader: str = ""
+    pub game_turn: i32 = 0
+}
+
+pub struct DiscordRichPresence {
+    pub large_image_key: str = "logo"
+    pub details: Option<str> = .None
+    pub state: Option<str> = .None
+}
+
+pub fn presence_for(info: DiscordGameInfo) -> DiscordRichPresence {
+    let presence = DiscordRichPresence {}
+    if info.game_leader.len() > 0 && info.game_nation.len() > 0 {
+        let leader = info.game_leader
+        let nation = info.game_nation
+        let turn = info.game_turn
+        presence.details = .Some("$leader of $nation")
+        presence.state = .Some("Turn $turn")
+    }
+    presence
+}
+
+pub enum UpdateResult { NoGame, Game(DiscordGameInfo), Error(str) }
+
+// The desktop adapter converts native loader failures into false, registers
+// shutdown separately from timer cancellation and invokes tick on each firing.
+pub trait DiscordHost {
+    fn load_library(mut host: Self, name: str) -> bool
+    fn initialize(mut host: Self, application_id: str, auto_register: bool) -> bool
+    fn install_shutdown_hook(mut host: Self) -> bool
+    fn start_daemon_timer(mut host: Self, name: str, period_ms: u64) -> Option<u64>
+    fn cancel_timer(mut host: Self, timer: u64)
+    fn invoke_callback(mut host: Self, callback: u64) -> UpdateResult
+    fn update_presence(mut host: Self, presence: DiscordRichPresence) -> Option<str>
+    fn debug(mut host: Self, message: str)
+}
+
+pub struct DiscordUpdater {
+    priv on_update: Option<u64> = .None
+    priv update_timer: Option<u64> = .None
+}
+
+pub fn DiscordUpdater.new() -> DiscordUpdater { DiscordUpdater {} }
+
+pub fn DiscordUpdater.set_on_update(mut updater: DiscordUpdater, callback: u64) {
+    updater.on_update = .Some(callback)
+}
+
+pub fn DiscordUpdater.start_updates<H: DiscordHost>(mut updater: DiscordUpdater, mut host: H) {
+    if host.load_library("discord-rpc") && host.initialize("647066573147996161", true) && host.install_shutdown_hook() {
+        if host.start_daemon_timer("Discord", 1000) is .Some(timer) {
+            updater.update_timer = .Some(timer)
+            return
+        }
+    }
+    host.debug("Could not initialize Discord")
+}
+
+pub fn DiscordUpdater.stop_updates<H: DiscordHost>(updater: DiscordUpdater, mut host: H) {
+    if updater.update_timer is .Some(timer) { host.cancel_timer(timer) }
+}
+
+pub fn DiscordUpdater.tick<H: DiscordHost>(updater: DiscordUpdater, mut host: H) {
+    let callback = updater.on_update ?? return
+    match host.invoke_callback(callback) {
+        .NoGame => {}
+        .Error(reason) => { host.debug("Exception while updating Discord Rich Presence: $reason") }
+        .Game(info) => {
+            if host.update_presence(presence_for(info)) is .Some(reason) {
+                host.debug("Exception while updating Discord Rich Presence: $reason")
+            }
+        }
+    }
+}
+
+// Offline executable. No Discord library or network connection is required.
+pub fn main() {
+    let updater = DiscordUpdater.new()
+    updater.set_on_update(1)
+    let info = DiscordGameInfo { game_nation: "Rome", game_leader: "Augustus", game_turn: 1 }
+    let _ = presence_for(info)
+}

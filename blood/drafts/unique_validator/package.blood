@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/validation/UniqueValidator.kt
+Package { name: "unique_validator", caps: [], entry: "unique_validator.main" }

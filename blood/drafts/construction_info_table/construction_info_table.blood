@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/ConstructionInfoTable.kt
+namespace construction_info_table
+
+pub fn description_width(stage: f32, cramped: bool) -> f32 {
+    if cramped { stage / 3.0 } else { stage / 4.0 }
+}
+pub fn description(kind: str, unit: str, building: str, converted: str, perpetual: str) -> str {
+    if kind == "BaseUnit" { return unit.clone() }
+    if kind == "Building" { return building.clone() }
+    if kind == "StatConversion" { return converted.clone() }
+    if kind == "PerpetualConstruction" { return perpetual.clone() }
+    ""
+}
+pub fn show_buy(built: bool, buttons: bool) -> bool { !built && buttons }
+
+pub fn main() {
+    let _ = description_width(900.0, true)
+}

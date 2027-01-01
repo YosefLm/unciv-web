@@ -1,0 +1,72 @@
+// Original: core/src/com/unciv/view/CombatantView.kt
+namespace combatant_view
+
+// Host provides viewer-scoped snapshots and resolves handles for BattleDamage.
+@derive(Copy)
+pub struct Perspective { pub viewer: i32, pub game: i32, pub spectator: bool = false }
+pub struct CombatantView {
+    pub id: i32, pub perspective: Perspective, pub civ_view: i32, pub tile: i32,
+    pub name: str, pub health: i32, pub max_health: i32, pub unit_type: i32,
+    pub defeated: bool, pub can_attack: bool, pub sound: i32, pub ranged: bool, pub city: bool
+}
+pub struct MapUnitCombatantView { pub combatant: CombatantView, pub unit_view: i32 }
+pub struct CityCombatantView { pub combatant: CombatantView, pub city_view: i32, pub center_tile: i32 }
+pub struct AttackableTileView {
+    pub from_tile: i32, pub to_tile: i32, pub movement: f32, pub defender: i32, pub perspective: Perspective
+}
+@derive(Copy, Eq)
+pub enum Side { Attack, Defence }
+
+pub fn CombatantView.base_strength(v: CombatantView, side: Side,
+        query: fn(i32, Side, Option<i32>) -> i32, opponent: Option<i32> = .None) -> i32 {
+    query(v.id, side, opponent)
+}
+
+pub fn CombatantView.modifiers(v: CombatantView, other: CombatantView, from_tile: i32, side: Side,
+        query: fn(i32, i32, i32, Side) -> Map<str, i32>) -> Map<str, i32> {
+    if side == .Attack { return query(v.id, other.id, from_tile, side) }
+    query(other.id, v.id, from_tile, side)
+}
+
+pub fn CombatantView.final_strength(v: CombatantView, other: CombatantView, from_tile: i32, side: Side,
+        query: fn(i32, i32, i32, Side) -> f32) -> f32 {
+    if side == .Attack { return query(v.id, other.id, from_tile, side) }
+    query(other.id, v.id, from_tile, side)
+}
+
+// Both directions default to the defender's tile. Randomness is seeded by
+// the combatant receiving damage, only when no explicit factor was provided.
+pub fn CombatantView.damage(attacker: CombatantView, defender: CombatantView, recipient: Side,
+        randomness: fn(i32) -> f32, calculate: fn(i32, i32, i32, f32, Side) -> i32,
+        from_tile: Option<i32> = .None, factor: Option<f32> = .None) -> i32 {
+    let target = if recipient == .Defence { defender.id } else { attacker.id }
+    let roll = if factor is .Some(value) { value } else { randomness(target) }
+    calculate(attacker.id, defender.id, from_tile ?? defender.tile, roll, recipient)
+}
+
+pub fn MapUnitCombatantView.has_unique(v: MapUnitCombatantView, unique: i32,
+        query: fn(i32, i32) -> bool) -> bool { query(v.unit_view, unique) }
+
+pub fn MapUnitCombatantView.extra_ranged_attack_bonus_damage(v: MapUnitCombatantView,
+        defender: CombatantView, from_tile: i32, query: fn(i32, i32, i32) -> (i32, i32)) -> (i32, i32) {
+    query(v.combatant.id, defender.id, from_tile)
+}
+
+pub fn CityCombatantView.build_bombard_attackable_tile(v: CityCombatantView,
+        destination: i32, defender: CombatantView) -> AttackableTileView {
+    AttackableTileView { from_tile: v.center_tile, to_tile: destination, movement: 0.0,
+        defender: defender.id, perspective: v.combatant.perspective }
+}
+
+priv fn demo_random(id: i32) -> f32 { 0.5 }
+priv fn demo_damage(a: i32, d: i32, tile: i32, roll: f32, recipient: Side) -> i32 { 0 }
+pub fn main() {
+    let perspective = Perspective { viewer: 1, game: 2 }
+    let v = CombatantView { id: 1, perspective, civ_view: 1, tile: 3, name: "Rome", health: 200,
+        max_health: 200, unit_type: 0, defeated: false, can_attack: true, sound: 1, ranged: true, city: true }
+    let city = CityCombatantView { combatant: v, city_view: 4, center_tile: 3 }
+    let defender = CombatantView { id: 2, perspective, civ_view: 2, tile: 6, name: "Scout", health: 100,
+        max_health: 100, unit_type: 1, defeated: false, can_attack: true, sound: 2, ranged: false, city: false }
+    let _ = city.build_bombard_attackable_tile(defender.tile, defender)
+    let _ = city.combatant.damage(defender, .Defence, demo_random, demo_damage)
+}

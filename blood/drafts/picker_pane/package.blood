@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/PickerPane.kt
+Package { name: "picker_pane", entry: "picker_pane.main", caps: [] }

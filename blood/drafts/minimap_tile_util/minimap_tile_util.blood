@@ -1,0 +1,24 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/minimap/MinimapTileUtil.kt
+namespace minimap_tile_util
+
+pub struct Image { pub actor: i32, pub x: f32, pub y: f32 }
+pub struct Rectangle { pub x: f32, pub y: f32, pub width: f32, pub height: f32 }
+pub fn spread(mut layer: Vec<i32>, images: [Image], size: f32) -> Rectangle {
+    let left = 3.402823466e38f32
+    let bottom = left
+    let right = -left
+    let top = -left
+    for image in images {
+        layer.push(image.actor)
+        if image.x < left { left = image.x }
+        if image.y < bottom { bottom = image.y }
+        if image.x + size > right { right = image.x + size }
+        if image.y + size > top { top = image.y + size }
+    }
+    .{ x: left, y: bottom, width: right - left, height: top - bottom }
+}
+
+pub fn main() {
+    let layer: Vec<i32> = Vec.new()
+    let _ = spread(mut layer, [Image { actor: 1, x: 4.0, y: 5.0 }], 3.0)
+}

@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/tabs/MapEditorEditTab.kt
+namespace map_editor_edit_tab
+
+pub fn brush(slider: i32) -> i32 { if slider > 5 { -1 } else { slider } }
+pub fn slider_value(size: i32) -> i32 { if size < 0 { 6 } else { size } }
+pub fn tab(key: str) -> str {
+    if key == "t" { return "Terrain" }
+    if key == "f" { return "Features" }
+    if key == "w" { return "Wonders" }
+    if key == "r" { return "Resources" }
+    if key == "i" { return "Improvements" }
+    if key == "v" { return "Rivers" }
+    if key == "s" { return "Starting locations" }
+    ""
+}
+
+pub fn main() {
+    let _ = tab("v")
+}

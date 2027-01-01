@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/json/LastSeenImprovement.kt
+Package { name: "last_seen_improvement", caps: [], entry: "last_seen_improvement.main" }

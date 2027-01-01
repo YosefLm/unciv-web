@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/presenter/SpyPresenter.kt
+Package { name: "spy_presenter", caps: [], entry: "spy_presenter.main" }

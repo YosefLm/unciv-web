@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/ImprovementPickerScreen.kt
+namespace improvement_picker_screen
+
+pub fn candidate(turns: i32, cancel: bool, existing: bool, buildable: bool) -> bool {
+    (turns != -1 || cancel) && !existing && buildable
+}
+pub fn action(selected: bool, reserved: bool, cancel: bool, in_progress: bool) -> str {
+    if !selected || reserved { return "Ignore" }
+    if cancel { return "Cancel" }
+    if in_progress { return "Continue" }
+    "Start"
+}
+
+pub fn main() {
+    let _ = action(true, false, false, false)
+}

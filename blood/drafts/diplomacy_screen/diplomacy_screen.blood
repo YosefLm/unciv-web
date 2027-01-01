@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/diplomacyscreen/DiplomacyScreen.kt
+namespace diplomacy_screen
+
+pub fn split(left: f32, width: f32) -> f32 {
+    let ratio = left / width
+    if ratio < 0.2 { 0.2 } else { ratio }
+}
+pub fn color(humans: bool, pact: bool, war: bool, fallback: str) -> str {
+    if pact { return if humans { "CYAN" } else { "PURPLE" } }
+    if war { return "RED" }
+    if humans { return "GREEN" }
+    fallback.clone()
+}
+
+pub fn main() {
+    let _ = color(true, true, false, "WHITE")
+}

@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/components/widgets/KeyCapturingButton.kt
+namespace key_capturing_button
+
+pub fn accept(code: str) -> bool { code != "UNKNOWN" && code != "CONTROL_LEFT" && code != "CONTROL_RIGHT" }
+pub fn label(code: str) -> str {
+    if code == "ESCAPE" || code == "BACK" { return "ESC/Back" }
+    code.clone()
+}
+pub fn style(conflict: bool, is_default: bool) -> str {
+    if conflict { return "conflict" }
+    if is_default { "default" } else { "normal" }
+}
+pub fn reset(taps: i32, image: bool) -> bool { taps >= 2 && image }
+
+pub fn main() {
+    let _ = accept("ESCAPE")
+}

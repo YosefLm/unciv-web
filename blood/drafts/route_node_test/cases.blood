@@ -1,0 +1,11 @@
+// Original: tests/src/com/unciv/logic/map/pathingmap/RouteNodeTest.kt
+namespace route_node_test
+
+pub fn scenario(index: i32, tile: i32, direction: i32, parent: i32, expected_parent: i32, stoppable: bool, turns: i32, damaging: i32) -> bool {
+    index == 131073 && index == tile && direction == 12 && parent == expected_parent &&
+    !stoppable && turns == 33 && damaging == 3
+}
+
+pub fn main() {
+    let run: fn(i32, i32, i32, i32, i32, bool, i32, i32) -> bool = scenario
+}

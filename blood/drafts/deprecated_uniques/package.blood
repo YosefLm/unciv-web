@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/unique/DeprecatedUniques.kt
+Package { name: "deprecated_uniques", caps: [], entry: "deprecated_uniques.main" }

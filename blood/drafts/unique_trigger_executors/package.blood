@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueTriggerExecutors.kt
+Package { name: "unique_trigger_executors", entry: "unique_trigger_executors.main", caps: [] }

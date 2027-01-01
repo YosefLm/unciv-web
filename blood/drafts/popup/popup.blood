@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/popups/Popup.kt
+namespace popup
+
+pub fn width_override(shared: bool, inner: f32, stage: f32, fraction: f32) -> f32 {
+    let width = if inner > stage { stage } else { inner }
+    if shared || width < stage * fraction { return 0.0 }
+    width
+}
+pub fn touchable(scroll: str) -> str {
+    if scroll == "DevConsole" { "childrenOnly" } else { "enabled" }
+}
+
+pub fn main() {
+    let _ = width_override(false, 500.0, 400.0, 0.8)
+}

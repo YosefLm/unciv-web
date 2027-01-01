@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/view/ForeignCityView.kt
+Package { name: "foreign_city_view", entry: "foreign_city_view.main", caps: [] }

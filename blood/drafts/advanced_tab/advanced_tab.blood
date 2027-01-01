@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/popups/options/AdvancedTab.kt
+namespace advanced_tab
+
+pub fn autosave_action(empty: bool, turns: i32) -> str {
+    if empty { return "Ignore" }
+    if turns <= 0 { return "Autosave turns must be larger than 0!" }
+    if turns >= 200 { return "SaveAndWarn" }
+    "Save"
+}
+pub fn stored(previous: i32, turns: i32) -> i32 {
+    if turns <= 0 { previous } else { turns }
+}
+
+pub fn main() {
+    let _ = autosave_action(false, 201)
+}

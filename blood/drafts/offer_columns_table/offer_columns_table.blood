@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/diplomacyscreen/OfferColumnsTable.kt
+namespace offer_columns_table
+
+pub fn gold_steps(kind: str) -> Vec<i32> {
+    if kind == "Gold" { return [50, 500] }
+    [5, 15]
+}
+pub fn mirror(kind: str) -> bool { kind == "Treaty" }
+pub fn offer_delta(amount: i32, invert: bool) -> i32 { if invert { -amount } else { amount } }
+pub fn gold_action(existing: bool, amount: i32) -> str {
+    if amount == 0 { return "Remove" }
+    if existing { "Update" } else { "Add" }
+}
+
+pub fn main() {
+    let _ = gold_steps("Gold")
+}

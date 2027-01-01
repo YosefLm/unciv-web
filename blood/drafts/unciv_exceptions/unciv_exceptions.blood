@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/logic/UncivExceptions.kt
+namespace unciv_exceptions
+
+pub struct Showable { pub message: str, pub cause: Option<i32> }
+pub fn localized(e: Showable, translate: fn(str) -> str) -> str { translate(e.message) }
+pub fn missing_mods(names: [str]) -> Showable {
+    let list: str = ""
+    for i in 0..names.len() {
+        if i == 5 { list = "${list}, ..."; break }
+        let name = names[i]
+        list = if i == 0 { name.clone() } else { "${list}, ${name}" }
+    }
+    .{ message: "Missing mods: [${list}]", cause: .None }
+}
+pub struct MissingNation { pub error: Showable, pub mod_names: Vec<str> }
+
+pub fn main() {
+    let _ = missing_mods(["a","b"])
+}

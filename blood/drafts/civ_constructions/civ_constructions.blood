@@ -1,0 +1,146 @@
+// Original: core/src/com/unciv/logic/civilization/CivConstructions.kt
+namespace civ_constructions
+
+@derive(Copy, Eq)
+pub enum Kind { Building, Unit, Other }
+pub struct Grant { pub city: str, pub key: str, pub building: str, pub by_stat: bool }
+pub struct Rule { pub key: str, pub amount: i32, pub triggered: bool = false }
+pub struct CivConstructions {
+    pub civ: i32,
+    pub bought_increasing_price: Map<str, i32>,
+    pub built_increasing_cost: Map<str, i32>,
+    priv grants: Vec<Grant>
+}
+
+// Bind callbacks to the current civilization. Local grants are a snapshot
+// of applicable non-triggered civ and city rules before any completions.
+// Provided names include buildings contributed by every city in the civ.
+pub struct Host {
+    pub cities: Vec<str>,
+    pub rules: fn(bool) -> Vec<Rule>,
+    pub equivalent: fn(str) -> str,
+    pub cheapest: fn(str, str) -> Option<str>,
+    pub contains: fn(str, str) -> bool,
+    pub complete: fn(str, str) -> (),
+    pub local_grants: fn(str) -> Vec<str>,
+    pub record_local: fn(str, str) -> (),
+    pub provided: fn(str) -> Vec<str>,
+    pub auto_granted: Vec<str>,
+    pub buildable: fn(str, str) -> bool
+}
+
+pub fn CivConstructions.new(civ: i32) -> CivConstructions {
+    CivConstructions { civ, bought_increasing_price: Map.new(), built_increasing_cost: Map.new(), grants: [] }
+}
+pub fn CivConstructions.set_transients(mut c: CivConstructions, civ: i32) { c.civ = civ }
+
+pub fn CivConstructions.free_building_names(c: CivConstructions, h: Host, city: str) -> Map<str, bool> {
+    let result: Map<str, bool> = Map.new()
+    for grant in c.grants {
+        if grant.city == city { result.insert(grant.building.clone(), true) }
+    }
+    let provided = h.provided
+    for name in provided(city) { result.insert(name.clone(), true) }
+    result
+}
+pub fn CivConstructions.has_free_building(c: CivConstructions, h: Host, city: str, name: str) -> bool {
+    c.free_building_names(h, city).contains(name)
+}
+
+pub fn CivConstructions.grant_first(mut c: CivConstructions, h: Host, key: str, amount: i32, by_stat: bool) {
+    let equivalent = h.equivalent
+    let cheapest = h.cheapest
+    let contains = h.contains
+    let complete = h.complete
+    let lookup = if by_stat { key.clone() } else { equivalent(key).clone() }
+    for i in 0..h.cities.len() {
+        if i.to_i32() >= amount { break }
+        let city = h.cities[i].clone()
+        let done = false
+        for g in c.grants {
+            if g.city == city && g.by_stat == by_stat && g.key == lookup { done = true; break }
+        }
+        if done { continue }
+        if !by_stat && contains(city, key) { continue }
+        let selected: Option<str> = if by_stat { cheapest(city, key).clone() } else { .Some(lookup.clone()) }
+        let .Some(building) = selected else { continue }
+        c.grants.push(Grant { city: city.clone(), key: lookup.clone(), building: equivalent(building).clone(), by_stat })
+        complete(city, building)
+    }
+}
+
+@overflow(wrap)
+pub fn CivConstructions.start_turn(mut c: CivConstructions, h: Host) {
+    let rules = h.rules
+    let equivalent = h.equivalent
+    let contains = h.contains
+    let complete = h.complete
+    let local = h.local_grants
+    let record = h.record_local
+    let buildable = h.buildable
+    for by_stat in [true, false] {
+        let totals: Map<str, i32> = Map.new()
+        for rule in rules(by_stat) {
+            if rule.triggered { continue }
+            let n = totals.lookup_str(rule.key) ?? 0
+            totals.insert(rule.key.clone(), n + rule.amount)
+        }
+        for i in 0..totals.len() {
+            let name = totals.keys_view()[i].clone()
+            let key = if by_stat { name.clone() } else { equivalent(name).clone() }
+            c.grant_first(h, key, totals.values_view()[i], by_stat)
+        }
+    }
+    for city in h.cities {
+        for name in local(city) {
+            let building = equivalent(name).clone()
+            record(city, building)
+            if !contains(city, building) { complete(city, building) }
+        }
+        for name in h.auto_granted {
+            if buildable(city, name) { complete(city, name) }
+        }
+    }
+}
+
+pub struct Queue { pub city: str, pub items: Vec<str> }
+
+@overflow(wrap)
+pub fn count_constructed_objects(h: Host, name: str, kind: Kind, spaceship: i32, units: [str],
+        queue: fn(str) -> Vec<str>, checked: Option<Queue> = .None) -> i32 {
+    let count = spaceship
+    if kind == .Other { return count }
+    if kind == .Unit {
+        for unit in units { if unit == name { count += 1 } }
+    }
+    let contains = h.contains
+    for city in h.cities {
+        if kind == .Building && contains(city, name) { count += 1; continue }
+        let items: Vec<str> = []
+        if checked is .Some(snapshot) {
+            items = if snapshot.city == city { snapshot.items.clone() } else { queue(city).clone() }
+        } else { items = queue(city).clone() }
+        for item in items {
+            if item != name { continue }
+            count += 1
+            if kind == .Building { break }
+        }
+    }
+    count
+}
+
+priv fn rules(stat: bool) -> Vec<Rule> { [Rule { key: "Culture", amount: 1 }] }
+priv fn equivalent(name: str) -> str { name.clone() }
+priv fn cheapest(city: str, stat: str) -> Option<str> { .Some("Monument") }
+priv fn check(city: str, name: str) -> bool { false }
+priv fn record(city: str, name: str) {}
+priv fn empty(city: str) -> Vec<str> { [] }
+pub fn main() {
+    let h = Host { cities: ["Capital"], rules, equivalent, cheapest, contains: check, complete: record,
+        local_grants: empty, record_local: record, provided: empty, auto_granted: [], buildable: check }
+    let c = CivConstructions.new(1)
+    c.start_turn(h)
+    let _ = c.has_free_building(h, "Capital", "Monument")
+    let units: Vec<str> = []
+    let _ = count_constructed_objects(h, "Monument", .Building, 0, units, empty)
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/civilization/DeclareWarPlanEvaluator.kt
+Package { name: "declare_war_plan_evaluator", caps: [], entry: "declare_war_plan_evaluator.main" }

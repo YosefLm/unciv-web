@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/screens/multiplayerscreens/AddMultiplayerGameScreen.kt
+namespace add_multiplayer_game_screen
+
+pub enum Action { Invalid(str), Add(str,str), CloseAndRefresh, ShowError(str) }
+pub fn widths(stage: f32, paste_button: f32) -> [f32;2] { [2.0*stage/3.0 - paste_button, stage/2.0] }
+// Host normalizes and validates the game UUID.
+pub fn submit(validated: Option<str>, name: str) -> Action {
+    if validated is .Some(id) { return .Add(id.clone(), name.trim().clone()) }
+    .Invalid("Invalid game ID!")
+}
+pub fn complete(error: Option<str>) -> Action {
+    if error is .Some(message) { return .ShowError(message.clone()) }
+    .CloseAndRefresh
+}
+
+pub fn main() {
+    let _ = widths(800.0, 120.0)
+    let _ = submit(.None, " name ")
+    let _ = complete(.None)
+}

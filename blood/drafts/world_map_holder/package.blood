@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/worldmap/WorldMapHolder.kt
+Package { name: "world_map_holder", caps: [], entry: "world_map_holder.main" }

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/CityScreenConstructionMenu.kt
+Package { name: "city_screen_construction_menu", caps: [], entry: "city_screen_construction_menu.main" }

@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/ui/components/widgets/UncivTextField.kt
+namespace unciv_text_field
+
+pub fn scroll_y(hidden_top: f32, content: f32, y: f32, height: f32, visible: f32) -> f32 {
+    hidden_top + content - (y + height / 2.0 + visible / 2.0)
+}
+pub fn adjust(attached: bool, focused: bool, visible: bool, intersects: bool) -> str {
+    if !attached || !focused || visible { return "Keep" }
+    if intersects { "Scroll" } else { "Popup" }
+}
+
+pub fn main() {
+    let _ = scroll_y(10.0, 800.0, 200.0, 60.0, 300.0)
+}

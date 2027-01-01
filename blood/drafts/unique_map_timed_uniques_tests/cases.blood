@@ -1,0 +1,11 @@
+// Original: tests/src/com/unciv/uniques/UniqueMapTimedUniquesTests.kt
+namespace unique_map_timed_uniques_tests
+
+pub fn timed_only(by_type: bool, by_tag: bool, count: i32, match_type: bool, match_tag: bool) -> bool {
+    !by_type && !by_tag && count == 0 && !match_type && !match_tag
+}
+pub fn mixed(match_type: bool, match_tag: bool) -> bool { match_type && match_tag }
+
+pub fn main() {
+    let _ = timed_only(false, false, 0, false, false)
+}

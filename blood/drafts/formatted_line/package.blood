@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/FormattedLine.kt
+Package { name: "formatted_line", entry: "formatted_line.main", caps: [] }

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/JsonSerializers.kt
+Package { name: "json_serializers", entry: "json_serializers.main", caps: [] }

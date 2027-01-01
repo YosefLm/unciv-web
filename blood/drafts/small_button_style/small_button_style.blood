@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/ui/components/SmallButtonStyle.kt
+namespace small_button_style
+
+@derive(Copy)
+pub struct Patch { pub top_pad: f32, pub bottom_pad: f32, pub top: f32, pub bottom: f32 }
+pub struct Style { pub patch: Patch, pub tints: [u32; 4], pub disabled_font: u32 }
+pub fn style(shape: Patch, is_default: bool, tints: [u32; 4]) -> Style {
+    let patch = if is_default { Patch { top_pad: 10.0, bottom_pad: 10.0, top: 10.0, bottom: 10.0 } } else { shape }
+    .{ patch, tints, disabled_font: 0x7f7f7fff }
+}
+
+pub fn main() {
+    let _ = style(Patch { top_pad: 1.0, bottom_pad: 1.0, top: 1.0, bottom: 1.0 }, true, [1,2,3,4])
+}

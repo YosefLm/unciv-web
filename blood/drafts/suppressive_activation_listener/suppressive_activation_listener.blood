@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/components/input/SuppressiveActivationListener.kt
+namespace suppressive_activation_listener
+
+pub struct Activation { pub gesture: bool, pub button: i32, pub action_count: u64 }
+// Host provides an empty slice for missing attachments or action maps.
+pub fn should_stop(has_event: bool, disabled: bool, button: i32, types: [Activation]) -> bool {
+    if !has_event || disabled { return false }
+    for t in types {
+        if t.gesture && t.button == button && t.action_count > 0 { return true }
+    }
+    false
+}
+
+pub fn main() {
+    let _ = should_stop(true, false, 0, [Activation { gesture: true, button: 0, action_count: 1 }])
+}

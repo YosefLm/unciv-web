@@ -1,0 +1,20 @@
+// Original: desktop/src/com/unciv/app/desktop/DesktopGame.kt
+namespace desktop_game
+
+pub struct GameInfo { pub turn: i32, pub leader: str, pub nation: str }
+pub struct Presence { pub game: Option<GameInfo> }
+pub fn discord_update(initialized: bool, move game: Option<GameInfo>) -> Option<Presence> {
+    if !initialized { return .None }
+    .Some(Presence { game: move game })
+}
+pub fn system_error(windows: bool, code: i32, format_error: fn(i32) -> Option<str>) -> Option<str> {
+    if windows { format_error(code) } else { .None }
+}
+pub fn dispose(stop_updates: fn() -> (), dispose_game: fn() -> ()) {
+    stop_updates()
+    dispose_game()
+}
+
+pub fn main() {
+    let _ = discord_update(true, .Some(GameInfo { turn: 4, leader: "A", nation: "B" }))
+}

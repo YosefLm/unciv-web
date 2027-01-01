@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/OnlineMultiplayerEvents.kt
+Package { name: "online_multiplayer_events", caps: [], entry: "online_multiplayer_events.main" }

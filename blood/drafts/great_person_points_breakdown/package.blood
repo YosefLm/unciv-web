@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/city/GreatPersonPointsBreakdown.kt
+Package { name: "great_person_points_breakdown", entry: "great_person_points_breakdown.main", caps: [] }

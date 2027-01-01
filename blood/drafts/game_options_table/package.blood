@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/GameOptionsTable.kt
+Package { name: "game_options_table", caps: [], entry: "game_options_table.main" }

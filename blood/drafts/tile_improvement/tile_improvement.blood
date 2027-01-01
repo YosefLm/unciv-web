@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/models/ruleset/tile/TileImprovement.kt
+namespace tile_improvement
+
+pub fn turns(speed: f32, base: i32, increase: f32, modifiers: Vec<f32>) -> i32 {
+    if increase == 0.0 { return 1 }
+    let time = speed * base.to_f32() / increase
+    for percent in modifiers { time *= 1.0 + percent / 100.0 }
+    if time < 1.0 { return 1 }
+    (time + 0.5).to_i32()
+}
+
+pub fn main() {
+    let _ = turns(1.0, 4, 1.0, [25.0])
+}

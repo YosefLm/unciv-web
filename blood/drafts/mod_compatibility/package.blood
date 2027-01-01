@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/validation/ModCompatibility.kt
+Package { name: "mod_compatibility", entry: "mod_compatibility.main", caps: [] }

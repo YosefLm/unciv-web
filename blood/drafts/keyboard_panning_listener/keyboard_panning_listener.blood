@@ -1,0 +1,24 @@
+// Original: core/src/com/unciv/ui/components/input/KeyboardPanningListener.kt
+namespace keyboard_panning_listener
+
+pub struct Delta { pub x: i32, pub y: i32 }
+pub fn accept(text_field: bool, ctrl: bool, primary: bool, alternate: bool, wasd: bool) -> bool {
+    !text_field && !ctrl && (primary || (alternate && wasd))
+}
+pub fn tick(pressed_directions: Vec<str>) -> Delta {
+    let x: i32 = 0
+    let y: i32 = 0
+    for direction in pressed_directions {
+        if direction == "Up" { y -= 1 }
+        if direction == "Down" { y += 1 }
+        if direction == "Left" { x += 1 }
+        if direction == "Right" { x -= 1 }
+    }
+    .{ x: x, y: y }
+}
+
+pub fn main() {
+    let _ = tick(["Up", "Right"])
+}
+
+

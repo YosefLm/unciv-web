@@ -1,0 +1,127 @@
+// Original: core/src/com/unciv/logic/automation/unit/BattleHelper.kt
+namespace battle_helper
+
+@derive(Copy)
+pub struct Attacker {
+    pub health: i32, pub melee: bool, pub ranged: bool, pub land: bool,
+    pub embarked: bool, pub siege: bool, pub cannot_attack: bool, pub cannot_capture: bool,
+    pub move_on_water: bool, pub attack_across_coast: bool, pub self_destructs: bool
+}
+
+@derive(Copy)
+pub struct City {
+    pub health: i32, pub friendly_within_three: i32,
+    pub enemies_of_attacker_within_two: i32, pub enemies_of_city_within_two: i32
+}
+
+@derive(Copy)
+pub struct Civilian { pub great_person: bool, pub found_city: bool, pub uncapturable: bool }
+
+@derive(Copy)
+pub struct Attack {
+    pub origin: u64, pub destination: u64, pub origin_land: bool, pub terrain_damage: i32,
+    pub has_defender: bool, pub damage_taken: i32, pub damage_dealt: i32,
+    pub city: Option<City>, pub military_health: Option<i32>, pub civilian: Option<Civilian>,
+    pub reachable: bool, pub can_move_to: bool, pub movement_left: f32
+}
+
+pub trait BattleHost {
+    fn attackable_enemies(host: Self, stay_on_tile: bool) -> Vec<Attack> from {}
+    fn try_move(mut host: Self, tile: u64)
+    fn prepare_attack(mut host: Self, attack: Attack, move_first: bool) -> bool
+    fn attack_or_nuke(mut host: Self, attack: Attack)
+    fn has_movement(host: Self) -> bool
+}
+
+@overflow(wrap)
+priv fn city_value(unit: Attacker, attack: Attack, city: City) -> i32 {
+    let capture = unit.melee && !unit.cannot_capture
+    if city.health == 1 { return if capture { 10000 } else { 0 } }
+    if capture && city.health <= std.num.max(1, attack.damage_dealt) { return 10000 }
+    if unit.melee && unit.health - attack.damage_taken * 2 <= 0 && !unit.self_destructs {
+        let friends = city.friendly_within_three
+        if friends < 5 {
+            if friends == 0 { return 0 }
+            let modifier = 1.0f64 + 1.0f64 / friends.to_f64()
+            if unit.health.to_f64() - attack.damage_taken.to_f64() * modifier <= 0.0 { return 0 }
+        }
+    }
+    let score = 100i32
+    if unit.siege { score += 100 } else if unit.ranged { score += 10 }
+    score -= (city.health - 60) / 2
+    score - 5 * city.enemies_of_attacker_within_two + 15 * city.enemies_of_city_within_two
+}
+
+@overflow(wrap)
+priv fn unit_value(unit: Attacker, attack: Attack) -> i32 {
+    let score = -2147483647i32 - 1
+    if attack.military_health is .Some(health) {
+        score = 200 - health + attack.damage_dealt
+    } else if attack.civilian is .Some(civilian) {
+        score = 50
+        if unit.melee || attack.reachable {
+            if civilian.great_person { score += 150 }
+            if civilian.found_city { score += 60 }
+        } else if unit.ranged && !civilian.uncapturable { return 10 }
+    }
+    score + (attack.movement_left * 5.0).to_i32()
+}
+
+pub fn choose_attack_target(unit: Attacker, enemies: [Attack], disembark: bool) -> Option<Attack> {
+    let land_only = disembark || (unit.melee && unit.land && !unit.move_on_water && !unit.attack_across_coast)
+    let best: Option<Attack> = .None
+    let highest = 30i32
+    for attack in enemies {
+        if land_only && !attack.origin_land { continue }
+        if disembark || !unit.self_destructs {
+            if !attack.has_defender || attack.damage_taken >= unit.health { continue }
+            if !disembark && attack.terrain_damage > 0 { continue }
+        }
+        let value = if attack.city is .Some(city) { city_value(unit, attack, city) }
+            else { unit_value(unit, attack) }
+        if value > highest { highest = value; best = .Some(attack) }
+    }
+    best
+}
+
+// The result indicates exhausted movement, even when no attack took place.
+pub fn try_attack_nearby_enemy<H: BattleHost>(mut host: H, unit: Attacker, stay_on_tile: bool) -> bool {
+    if unit.cannot_attack { return false }
+    let enemies = host.attackable_enemies(stay_on_tile)
+    if choose_attack_target(unit, enemies, false) is .Some(attack) {
+        if attack.military_health.is_none() && unit.ranged && attack.can_move_to && attack.reachable {
+            host.try_move(attack.destination)
+        } else if host.prepare_attack(attack, true) {
+            host.attack_or_nuke(attack)
+        }
+    }
+    !host.has_movement()
+}
+
+pub fn try_disembark_to_attack_position<H: BattleHost>(mut host: H, unit: Attacker) -> bool {
+    if !unit.melee || !unit.land || !unit.embarked { return false }
+    let enemies = host.attackable_enemies(false)
+    let attack = choose_attack_target(unit, enemies, true) ?? return false
+    host.try_move(attack.origin)
+    true
+}
+
+priv struct DraftHost { movement: bool }
+impl BattleHost for DraftHost {
+    fn attackable_enemies(host: Self, stay_on_tile: bool) -> Vec<Attack> { [] }
+    fn try_move(mut host: Self, tile: u64) { host.movement = false }
+    fn prepare_attack(mut host: Self, attack: Attack, move_first: bool) -> bool { true }
+    fn attack_or_nuke(mut host: Self, attack: Attack) { host.movement = false }
+    fn has_movement(host: Self) -> bool { host.movement }
+}
+
+pub fn main() {
+    let host = DraftHost { movement: true }
+    let unit = Attacker {
+        health: 100, melee: true, ranged: false, land: true, embarked: true,
+        siege: false, cannot_attack: false, cannot_capture: false, move_on_water: false,
+        attack_across_coast: false, self_destructs: false
+    }
+    let _ = try_disembark_to_attack_position(mut host, unit)
+    let _ = try_attack_nearby_enemy(mut host, unit, false)
+}

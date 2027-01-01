@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueTriggerActivation.kt
+namespace unique_trigger_activation
+
+pub fn cities(filter: str, relevant: i32, matching: Vec<i32>) -> Vec<i32> {
+    if filter != "in this city" { return matching.clone() }
+    if relevant < 0 { return [] }
+    [relevant]
+}
+pub fn refresh_resources(timed: bool, kind: str) -> bool {
+    timed && (kind == "ProvidesResources" || kind == "ConsumesResources" || kind == "StatPercentFromObjectToResource")
+}
+
+pub fn main() {
+    let _ = cities("in this city", 2, [])
+}

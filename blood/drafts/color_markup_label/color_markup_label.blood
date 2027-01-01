@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/components/widgets/ColorMarkupLabel.kt
+namespace color_markup_label
+
+pub fn pref_width(wrap: bool, background: bool, measured: f32, left: f32, right: f32, minimum: f32) -> f32 {
+    if !wrap || !background { return measured }
+    let width = measured + left + right
+    if width < minimum { minimum } else { width }
+}
+pub fn color_tag(known: str, rgb: str, rgba: str, alpha: f32) -> str {
+    if known != "" { return known.clone() }
+    if alpha < 1.0 { return "#${rgba}" }
+    "#${rgb}"
+}
+
+pub fn main() {
+    let _ = color_tag("", "ffffff", "ffffffff", 1.0)
+}

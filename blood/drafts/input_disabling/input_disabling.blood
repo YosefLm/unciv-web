@@ -1,0 +1,45 @@
+// Original: core/src/com/unciv/ui/components/InputDisabling.kt
+namespace input_disabling
+
+// The host maps stable processor handles to Gdx.input.inputProcessor.
+// None means input is disabled, including when it was already disabled.
+pub trait InputHost {
+    fn get_processor(host: Self) -> Option<u64>
+    fn set_processor(mut host: Self, processor: Option<u64>)
+}
+
+pub fn set_input_processor<H: InputHost>(mut host: H, processor: Option<u64>) {
+    host.set_processor(processor)
+}
+
+// For screen transitions, leave the new screen in control of its processor.
+pub fn disable_input<H: InputHost>(mut host: H) -> Option<u64> {
+    let previous = host.get_processor()
+    host.set_processor(.None)
+    previous
+}
+
+// Use only when retaining the current screen. A fallible host callback can
+// return a result value so the processor is restored before error handling.
+pub fn with_input_disabled<H: InputHost, T>(mut host: H, block: () -> T) -> T {
+    let previous = disable_input(mut host)
+    defer host.set_processor(previous)
+    block()
+}
+
+priv struct LocalInput { processor: Option<u64> }
+impl InputHost for LocalInput {
+    fn get_processor(host: LocalInput) -> Option<u64> { host.processor }
+    fn set_processor(mut host: LocalInput, processor: Option<u64>) {
+        host.processor = processor
+    }
+}
+
+priv fn current_screen_label() -> str { "World" }
+
+pub fn main() {
+    let input = LocalInput { processor: .Some(1) }
+    let _ = with_input_disabled(mut input, current_screen_label)
+    let previous = disable_input(mut input)
+    set_input_processor(mut input, previous)
+}

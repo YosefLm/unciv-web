@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/layers/TileLayerUnitSprite.kt
+Package { name: "tile_layer_unit_sprite", entry: "tile_layer_unit_sprite.main", caps: [] }

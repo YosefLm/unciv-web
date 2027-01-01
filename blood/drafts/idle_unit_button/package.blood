@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/IdleUnitButton.kt
+Package { name: "idle_unit_button", caps: [], entry: "idle_unit_button.main" }

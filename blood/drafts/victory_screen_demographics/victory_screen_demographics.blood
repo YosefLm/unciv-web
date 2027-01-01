@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/VictoryScreenDemographics.kt
+namespace victory_screen_demographics
+
+pub fn show_value(defeated: bool, major: bool) -> bool { !defeated && major }
+pub fn include(major: bool, alive: bool, player: bool) -> bool { major && (alive || player) }
+pub fn rank(sorted: Vec<str>, player: str) -> i32 {
+    for i in 0..sorted.len() { if sorted[i] == player { return i.to_i32() + 1 } }
+    0
+}
+pub fn average(values: Vec<i32>) -> i32 {
+    if values.len() == 0 { return 0 }
+    let sum: i32 = 0
+    for i in 0..values.len() { sum += values[i] }
+    let n = values.len().to_i32()
+    let shifted = sum + n / 2
+    if shifted < 0 { return (shifted - n + 1) / n }
+    shifted / n
+}
+
+pub fn main() {
+    let _ = average([2, 3])
+}

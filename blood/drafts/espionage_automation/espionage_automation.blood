@@ -1,0 +1,164 @@
+// Original: core/src/com/unciv/logic/automation/unit/EspionageAutomation.kt
+namespace espionage_automation
+
+@derive(Copy)
+pub struct City {
+    pub id: u64, pub owner: u64, pub population: i32, pub science: f32,
+    pub explored: bool, pub razing: bool
+}
+
+pub struct KnownCiv {
+    pub id: u64, pub major: bool, pub minor: bool, pub knows_us: bool,
+    pub at_war: bool, pub stealable_tech: bool, pub influence: f32,
+    pub allied_with_us: bool, pub cities: Vec<City>
+}
+
+pub struct World {
+    pub turn: i32, pub capital: Option<u64>, pub known: Vec<KnownCiv>,
+    pub own_cities: Vec<City>, pub all_cities: Vec<City>
+}
+
+// Spy indexes retain their positions in the full list throughout the turn.
+pub trait SpyHost {
+    fn count(host: Self) -> u64
+    fn alive(host: Self, spy: u64) -> bool
+    fn working(host: Self, spy: u64) -> bool
+    fn location(host: Self, spy: u64) -> Option<City>
+    fn can_move(host: Self, spy: u64, city: u64) -> bool
+    fn move_to(mut host: Self, spy: u64, city: Option<u64>)
+    fn random_int(host: Self, seed: i32, bound: i32) -> i32
+    fn can_coup(host: Self, spy: u64) -> bool
+    fn coup_chance(host: Self, spy: u64) -> f64
+    fn allied_to_friend(host: Self, spy: u64) -> bool
+    fn stage_coup(mut host: Self, spy: u64, turns: i32)
+}
+
+priv fn occupied<H: SpyHost>(host: H, city: u64) -> bool {
+    for spy in 0..host.count() {
+        if host.location(spy) is .Some(at) {
+            if at.id == city { return true }
+        }
+    }
+    false
+}
+
+// Only the first entry of Kotlin's stable sort is used.
+priv fn theft_target<H: SpyHost>(world: World, host: H) -> Option<u64> {
+    let best: Option<u64> = .None
+    let fewest = host.count() + 1
+    for i in 0..world.known.len() {
+        let civ = world.known[i]
+        if !civ.major || !civ.stealable_tech { continue }
+        let eligible = false
+        for city in civ.cities {
+            if city.explored && !occupied(host, city.id) { eligible = true; break }
+        }
+        if !eligible { continue }
+        let count = 0u64
+        for spy in 0..host.count() {
+            if !host.working(spy) { continue }
+            if host.location(spy) is .Some(at) {
+                if at.owner == civ.id { count += 1 }
+            }
+        }
+        if count < fewest { best = .Some(i); fewest = count }
+    }
+    best
+}
+
+priv fn steal<H: SpyHost>(world: World, target: Option<u64>, mut host: H, spy: u64) -> bool {
+    let i = target ?? return false
+    let best: Option<u64> = .None
+    let population = 0i32
+    for city in world.known[i].cities {
+        if host.can_move(spy, city.id) && (best.is_none() || city.population > population) {
+            population = city.population
+            best = .Some(city.id)
+        }
+    }
+    host.move_to(spy, best)
+    best.is_some()
+}
+
+priv fn rig<H: SpyHost>(world: World, mut host: H, spy: u64) -> bool {
+    let best: Option<u64> = .None
+    let influence = 0.0f32
+    for civ in world.known {
+        if !civ.minor || !civ.knows_us || civ.at_war { continue }
+        if civ.influence >= 150.0 && civ.allied_with_us { continue }
+        for city in civ.cities {
+            if city.razing || !host.can_move(spy, city.id) { continue }
+            if best.is_none() || civ.influence > influence {
+                influence = civ.influence
+                best = .Some(city.id)
+            }
+        }
+    }
+    host.move_to(spy, best)
+    best.is_some()
+}
+
+priv fn most_science<H: SpyHost>(cities: [City], host: H, spy: u64) -> Option<u64> {
+    let best: Option<u64> = .None
+    let science = 0.0f32
+    for city in cities {
+        if host.can_move(spy, city.id) && (best.is_none() || city.science > science) {
+            best = .Some(city.id)
+            science = city.science
+        }
+    }
+    best
+}
+
+@overflow(wrap)
+pub fn automate_spies<H: SpyHost>(world: World, mut host: H) {
+    let target = theft_target(world, host)
+    let count = host.count()
+    let movable: Vec<u64> = []
+    for spy in 0..count {
+        if host.alive(spy) && !host.working(spy) { movable.push(spy) }
+    }
+    for spy in movable {
+        let seed = count.to_i32() + spy.to_i32() + world.turn
+        let action = host.random_int(seed, 10)
+        if world.capital is .Some(capital) {
+            if !occupied(host, capital) { host.move_to(spy, .Some(capital)); continue }
+        }
+        if action <= 7 && steal(world, target, mut host, spy) { continue }
+        if action <= 9 && rig(world, mut host, spy) { continue }
+        if most_science(world.own_cities, host, spy) is .Some(city) {
+            host.move_to(spy, .Some(city))
+            continue
+        }
+        if host.working(spy) { continue }
+        if steal(world, target, mut host, spy) || rig(world, mut host, spy) { continue }
+        let fallback = most_science(world.all_cities, host, spy)
+        host.move_to(spy, fallback)
+    }
+    for spy in 0..count {
+        if !host.can_coup(spy) || host.coup_chance(spy) < 0.7 || host.allied_to_friend(spy) { continue }
+        let seed = count.to_i32() + spy.to_i32() + world.turn
+        if host.random_int(seed, 100) < 20 { host.stage_coup(spy, 1) }
+    }
+}
+
+priv struct DraftHost { city: Option<u64> }
+impl SpyHost for DraftHost {
+    fn count(host: Self) -> u64 { 1 }
+    fn alive(host: Self, spy: u64) -> bool { true }
+    fn working(host: Self, spy: u64) -> bool { false }
+    fn location(host: Self, spy: u64) -> Option<City> { .None }
+    fn can_move(host: Self, spy: u64, city: u64) -> bool { true }
+    fn move_to(mut host: Self, spy: u64, city: Option<u64>) { host.city = city }
+    fn random_int(host: Self, seed: i32, bound: i32) -> i32 { 0 }
+    fn can_coup(host: Self, spy: u64) -> bool { false }
+    fn coup_chance(host: Self, spy: u64) -> f64 { 0.0 }
+    fn allied_to_friend(host: Self, spy: u64) -> bool { false }
+    fn stage_coup(mut host: Self, spy: u64, turns: i32) {}
+}
+
+pub fn main() {
+    let host = DraftHost { city: .None }
+    let world = World { turn: 1, capital: .Some(1), known: [], own_cities: [], all_cities: [] }
+    automate_spies(world, mut host)
+}

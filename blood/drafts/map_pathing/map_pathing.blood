@@ -1,0 +1,118 @@
+// Original: core/src/com/unciv/logic/map/MapPathing.kt
+namespace map_pathing
+
+// The host projects tiles for one civilization in map neighbor order.
+// Connections include terrain bonuses and ignore river crossing penalties.
+pub struct Tile {
+    pub neighbors: Vec<u64>, pub water: bool, pub impassable: bool,
+    pub explored: bool, pub passable: bool, pub road: bool, pub railroad: bool,
+    pub can_build_road: bool, pub can_build_railroad: bool
+}
+
+pub fn road_preferred_movement_cost(tile: Tile) -> f32 {
+    if tile.road || tile.railroad { 0.5 } else { 1.0 }
+}
+
+pub fn is_valid_road_path_tile(tile: Tile) -> bool {
+    !tile.water && !tile.impassable && tile.explored && tile.passable &&
+        (tile.road || tile.railroad || tile.can_build_road || tile.can_build_railroad)
+}
+
+pub trait PathRules {
+    fn allowed(rules: Self, tiles: [Tile], id: u64) -> bool
+    fn cost(rules: Self, tiles: [Tile], source: u64, target: u64) -> f32
+    fn heuristic(rules: Self, source: u64, target: u64) -> f32
+}
+
+priv struct Roads {}
+impl PathRules for Roads {
+    fn allowed(rules: Self, tiles: [Tile], id: u64) -> bool { is_valid_road_path_tile(tiles[id]) }
+    fn cost(rules: Self, tiles: [Tile], source: u64, target: u64) -> f32 {
+        road_preferred_movement_cost(tiles[target])
+    }
+    fn heuristic(rules: Self, source: u64, target: u64) -> f32 { 0.0 }
+}
+
+@derive(Copy)
+priv struct Entry { id: u64, priority: f32 }
+
+priv fn enqueue(mut heap: Vec<Entry>, entry: Entry) {
+    let i = heap.len()
+    heap.push(entry)
+    while i > 0 {
+        let parent = (i - 1) / 2
+        if heap[parent].priority <= entry.priority { break }
+        heap[i] = heap[parent]
+        i = parent
+    }
+    heap[i] = entry
+}
+
+priv fn dequeue(mut heap: Vec<Entry>) -> u64 {
+    let id = heap[0].id
+    let last = heap.pop() ?? return id
+    if heap.is_empty() { return id }
+    let i = 0u64
+    while i < heap.len() / 2 {
+        let child = 2 * i + 1
+        if child + 1 < heap.len() && heap[child + 1].priority < heap[child].priority { child += 1 }
+        if last.priority <= heap[child].priority { break }
+        heap[i] = heap[child]
+        i = child
+    }
+    heap[i] = last
+    id
+}
+
+pub fn get_connection<R: PathRules>(tiles: [Tile], start: u64, end: u64, rules: R) -> Option<Vec<u64>> {
+    if start >= tiles.len() || end >= tiles.len() { return .None }
+    let heap: Vec<Entry> = [Entry { id: start, priority: 0.0 }]
+    let parent: Vec<u64> = []
+    let costs: Vec<f32> = []
+    for i in 0..tiles.len() {
+        parent.push(tiles.len())
+        costs.push(0.0)
+    }
+    parent[start] = start
+    // Kotlin stops once the destination enters the reached map.
+    while parent[end] == tiles.len() {
+        if heap.is_empty() { return .None }
+        let current = dequeue(mut heap)
+        for neighbor in tiles[current].neighbors {
+            let cost = costs[current] + rules.cost(tiles, current, neighbor)
+            if !rules.allowed(tiles, neighbor) { continue }
+            if parent[neighbor] != tiles.len() && cost >= costs[neighbor] { continue }
+            costs[neighbor] = cost
+            parent[neighbor] = current
+            let priority = cost + rules.heuristic(current, neighbor)
+            enqueue(mut heap, Entry { id: neighbor, priority })
+        }
+    }
+    let path: Vec<u64> = [end]
+    let cursor = end
+    while cursor != start {
+        cursor = parent[cursor]
+        path.push(cursor)
+    }
+    for i in 0..(path.len() / 2) {
+        let j = path.len() - 1 - i
+        let temp = path[i]
+        path[i] = path[j]
+        path[j] = temp
+    }
+    .Some(path)
+}
+
+pub fn get_road_path(tiles: [Tile], start: u64, end: u64) -> Option<Vec<u64>> {
+    get_connection(tiles, start, end, Roads {})
+}
+
+pub fn main() {
+    let tile = Tile {
+        neighbors: [1u64], water: false, impassable: false, explored: true,
+        passable: true, road: false, railroad: false, can_build_road: true, can_build_railroad: false
+    }
+    let map = [tile.clone(), tile]
+    let _ = get_road_path(map, 0, 1)
+}
+

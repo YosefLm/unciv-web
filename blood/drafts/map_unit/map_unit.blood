@@ -1,0 +1,23 @@
+// Original: core/src/com/unciv/logic/map/mapunit/MapUnit.kt
+namespace map_unit
+
+pub fn display(name: str, instance: Option<str>, religion: Option<str>) -> str {
+    let base = match instance {
+        .Some(title) => "${title} ([${name}])",
+        .None => "[${name}]"
+    }
+    match religion {
+        .Some(label) => "${base} ([${label}])",
+        .None => base
+    }
+}
+pub fn short_name(name: str, instance: Option<str>) -> str {
+    match instance {
+        .Some(title) => "[${title}]",
+        .None => "[${name}]"
+    }
+}
+
+pub fn main() {
+    let _ = display("Warrior", .None, .None)
+}

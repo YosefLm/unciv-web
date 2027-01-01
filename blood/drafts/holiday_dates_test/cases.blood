@@ -1,0 +1,12 @@
+// Original: tests/src/com/unciv/logic/HolidayDatesTest.kt
+namespace holiday_dates_test
+
+pub fn easter(year: i32, month: i32, day: i32, duration: i32) -> bool {
+    if duration != 4 { return false }
+    (year == 1961 && month == 3 && day == 31) || (year == 2022 && month == 4 && day == 15)
+}
+pub fn by_date(lookup: fn(i32, i32, i32) -> str) -> bool { lookup(2022, 4, 15) == "Easter" }
+
+pub fn main() {
+    let _ = easter(1961, 3, 31, 4)
+}

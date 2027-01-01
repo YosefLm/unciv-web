@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/TechnologyDescriptions.kt
+namespace technology_descriptions
+
+pub fn enabled(title: str, names: Vec<str>, descriptions: Vec<str>) -> Vec<str> {
+    let lines: Vec<str> = []
+    if names.len() == 0 { return lines }
+    lines.push("{${title}}: ")
+    for i in 0..names.len() {
+        let name = names[i].clone()
+        let detail = descriptions[i].clone()
+        lines.push(" • ${name} (${detail})\n")
+    }
+    lines
+}
+pub fn reveal(resource: str) -> str { "Reveals [${resource}] on the map" }
+
+pub fn main() {
+    let _ = enabled("Units enabled", ["Scout"], ["Recon"])
+}

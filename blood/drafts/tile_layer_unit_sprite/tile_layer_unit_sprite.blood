@@ -1,0 +1,93 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/layers/TileLayerUnitSprite.kt
+namespace tile_layer_unit_sprite
+
+pub struct UnitView { pub civilian: bool, pub civ_name: str, pub location: str, pub inner: i32, pub outer: i32 }
+pub struct UnitSpriteSlot { pub group: i32, pub current_image_location: str }
+pub struct TileLayerUnitSprite {
+    pub x: f32, pub y: f32, pub size: f32,
+    pub civilian: Option<UnitSpriteSlot> = .None
+    pub military: Option<UnitSpriteSlot> = .None
+    pub visible: bool = false
+}
+
+// Host creates owned non-transform groups at the tile origin. Redraw clears
+// the group and adds colored layers sized with tile-local hex offsets.
+pub struct Renderer {
+    pub exists: fn(str) -> bool,
+    pub create: fn(f32, f32, f32) -> i32,
+    pub remove: fn(i32) -> (),
+    pub redraw: fn(i32, str, i32, i32) -> (),
+    pub alpha: fn(i32, f32) -> ()
+}
+
+pub fn TileLayerUnitSprite.get_sprite_slot(layer: TileLayerUnitSprite, unit: UnitView) -> Option<UnitSpriteSlot> {
+    if unit.civilian { layer.civilian.clone() } else { layer.military.clone() }
+}
+
+priv fn remove_slot(slot: Option<UnitSpriteSlot>, renderer: Renderer) {
+    let remove = renderer.remove
+    if slot is .Some(old) { remove(old.group) }
+}
+
+priv fn update_slot(layer: TileLayerUnitSprite, slot: Option<UnitSpriteSlot>, unit: Option<UnitView>,
+        shown: bool, renderer: Renderer) -> Option<UnitSpriteSlot> {
+    if shown {
+        if unit is .Some(u) {
+            let nation = u.civ_name.clone()
+            let location = u.location.clone()
+            let key = "${nation}-${location}"
+            if slot is .Some(old) {
+                if old.current_image_location == key { return slot.clone() }
+            }
+            let exists = renderer.exists
+            if !location.is_empty() && exists(location) {
+                let create = renderer.create
+                let group = if slot is .Some(previous) { previous.group } else { create(layer.x, layer.y, layer.size) }
+                let redraw = renderer.redraw
+                redraw(group, location, u.inner, u.outer)
+                return .Some(UnitSpriteSlot { group, current_image_location: key })
+            }
+        }
+    }
+    remove_slot(slot, renderer)
+    .None
+}
+
+pub fn TileLayerUnitSprite.do_update(mut layer: TileLayerUnitSprite, civilian: Option<UnitView>,
+        military: Option<UnitView>, pixels: bool, viewable: bool, renderer: Renderer) {
+    let shown = pixels && viewable
+    layer.civilian = update_slot(layer, layer.civilian, civilian, shown, renderer)
+    layer.military = update_slot(layer, layer.military, military, shown, renderer)
+}
+
+pub fn TileLayerUnitSprite.determine_visibility(mut layer: TileLayerUnitSprite) {
+    layer.visible = layer.civilian is .Some(_) || layer.military is .Some(_)
+}
+
+pub fn TileLayerUnitSprite.dim(layer: TileLayerUnitSprite, renderer: Renderer) {
+    let alpha = renderer.alpha
+    if layer.civilian is .Some(c) { alpha(c.group, 0.5) }
+    if layer.military is .Some(m) { alpha(m.group, 0.5) }
+}
+
+pub fn TileLayerUnitSprite.reset(mut layer: TileLayerUnitSprite, renderer: Renderer) {
+    remove_slot(layer.civilian, renderer)
+    remove_slot(layer.military, renderer)
+    layer.civilian = .None
+    layer.military = .None
+}
+
+priv fn exists(path: str) -> bool { !path.is_empty() }
+priv fn create(x: f32, y: f32, size: f32) -> i32 { 1 }
+priv fn remove(group: i32) {}
+priv fn redraw(group: i32, path: str, inner: i32, outer: i32) {}
+priv fn alpha(group: i32, value: f32) {}
+pub fn main() {
+    let renderer = Renderer { exists, create, remove, redraw, alpha }
+    let layer = TileLayerUnitSprite { x: 0.0, y: 0.0, size: 40.0 }
+    let scout = UnitView { civilian: false, civ_name: "Rome", location: "Scout", inner: 1, outer: 2 }
+    layer.do_update(.None, .Some(scout), true, true, renderer)
+    layer.determine_visibility()
+    layer.dim(renderer)
+    layer.reset(renderer)
+}

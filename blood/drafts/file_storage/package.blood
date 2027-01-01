@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/storage/FileStorage.kt
+Package { name: "file_storage", entry: "file_storage.main", caps: [] }

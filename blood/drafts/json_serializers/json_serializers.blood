@@ -1,0 +1,141 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/JsonSerializers.kt
+namespace json_serializers
+
+// The host JSON decoder enforces primitive types. None signals unknown wire values.
+@derive(Copy, Eq)
+pub enum Status { Unauthenticated, NotFound, InvalidContentType, InvalidJson, PayloadOverflow, LoginFailed, UsernameAlreadyOccupied, InvalidPassword, EmptyJson, InvalidUsername, InvalidDisplayName, FriendshipAlreadyRequested, AlreadyFriends, MissingPrivileges, InvalidMaxPlayersCount, AlreadyInALobby, InvalidUuid, InvalidLobbyUuid, InvalidFriendUuid, GameNotFound, InvalidMessage, WsNotConnected, LobbyFull, InvalidPlayerUUID, InternalServerError, DatabaseError, SessionError }
+pub fn encode_status(value: Status) -> i32 {
+    match value {
+        .Unauthenticated => 1000
+        .NotFound => 1001
+        .InvalidContentType => 1002
+        .InvalidJson => 1003
+        .PayloadOverflow => 1004
+        .LoginFailed => 1005
+        .UsernameAlreadyOccupied => 1006
+        .InvalidPassword => 1007
+        .EmptyJson => 1008
+        .InvalidUsername => 1009
+        .InvalidDisplayName => 1010
+        .FriendshipAlreadyRequested => 1011
+        .AlreadyFriends => 1012
+        .MissingPrivileges => 1013
+        .InvalidMaxPlayersCount => 1014
+        .AlreadyInALobby => 1015
+        .InvalidUuid => 1016
+        .InvalidLobbyUuid => 1017
+        .InvalidFriendUuid => 1018
+        .GameNotFound => 1019
+        .InvalidMessage => 1020
+        .WsNotConnected => 1021
+        .LobbyFull => 1022
+        .InvalidPlayerUUID => 1023
+        .InternalServerError => 2000
+        .DatabaseError => 2001
+        .SessionError => 2002
+    }
+}
+pub fn decode_status(wire: i32) -> Option<Status> {
+    if wire == 1000 { return .Some(.Unauthenticated) }
+    if wire == 1001 { return .Some(.NotFound) }
+    if wire == 1002 { return .Some(.InvalidContentType) }
+    if wire == 1003 { return .Some(.InvalidJson) }
+    if wire == 1004 { return .Some(.PayloadOverflow) }
+    if wire == 1005 { return .Some(.LoginFailed) }
+    if wire == 1006 { return .Some(.UsernameAlreadyOccupied) }
+    if wire == 1007 { return .Some(.InvalidPassword) }
+    if wire == 1008 { return .Some(.EmptyJson) }
+    if wire == 1009 { return .Some(.InvalidUsername) }
+    if wire == 1010 { return .Some(.InvalidDisplayName) }
+    if wire == 1011 { return .Some(.FriendshipAlreadyRequested) }
+    if wire == 1012 { return .Some(.AlreadyFriends) }
+    if wire == 1013 { return .Some(.MissingPrivileges) }
+    if wire == 1014 { return .Some(.InvalidMaxPlayersCount) }
+    if wire == 1015 { return .Some(.AlreadyInALobby) }
+    if wire == 1016 { return .Some(.InvalidUuid) }
+    if wire == 1017 { return .Some(.InvalidLobbyUuid) }
+    if wire == 1018 { return .Some(.InvalidFriendUuid) }
+    if wire == 1019 { return .Some(.GameNotFound) }
+    if wire == 1020 { return .Some(.InvalidMessage) }
+    if wire == 1021 { return .Some(.WsNotConnected) }
+    if wire == 1022 { return .Some(.LobbyFull) }
+    if wire == 1023 { return .Some(.InvalidPlayerUUID) }
+    if wire == 2000 { return .Some(.InternalServerError) }
+    if wire == 2001 { return .Some(.DatabaseError) }
+    if wire == 2002 { return .Some(.SessionError) }
+    return .None
+}
+
+@derive(Copy, Eq)
+pub enum Message { InvalidMessage, GameStarted, UpdateGameData, ClientDisconnected, ClientReconnected, IncomingChatMessage, IncomingInvite, IncomingFriendRequest, FriendshipChanged, LobbyJoin, LobbyClosed, LobbyLeave, LobbyKick, AccountUpdated }
+pub fn encode_message(value: Message) -> str {
+    match value {
+        .InvalidMessage => "invalidMessage"
+        .GameStarted => "gameStarted"
+        .UpdateGameData => "updateGameData"
+        .ClientDisconnected => "clientDisconnected"
+        .ClientReconnected => "clientReconnected"
+        .IncomingChatMessage => "incomingChatMessage"
+        .IncomingInvite => "incomingInvite"
+        .IncomingFriendRequest => "incomingFriendRequest"
+        .FriendshipChanged => "friendshipChanged"
+        .LobbyJoin => "lobbyJoin"
+        .LobbyClosed => "lobbyClosed"
+        .LobbyLeave => "lobbyLeave"
+        .LobbyKick => "lobbyKick"
+        .AccountUpdated => "accountUpdated"
+    }
+}
+pub fn decode_message(wire: str) -> Option<Message> {
+    if wire == "invalidMessage" { return .Some(.InvalidMessage) }
+    if wire == "gameStarted" { return .Some(.GameStarted) }
+    if wire == "updateGameData" { return .Some(.UpdateGameData) }
+    if wire == "clientDisconnected" { return .Some(.ClientDisconnected) }
+    if wire == "clientReconnected" { return .Some(.ClientReconnected) }
+    if wire == "incomingChatMessage" { return .Some(.IncomingChatMessage) }
+    if wire == "incomingInvite" { return .Some(.IncomingInvite) }
+    if wire == "incomingFriendRequest" { return .Some(.IncomingFriendRequest) }
+    if wire == "friendshipChanged" { return .Some(.FriendshipChanged) }
+    if wire == "lobbyJoin" { return .Some(.LobbyJoin) }
+    if wire == "lobbyClosed" { return .Some(.LobbyClosed) }
+    if wire == "lobbyLeave" { return .Some(.LobbyLeave) }
+    if wire == "lobbyKick" { return .Some(.LobbyKick) }
+    if wire == "accountUpdated" { return .Some(.AccountUpdated) }
+    return .None
+}
+
+@derive(Copy, Eq)
+pub enum Friendship { Accepted, Rejected, Deleted }
+pub fn encode_friendship(value: Friendship) -> str {
+    match value {
+        .Accepted => "accepted"
+        .Rejected => "rejected"
+        .Deleted => "deleted"
+    }
+}
+pub fn decode_friendship(wire: str) -> Option<Friendship> {
+    if wire == "accepted" { return .Some(.Accepted) }
+    if wire == "rejected" { return .Some(.Rejected) }
+    if wire == "deleted" { return .Some(.Deleted) }
+    return .None
+}
+
+// A missing key selects InvalidMessage. An unknown value fails dispatch.
+pub fn select_deserializer(field: Option<str>) -> Option<Message> {
+    let .Some(value) = field else { return .Some(.InvalidMessage) }
+    return decode_message(value)
+}
+
+// Host codecs implement java.time.Instant and UUID parsing and canonical formatting.
+pub struct Instant { pub seconds: i64, pub nanos: i32 }
+pub struct Uuid { pub high: i64, pub low: i64 }
+pub struct Codecs {
+    pub parse_instant: fn(str) -> Option<Instant>
+    pub format_instant: fn(Instant) -> str
+    pub parse_uuid: fn(str) -> Option<Uuid>
+    pub format_uuid: fn(Uuid) -> str
+}
+pub fn main() {
+    let selected = select_deserializer(.Some(encode_message(.GameStarted)))
+    let status = decode_status(1000)
+}

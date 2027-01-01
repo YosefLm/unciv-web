@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/logic/multiplayer/storage/DropBox.kt
+namespace drop_box
+
+pub fn path(name: str) -> str { "/MultiplayerGames/${name}" }
+pub fn cooldown(parsed: bool, seconds: i32) -> i32 { if parsed { seconds } else { 300 } }
+pub fn classify(prefix: str) -> str {
+    if prefix == "too_many_requests/" { return "RateLimit" }
+    if prefix == "path/not_found/" { return "FileNotFound" }
+    if prefix == "path/conflict/file" { return "Conflict" }
+    "Error"
+}
+
+pub fn main() {
+    let _ = cooldown(false, 0)
+}

@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/ReligionPickerScreenCommon.kt
+namespace religion_picker_screen_common
+
+pub fn belief_width(stage: f32) -> f32 { stage * 0.5 - 52.0 }
+pub fn description_width(scroll: f32) -> f32 { if scroll < 700.0 { scroll - 40.0 } else { 0.0 } }
+pub fn link(selected: bool, target: str) -> str {
+    if selected { return target.clone() }
+    "Tutorial/Religion"
+}
+
+pub fn main() {
+    let _ = description_width(680.0)
+}

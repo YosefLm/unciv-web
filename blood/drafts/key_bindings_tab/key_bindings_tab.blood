@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/popups/options/KeyBindingsTab.kt
+namespace key_bindings_tab
+
+pub fn conflict(key: str, same_category: Vec<str>, other_scope: Vec<str>) -> bool {
+    let seen = false
+    for i in 0..same_category.len() {
+        if same_category[i] == key {
+            if seen { return true }
+            seen = true
+        }
+    }
+    for j in 0..other_scope.len() {
+        if other_scope[j] == key { return true }
+    }
+    false
+}
+
+pub fn main() {
+    let _ = conflict("Q", ["Q"], ["W"])
+}

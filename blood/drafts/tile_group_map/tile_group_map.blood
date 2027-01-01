@@ -1,0 +1,11 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/TileGroupMap.kt
+namespace tile_group_map
+
+pub fn position(bottom_x: f32, bottom_y: f32, stage_x: f32, stage_y: f32, size: f32) -> Vec<f32> {
+    let scale = 1.0 / (0.8 * size)
+    [(bottom_x + stage_x - size / 2.0) * scale, (bottom_y + stage_y - size / 2.0) * scale]
+}
+
+pub fn main() {
+    let _ = position(0.0, 0.0, 20.0, 30.0, 50.0)
+}

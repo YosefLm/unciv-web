@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/managers/VictoryManager.kt
+Package { name: "victory_manager", caps: [], entry: "victory_manager.main" }

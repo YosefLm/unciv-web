@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/citybutton/InfluenceTable.kt
+Package { name: "influence_table", caps: [], entry: "influence_table.main" }

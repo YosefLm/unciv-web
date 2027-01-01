@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/models/ruleset/Event.kt
+namespace event
+
+// -1 represents null. Empty events intentionally return an empty list.
+pub fn choice_count(available: bool, total: i32, matching: i32, first_only: bool) -> i32 {
+    if !available { return -1 }
+    if total == 0 { return 0 }
+    if matching == 0 { return -1 }
+    if first_only { return 1 }
+    matching
+}
+pub fn triggered(previous: bool, triggerable: bool, applies: bool, activated: bool) -> bool {
+    previous || (triggerable && applies && activated)
+}
+pub fn link(name: str) -> str { "Event/${name}" }
+
+pub fn main() {
+    let _ = choice_count(true, 2, 2, true)
+}

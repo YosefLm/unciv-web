@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/MapEditorToolsDrawer.kt
+namespace map_editor_tools_drawer
+
+pub fn can_drag(busy: bool, pointer: i32, button: i32, x: f32, left: f32, desktop: bool) -> bool {
+    let width: f32 = if desktop { 10.0 } else { 25.0 }
+    !busy && (pointer != 0 || button == 0) && x >= left && x <= left + width
+}
+pub fn release(old: f32, split: f32) -> f32 {
+    if old < 0.0 || old - split >= 0.001 || split - old >= 0.001 { return split }
+    if split > 0.5 { 0.0 } else { 1.0 }
+}
+
+pub fn main() {
+    let _ = release(1.0, 1.0)
+}

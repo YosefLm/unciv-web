@@ -1,0 +1,186 @@
+// Original: core/src/com/unciv/models/ruleset/unique/expressions/Parser.kt
+namespace parser
+
+pub struct Problem { pub position: u64, pub syntax: bool, pub message: str }
+pub struct Node { pub symbol: str, pub args: Vec<u64> }
+pub struct Tree { pub nodes: Vec<Node>, pub root: u64 }
+struct Engine { text: str, pos: u64, last: u64, nodes: Vec<Node> }
+fn Engine.skip(mut p: Engine) {
+    while p.pos < p.text.len() && p.text.byte(p.pos) <= 32 { p.pos += 1 }
+}
+fn Engine.peek(p: Engine) -> u8 {
+    if p.pos >= p.text.len() { return 0 }
+    p.text.byte(p.pos)
+}
+fn Engine.add(mut p: Engine, symbol: str, args: Vec<u64>) -> u64 {
+    let index = p.nodes.len()
+    p.nodes.push(Node { symbol: symbol.clone(), args: args.clone() })
+    index
+}
+fn numeric(ch: u8) -> bool { ch == '.' || (ch >= '0' && ch <= '9') }
+fn letter(ch: u8) -> bool { ch >= 128 || (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') }
+fn Engine.close(mut p: Engine) fails { Problem } {
+    if p.peek() == 0 { fail Problem { position: p.last, syntax: true, message: "Unmatched opening parenthesis" } }
+    if p.peek() != ')' { fail Problem { position: p.pos, syntax: false, message: "Expected closing parenthesis" } }
+    p.last = p.pos
+    p.pos += 1
+}
+fn Engine.operand(mut p: Engine) -> u64 fails { Problem } {
+    p.skip()
+    let start = p.pos
+    let ch = p.peek()
+    if ch == 0 { fail Problem { position: p.last, syntax: true, message: "Missing operand" } }
+    p.last = start
+    if ch == '(' {
+        p.pos += 1
+        let inner = p.expression(0)?
+        p.close()?
+        return inner
+    }
+    if ch == ']' { fail Problem { position: start, syntax: false, message: "Unmatched square braces" } }
+    if ch == '[' {
+        let depth = 1i32
+        p.pos += 1
+        while p.pos < p.text.len() && depth > 0 {
+            if p.peek() == '[' { depth += 1 }
+            if p.peek() == ']' { depth -= 1 }
+            p.pos += 1
+        }
+        if depth != 0 { fail Problem { position: p.pos, syntax: false, message: "Unmatched square braces" } }
+        p.last = p.pos - 1
+        if p.pos == start + 2 { fail Problem { position: p.last, syntax: false, message: "Empty square braces" } }
+    } else if numeric(ch) {
+        while numeric(p.peek()) { p.pos += 1 }
+    } else if p.text[start..p.text.len()].starts_with("√") {
+        p.pos += 3
+    } else if letter(ch) {
+        while letter(p.peek()) || numeric(p.peek()) && p.peek() != '.' || p.peek() == '_' { p.pos += 1 }
+    } else if ch == '-' { p.pos += 1 }
+    else { fail Problem { position: start, syntax: true, message: "Missing operand" } }
+    let token = p.text[start..p.pos].clone()
+    let args: Vec<u64> = []
+    if numeric(ch) {
+        let _ = std.num.parse_f64(token) catch {
+            std.Malformed {} => { fail Problem { position: start, syntax: true, message: "Invalid constant: ${token}" } }
+        }
+    } else if token == "min" || token == "max" {
+        p.skip()
+        if p.peek() != '(' { fail Problem { position: p.pos, syntax: false, message: "Expected opening parenthesis" } }
+        loop {
+            p.last = p.pos
+            p.pos += 1
+            let arg = p.expression(0)?
+            args.push(arg)
+            if p.peek() != ',' { break }
+        }
+        p.close()?
+        if args.len() < 2 { fail Problem { position: start, syntax: false, message: "Function ${token} requires at least two arguments" } }
+    } else if token == "-" || token == "sqrt" || token == "√" || token == "abs" || token == "ceil" || token == "floor" {
+        let child = p.operand()?
+        args.push(child)
+    } else if ch != '[' && token != "pi" && token != "π" && token != "e" {
+        fail Problem { position: start, syntax: false, message: "Unknown identifier: ${token}" }
+    }
+    p.add(token, args)
+}
+fn Engine.expression(mut p: Engine, minimum: i32) -> u64 fails { Problem } {
+    let left = p.operand()?
+    loop {
+        p.skip()
+        let op = p.peek()
+        let rank: i32 = match op {
+            '+' | '-' => 2
+            '*' | '/' | '%' => 3
+            '^' => 4
+            _ => -1
+        }
+        if rank < minimum { break }
+        p.last = p.pos
+        let symbol = p.text[p.pos..p.pos + 1].clone()
+        p.pos += 1
+        let right = p.expression(if op == '^' { rank } else { rank + 1 })?
+        left = p.add(symbol, [left, right])
+    }
+    left
+}
+pub fn parse(text: str) -> Tree fails { Problem } {
+    let p = Engine { text: text.clone(), pos: 0, last: 0, nodes: [] }
+    let root = p.expression(0)?
+    if p.peek() == ')' { fail Problem { position: p.pos, syntax: true, message: "Unmatched closing parenthesis" } }
+    if p.pos != text.len() { fail Problem { position: p.pos, syntax: false, message: "Unexpected token" } }
+    Tree { nodes: p.nodes, root: root }
+}
+pub fn Tree.evaluate(t: Tree, resolve: fn(str) -> f64) -> f64 {
+    let values: Vec<f64> = []
+    for node in t.nodes {
+        let op = node.symbol
+        let args = node.args
+        let n = 0.0f64
+        if args.len() == 0 {
+            if op == "pi" || op == "π" { n = 3.141592653589793 }
+            else if op == "e" { n = 2.718281828459045 }
+            else if op.starts_with("[") { n = resolve(op[1..op.len() - 1].clone()) }
+            else { n = std.num.parse_f64(op) ?? 0.0 }
+        } else {
+            n = values[args[0]]
+            if args.len() == 1 {
+                if op == "-" { n = -n }
+                else if op == "abs" { n = n.abs() }
+                else if op == "floor" { n = n.floor() }
+                else if op == "ceil" { n = n.ceil() }
+                else { n = n.sqrt() }
+            } else {
+                for i in 1..args.len() {
+                    let r = values[args[i]]
+                    if op == "+" { n += r }
+                    else if op == "-" { n -= r }
+                    else if op == "*" { n *= r }
+                    else if op == "/" { n = if r == 0.0 { 0.0 } else { n / r } }
+                    else if op == "%" { n = ((n % r) + r) % r }
+                    else if op == "^" { n = std.f64.pow(n, r) }
+                    else if (op == "min" && r < n) || (op == "max" && r > n) { n = r }
+                }
+            }
+        }
+        values.push(n)
+    }
+    values[t.root]
+}
+fn empty_context(name: str) -> f64 { 0.0 }
+pub fn main() {
+    try {
+        let tree = parse("1+max(2,3)")?
+        let _ = tree.evaluate(empty_context)
+    } catch { _ => return }
+}
+
+pub fn eval(text: str, resolve: fn(str) -> f64) -> f64 fails { Problem } {
+    let tree = parse(text)?
+    tree.evaluate(resolve)
+}
+pub fn debug_description(text: str) -> str fails { Problem } {
+    let tree = parse(text)?
+    let labels: Vec<str> = []
+    for node in tree.nodes {
+        let op = node.symbol
+        let args = node.args
+        let label = op.clone()
+        if args.len() == 0 {
+            if op.starts_with("[") { label = "[Countable: ${op[1..op.len() - 1]}]" }
+            else if numeric(op.byte(0)) && !op.contains(".") { label.push(".0") }
+        } else if op == "min" || op == "max" {
+            label = "[FunctionCall: ${op}("
+            for i in 0..args.len() {
+                if i > 0 { label.push(", ") }
+                label.push(labels[args[i]])
+            }
+            label.push(")]")
+        } else if args.len() == 1 {
+            label = "(${op} ${labels[args[0]]})"
+        } else {
+            label = "(${labels[args[0]]} ${op} ${labels[args[1]]})"
+        }
+        labels.push(label)
+    }
+    labels[tree.root].clone()
+}

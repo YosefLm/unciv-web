@@ -1,0 +1,97 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleCityCommands.kt
+namespace console_city_commands
+
+// Host parses CLI values and resolves selected objects before dispatch.
+pub enum Command {
+    CheckFilter(str), Add(i32), Remove, SetPop(i32), SetName(str),
+    AddTile(i32, Option<i32>), RemoveTile, Religion(str, i32),
+    SetHealth(Option<i32>), AddBuilding(str), RemoveBuilding(str), SetPuppet(Option<bool>)
+}
+pub struct Tile { pub id: i32, pub center: bool, pub owner_city: Option<i32> }
+pub enum Effect {
+    Found(i32, i32), Destroy(bool), Population(i32), Rename(str),
+    TakeOwnership(i32, i32), Relinquish(i32), Pressure(str, i32), RefreshPressure(i32),
+    Health(i32), Building(i32, bool), Puppet(bool)
+}
+pub enum Response { Ok, Hint(str), Error(str) }
+pub struct Host {
+    pub selected_tile: fn() -> Tile
+    pub matches: fn(str) -> bool
+    pub major_or_city_state: fn(i32) -> bool
+    pub adjacent_to_city: fn(i32) -> bool
+    pub tiles_in_distance: fn(i32) -> Vec<Tile>
+    pub find_religion: fn(str) -> Option<str>
+    pub pressure: fn(str) -> i32
+    pub max_health: fn() -> i32
+    pub find_building: fn(str) -> Option<i32>
+    pub apply: fn(Effect)
+}
+fn building(h: Host, name: str, add: bool) -> Response {
+    let find = h.find_building
+    let .Some(id) = find(name) else { return .Error("Unknown building") }
+    let apply = h.apply
+    apply(.Building(id, add))
+    return .Ok
+}
+pub fn execute(h: Host, cmd: Command) -> Response {
+    let apply = h.apply
+    let selected = h.selected_tile
+    match cmd {
+        .CheckFilter(text) => {
+            let matches = h.matches
+            if matches(text) { return .Hint("true") }
+            return .Hint("false")
+        }
+        .Add(civ) => {
+            let valid = h.major_or_city_state
+            if !valid(civ) { return .Error("Can only add cities to major civs or city states") }
+            let tile = selected()
+            if tile.center { return .Error("Tile already contains a city center") }
+            apply(.Found(civ, tile.id))
+        }
+        .Remove => apply(.Destroy(true))
+        .SetPop(n) => {
+            if n < 1 { return .Error("Population must be at least 1") }
+            apply(.Population(n))
+        }
+        .SetName(name) => apply(.Rename(name.clone()))
+        .AddTile(city, radius) => {
+            let tile = selected()
+            let adjacent = h.adjacent_to_city
+            if !adjacent(city) { return .Error("Tile is not adjacent to any tile already owned by the city") }
+            if tile.center { return .Error("Cannot transfer city center") }
+            let nearby = h.tiles_in_distance
+            for other in nearby(radius ?? 0) {
+                if other.center { continue }
+                if other.owner_city is .Some(owner) {
+                    if owner == city { continue }
+                }
+                apply(.TakeOwnership(city, other.id))
+            }
+        }
+        .RemoveTile => apply(.Relinquish(selected().id))
+        .Religion(name, delta) => {
+            let find = h.find_religion
+            let pressure = h.pressure
+            let .Some(key) = find(name) else { return .Error("'${name}' is not a known religion") }
+            let floor = -pressure(key.clone())
+            let amount = if delta < floor { floor } else { delta }
+            apply(.Pressure(key.clone(), amount))
+            apply(.RefreshPressure(0))
+        }
+        .SetHealth(requested) => {
+            let maximum = h.max_health
+            let max = maximum()
+            let health = requested ?? max
+            if health < 1 || health > max { return .Error("Number out of range") }
+            apply(.Health(health))
+        }
+        .AddBuilding(name) => { return building(h, name, true) }
+        .RemoveBuilding(name) => { return building(h, name, false) }
+        .SetPuppet(value) => apply(.Puppet(value ?? true))
+    }
+    return .Ok
+}
+pub fn main() {
+    let command: Command = .SetHealth(.None)
+}

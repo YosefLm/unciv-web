@@ -1,0 +1,122 @@
+// Original: tests/src/com/unciv/logic/TranslationTests.kt
+namespace translation_tests
+
+pub trait Host {
+    fn reset_english(mut h: Self)
+    fn add(mut h: Self, original: str, translated: str)
+    fn set_capitalization(mut h: Self, enabled: bool)
+    fn translate(h: Self, source: str) -> str from {}
+    fn parameters(h: Self, source: str) -> Vec<str> from {}
+    // None represents Kotlin's IllegalArgumentException for incorrect arity.
+    fn fill(h: Self, source: str, values: Vec<str>) -> Option<str> from {}
+}
+pub fn fill_placeholders<H: Host>(h: H) -> bool {
+    let pair: Vec<str> = ["x", "y"]
+    let one: Vec<str> = ["x"]
+    if h.fill("Gain [a] and [b]", pair) != .Some("Gain [x] and [y]") { return false }
+    if h.fill("[a [b]]", one) != .Some("[x]") { return false }
+    h.fill("Gain [a] and [b] or [c]?", pair).is_none()
+}
+pub fn single(values: Vec<str>, expected: str) -> bool {
+    values.len() == 1 && values[0] == expected
+}
+pub fn nested<H: Host>(mut h: H) -> bool {
+    let outer = "The brother of [[my [best friend]] and [[America]'s greatest [Dad]]]"
+    let inner = "[my [best friend]] and [[America]'s greatest [Dad]]"
+    if !single(h.parameters("The city of [New [York]]"), "New [York]") { return false }
+    if !single(h.parameters("The city of [New [York]]]"), "New [York]") { return false }
+    if h.parameters("The city of [[New [York]").len() != 0 { return false }
+    if !single(h.parameters(outer), inner) { return false }
+    let parts = h.parameters(inner)
+    if parts.len() != 2 || parts[0] != "my [best friend]" || parts[1] != "[America]'s greatest [Dad]" { return false }
+    if !single(h.parameters("Foo [a] <when [b]>"), "a") { return false }
+    h.reset_english()
+    h.add("The brother of [person]", "The sibling of [person]")
+    if h.translate("The brother of [bob]") != "The sibling of bob" { return false }
+    h.add("[a] and [b]", "[a] and indeed [b]")
+    h.add("my [whatever]", "mine own [whatever]")
+    h.add("[place]'s greatest [job]", "the greatest [job] in [place]")
+    h.add("Dad", "Father")
+    h.add("best friend", "closest ally")
+    h.add("America", "The old British colonies")
+    let pair = h.parameters("[Dad] and [my [best friend]]")
+    if pair.len() != 2 || pair[0] != "Dad" || pair[1] != "my [best friend]" { return false }
+    if h.translate("[Dad] and [my [best friend]]") != "Father and indeed mine own closest ally" { return false }
+    h.translate(outer) == "The sibling of mine own closest ally and indeed the greatest Father in The old British colonies"
+}
+pub fn brackets<H: Host>(mut h: H) -> bool {
+    h.reset_english()
+    h.add("a", "A")
+    h.add("b", "B")
+    h.add("c", "C")
+    h.add("x", "X")
+    h.add("y", "Y")
+    h.add("z", "Z")
+    h.add("base", "Base")
+    h.add("base [arg]", "Phase [arg]")
+    h.add("when [arg]", "When [arg]")
+    h.add("a [arg]", "á [arg]")
+    h.add("b [arg]", "µ [arg]")
+    h.add("a b", "A+B")
+    h.add("{a", "{à")
+    h.add("a {b", "à {B")
+    h.add("a ", "A+1")
+    h.add("a  ", "A+2")
+    h.add("Foobar", "FooBar")
+    h.add("Foo bar", "Foo+Bar")
+    h.set_capitalization(false)
+    if h.translate("[a]") != "A" { return false }
+    if h.translate("x [a] y [b] z") != "x A y B z" { return false }
+    if h.translate("[a][b]") != "AB" { return false }
+    if h.translate("[]") != "" { return false }
+    if h.translate("[a [b]]") != "á B" { return false }
+    if h.translate("[a [b [c]]]") != "á µ C" { return false }
+    if h.translate("[a {b}]") != "a B" { return false }
+    if h.translate("a [b") != "a [b" { return false }
+    if h.translate("a b]") != "a b]" { return false }
+    if h.translate("[a]]") != "A]" { return false }
+    if h.translate("[[a]") != "[[a]" { return false }
+    if h.translate("[a][b") != "A[b" { return false }
+    if h.translate("{a}") != "A" { return false }
+    if h.translate("x {a b} y") != "x A+B y" { return false }
+    if h.translate("{a}{b}") != "AB" { return false }
+    if h.translate("{a [b]}") != "á B" { return false }
+    if h.translate("{a}}") != "A}" { return false }
+    if h.translate("a {b") != "a {b" { return false }
+    if h.translate("a b}") != "a b}" { return false }
+    if h.translate("{a} [b]") != "A [b]" { return false }
+    if h.translate("[a] {b}") != "A {b}" { return false }
+    if h.translate("{a} and [b] {c}") != "A and [b] C" { return false }
+    if h.translate("[a] and {b} [c]") != "A and {b} C" { return false }
+    if h.translate("base <a>") != "Base A" { return false }
+    if h.translate("base <a> <b>") != "Base A B" { return false }
+    if h.translate("base <a><b>") != "Base A B" { return false }
+    if h.translate("base  <a>  ") != "Base A" { return false }
+    if h.translate("base [x] <when [y]>") != "Phase X When Y" { return false }
+    if h.translate("base {a b} <when {c}>") != "base A+B when C" { return false }
+    if h.translate("base <a> ") != "Base A" { return false }
+    if h.translate("a  b   <x>") != "a  b X" { return false }
+    if h.translate("a   b   <x>") != "a   b X" { return false }
+    if h.translate(" base <a>") != " base A" { return false }
+    if h.translate("a < b") != "a < b" { return false }
+    if h.translate("a > b") != "a > b" { return false }
+    if h.translate("a > b <") != "a > b <" { return false }
+    if h.translate("[a] < [b]") != "A < B" { return false }
+    if h.translate("<[a b]") != "<A+B" { return false }
+    if h.translate("<[a  b]") != "<a  b" { return false }
+    if h.translate("x   <[a]") != "x   <A" { return false }
+    if h.translate("base <a> <b> tail") != "base tail A B" { return false }
+    if h.translate("Foo <a> bar") != "Foo+Bar A" { return false }
+    if h.translate("Foo <a>bar") != "Foo+Bar A" { return false }
+    if h.translate("Foo<a> bar") != "FooBar A" { return false }
+    if h.translate("Foo<a>bar") != "FooBar A" { return false }
+    if h.translate("{{a}") != "{{a}" { return false }
+    if h.translate("{a {b} c}") != "a B c" { return false }
+    if h.translate("[][[]") != "[[]" { return false }
+    if h.translate("[]][[]") != "][[]" { return false }
+    true
+}
+pub fn main() {
+    let values: Vec<str> = ["New [York]"]
+    let _ = single(values, "New [York]")
+}

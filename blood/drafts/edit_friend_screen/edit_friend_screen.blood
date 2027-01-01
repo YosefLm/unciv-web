@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/screens/multiplayerscreens/EditFriendScreen.kt
+namespace edit_friend_screen
+
+pub fn save_action(unchanged: bool, name_taken: bool, id_taken: bool, valid: bool) -> str {
+    if unchanged { return "Back" }
+    if name_taken && id_taken { return "Player name already used!" }
+    if !valid { return "Player ID is incorrect" }
+    "Edit"
+}
+pub fn edit_name(typed: str, embedded: str) -> str {
+    if typed == "" { return embedded.clone() }
+    typed.clone()
+}
+pub fn id_width(stage: f32, paste: f32) -> f32 { 2.0 * stage / 3.0 - paste }
+
+pub fn main() {
+    let _ = save_action(false, true, true, true)
+}

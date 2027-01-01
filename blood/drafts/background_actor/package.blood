@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/BackgroundActor.kt
+Package { name: "background_actor", caps: [], entry: "background_actor.main" }

@@ -1,0 +1,122 @@
+// Original: core/src/com/unciv/logic/battle/Battle.kt
+namespace battle
+
+@derive(Copy)
+pub struct Damage { pub attacker_dealt: i32 = 0
+    pub defender_dealt: i32 = 0
+}
+pub fn plus(a: Damage, b: Damage) -> Damage {
+    return Damage { attacker_dealt: a.attacker_dealt + b.attacker_dealt,
+        defender_dealt: a.defender_dealt + b.defender_dealt }
+}
+
+// Each host is scoped to one attack. Queries read live state after prior effects.
+pub enum Query {
+    AtOrigin, EnemyStillPresent, MustSetup, SetUp, HasMovement, Nuclear,
+    AttackerUnit, AttackerCity, DefenderUnit, DefenderCity, Air, Melee, Ranged,
+    AttackerDead, DefenderDead, BarbarianCamp, Exploring, SelfDestructs, Moving,
+    CapturedCivilianOnSameTile, MoveAfterAttack, AttacksLeft, FortifiedSleepingOrGuarding
+}
+pub enum Action {
+    MoveToOrigin, Setup, SpendOne, Pillage(i32), Nuke, RememberAttack, CombatUniques,
+    Notify(Damage), CampAttacked, HandleCityDefeat, KillUniques, AttackerDamageUniques,
+    DefenderDamageUniques, WakeDefender, DestroyAttacker, StopMoving, DestroyImprovements,
+    Advance, MarkCityAttacked, IncrementAttacks, EndMovement, ClearStance, AddExperience,
+    RemoveBombardNotification
+}
+pub enum Phase { Intercept, ExtraRanged, Direct }
+pub struct Host {
+    pub query: fn(Query) -> bool
+    pub apply: fn(Action)
+    pub path: fn() -> Vec<i32>
+    pub movement: fn() -> f32
+    pub health: fn() -> i32
+    pub can_pillage_improvement: fn(i32) -> bool
+    pub damage: fn(Phase) -> Damage
+    pub try_withdraw: fn() -> bool
+    pub try_capture: fn() -> bool
+}
+pub fn prepare(h: Host, heal: bool) -> bool {
+    let query = h.query
+    let apply = h.apply
+    let path = h.path
+    let tiles = path()
+    apply(.MoveToOrigin)
+    if !query(.AtOrigin) || !query(.EnemyStillPresent) { return false }
+    if query(.MustSetup) && !query(.SetUp) && query(.HasMovement) {
+        apply(.Setup)
+        apply(.SpendOne)
+    }
+    if heal {
+        let movement = h.movement
+        let health = h.health
+        let can_pillage = h.can_pillage_improvement
+        for tile in tiles {
+            if movement() <= 1.0 || health() > 90 { break }
+            if can_pillage(tile) { apply(.Pillage(tile)) }
+        }
+    }
+    return query(.HasMovement)
+}
+pub fn consume_attack(h: Host) {
+    let query = h.query
+    let apply = h.apply
+    if !query(.AttackerUnit) {
+        if query(.AttackerCity) { apply(.MarkCityAttacked) }
+        return
+    }
+    if query(.CapturedCivilianOnSameTile) { return }
+    apply(.IncrementAttacks)
+    if query(.MoveAfterAttack) || query(.AttacksLeft) {
+        if !query(.Air) && !(query(.Melee) && query(.DefenderDead)) { apply(.SpendOne) }
+    } else { apply(.EndMovement) }
+    if query(.FortifiedSleepingOrGuarding) { apply(.ClearStance) }
+}
+pub fn attack_or_nuke(h: Host) -> Damage {
+    let query = h.query
+    let apply = h.apply
+    let damage = h.damage
+    let withdraw = h.try_withdraw
+    let capture = h.try_capture
+    if query(.AttackerUnit) && query(.Nuclear) {
+        apply(.Nuke)
+        return Damage {}
+    }
+    apply(.RememberAttack)
+    let intercepted = Damage {}
+    if query(.AttackerUnit) && query(.Air) {
+        intercepted = damage(.Intercept)
+        if query(.AttackerDead) { return intercepted }
+    }
+    if withdraw() { return Damage {} }
+    let defeated_city = query(.DefenderCity) && query(.DefenderDead)
+    let extra = damage(.ExtraRanged)
+    apply(.CombatUniques)
+    let dealt = plus(damage(.Direct), extra)
+    let captured = capture()
+    if !captured { apply(.Notify(dealt)) }
+    if query(.BarbarianCamp) { apply(.CampAttacked) }
+    apply(.HandleCityDefeat)
+    apply(.KillUniques)
+    if query(.AttackerUnit) && query(.DefenderUnit) {
+        apply(.AttackerDamageUniques)
+        if !query(.Ranged) { apply(.DefenderDamageUniques) }
+    }
+    if !query(.DefenderDead) && query(.DefenderUnit) && query(.Exploring) { apply(.WakeDefender) }
+    if query(.AttackerUnit) {
+        if query(.SelfDestructs) { apply(.DestroyAttacker) }
+        else if query(.Moving) { apply(.StopMoving) }
+        apply(.DestroyImprovements)
+    }
+    if !captured { apply(.Advance) }
+    consume_attack(h)
+    if !defeated_city { apply(.AddExperience) }
+    if query(.AttackerCity) { apply(.RemoveBombardNotification) }
+    return plus(dealt, intercepted)
+}
+pub fn move_and_attack(h: Host) {
+    if prepare(h, true) { let dealt = attack_or_nuke(h) }
+}
+pub fn main() {
+    let damage = plus(Damage { attacker_dealt: 10 }, Damage { defender_dealt: 4 })
+}

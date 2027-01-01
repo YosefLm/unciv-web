@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/battle/CityCombatant.kt
+Package { name: "city_combatant", caps: [], entry: "city_combatant.main" }

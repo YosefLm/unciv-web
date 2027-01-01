@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/logic/city/managers/CityConquestFunctions.kt
+namespace city_conquest_functions
+
+pub fn multiplier(percentages: Vec<f32>) -> f32 {
+    let total: f32 = 1.0
+    for percentage in percentages { total *= 1.0 + percentage / 100.0 }
+    total
+}
+// Host supplies the tile-seeded draw in 0..39.
+pub fn capture_gold(population: i32, draw: i32, turns_owned: i32, city: Vec<f32>, conqueror: Vec<f32>) -> i32 {
+    let turns = turns_owned
+    if turns < 0 { turns = 0 }
+    if turns > 50 { turns = 50 }
+    let base = (20 + 10 * population + draw).to_f32()
+    (base * (turns.to_f32() / 50.0) * multiplier(city) * multiplier(conqueror)).to_i32()
+}
+
+pub fn main() {
+    let _ = capture_gold(5, 10, 25, [], [])
+}

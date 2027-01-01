@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/ui/components/extensions/Scene2dExtensions.kt
+namespace scene2d_extensions
+
+pub fn rgb(r: i32, g: i32, b: i32) -> Vec<f32> {
+    [r.to_f32() / 255.0, g.to_f32() / 255.0, b.to_f32() / 255.0, 1.0]
+}
+pub fn color(hex: i32) -> Vec<f32> {
+    rgb(hex / 65536, (hex / 256) % 256, hex % 256)
+}
+
+pub fn main() {
+    let _ = color(16777215)
+}

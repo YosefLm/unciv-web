@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/GameOptionsTable.kt
+namespace game_options_table
+
+pub struct Range { pub minimum: i32, pub maximum: i32 }
+pub fn limits(low: i32, high: i32, cap: i32, changed_low: bool) -> Range {
+    let a = if low > cap { cap } else { low }
+    let b = if high > cap { cap } else { high }
+    if a > b {
+        if changed_low { b = a } else { a = b }
+    }
+    .{ minimum: a, maximum: b }
+}
+pub fn additional_random(minimum: i32, players: i32) -> i32 { minimum - players }
+
+pub fn main() {
+    let _ = limits(3, 2, 5, true)
+}

@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/components/extensions/MusicControls.kt
+namespace music_controls
+
+pub fn pause_seconds(pos: i32) -> i32 {
+    if pos >= 0 && pos <= 10 { return pos }
+    if pos >= 11 && pos <= 20 { return pos * 2 - 10 }
+    if pos >= 21 && pos <= 26 { return pos * 5 - 70 }
+    pos * 15 - 330
+}
+pub fn slider_pos(seconds: i32) -> i32 {
+    if seconds >= 0 && seconds <= 10 { return seconds }
+    if seconds >= 11 && seconds <= 30 { return (seconds + 10) / 2 }
+    if seconds >= 31 && seconds <= 60 { return (seconds + 10) / 5 }
+    (seconds + 330) / 15
+}
+
+pub fn main() {
+    let _ = pause_seconds(26)
+}

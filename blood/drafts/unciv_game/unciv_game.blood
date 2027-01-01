@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/UncivGame.kt
+namespace unciv_game
+
+// Host executes in order so nested screen changes see the correct input stage.
+pub fn pop_actions(depth: i32, silent: bool, world: bool) -> Vec<str> {
+    if depth == 1 {
+        if silent { return ["exit"] }
+        return ["pause_music", "stop_autoplay", "confirm_exit"]
+    }
+    let actions: Vec<str> = ["remove_last", "set_input_stage", "set_screen"]
+    if world { actions.push("request_world_update") }
+    actions.push("resume")
+    actions.push("defer_dispose_previous")
+    actions
+}
+
+pub fn main() {
+    let _ = pop_actions(2, false, true)
+}

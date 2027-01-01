@@ -1,0 +1,25 @@
+// Original: core/src/com/unciv/logic/multiplayer/OnlineMultiplayerEvents.kt
+namespace online_multiplayer_events
+
+pub enum Change {
+    Updated(i32), Failed(i32), Unchanged(i32), Started, NameChanged(str)
+}
+pub struct MultiplayerEvent { pub name: str, pub change: Change }
+pub fn ended(event: MultiplayerEvent) -> bool {
+    match event.change {
+        .Updated(_) => true, .Failed(_) => true, .Unchanged(_) => true,
+        .Started => false, .NameChanged(_) => false,
+    }
+}
+pub fn preview(event: MultiplayerEvent) -> Option<i32> {
+    match event.change {
+        .Updated(id) => .Some(id), .Unchanged(id) => .Some(id),
+        .Failed(_) => .None, .Started => .None, .NameChanged(_) => .None,
+    }
+}
+
+pub fn main() {
+    let event = MultiplayerEvent { name: "game", change: .Updated(1) }
+    let _ = ended(event)
+    let _ = preview(event)
+}

@@ -1,0 +1,27 @@
+// Original: core/src/com/unciv/logic/files/FileHandleExtensions.kt
+namespace file_handle_extensions
+
+// Handles and filesystem callbacks come from the platform.
+pub trait FileHost {
+    fn child_for(host: Self, dest: i32, source: i32) -> i32
+    fn rename(mut host: Self, source: i32, dest: i32) -> bool
+    fn move_to(mut host: Self, source: i32, dest: i32)
+}
+pub fn rename_or_move<T: FileHost>(mut host: T, source: i32, dest: i32, local: bool, java_access: bool, directory: bool) {
+    if local && java_access {
+        let target = if directory { host.child_for(dest, source) } else { dest }
+        if host.rename(source, target) { return }
+    }
+    host.move_to(source, dest)
+}
+priv struct Sample { target: i32 }
+impl FileHost for Sample {
+    fn child_for(host: Self, dest: i32, source: i32) -> i32 { dest + source }
+    fn rename(mut host: Self, source: i32, dest: i32) -> bool { host.target = dest; true }
+    fn move_to(mut host: Self, source: i32, dest: i32) { host.target = dest }
+}
+
+pub fn main() {
+    let h = Sample { target: 0 }
+    rename_or_move(mut h, 1, 2, true, true, true)
+}

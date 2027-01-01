@@ -1,0 +1,207 @@
+// Original: core/src/com/unciv/logic/automation/unit/SpecificUnitAutomation.kt
+namespace specific_unit_automation
+
+// Host resolves map queries in Kotlin iteration order and rechecks actions after movement.
+pub enum Plan {
+    Wait, Move(u64), CitadelOnArrival(u64), FoundHere, FleeOrSettle(u64),
+    FrontierThenExploreOrWander(Option<u64>), ImproveOnArrival(u64, bool),
+    QueueThenHurryBuildingOrWonder(u64), MoveSwapAndAdd(u64), TradeHere
+}
+
+pub struct Escort {
+    pub tile: u64
+    pub friendly: i32
+    pub explored: i32
+    pub enemy_city_distance: Option<i32>
+}
+
+// Candidates are accessible friendly military stacks with no other civilian.
+pub fn general(stacks: [Escort]) -> Plan {
+    let best: Option<u64> = .None
+    let highest: i32 = 0
+    for s in stacks {
+        let distance = s.enemy_city_distance ?? 0
+        let score = 3 * s.friendly - s.explored - 3 * distance
+        if best is .None || score > highest {
+            highest = score
+            best = .Some(s.tile)
+        }
+    }
+    if best is .Some(tile) { return .Move(tile) }
+    .Wait
+}
+
+pub struct Target {
+    pub tile: u64
+    pub distance: i32
+    pub priority: i32
+    pub reachable: bool
+    pub path: i32
+}
+
+// Visible neighbors of offending civs' edge tiles adjacent to our territory.
+// Priority is the owner's rounded worker priority, zero for unowned tiles.
+pub fn citadel(can_take: bool, aura: bool, aura_count: i32, tiles: [Target]) -> Plan {
+    if !can_take || (aura && aura_count < 3) { return .Wait }
+    let best: Option<u64> = .None
+    let lowest: i32 = 0
+    for t in tiles {
+        let score = t.distance - t.priority
+        if t.reachable && (best is .None || score < lowest) {
+            best = .Some(t.tile)
+            lowest = score
+        }
+    }
+    if best is .Some(tile) { return .CitadelOnArrival(tile) }
+    .Wait
+}
+
+pub fn search_range(first_city: bool, turn: i32) -> Option<i32> {
+    if !first_city || turn >= 4 { return .None }
+    if turn >= 2 { return .Some(1) }
+    .Some(3 - turn)
+}
+
+pub struct Site {
+    pub tile: u64
+    pub rank: f32
+    pub path: i32
+    pub dangerous: bool
+    pub can_found: bool
+}
+
+// Host handles immediate city-state and turn-zero settlement attempts. Sites
+// exclude tiles within four of the winning settler. Best retains its original rank.
+pub fn settler(current: u64, sites: [Site], best: Option<Site>, movement: bool, frontier: [Target]) -> Plan {
+    let chosen: Option<Site> = .None
+    for s in sites {
+        if s.tile != current { continue }
+        if best is .Some(b) { if s.rank < b.rank - 2.0 { continue } }
+        chosen = .Some(s)
+        break
+    }
+    if chosen is .None {
+        if best is .Some(b) { if b.path >= 1 && b.path <= 3 { chosen = .Some(b) } }
+    }
+    if chosen is .None {
+        for s in sites {
+            if (s.dangerous && s.tile != current) || s.path < 1 || s.path > 3 { continue }
+            if best is .Some(b) { if s.rank < b.rank - 5.0 { continue } }
+            if chosen is .Some(c) { if c.rank >= s.rank { continue } }
+            chosen = .Some(s)
+        }
+    }
+    if chosen is .None {
+        if best is .Some(b) { if b.path >= 1 && b.path <= 8 { chosen = .Some(b) } }
+    }
+    if chosen is .Some(c) {
+        if c.can_found {
+            if c.tile == current { return .FoundHere }
+            return .FleeOrSettle(c.tile)
+        }
+        if !movement { return .Wait }
+    }
+    let score: i32 = 0
+    let center: Option<u64> = .None
+    for city in frontier {
+        if city.priority > score {
+            score = city.priority
+            center = .None
+            if city.reachable { center = .Some(city.tile) }
+        }
+    }
+    .FrontierThenExploreOrWander(center)
+}
+
+pub struct Plot {
+    pub tile: u64
+    pub eligible: bool
+    pub above_average: bool
+    pub reachable: bool
+    pub rank: f32
+    pub pillaged: bool
+}
+pub struct District {
+    pub center: u64
+    pub path: i32
+    pub local: bool
+    pub plots: Vec<Plot>
+}
+
+// Cities ordered by related stat bonus. Eligible captures build, land,
+// resource, movement, city center and existing great improvement checks.
+pub fn improvement(cities: [District], great: bool, unescorted_threat: bool) -> Plan {
+    for city in cities {
+        if city.path == 0 { continue }
+        let best: Option<Plot> = .None
+        for p in city.plots {
+            if !p.eligible || (great && !p.above_average) { continue }
+            if city.path > 2 && !city.local {
+                if unescorted_threat { return .Wait }
+                return .Move(city.center)
+            }
+            if !p.reachable { continue }
+            if best is .Some(b) { if b.rank >= p.rank { continue } }
+            best = .Some(p)
+        }
+        if best is .Some(b) { return .ImproveOnArrival(b.tile, b.pillaged) }
+    }
+    .Wait
+}
+
+// Explored passable tiles of peaceful known city states' first cities.
+pub fn trade(can_trade: bool, tiles: [Target]) -> Plan {
+    if can_trade { return .TradeHere }
+    let closest: Option<Target> = .None
+    for t in tiles {
+        if t.path < 1 || t.path > 10 { continue }
+        if closest is .Some(c) { if c.distance <= t.distance { continue } }
+        closest = .Some(t)
+    }
+    if closest is .Some(c) { return .Move(c.tile) }
+    .Wait
+}
+
+pub struct Wonder {
+    pub building: u64
+    pub turns: i32
+    pub remaining: i32
+    pub hurryable: bool
+}
+pub struct City {
+    pub center: u64
+    pub population: i32
+    pub movable: bool
+    pub path: i32
+    pub buildable_wonders: Vec<Wonder>
+}
+
+pub fn speedup(current: u64, cities: [City]) -> Plan {
+    let shortest: i32 = 6
+    let plan: Plan = .Wait
+    for c in cities {
+        if c.population < 3 || (!c.movable && current != c.center) || c.path < 1 || c.path >= shortest { continue }
+        let best: Option<Wonder> = .None
+        for w in c.buildable_wonders {
+            if !w.hurryable || w.turns < 5 { continue }
+            if best is .Some(b) { if b.remaining >= w.remaining { continue } }
+            best = .Some(w)
+        }
+        if best is .Some(b) {
+            shortest = c.path
+            plan = .Move(c.center)
+            if current == c.center { plan = .QueueThenHurryBuildingOrWonder(b.building) }
+        }
+    }
+    plan
+}
+
+pub fn capital(center: Option<u64>) -> Plan {
+    if center is .Some(tile) { return .MoveSwapAndAdd(tile) }
+    .Wait
+}
+
+pub fn main() {
+    let candidates: Vec<Escort> = [Escort { tile: 1, friendly: 2, explored: 7, enemy_city_distance: .None }]
+    let action = general(candidates)
+}

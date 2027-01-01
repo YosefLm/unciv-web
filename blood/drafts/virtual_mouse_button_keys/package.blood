@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/input/VirtualMouseButtonKeys.kt
+Package { name: "virtual_mouse_button_keys", caps: [], entry: "virtual_mouse_button_keys.main" }

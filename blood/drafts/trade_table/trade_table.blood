@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/diplomacyscreen/TradeTable.kt
+namespace trade_table
+
+pub struct Gold { pub ours: i32, pub theirs: i32 }
+pub fn research_adjustment(ours: i32, theirs: i32, offered: i32, requested: i32, cost: i32) -> Gold {
+    let us = ours + requested - cost
+    let them = theirs + offered - cost
+    .{ ours: if them < 0 { -them } else { 0 }, theirs: if us < 0 { -us } else { 0 } }
+}
+pub fn enabled_after_change(ours: i32, theirs: i32) -> bool { ours != 0 || theirs != 0 }
+pub fn click(pending: bool) -> str { if pending { "Retract" } else { "Propose" } }
+
+pub fn main() {
+    let _ = research_adjustment(10, 15, 0, 0, 20)
+}

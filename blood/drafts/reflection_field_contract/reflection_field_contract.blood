@@ -1,0 +1,87 @@
+// Original: web/validation/reflection-field/src/main/kotlin/validation/ReflectionFieldContract.kt
+namespace reflection_field_contract
+
+pub struct Bounds { pub left_x: f32, pub left_y: f32, pub right_x: f32, pub right_y: f32 }
+
+pub struct Preview {
+    pub turns: i32
+    pub current_player: str
+    pub player_names: Vec<str>
+    pub player_ids: Vec<str>
+    pub mod_count: u64
+}
+
+pub enum Failure {
+    Pixmap, Labels, Deprecation, Version, MigratedPreview, Date, OriginalGame,
+    FixtureShape, PopulatedGame, ReflectedBounds, SerializedBounds, RoundTrip
+}
+
+// Adapter handles refer to real deserialized objects. Read serialized_bounds
+// directly from the JSON tree independently of the game deserializer.
+pub trait Adapter {
+    fn new_texture(mut h: Self) -> u64
+    fn field_name(h: Self, texture: u64, field: str) -> str
+    fn pixmap(h: Self, texture: u64) -> Option<u64>
+    fn clear_pixmap(mut h: Self, texture: u64)
+    fn active_labels(h: Self) -> Vec<str>
+    fn deprecated(h: Self, class_name: str, member: str) -> bool
+    fn browser_save(h: Self) -> str
+    fn version(h: Self, text: str) -> i32
+    fn migrated_preview(h: Self, text: str) -> Preview
+    fn format_date(h: Self, millis: i64) -> str
+    fn parse_game(mut h: Self, text: str) -> u64
+    fn current_player(h: Self, game: u64) -> str
+    fn turns(h: Self, game: u64) -> i32
+    fn has_city(h: Self, game: u64, civ_id: str, city: str) -> bool
+    fn reflected_bounds(h: Self, game: u64, civ_id: str) -> Bounds
+    fn serialize(h: Self, game: u64) -> str
+    fn serialized_bounds(h: Self, text: str, civ_id: str) -> Bounds
+}
+
+pub fn expected(b: Bounds) -> bool {
+    b.left_x == 11.0 && b.left_y == 7.0 && b.right_x == -5.0 && b.right_y == -3.0
+}
+
+pub fn populate(save: str) -> Option<str> {
+    let empty = "\"exploredRegion\":{\"topLeft\":{},\"bottomRight\":{}}"
+    if save.split(empty).len() != 2 { return .None }
+    let populated = "\"exploredRegion\":{\"topLeft\":{\"x\":11,\"y\":7},\"bottomRight\":{\"x\":-5,\"y\":-3}}"
+    .Some(save.replace(empty, populated))
+}
+
+priv fn original_player<H: Adapter>(h: H, game: u64) -> bool {
+    h.turns(game) == 1 && h.current_player(game) == "England" && h.has_city(game, "England", "London")
+}
+
+pub fn validate<H: Adapter>(mut h: H) -> Option<Failure> {
+    let texture = h.new_texture()
+    if h.field_name(texture, "pixmap") != "pixmap" || h.pixmap(texture) is .Some(_) { return .Some(.Pixmap) }
+    h.clear_pixmap(texture)
+    if h.pixmap(texture) is .Some(_) { return .Some(.Pixmap) }
+    let labels = h.active_labels()
+    if labels.len() != 3 || labels[0] != "Sparse" || labels[1] != "Default" || labels[2] != "Abundant" { return .Some(.Labels) }
+    if !h.deprecated("Countables", "CityStates") || !h.deprecated("DeprecatedUniqueType", "FoodConsumptionBySpecialists")
+        || h.deprecated("UniqueType", "Stats") { return .Some(.Deprecation) }
+    let save = h.browser_save()
+    if h.version(save) != 4 { return .Some(.Version) }
+    let p = h.migrated_preview(save)
+    if p.turns != 1 || p.current_player != "England" || p.player_names.len() != 1 || p.player_names[0] != "England"
+        || p.player_ids.len() != 1 || p.player_ids[0] != "England" || p.mod_count != 0 { return .Some(.MigratedPreview) }
+    if h.format_date(1793937871176).trim() == "" { return .Some(.Date) }
+    let original = h.parse_game(save)
+    if !original_player(h, original) { return .Some(.OriginalGame) }
+    let populated = populate(save) ?? return .Some(.FixtureShape)
+    let game = h.parse_game(populated)
+    if !h.has_city(game, "England", "London") { return .Some(.PopulatedGame) }
+    if !expected(h.reflected_bounds(game, "England")) { return .Some(.ReflectedBounds) }
+    let serialized = h.serialize(game)
+    if !expected(h.serialized_bounds(serialized, "England")) { return .Some(.SerializedBounds) }
+    let round_trip = h.parse_game(serialized)
+    if !original_player(h, round_trip) || !expected(h.reflected_bounds(round_trip, "England")) { return .Some(.RoundTrip) }
+    .None
+}
+
+// Standalone entry exercises the fixture transformation only.
+pub fn main() {
+    let populated = populate("{\"exploredRegion\":{\"topLeft\":{},\"bottomRight\":{}}}")
+}

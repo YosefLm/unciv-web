@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/view/GameViewMovementHistoryTest.kt
+Package { name: "game_view_movement_history_test", caps: [], entry: "game_view_movement_history_test.main" }

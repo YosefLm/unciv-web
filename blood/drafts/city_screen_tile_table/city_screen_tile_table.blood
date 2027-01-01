@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/CityScreenTileTable.kt
+namespace city_screen_tile_table
+
+pub fn offer_ring(count: i32, previous: i32, ring: i32) -> bool {
+    count > 0 && (ring == 0 || count != previous)
+}
+pub fn cost_offsets(distances: Vec<i32>) -> Vec<i32> {
+    let extra: i32 = 0
+    let result: Vec<i32> = []
+    for i in 0..distances.len() {
+        result.push(extra)
+        if distances[i] > 1 { extra += 1 }
+    }
+    result
+}
+pub fn purchase_sounds(count: i32) -> i32 { if count > 3 { 3 } else { count } }
+
+pub fn main() {
+    let _ = cost_offsets([1, 2, 3])
+}

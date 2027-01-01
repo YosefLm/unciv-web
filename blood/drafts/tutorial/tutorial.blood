@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/models/ruleset/Tutorial.kt
+namespace tutorial
+
+pub fn link(name: str) -> str { "Tutorial/${name}" }
+pub fn category(value: str) -> str {
+    if value == "" { return "Tutorials" }
+    value.clone()
+}
+// Host supplies lowercased translated UTF-16 units.
+pub fn sort_group(length: i32, first: i32, second: i32) -> i32 {
+    if length <= 0 { return -1 }
+    if length == 1 { return first }
+    (first << 16) + second
+}
+
+pub fn main() {
+    let _ = category("")
+}

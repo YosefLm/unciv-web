@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/Ruleset.kt
+Package { name: "ruleset", caps: [], entry: "ruleset.main" }

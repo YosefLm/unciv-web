@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/models/ruleset/unit/BaseUnit.kt
+namespace base_unit
+
+pub fn purchase(has_city: bool, forbidden: bool, reasons: Vec<str>, specific: bool, general: bool) -> bool {
+    if !has_city { return general }
+    if forbidden { return false }
+    for reason in reasons { if reason != "Unbuildable" { return false } }
+    specific || general
+}
+pub fn price(specific: Vec<f32>, fallback: f32) -> f32 {
+    let best = fallback
+    let found = false
+    for cost in specific {
+        if !found || cost < best { best = cost }
+        found = true
+    }
+    best
+}
+
+pub fn main() {
+    let _ = price([40.0, 20.0], 15.0)
+}

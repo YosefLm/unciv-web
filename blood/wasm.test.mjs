@@ -2,6 +2,7 @@
 // Original: core/src/com/unciv/logic/map/HexMath.kt
 // Original: core/src/com/unciv/models/stats/Stats.kt
 // Original: core/src/com/unciv/ui/components/MayaCalendar.kt
+import { createHexBatch } from './hex-batch.mjs';
 import { runInNewContext } from 'node:vm';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -416,4 +417,55 @@ test('Tile matrix offsets and both seam candidates preserve Kotlin Int overflow'
             assert.equal(api.hex_wrap_y(x,y,r,right), (y-delta)|0);
         }
     }
+});
+
+// Original: core/src/com/unciv/logic/map/HexMath.kt
+
+test('hex batch reuses scratch storage and matches scalar distances across growth', () => {
+    const wasm = load('hex');
+    const batch = createHexBatch(wasm);
+    for (const count of [0, 1, 128, 7, 5000, 2]) {
+        const input = Int32Array.from({ length: 4 * count }, (_, i) =>
+            (Math.imul(i + count, 7919) % 701) - 350);
+        const output = new Int32Array(count + 1).fill(-1);
+        assert.equal(batch(input, output), count);
+        for (let i = 0; i < count; i++)
+            assert.equal(output[i], wasm.hex_distance(...input.subarray(i*4, i*4+4)));
+        assert.equal(output[count], -1);
+        wasm.memory.grow(1);
+    }
+    batch.dispose();
+    batch.dispose();
+    const shared = Int32Array.of(4, -2, 1, 3);
+    assert.equal(batch(shared, shared), 1);
+    assert.equal(shared[0], 8);
+    batch.dispose();
+});
+
+test('hex batch rejects malformed buffers before writing', () => {
+    const wasm = load('hex');
+    const batch = createHexBatch(wasm);
+    const out = Int32Array.of(42);
+    assert.throws(() => batch(new Int32Array(3), out), RangeError);
+    assert.throws(() => batch(new Int32Array(8), out), RangeError);
+    assert.throws(() => batch(new Float32Array(4), out), TypeError);
+    assert.throws(() => batch(new Int32Array(wasm.memory.buffer, 0, 4), out), TypeError);
+    assert.equal(out[0], 42);
+});
+
+// Original: core/src/com/unciv/ui/components/tilegroups/UpdateKey.kt
+test('tile update keys preserve TeaVM signed Long wrapping', () => {
+    const { update_key_mix } = load('update_key');
+    for (const seed of [0n, 1n, -1n, 2n**63n - 1n, -(2n**63n)])
+        for (const value of [-2147483648, -1, 0, 1, 2147483647])
+            assert.equal(update_key_mix(seed, value), BigInt.asIntN(64, seed * 31n + BigInt(value)));
+});
+
+// Original: core/src/com/unciv/logic/city/CityStats.kt
+test('Connected city gold matches TeaVM widened Float constants', () => {
+    const api = load('city');
+    for (const capital of [1, 2, 15, 40, 100, 2147483647])
+        for (const citizens of [1, 3, 10, 50, 1000])
+            assert.equal(api.city_trade_gold(capital, citizens),
+                capital * Math.fround(0.15) + citizens * Math.fround(1.1) - 1);
 });

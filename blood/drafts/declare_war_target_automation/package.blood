@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/civilization/DeclareWarTargetAutomation.kt
+Package { name: "declare_war_target_automation", caps: [], entry: "declare_war_target_automation.main" }

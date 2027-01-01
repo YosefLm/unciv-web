@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/citybutton/CityTable.kt
+namespace city_table
+
+pub fn growth(food: f32, needed: f32, starving: bool) -> f32 {
+    if starving || food >= needed { return 1.0 }
+    if food <= 0.0 { return 0.0 }
+    food / needed
+}
+pub fn turns(known: bool, count: i32, infinity: str) -> str {
+    if known && count < 100 { return "${count}" }
+    infinity.clone()
+}
+
+pub fn main() {
+    let _ = growth(5.0, 20.0, false)
+}

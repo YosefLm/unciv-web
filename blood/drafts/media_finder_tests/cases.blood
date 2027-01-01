@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/logic/MediaFinderTests.kt
+namespace media_finder_tests
+
+pub fn lookup(chimes: bool, missing: bool) -> bool {
+    chimes == true && missing == false
+}
+
+pub fn internal_sounds(has_chimes: bool, unknown_count: i32) -> bool {
+    has_chimes == true && unknown_count == 0
+}
+
+pub fn main() {
+    let _ = internal_sounds(true, 0)
+}

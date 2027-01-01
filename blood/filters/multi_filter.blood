@@ -13,17 +13,15 @@ pub fn MultiFilter.is_not(input: str) -> bool {
 
 pub fn MultiFilter.get_and_filters(input: str) -> Vec<str> {
     let text = if input.starts_with("{") && input.ends_with("}") { input[1..input.len() - 1].clone() } else { input.clone() }
-    let parts: Vec<str> = []
-    for term in text.split("} {") { parts.push(term.clone()) }
-    parts
+    text.split("} {")
 }
 
 pub fn MultiFilter.get_not_filter(input: str) -> str {
     if MultiFilter.is_not(input) { input[5..input.len() - 1].clone() } else { input.clone() }
 }
 
-pub fn MultiFilter.multi_filter(input: str, predicate: str -> bool) -> bool {
-    MultiFilter.evaluate(input, predicate, false)
+pub fn MultiFilter.multi_filter(input: str, predicate: str -> bool, for_unique_validity_tests: bool = false) -> bool {
+    MultiFilter.evaluate(input, predicate, for_unique_validity_tests)
 }
 
 pub fn MultiFilter.evaluate(input: str, predicate: str -> bool, validating: bool) -> bool {

@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/MapEditorScreen.kt
+namespace map_editor_screen
+
+pub fn tools_width(width: f32) -> f32 { width * 0.4 }
+pub fn new_width(width: i32, rectangular: bool, wrapped: bool, requested: bool) -> i32 {
+    if wrapped && !requested && rectangular && width % 2 != 0 { return width - 1 }
+    width
+}
+pub fn warn_overlay(requested: bool, overlay: bool) -> bool { requested && overlay }
+
+pub fn main() {
+    let _ = new_width(33, true, true, false)
+}

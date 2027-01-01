@@ -1,0 +1,71 @@
+// Original: core/src/com/unciv/models/ImmutableColor.kt
+namespace rules
+
+pub struct ImmutableColor { priv color: Color }
+
+pub struct UnsupportedOperationException { pub message: str }
+
+priv fn throw_modification_error() -> Color fails { UnsupportedOperationException } {
+    fail UnsupportedOperationException { message: "ImmutableColor cannot be modified - use .cpy() first to create a mutable copy" }
+}
+
+// The LibGDX four-channel constructor clamps each component independently.
+// Comparisons leave NaN and signed zero unchanged.
+priv fn clamp_channel(value: f32) -> f32 {
+    if value < 0.0 { 0.0 } else if value > 1.0 { 1.0 } else { value }
+}
+
+pub fn ImmutableColor.new(c: Color) -> ImmutableColor {
+    ImmutableColor { color: Color {
+        r: clamp_channel(c.r), g: clamp_channel(c.g),
+        b: clamp_channel(c.b), a: clamp_channel(c.a)
+    } }
+}
+
+pub fn ImmutableColor.cpy(c: ImmutableColor) -> Color {
+    c.color
+}
+
+pub fn ImmutableColor.set_color(c: ImmutableColor, other: Option<Color>) -> Color fails { UnsupportedOperationException } {
+    throw_modification_error()?
+}
+
+pub fn ImmutableColor.set_rgba(c: ImmutableColor, r: f32, g: f32, b: f32, a: f32) -> Color fails { UnsupportedOperationException } {
+    throw_modification_error()?
+}
+
+pub fn ImmutableColor.set_packed(c: ImmutableColor, rgba: i32) -> Color fails { UnsupportedOperationException } {
+    throw_modification_error()?
+}
+
+pub fn ImmutableColor.add(c: ImmutableColor, other: Option<Color>) -> Color fails { UnsupportedOperationException } {
+    throw_modification_error()?
+}
+
+pub fn ImmutableColor.mul_color(c: ImmutableColor, other: Option<Color>) -> Color fails { UnsupportedOperationException } {
+    throw_modification_error()?
+}
+
+pub fn ImmutableColor.mul_rgba(c: ImmutableColor, r: f32, g: f32, b: f32, a: f32) -> Color fails { UnsupportedOperationException } {
+    throw_modification_error()?
+}
+
+pub fn ImmutableColor.mul_scalar(c: ImmutableColor, scalar: f32) -> Color fails { UnsupportedOperationException } {
+    throw_modification_error()?
+}
+
+pub fn ImmutableColor.sub(c: ImmutableColor, other: Option<Color>) -> Color fails { UnsupportedOperationException } {
+    throw_modification_error()?
+}
+
+pub fn ImmutableColor.premultiply_alpha(c: ImmutableColor) -> Color fails { UnsupportedOperationException } {
+    throw_modification_error()?
+}
+
+pub fn ImmutableColor.lerp_color(c: ImmutableColor, target: Option<Color>, t: f32) -> Color fails { UnsupportedOperationException } {
+    throw_modification_error()?
+}
+
+pub fn ImmutableColor.lerp_rgba(c: ImmutableColor, r: f32, g: f32, b: f32, a: f32, t: f32) -> Color fails { UnsupportedOperationException } {
+    throw_modification_error()?
+}

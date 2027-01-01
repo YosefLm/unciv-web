@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/city/managers/CityConquestFunctions.kt
+Package { name: "city_conquest_functions", caps: [], entry: "city_conquest_functions.main" }

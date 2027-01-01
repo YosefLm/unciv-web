@@ -1,0 +1,10 @@
+// Original: tests/src/com/unciv/logic/filter/CityCivFilterTests.kt
+namespace city_civ_filter_tests
+
+pub fn religion_filter(before: bool, before_condition: bool, after: bool, after_condition: bool) -> bool {
+    !before && !before_condition && after && after_condition
+}
+
+pub fn main() {
+    let _ = religion_filter(false, false, true, true)
+}

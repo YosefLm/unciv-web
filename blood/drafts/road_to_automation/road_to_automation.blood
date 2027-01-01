@@ -1,0 +1,112 @@
+// Original: core/src/com/unciv/logic/automation/unit/RoadToAutomation.kt
+namespace road_to_automation
+
+@derive(Copy, Eq)
+pub enum RoadStatus { None, Road, Railroad }
+
+@derive(Copy)
+pub struct Tile {
+    pub id: u64, pub road: RoadStatus, pub pillaged: bool, pub marked: bool,
+    pub city_center: bool, pub connected: bool, pub road_work: RoadStatus
+}
+
+pub struct RoadToAutomation { pub best: RoadStatus }
+
+// Bound to one worker. The host resolves road and repair names through its ruleset.
+pub trait Worker {
+    fn current(host: Self) -> Tile
+    fn destination(host: Self) -> Option<u64>
+    fn road_path(host: Self, destination: u64) -> Option<Vec<Tile>> from {}
+    fn has_movement(host: Self) -> bool
+    fn reachable_this_turn(host: Self, id: u64) -> bool
+    fn can_move(host: Self, id: u64) -> bool
+    fn try_move(mut host: Self, id: u64)
+    fn stop_automation(mut host: Self)
+    fn stop_work(mut host: Self)
+    fn repair_available(host: Self) -> bool
+    fn try_repair(mut host: Self)
+    fn try_build(mut host: Self, road: RoadStatus)
+    fn notify_units_construction(mut host: Self, message: str)
+}
+
+pub fn RoadToAutomation.should_build_road_on_tile(a: RoadToAutomation, tile: Tile) -> bool {
+    if tile.marked { return false }
+    if tile.pillaged { return true }
+    !tile.city_center && !(tile.connected && a.best == .Road) && tile.road != a.best
+}
+
+pub fn stop_and_clean_automation<H: Worker>(mut host: H) {
+    host.stop_automation()
+    if host.current().road_work != .None { host.stop_work() }
+}
+
+pub fn RoadToAutomation.automate_connect_road<H: Worker>(a: RoadToAutomation, mut host: H) {
+    if a.best == .None { return }
+    let current = host.current()
+    let .Some(destination) = host.destination() else {
+        stop_and_clean_automation(mut host)
+        return
+    }
+    let .Some(path) = host.road_path(destination) else {
+        stop_and_clean_automation(mut host)
+        host.notify_units_construction("Connect road failed!")
+        return
+    }
+
+    if host.has_movement() && !a.should_build_road_on_tile(current) {
+        // Kotlin indexOf returns -1 for a missing current tile, so start at zero.
+        let start = 0u64
+        for i in 0..path.len() {
+            if path[i].id == current.id { start = i + 1; break }
+        }
+        if start == path.len() {
+            stop_and_clean_automation(mut host)
+            host.notify_units_construction("Connect road completed")
+            return
+        }
+        let next = current.id
+        for i in start..path.len() {
+            let tile = path[i]
+            if !host.reachable_this_turn(tile.id) || !host.can_move(tile.id) { continue }
+            next = tile.id
+            if a.should_build_road_on_tile(tile) { break }
+        }
+        if next != current.id {
+            host.try_move(next)
+            current = host.current()
+        }
+    }
+
+    if !host.has_movement() { return }
+    if current.road != .None && current.pillaged && host.repair_available() {
+        host.try_repair()
+    } else if a.should_build_road_on_tile(current) && current.road_work != a.best {
+        host.try_build(a.best)
+    }
+}
+
+priv struct DraftWorker { tile: Tile }
+impl Worker for DraftWorker {
+    fn current(host: Self) -> Tile { host.tile }
+    fn destination(host: Self) -> Option<u64> { .Some(host.tile.id) }
+    fn road_path(host: Self, destination: u64) -> Option<Vec<Tile>> { .Some([host.tile]) }
+    fn has_movement(host: Self) -> bool { true }
+    fn reachable_this_turn(host: Self, id: u64) -> bool { true }
+    fn can_move(host: Self, id: u64) -> bool { true }
+    fn try_move(mut host: Self, id: u64) { host.tile.id = id }
+    fn stop_automation(mut host: Self) {}
+    fn stop_work(mut host: Self) { host.tile.road_work = .None }
+    fn repair_available(host: Self) -> bool { true }
+    fn try_repair(mut host: Self) { host.tile.pillaged = false }
+    fn try_build(mut host: Self, road: RoadStatus) { host.tile.road_work = road }
+    fn notify_units_construction(mut host: Self, message: str) {}
+}
+
+pub fn main() {
+    let worker = DraftWorker { tile: Tile {
+        id: 1, road: .None, pillaged: false, marked: false,
+        city_center: false, connected: false, road_work: .None
+    } }
+    let automation = RoadToAutomation { best: .Road }
+    automation.automate_connect_road(mut worker)
+}

@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/map/UpgradeTests.kt
+Package { name: "upgrade_tests", caps: [], entry: "upgrade_tests.main" }

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/tabs/MapEditorModsTab.kt
+Package { name: "map_editor_mods_tab", caps: [], entry: "map_editor_mods_tab.main" }

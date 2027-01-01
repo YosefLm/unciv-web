@@ -1,0 +1,250 @@
+// Original: core/src/com/unciv/logic/map/pathingmap/PathingMapAStarPathfinder.kt
+namespace pathing_map_a_star_pathfinder
+
+pub const MAX_MOVE_BITS: i32 = 511
+pub const MAX_TURNS: i32 = 63
+pub const MAX_DAMAGING_TILES: i32 = 3
+// Identity tile list; relationship is the Kotlin enum ordinal (Ally = 7).
+pub struct RouteMap { pub tile_list: Vec<u64> }
+@derive(Copy, Eq)
+pub struct Move { pub bits: i32 }
+@derive(Copy, Eq)
+pub struct RouteNode {
+    pub valid: bool = false, pub index: u64 = 0, pub parent: u64 = 0, pub relation: u64 = 0,
+    pub since: i32 = 0, pub spent: i32 = 0, pub turn: i32 = 0, pub hits: i32 = 0, pub harmful: bool = false
+}
+pub fn RouteNode.new(map: RouteMap, tile: u64, relation: u64, since: Move, used: Move, turns: i32, parent: u64, hits: i32, damage: bool) -> RouteNode {
+    RouteNode { valid: true, index: tile, parent: parent, relation: relation, since: since.bits, spent: used.bits, turn: turns, hits: hits, harmful: damage }
+}
+pub fn RouteNode.no_path(map: RouteMap, tile: u64, turn: i32) -> RouteNode {
+    RouteNode.new(map, tile, 0, fpm(511), fpm(511), turn, tile, 3, false)
+}
+fn RouteNode.tile_idx(n: RouteNode) -> u64 { n.index }
+fn RouteNode.tile(n: RouteNode, map: RouteMap) -> u64 { n.index }
+fn RouteNode.parent_tile(n: RouteNode, map: RouteMap) -> u64 { n.parent }
+fn RouteNode.turns(n: RouteNode) -> i32 { n.turn }
+fn RouteNode.move_used_this_turn(n: RouteNode) -> Move { fpm(n.spent) }
+fn RouteNode.move_since_stoppable(n: RouteNode) -> Move { fpm(n.since) }
+fn RouteNode.damaging_tiles(n: RouteNode) -> i32 { n.hits }
+fn RouteNode.can_stop_on(n: RouteNode) -> bool { n.since == 0 }
+fn RouteNode.end_turn_without_more_damage(n: RouteNode) -> bool { !n.harmful }
+fn RouteNode.is_no_pathing_node(n: RouteNode) -> bool { n.since == 511 }
+fn RouteNode.initialized(n: RouteNode) -> bool { n.valid }
+struct PrioritizedNode { bits: u64 }
+fn PrioritizedNode.new(n: RouteNode, estimate: Move) -> PrioritizedNode {
+    assert estimate.bits >= 0 && estimate.bits <= 16383
+    let bits = n.index | ((7u64 - n.relation) << 20) | (n.since.to_u64() << 23) | (n.spent.to_u64() << 32) | (n.turn.to_u64() << 41) | (estimate.bits.to_u64() << 47) | (n.hits.to_u64() << 61)
+    PrioritizedNode { bits: bits }
+}
+fn PrioritizedNode.tile_idx(n: PrioritizedNode) -> u64 { n.bits & 1048575 }
+// Default ascending long comparator. The backing buffer persists across clear().
+pub struct LongPriorityQueue {
+    priv data: Vec<i64>
+    priv comparator: Option<fn(i64, i64) -> i32> = .None
+    priv count: u64 = 0
+}
+
+pub fn LongPriorityQueue.new(capacity: u64 = 100) -> LongPriorityQueue {
+    let data: Vec<i64> = []
+    while data.len() < capacity { data.push(0) }
+    LongPriorityQueue { data }
+}
+
+pub fn LongPriorityQueue.with_comparator(capacity: u64, compare: fn(i64, i64) -> i32) -> LongPriorityQueue {
+    let q = LongPriorityQueue.new(capacity)
+    q.comparator = .Some(compare)
+    q
+}
+
+pub fn LongPriorityQueue.clear(mut q: LongPriorityQueue) { q.count = 0 }
+pub fn LongPriorityQueue.size(q: LongPriorityQueue) -> u64 { q.count }
+pub fn LongPriorityQueue.peek(q: LongPriorityQueue) -> Option<i64> {
+    if q.count == 0 { .None } else { .Some(q.data[0]) }
+}
+
+priv fn bubble_up(mut q: LongPriorityQueue, start: u64) {
+    let i = start
+    while i > 0 {
+        let parent = (i - 1) / 2
+        if q.comparator is .Some(compare) {
+            if compare(q.data[parent], q.data[i]) < 0 { break }
+        } else if q.data[parent] < q.data[i] { break }
+        let tmp = q.data[i]
+        q.data[i] = q.data[parent]
+        q.data[parent] = tmp
+        i = parent
+    }
+}
+
+priv fn append_value(mut q: LongPriorityQueue, value: i64) {
+    if q.count == q.data.len() { q.data.push(value) }
+    else { q.data[q.count] = value }
+    q.count += 1
+}
+
+pub fn LongPriorityQueue.add(mut q: LongPriorityQueue, value: i64) {
+    append_value(mut q, value)
+    bubble_up(mut q, q.count - 1)
+}
+
+pub fn LongPriorityQueue.add_all(mut q: LongPriorityQueue, values: [i64]) -> bool {
+    let i = q.count
+    for v in values { append_value(mut q, v) }
+    while i < q.count {
+        bubble_up(mut q, i)
+        i += 1
+    }
+    false
+}
+
+pub fn LongPriorityQueue.poll(mut q: LongPriorityQueue) -> i64 {
+    assert q.count > 0
+    let top = q.data[0]
+    fill_hole(mut q, 0)
+    top
+}
+
+priv fn fill_hole(mut q: LongPriorityQueue, start: u64) {
+    let i = start
+    while true {
+        let left = i * 2 + 1
+        let right = left + 1
+        if left >= q.count { break }
+        if right >= q.count {
+            q.data[i] = q.data[left]
+            break
+        }
+        let first = if q.comparator is .Some(compare) {
+            compare(q.data[left], q.data[right]) <= 0
+        } else { q.data[left] <= q.data[right] }
+        let next = if first { left } else { right }
+        q.data[i] = q.data[next]
+        i = next
+    }
+    q.count -= 1
+    if i != q.count {
+        q.data[i] = q.data[q.count]
+        bubble_up(mut q, i)
+    }
+}
+
+// All movement and road costs are in thirtieths. The caller supplies a
+// RouteMap-compatible snapshot and ordered neighbors, including wrap edges.
+pub struct Cell {
+    pub passable: bool, pub can_stop: bool, pub damage: bool,
+    pub relationship: u64, pub road: i32, pub neighbors: Vec<u64>
+}
+pub struct PathingMap {
+    pub map: RouteMap, pub cells: Vec<Cell>, pub full: i32, pub start: u64,
+    pub nodes: Vec<RouteNode>, pub pending: Vec<bool>, pub expanded: Vec<bool>,
+    pub edge_cost: fn(u64, u64) -> i32,
+    pub distance: fn(u64, u64) -> i32
+}
+fn fpm(bits: i32) -> Move { Move { bits: bits } }
+fn PathingMap.cost(path: PathingMap, a: u64, b: u64) -> i32 { let cost = path.edge_cost; cost(a, b) }
+fn PathingMap.node(path: PathingMap, tile: u64) -> RouteNode {
+    path.nodes[tile]
+}
+pub fn within_limit(n: RouteNode, full: i32, limit: i32) -> bool {
+    n.turns() < limit - 1 || (n.turns() == limit - 1 && n.move_used_this_turn().bits < full)
+}
+priv fn PathingMap.step(path: PathingMap, cur: RouteNode, i: u64) -> RouteNode {
+    let pos = path.map.tile_list[i]
+    let parent = cur.tile(path.map)
+    if !path.cells[i].passable { return RouteNode.no_path(path.map, pos, cur.turns()) }
+    let cost = std.num.min(path.cost(cur.tile_idx(), i), path.full)
+    let stop = cur.turns() > 0 || path.cells[i].can_stop
+    let damage = path.cells[i].damage
+    let since = std.num.min(cur.move_since_stoppable().bits + cost, MAX_MOVE_BITS)
+    let mid = cur.move_used_this_turn().bits < path.full
+    let spent = if mid { cur.move_used_this_turn().bits } else { 0 }
+    let used = std.num.min(spent + cost, path.full)
+    let count = cur.damaging_tiles()
+    if (mid || cur.can_stop_on()) && (used < path.full || (stop && !damage)) {
+        let turns = if mid { cur.turns() } else { cur.turns() + 1 }
+        return RouteNode.new(path.map, pos, path.cells[i].relationship, fpm(if stop { 0 } else { since }), fpm(used), turns, parent, count, damage)
+    }
+    if !stop {
+        if since >= path.full { return RouteNode {} }
+        let turns = if cur.can_stop_on() { cur.turns() + 1 } else { cur.turns() }
+        let hurt = cur.can_stop_on() && path.cells[cur.tile_idx()].damage
+        let hits = if hurt { std.num.min(count + 1, MAX_DAMAGING_TILES) } else { count }
+        return RouteNode.new(path.map, pos, path.cells[i].relationship, fpm(since), fpm(since), turns, parent, hits, damage)
+    }
+    // Search the parent chain for a safe earlier end of turn.
+    let anchor = cur
+    let distance = cost
+    while distance < path.full {
+        if anchor.can_stop_on() && anchor.end_turn_without_more_damage() {
+            return RouteNode.new(path.map, pos, path.cells[i].relationship, fpm(0), fpm(distance), anchor.turns() + 1, parent, anchor.damaging_tiles(), damage)
+        }
+        let prev = path.node(anchor.parent_tile(path.map))
+        if prev == anchor { break }
+        distance = std.num.min(MAX_MOVE_BITS, distance + path.cost(prev.tile_idx(), anchor.tile_idx()))
+        anchor = prev
+    }
+    RouteNode.new(path.map, pos, path.cells[i].relationship, fpm(0), fpm(cost), cur.turns() + 1, parent, if damage { std.num.min(count + 1, MAX_DAMAGING_TILES) } else { count }, damage)
+}
+
+priv fn PathingMap.enqueue(path: PathingMap, mut todo: LongPriorityQueue, n: RouteNode, dest: Option<u64>, limit: i32) {
+    if !within_limit(n, path.full, limit) { return }
+    let dist = if dest is .Some(target) { let distance = path.distance; distance(n.tile(path.map), target) } else { 1 }
+    let estimate = path.full * n.turns() + std.num.min(n.move_used_this_turn().bits, path.full) + path.cells[n.tile_idx()].road + (dist - 1) * 3
+    todo.add(PrioritizedNode.new(n, fpm(estimate)).bits.to_i64())
+}
+
+pub fn PathingMap.search(mut path: PathingMap, destination: Option<u64>, limit: i32,
+    end_search: fn(u64, RouteNode) -> bool) -> Option<u64> {
+    assert limit > 0 && limit < MAX_TURNS
+    if end_search(path.start, path.nodes[path.start]) { return .Some(path.start) }
+    let target: Option<u64> = .None
+    if destination is .Some(id) { target = .Some(path.map.tile_list[id]) }
+    let todo = LongPriorityQueue.new(64)
+    let queued: Vec<i32> = []
+    for i in 0..path.nodes.len() {
+        let n = path.nodes[i]
+        if path.pending[i] && n.initialized() && within_limit(n, path.full, limit) {
+            path.enqueue(mut todo, n, target, limit)
+            queued.push(n.damaging_tiles())
+        } else { queued.push(4) }
+    }
+    while todo.size() > 0 {
+        let top = PrioritizedNode { bits: todo.poll().to_u64() }
+        let index = top.tile_idx()
+        let cur = path.nodes[index]
+        for i in path.cells[index].neighbors {
+            let old = path.nodes[i]
+            if path.expanded[i] && old.damaging_tiles() <= cur.damaging_tiles() { continue }
+            if queued[i] <= cur.damaging_tiles() { continue }
+            let node = old
+            if !old.initialized() || old.damaging_tiles() > cur.damaging_tiles() {
+                node = path.step(cur, i)
+                if !node.initialized() { continue }
+                path.nodes[i] = node
+            }
+            if node.is_no_pathing_node() {
+                path.expanded[i] = true
+                path.pending[i] = false
+            } else {
+                path.enqueue(mut todo, node, target, limit)
+                queued[i] = node.damaging_tiles()
+                path.pending[i] = true
+            }
+            // Keep the current tile pending when returning mid-expansion.
+            if !old.initialized() && end_search(i, node) { return .Some(i) }
+        }
+        queued[index] = 4
+        path.pending[index] = false
+        path.expanded[index] = true
+        if destination is .Some(id) {
+            if path.nodes[id].initialized() { return destination }
+        }
+    }
+    .None
+}
+pub fn main() {
+    let map = RouteMap { tile_list: [0u64] }
+    let root = RouteNode.new(map, 0, 5, fpm(0), fpm(0), 0, 0, 0, false)
+    let _ = within_limit(root, 60, 1)
+}
+

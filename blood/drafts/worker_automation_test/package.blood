@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/automation/unit/WorkerAutomationTest.kt
+Package { name: "worker_automation_test", caps: [], entry: "worker_automation_test.main" }

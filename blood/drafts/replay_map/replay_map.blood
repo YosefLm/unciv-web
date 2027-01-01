@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/ReplayMap.kt
+namespace replay_map
+
+pub fn tile_size(max_w: f32, max_h: f32, w: f32, h: f32, explored_only: bool) -> f32 {
+    let x = max_w / (w + 0.6) / 1.5 * 2.0
+    let y = max_h / (h + 0.6) / 1.7320508 * 2.0
+    if explored_only {
+        x = max_w / (w + 0.5) / 0.75
+        y = max_h / (h + 1.5) / 1.7320508 * 4.0
+    }
+    if x < y { x } else { y }
+}
+pub fn visible(victory: bool, alive: bool, explored: bool) -> bool { victory || !alive || explored }
+
+pub fn main() {
+    let _ = tile_size(500.0, 300.0, 25.0, 20.0, false)
+}

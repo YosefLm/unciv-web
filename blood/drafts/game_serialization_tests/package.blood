@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/GameSerializationTests.kt
+Package { name: "game_serialization_tests", caps: [], entry: "game_serialization_tests.main" }

@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/uniques/CarrierTests.kt
+Package { name: "carrier_tests", caps: [], entry: "carrier_tests.main" }

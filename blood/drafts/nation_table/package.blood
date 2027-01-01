@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/NationTable.kt
+Package { name: "nation_table", caps: [], entry: "nation_table.main" }

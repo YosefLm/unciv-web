@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/testing/AttackRecorderTestHelper.kt
+namespace attack_recorder_test_helper
+
+pub fn matches(name: str, actual: str, same_parameters: bool) -> bool {
+    same_parameters && (actual == name || actual.starts_with("${name}$"))
+}
+pub fn finish_method(incomplete: bool) -> str {
+    if incomplete { return "finishIncomplete" }
+    "finish"
+}
+
+pub fn main() {
+    let _ = finish_method(true)
+}

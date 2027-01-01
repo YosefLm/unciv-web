@@ -1,0 +1,108 @@
+// Original: android/src/com/unciv/app/MultiplayerTurnCheckWorker.kt
+namespace multiplayer_turn_check_worker
+
+pub struct Game { pub id: str, pub name: str }
+pub struct Save { pub modified_ms: i64, pub preview: Option<Game> }
+pub struct Worker {
+    pub games: Vec<Game>, pub missing: Vec<str>, pub user: str,
+    pub delay_seconds: i64, pub persistent: bool, pub failures: i32
+}
+pub enum Response { Saved(str), Missing, RateLimited, Failed(str), OutOfMemory }
+pub enum Effect {
+    Persistent(str), Notify(Game), CancelService, ReportError(str),
+    Enqueue(i64), CreateInfoChannel, CreateServiceChannel, DeleteLegacyChannel
+}
+pub struct Plan { pub success: bool, pub effects: Vec<Effect> }
+pub fn Plan.new() -> Plan { Plan { success: true, effects: [] } }
+pub fn channels(api: i32) -> Vec<Effect> {
+    let actions: Vec<Effect> = []
+    if api >= 26 {
+        actions.push(.CreateInfoChannel)
+        actions.push(.CreateServiceChannel)
+        actions.push(.DeleteLegacyChannel)
+    }
+    actions
+}
+pub fn deep_link(id: str) -> str { "https://unciv.app/multiplayer?id=${id}" }
+pub fn display_time(hour: i32, minute: i32) -> str {
+    if minute < 10 { return "${hour}:0${minute}" }
+    "${hour}:${minute}"
+}
+pub fn recent_games(files: Vec<Save>, now_ms: i64) -> Vec<Game> {
+    let games: Vec<Game> = []
+    for file in files {
+        if file.modified_ms <= now_ms - 604800000 { continue }
+        if file.preview is .Some(game) { games.push(game.clone()) }
+    }
+    games
+}
+pub fn Worker.start(mut w: Worker, current_id: str, current_player: str) -> Plan {
+    let plan = Plan.new()
+    if w.games.len() == 0 { return plan }
+    if current_player == w.user {
+        for game in w.games {
+            if game.id == current_id {
+                plan.effects.push(.Notify(game.clone()))
+                break
+            }
+        }
+        return plan
+    }
+    w.failures = 0
+    if w.persistent { plan.effects.push(.Persistent("—")) }
+    plan.effects.push(.Enqueue(60))
+    plan
+}
+// The host supplies one offline result per attempted game. Saved carries
+// the current player's ID after preview persistence. Enqueue requires connectivity.
+pub fn Worker.finish(mut w: Worker, responses: Vec<Response>, hour: i32, minute: i32) -> Plan {
+    let plan = Plan.new()
+    let found: Option<Game> = .None
+    let index = 0u64
+    for game in w.games {
+        if game.id.len() == 0 || w.missing.contains(game.id) { continue }
+        if index >= responses.len() {
+            plan.success = false
+            return plan
+        }
+        let response = responses[index]
+        index += 1
+        match response {
+            .Saved(player) => {
+                if player == w.user && found.is_none() { found = .Some(game.clone()) }
+            }
+            .Missing => { w.missing.push(game.id.clone()) }
+            .RateLimited => break
+            .Failed(trace) => {
+                if w.failures > 3 {
+                    plan.effects.push(.ReportError(trace.clone()))
+                    plan.effects.push(.CancelService)
+                    plan.success = false
+                } else {
+                    if w.persistent { plan.effects.push(.Persistent("Retrying")) }
+                    w.failures += 1
+                    plan.effects.push(.Enqueue(60))
+                }
+                return plan
+            }
+            .OutOfMemory => {
+                plan.success = false
+                return plan
+            }
+        }
+    }
+    if found is .Some(game) {
+        plan.effects.push(.Notify(game.clone()))
+        plan.effects.push(.CancelService)
+    } else {
+        if w.persistent { plan.effects.push(.Persistent(display_time(hour, minute))) }
+        w.failures = 0
+        plan.effects.push(.Enqueue(w.delay_seconds))
+    }
+    plan
+}
+pub fn main() {
+    let worker = Worker { games: [], missing: [], user: "local", delay_seconds: 300, persistent: true, failures: 0 }
+    let results: Vec<Response> = []
+    let plan = worker.finish(results, 9, 5)
+}

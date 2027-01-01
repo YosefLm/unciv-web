@@ -1,0 +1,141 @@
+// Original: core/src/com/unciv/ui/components/widgets/LanguageTable.kt
+// Original: core/src/com/unciv/models/translations/CompletionPercentage.kt
+// Original: core/src/com/unciv/Constants.kt
+namespace language_table
+
+pub struct Language {
+    pub name: str
+    pub tenths: i32
+    pub endonym: Option<str>
+}
+
+pub struct Row {
+    pub language: str
+    pub tenths: i32
+    pub primary: str
+    pub secondary_light_gray: Option<str>
+    pub flag: Option<str>
+    pub flag_bottom_padding: f32
+    pub flag_or_spacer_width: f32 = 40.0
+    pub padding: f32 = 10.0
+    pub cell_padding: f32 = 10.0
+    pub left_aligned: bool = true
+    pub whole_row_touchable: bool = true
+}
+
+pub trait Widgets {
+    fn image_exists(h: Self, path: str) -> bool
+    fn descender_height(h: Self) -> f32
+    fn remap_all_diacritics(mut h: Self, name: str) -> str
+    fn disclaimer(mut h: Self, text: str, url: str, size: i32, width: f32, padding: f32)
+    fn begin_uniform_fill_table(mut h: Self, padding: f32)
+    fn add_packed_row(mut h: Self, row: Row) -> u64
+    fn background(mut h: Self, actor: u64, skin_path: str, darkening: f32)
+    fn finish_table(mut h: Self)
+    fn bind_letter(mut h: Self, letter: u32, priority: i32)
+}
+
+pub fn percent(tenths: i32) -> str {
+    let whole = tenths / 10
+    let fraction = tenths % 10
+    if tenths >= 990 && tenths < 1000 { return "$whole.$fraction" }
+    "$whole"
+}
+
+pub fn row<H: Widgets>(mut h: H, lang: Language) -> Row {
+    let tenths: i32 = if lang.name == "English" { 1000 } else { lang.tenths }
+    let flag_path = "FlagIcons/${lang.name}"
+    let flag: Option<str> = .None
+    let bottom: f32 = 0.0
+    if h.image_exists(flag_path) {
+        flag = .Some(flag_path)
+        bottom = 10.0 + h.descender_height()
+    }
+    let name = lang.name.replace("_", " ")
+    let primary = name.clone()
+    let secondary: Option<str> = .None
+    if lang.endonym is .Some(local) {
+        if local != lang.name {
+            primary = h.remap_all_diacritics(local)
+            secondary = .Some("${name}{}")
+        }
+    }
+    let pct = percent(tenths)
+    primary.push(" ({$pct}%)")
+    Row { language: lang.name.clone(), tenths: tenths, primary: primary,
+        secondary_light_gray: secondary, flag: flag, flag_bottom_padding: bottom }
+}
+
+priv fn before(a: Row, b: Row, system: str) -> bool {
+    if (a.language == "English") != (b.language == "English") { return a.language == "English" }
+    if (a.language == system) != (b.language == system) { return a.language == system }
+    a.tenths > b.tenths
+}
+
+pub struct Entry { pub actor: u64, pub language: str }
+
+pub fn update<H: Widgets>(mut h: H, entry: Entry, chosen: str) {
+    let amount: f32 = if entry.language == chosen { 0.0 } else { 0.5 }
+    h.background(entry.actor, "LanguagePickerScreen/LanguageTable", amount)
+}
+
+pub fn add_tables<H: Widgets>(mut h: H, languages: [Language], system: str, width: f32) -> Vec<Entry> {
+    h.disclaimer("Please note that translations are a community-based work in progress and are INCOMPLETE! The percentage shown is how much of the language is translated in-game. If you want to help translating the game into your language, click here.",
+        "https://yairm210.github.io/Unciv/Translating/Translating/", 15, width, 5.0)
+    h.begin_uniform_fill_table(10.0)
+    let rows: Vec<Row> = []
+    for lang in languages {
+        let current = row(mut h, lang)
+        let i = rows.len()
+        rows.push(current.clone())
+        while i > 0 && before(current, rows[i - 1], system) {
+            rows[i] = rows[i - 1].clone()
+            i -= 1
+        }
+        rows[i] = current
+    }
+    let result: Vec<Entry> = []
+    for item in rows {
+        let actor = h.add_packed_row(item)
+        let entry = Entry { actor: actor, language: item.language.clone() }
+        update(mut h, entry, "")
+        result.push(entry)
+    }
+    h.finish_table()
+    result
+}
+
+priv fn initial(name: str) -> Option<u32> {
+    for c: u32 in name.chars() { return .Some(c) }
+    .None
+}
+
+pub fn bind_shortcuts<H: Widgets>(mut h: H, entries: [Entry]) {
+    let seen: Vec<u32> = []
+    for entry in entries {
+        if initial(entry.language) is .Some(letter) {
+            let found = false
+            for old in seen { if old == letter { found = true; break } }
+            if found { continue }
+            seen.push(letter)
+            h.bind_letter(letter, 0)
+        }
+    }
+}
+
+pub fn next_choice(entries: [Entry], selected: str, letter: u32) -> Option<str> {
+    let first: Option<str> = .None
+    let next = false
+    for entry in entries {
+        if initial(entry.language) != .Some(letter) { continue }
+        if next { return .Some(entry.language.clone()) }
+        if first is .None { first = .Some(entry.language.clone()) }
+        next = entry.language == selected
+    }
+    first
+}
+
+pub fn main() {
+    let entries: Vec<Entry> = [Entry { actor: 1, language: "Romanian" }, Entry { actor: 2, language: "Russian" }]
+    let selected = next_choice(entries, "Romanian", 82)
+}

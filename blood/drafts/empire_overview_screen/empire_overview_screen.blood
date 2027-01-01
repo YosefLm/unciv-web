@@ -1,0 +1,23 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/EmpireOverviewScreen.kt
+namespace empire_overview_screen
+
+pub fn center_height(stage: f32) -> f32 { stage - 82.0 }
+pub fn category(requested: str, last: str) -> str {
+    if requested == "" { return last.clone() }
+    requested.clone()
+}
+pub fn page_index(states: Vec<str>, target: i32) -> i32 {
+    let index: i32 = 0
+    for i in 0..states.len() {
+        if states[i] != "Hidden" {
+            if i.to_i32() == target { return index }
+            index += 1
+        }
+    }
+    -1
+}
+pub fn disabled(state: str) -> bool { state != "Normal" }
+
+pub fn main() {
+    let _ = page_index(["Hidden", "Normal"], 1)
+}

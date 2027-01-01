@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/basescreen/BaseScreen.kt
+Package { name: "base_screen", caps: [], entry: "base_screen.main" }

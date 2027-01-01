@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/citybutton/AirUnitTable.kt
+namespace air_unit_table
+
+pub struct AirUnitTable {
+    pub path: str, pub image: str, pub count: str, pub size: f32, pub font_size: i32,
+    pub foreground: u32, pub background: u32, pub border: u32, pub padding: [f32; 4]
+}
+pub fn layout(translated_count: str, inner: u32, outer: u32, size: f32) -> AirUnitTable {
+    .{ path: "WorldScreen/CityButton/AirUnitTable", image: "OtherIcons/Aircraft",
+       count: translated_count.clone(), size, font_size: size.to_i32(), foreground: inner,
+       background: outer, border: outer, padding: [2.0, 10.0, 2.0, 10.0] }
+}
+
+pub fn main() {
+    let _ = layout("2", 0xffffffff, 0, 14.0)
+}

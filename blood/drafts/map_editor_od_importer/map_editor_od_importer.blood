@@ -1,0 +1,100 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/MapEditorOdImporter.kt
+namespace map_editor_od_importer
+
+pub struct Dialog {
+    pub save: bool
+    pub title: str
+    pub folder: Option<u64>
+    pub extension: str = "odmap"
+    pub ask_if_dirty: bool
+}
+
+// The host shares the last folder across editor instances. Show the import
+// dialog only after the editor's dirty-map confirmation succeeds.
+pub fn dialog(save: bool, folder: Option<u64>) -> Dialog {
+    let title = if save { "Export as an Open Doctrines map" } else { "Choose an Open Doctrines map" }
+    Dialog { save: save, title: title, folder: folder, ask_if_dirty: !save }
+}
+
+pub struct File {
+    pub parent: u64
+    pub name: str
+}
+
+pub fn export_file(file: File) -> File {
+    if file.name.ends_with(".odmap") { return file.clone() }
+    File { parent: file.parent, name: "${file.name}.odmap" }
+}
+
+pub fn map_name(name: str) -> str {
+    if name.trim() == "" { return "Unciv map" }
+    name.clone()
+}
+
+pub enum Work {
+    ReadGnK(File),
+    Write(File, u64, str)
+}
+
+pub enum Outcome {
+    Loaded(u64), Exported(str), Showable(str), Failure
+}
+
+pub enum Ui {
+    LoadMap(u64), Toast(str, Option<u64>)
+}
+
+pub trait Editor {
+    fn remember(mut h: Self, folder: u64)
+    fn cancel(mut h: Self, job: u64)
+    fn clone_for_save(mut h: Self) -> u64
+    fn name(h: Self) -> str
+    fn launch(mut h: Self, label: str, work: Work) -> u64
+    fn log_error(mut h: Self, message: str, exception: u64)
+    fn post_gl(mut h: Self, event: Ui)
+}
+
+pub fn dispose<H: Editor>(mut h: H, job: Option<u64>) {
+    if job is .Some(id) { h.cancel(id) }
+}
+
+// None means the file chooser was cancelled. Keep the previous job in that case.
+pub fn selected<H: Editor>(mut h: H, job: Option<u64>, save: bool, choice: Option<File>) -> Option<u64> {
+    let file = choice ?? return job
+    let folder = file.parent
+    if save { h.remember(folder) }
+    dispose(mut h, job)
+    if save {
+        let snapshot = h.clone_for_save()
+        let name = map_name(h.name())
+        return .Some(h.launch("Open Doctrines map export", .Write(export_file(file), snapshot, name)))
+    }
+    let next = h.launch("Open Doctrines map import", .ReadGnK(file.clone()))
+    h.remember(folder)
+    .Some(next)
+}
+
+// Worker adapter resolves the default Civ V GnK ruleset lazily on reads.
+pub fn finish<H: Editor>(mut h: H, save: bool, result: Outcome, exception: Option<u64>) {
+    if result is .Loaded(map) { h.post_gl(.LoadMap(map)); return }
+    if result is .Exported(file) {
+        h.post_gl(.Toast("Map exported as [$file]", .None))
+        return
+    }
+    if exception is .Some(error) {
+        let label = if save { "Could not export map" } else { "Could not load map" }
+        h.log_error(label, error)
+    }
+    if result is .Showable(message) {
+        h.post_gl(.Toast(message.clone(), .Some(4000)))
+        return
+    }
+    let fallback = if save { "Could not save map!" } else { "Could not load map!" }
+    h.post_gl(.Toast(fallback, .None))
+}
+
+pub fn main() {
+    let chooser = dialog(true, .None)
+    let target = export_file(File { parent: 1, name: "World" })
+}
+

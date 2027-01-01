@@ -1,0 +1,13 @@
+// Original: tests/src/com/unciv/logic/multiplayer/chat/ChatStoreTest.kt
+namespace chat_store_test
+
+pub fn routed(open_count: i32, other_count: i32, open_unread: i32, other_unread: i32, sender: str, message: str) -> bool {
+    open_count == 1 && other_count == 2 && open_unread == 0 && other_unread == 1 && sender == "Rome" && message == "Salve"
+}
+pub fn current(count: i32, unread: i32, sender: str, message: str) -> bool {
+    count == 2 && unread == 0 && sender == "Rome" && message == "Salve"
+}
+
+pub fn main() {
+    let _ = current(2, 0, "Rome", "Salve")
+}

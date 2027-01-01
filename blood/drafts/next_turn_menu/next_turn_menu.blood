@@ -1,0 +1,23 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/NextTurnMenu.kt
+namespace next_turn_menu
+
+pub enum Action { ReviewTrade, NextTurn, MoveAutomatedUnits }
+pub struct Button { pub label: str, pub binding: str, pub action: Action }
+pub fn menu(trade: Option<str>, automated: bool) -> Vec<Button> {
+    let rows: Vec<Button> = Vec.new()
+    let first = if trade is .Some(text) {
+        Button { label: text.clone(), binding: "NextTurnMenuNextTurn", action: .ReviewTrade }
+    } else {
+        Button { label: "Next Turn", binding: "NextTurnMenuNextTurn", action: .NextTurn }
+    }
+    rows.push(move first)
+    if automated {
+        rows.push(Button { label: "Move automated units", binding: "NextTurnMenuMoveAutomatedUnits", action: .MoveAutomatedUnits })
+    }
+    rows
+}
+pub fn after_close(mut should_update: bool) { should_update = true }
+
+pub fn main() {
+    let _ = menu(.None, true)
+}

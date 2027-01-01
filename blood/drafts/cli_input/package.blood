@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/CliInput.kt
+Package { name: "cli_input", entry: "cli_input.main", caps: [] }

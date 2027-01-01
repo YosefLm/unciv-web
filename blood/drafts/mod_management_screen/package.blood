@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/modmanager/ModManagementScreen.kt
+Package { name: "mod_management_screen", caps: [], entry: "mod_management_screen.main" }

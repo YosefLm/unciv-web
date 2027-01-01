@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/ui/components/widgets/ShadowedLabel.kt
+namespace shadowed_label
+
+pub struct Layout { pub width: f32, pub height: f32, pub label_y: f32, pub shadow_x: f32, pub touchable: bool }
+pub fn layout(preferred_w: f32, preferred_h: f32, offset: f32) -> Layout {
+    .{ width: preferred_w + offset, height: preferred_h + offset, label_y: offset, shadow_x: offset, touchable: false }
+}
+pub fn minimum(l: Layout) -> [f32;2] { [l.width,l.height] }
+pub fn preferred(l: Layout) -> [f32;2] { minimum(l) }
+
+pub fn main() {
+    let _ = preferred(layout(120.0, 20.0, 1.0))
+}

@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/savescreens/LoadGameScreen.kt
+namespace load_game_screen
+
+pub fn error_action(fixable: bool, missing_mods: bool, missing_nation: bool) -> str {
+    if !fixable { return "Report" }
+    if missing_mods { return "DownloadMods" }
+    if missing_nation { return "CheckModUpdates" }
+    "ShowError"
+}
+pub fn needs_update(last_update: str, pushed: str) -> bool { last_update != pushed }
+pub fn compress_clipboard(first: str) -> bool { first == "{" }
+
+pub fn main() {
+    let _ = needs_update("a", "b")
+}

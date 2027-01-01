@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/CityScreen.kt
+Package { name: "city_screen", caps: [], entry: "city_screen.main" }

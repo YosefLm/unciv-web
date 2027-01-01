@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/UnitOverviewTab.kt
+namespace unit_overview_tab
+
+pub fn empty_state(name_column: bool, descending: bool) -> bool { name_column && !descending }
+pub fn supply_width(stage: f32) -> f32 {
+    let width = stage * 0.25
+    if width < 240.0 { 240.0 } else { width }
+}
+pub fn scroll_y(above: Vec<f32>, parent_height: f32, row_height: f32) -> f32 {
+    let sum: f32 = 0.0
+    for i in 0..above.len() { sum += above[i] }
+    sum - (parent_height - row_height) / 2.0
+}
+
+pub fn main() {
+    let _ = scroll_y([20.0], 100.0, 20.0)
+}

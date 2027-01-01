@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/NewGameModCheckHelpers.kt
+Package { name: "new_game_mod_check_helpers", entry: "new_game_mod_check_helpers.main", caps: [] }

@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/logic/files/MapSaver.kt
+namespace map_saver
+
+// The host performs compression, file IO and JSON decoding.
+pub fn path(name: str) -> str { "maps/${name}" }
+pub fn decode(unzip_ok: bool, unzipped: str, raw: str) -> str {
+    if unzip_ok { return unzipped.clone() }
+    raw.clone()
+}
+pub fn encode(zipped: bool, compressed: str, json: str) -> str {
+    if zipped { return compressed.clone() }
+    json.clone()
+}
+
+pub fn main() {
+    let _ = path("Earth")
+}

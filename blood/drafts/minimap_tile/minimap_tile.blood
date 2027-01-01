@@ -1,0 +1,136 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/minimap/MinimapTile.kt
+namespace minimap_tile
+
+@derive(Copy)
+pub struct Color { pub r: f32, pub g: f32, pub b: f32, pub a: f32 = 1.0 }
+
+@derive(Copy)
+pub struct Owner { pub id: u64, pub inner: Color, pub outer: Color, pub major: bool }
+
+// Host resolves the live or historical turn, including missing civilizations,
+// and supplies wrapped neighbor offsets in world coordinates.
+pub struct Neighbor { pub id: u64, pub owner: Option<u64>, pub dx: f32, pub dy: f32 }
+pub struct Snapshot {
+    pub owner: Option<Owner>
+    pub city_center: bool
+    pub capital: bool
+    pub water: bool
+    pub terrain: Color
+    pub neighbors: Vec<Neighbor>
+}
+
+pub struct Border {
+    pub x: f32, pub y: f32, pub width: f32, pub height: f32,
+    pub rotation: f32, pub color: Color
+}
+
+pub struct Circle {
+    pub x: f32, pub y: f32, pub size: f32, pub inner: Color, pub outer: Color
+}
+
+// Actor IDs are local to this tile. Draw borders as centered-origin white dots.
+// Apply removals before additions; recoloring keeps the existing actor.
+pub enum Actor { Edge(u64, Border), City(u64, Circle) }
+pub struct ActorChange {
+    pub removed: Vec<u64>
+    pub added: Vec<Actor>
+    pub recolor: Vec<(u64, Color)>
+}
+
+priv fn changes() -> ActorChange { ActorChange { removed: [], added: [], recolor: [] } }
+
+pub struct MinimapTile {
+    pub tile: u64
+    pub image: str = "OtherIcons/Hexagon"
+    pub x: f32
+    pub y: f32
+    pub size: f32
+    pub visible: bool = false
+    pub color: Color
+    pub owning_civ: Option<u64> = .None
+    priv borders: Map<u64, u64>
+    priv city: Option<u64> = .None
+    priv next_actor: u64 = 1
+}
+
+pub fn MinimapTile.new(tile: u64, world_x: f32, world_y: f32, size: f32) -> MinimapTile {
+    MinimapTile { tile, x: world_x * 0.5 * size, y: world_y * 0.5 * size, size,
+        color: Color { r: 1.0, g: 1.0, b: 1.0 }, borders: Map.new() }
+}
+
+pub fn MinimapTile.is_unrevealed(t: MinimapTile) -> bool { !t.visible }
+
+pub fn MinimapTile.update_color(mut t: MinimapTile, state: Snapshot, unrevealed: bool, debug_visible: bool) {
+    t.visible = debug_visible || !unrevealed
+    if !t.visible { return }
+    if !state.water {
+        if state.owner is .Some(owner) {
+            t.color = if state.city_center { owner.inner } else { owner.outer }
+            return
+        }
+    }
+    let c = state.terrain
+    t.color = Color { r: c.r + (0.5 - c.r) * 0.5, g: c.g + (0.5 - c.g) * 0.5,
+        b: c.b + (0.5 - c.b) * 0.5, a: c.a + (1.0 - c.a) * 0.5 }
+}
+
+pub fn MinimapTile.update_borders(mut t: MinimapTile, state: Snapshot) -> ActorChange {
+    let delta = changes()
+    for n in state.neighbors {
+        let old = t.borders.lookup(n.id)
+        if state.owner is .Some(owner) {
+            if n.owner != .Some(owner.id) {
+                if old is .Some(id) {
+                    delta.recolor.push((id, owner.inner))
+                    continue
+                }
+                let width = t.size / 2.0
+                let height = width / 4.0
+                let sign: f32 = if n.dx < 0.0 { -1.0 } else { 1.0 }
+                let radians = (sign * n.dy / n.dx).atan()
+                let angle = sign * (radians.to_f64() * 180.0 / 3.141592653589793 - 90.0).to_f32()
+                let edge = Border {
+                    x: t.x + width - width / 2.0 - n.dx * width / 2.0,
+                    y: t.y + width - height / 2.0 - n.dy * width / 2.0,
+                    width, height, rotation: angle, color: owner.inner
+                }
+                t.borders.insert(n.id, t.next_actor)
+                delta.added.push(.Edge(t.next_actor, move edge))
+                t.next_actor += 1
+                continue
+            }
+        }
+        if old is .Some(id) {
+            let _ = t.borders.shift_remove(n.id)
+            delta.removed.push(id)
+        }
+    }
+    delta
+}
+
+pub fn MinimapTile.update_city_circle(mut t: MinimapTile, state: Snapshot) -> ActorChange {
+    let delta = changes()
+    if t.city is .Some(id) { delta.removed.push(id) }
+    // Kotlin retains the previous circle reference when a city disappears.
+    if !state.city_center { return delta }
+    let owner = state.owner ?? return delta
+    let factor: f32 = if state.capital && owner.major { 1.667 } else { 1.25 }
+    let size = factor * t.size
+    let circle = Circle { x: t.x + t.size / 2.0 - size / 2.0, y: t.y + t.size / 2.0 - size / 2.0,
+        size, inner: owner.inner, outer: owner.outer }
+    t.city = .Some(t.next_actor)
+    delta.added.push(.City(t.next_actor, move circle))
+    t.next_actor += 1
+    delta
+}
+
+pub fn main() {
+    let tile = MinimapTile.new(1, 0.0, 0.0, 5.0)
+    let color = Color { r: 0.4, g: 0.6, b: 0.2 }
+    let state = Snapshot { owner: .Some(Owner { id: 1, inner: color, outer: color, major: true }),
+        city_center: true, capital: true, water: false, terrain: color,
+        neighbors: [Neighbor { id: 2, owner: .None, dx: 1.0, dy: 0.0 }] }
+    tile.update_color(state, false, false)
+    let _ = tile.update_borders(state)
+    let _ = tile.update_city_circle(state)
+}

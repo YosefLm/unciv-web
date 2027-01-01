@@ -1,0 +1,2 @@
+// Original: buildSrc/src/main/kotlin/AndroidImagePacker.kt
+Package { name: "android_image_packer", caps: [], entry: "android_image_packer.main" }

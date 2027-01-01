@@ -1,0 +1,134 @@
+// Original: core/src/com/unciv/view/CityConstructionsView.kt
+namespace city_constructions_view
+
+// The host resolves game and ruleset handles. Each view reads a single queue snapshot.
+pub struct CityConstructionsView {
+    priv constructions: u64, priv owner_civ: u64, priv viewer: u64, pub spectator_mode: bool,
+    priv queue: Vec<str>, priv limit: u64
+}
+
+@derive(Copy)
+pub struct TileView { priv tile: u64, priv viewer: u64, priv spectator_mode: bool }
+
+pub trait ConstructionHost {
+    fn construction(host: Self, city: u64, name: str) -> u64
+    fn built(host: Self, city: u64, name: str) -> bool
+    fn work_done(host: Self, city: u64, name: str) -> i32
+    fn remaining_work(host: Self, city: u64, name: str) -> i32
+    fn turns(host: Self, city: u64, name: str, stored: bool) -> i32
+    fn displayed(host: Self, city: u64, item: u64, queue: [str]) -> bool
+    fn rejections(host: Self, city: u64, item: u64, queue: [str]) -> Vec<u64> from {}
+    fn buildable(host: Self, city: u64, item: u64) -> bool
+    fn buildings(host: Self, city: u64) -> Vec<u64> from {}
+    fn can_add(host: Self, city: u64, item: u64, queue: [str]) -> bool
+    fn can_place(host: Self, city: u64, improvement: u64, tile: u64) -> bool
+    fn improvement_tile(host: Self, city: u64, name: str) -> Option<u64>
+    fn buy_cost(host: Self, city: u64, item: u64, stat: u64) -> Option<i32>
+    fn purchase_allowed(host: Self, city: u64, item: u64, stat: u64, cost: i32) -> bool
+    fn blocked_by_unit(host: Self, city: u64, item: u64) -> bool
+    fn purchase(mut host: Self, city: u64, item: u64, position: i32, auto_next: bool, stat: u64, tile: Option<u64>) -> bool
+}
+
+pub fn CityConstructionsView.new(constructions: u64, owner_civ: u64, viewer: u64, spectator_mode: bool, queue: [str], limit: u64) -> CityConstructionsView {
+    CityConstructionsView { constructions, owner_civ, viewer, spectator_mode, queue: queue.to_vec(), limit }
+}
+
+pub fn CityConstructionsView.owner(v: CityConstructionsView) -> u64 { v.owner_civ }
+pub fn CityConstructionsView.get_city_constructions(v: CityConstructionsView) -> u64 { v.constructions }
+pub fn CityConstructionsView.construction_queue(v: CityConstructionsView) -> [str] { v.queue }
+pub fn CityConstructionsView.is_queue_full(v: CityConstructionsView) -> bool { v.queue.len() >= v.limit }
+
+pub fn CityConstructionsView.current_construction_name(v: CityConstructionsView) -> str {
+    if v.queue.is_empty() { "" } else { v.queue[0].clone() }
+}
+
+pub fn is_first_in_snapshot(queue: [str], index: i32, name: str) -> bool {
+    for i in 0..queue.len() {
+        if queue[i] == name { return i.to_i32() == index }
+    }
+    index == -1
+}
+
+pub fn CityConstructionsView.is_first_construction_of_its_kind(v: CityConstructionsView, index: i32, name: str) -> bool {
+    is_first_in_snapshot(v.queue, index, name)
+}
+
+pub fn CityConstructionsView.is_being_constructed_or_enqueued(v: CityConstructionsView, name: str) -> bool {
+    !is_first_in_snapshot(v.queue, -1, name)
+}
+
+pub fn CityConstructionsView.get_current_construction<H: ConstructionHost>(v: CityConstructionsView, host: H) -> u64 {
+    host.construction(v.constructions, v.current_construction_name())
+}
+
+pub fn CityConstructionsView.get_tile_for_improvement<H: ConstructionHost>(v: CityConstructionsView, host: H, name: str) -> Option<TileView> {
+    let tile = host.improvement_tile(v.constructions, name) ?? return .None
+    .Some(TileView { tile, viewer: v.viewer, spectator_mode: v.spectator_mode })
+}
+
+pub fn CityConstructionsView.can_place_create_one_improvement_on<H: ConstructionHost>(v: CityConstructionsView, host: H, improvement: u64, tile: TileView) -> bool {
+    host.can_place(v.constructions, improvement, tile.tile)
+}
+
+pub fn CityConstructionsView.purchase_construction<H: ConstructionHost>(v: CityConstructionsView, mut host: H, item: u64, position: i32, auto_next: bool, stat: u64, tile: Option<TileView>) -> bool {
+    let handle: Option<u64> = .None
+    if tile is .Some(t) { handle = .Some(t.tile) }
+    host.purchase(v.constructions, item, position, auto_next, stat, handle)
+}
+
+pub fn main() {
+    let city = CityConstructionsView.new(1, 2, 2, false, ["Monument", "Worker"], 10)
+    let _ = city.is_first_construction_of_its_kind(0, city.current_construction_name())
+}
+
+pub fn CityConstructionsView.get_construction<H: ConstructionHost>(v: CityConstructionsView, host: H, name: str) -> u64 {
+    host.construction(v.constructions, name)
+}
+
+pub fn CityConstructionsView.is_built<H: ConstructionHost>(v: CityConstructionsView, host: H, name: str) -> bool {
+    host.built(v.constructions, name)
+}
+
+pub fn CityConstructionsView.get_work_done<H: ConstructionHost>(v: CityConstructionsView, host: H, name: str) -> i32 {
+    host.work_done(v.constructions, name)
+}
+
+pub fn CityConstructionsView.get_remaining_work<H: ConstructionHost>(v: CityConstructionsView, host: H, name: str) -> i32 {
+    host.remaining_work(v.constructions, name)
+}
+
+pub fn CityConstructionsView.turns_to_construction<H: ConstructionHost>(v: CityConstructionsView, host: H, name: str, stored: bool) -> i32 {
+    host.turns(v.constructions, name, stored)
+}
+
+pub fn CityConstructionsView.should_be_displayed<H: ConstructionHost>(v: CityConstructionsView, host: H, item: u64, queue: [str]) -> bool {
+    host.displayed(v.constructions, item, queue)
+}
+
+pub fn CityConstructionsView.get_rejection_reasons<H: ConstructionHost>(v: CityConstructionsView, host: H, item: u64, queue: [str]) -> Vec<u64> {
+    host.rejections(v.constructions, item, queue)
+}
+
+pub fn CityConstructionsView.is_buildable<H: ConstructionHost>(v: CityConstructionsView, host: H, item: u64) -> bool {
+    host.buildable(v.constructions, item)
+}
+
+pub fn CityConstructionsView.get_buildable_buildings<H: ConstructionHost>(v: CityConstructionsView, host: H) -> Vec<u64> {
+    host.buildings(v.constructions)
+}
+
+pub fn CityConstructionsView.can_add_to_queue<H: ConstructionHost>(v: CityConstructionsView, host: H, item: u64, queue: [str]) -> bool {
+    host.can_add(v.constructions, item, queue)
+}
+
+pub fn CityConstructionsView.get_stat_buy_cost<H: ConstructionHost>(v: CityConstructionsView, host: H, item: u64, stat: u64) -> Option<i32> {
+    host.buy_cost(v.constructions, item, stat)
+}
+
+pub fn CityConstructionsView.is_construction_purchase_allowed<H: ConstructionHost>(v: CityConstructionsView, host: H, item: u64, stat: u64, cost: i32) -> bool {
+    host.purchase_allowed(v.constructions, item, stat, cost)
+}
+
+pub fn CityConstructionsView.is_construction_purchase_blocked_by_unit<H: ConstructionHost>(v: CityConstructionsView, host: H, item: u64) -> bool {
+    host.blocked_by_unit(v.constructions, item)
+}

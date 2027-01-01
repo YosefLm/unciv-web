@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/city/managers/CityFounder.kt
+Package { name: "city_founder", caps: [], entry: "city_founder.main" }

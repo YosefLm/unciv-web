@@ -1,0 +1,14 @@
+// Original: buildSrc/src/main/kotlin/AndroidImagePacker.kt
+namespace android_image_packer
+
+pub fn eligible(extension: str, name: str) -> bool {
+    extension == "png" || extension == "jpg" || extension == "jpeg" || name == "TexturePacker.settings"
+}
+pub fn repack(atlas: bool, png: bool, timestamp: i64, modified: i64, created: i64, relevant: bool) -> bool {
+    !atlas || !png || (relevant && (modified > timestamp || created > timestamp))
+}
+pub fn scan(has_images: bool, hidden: bool) -> bool { has_images && !hidden }
+
+pub fn main() {
+    let _ = eligible("png", "Tile.png")
+}

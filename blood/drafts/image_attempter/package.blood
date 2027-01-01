@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/images/ImageAttempter.kt
+Package { name: "image_attempter", caps: [], entry: "image_attempter.main" }

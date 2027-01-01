@@ -1,0 +1,187 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/PromotionTree.kt
+namespace promotion_tree
+
+// Host supplies Promotion.getBaseNameAndLevel and the locale collation rank
+// of the translated icon-free name. Equal ranks retain candidate order.
+pub struct Promotion {
+    pub name: str
+    pub base_name: str
+    pub level: i32 = 0
+    pub row: i32 = -1
+    pub column: i32 = -1
+    pub name_rank: i32
+    pub adopted: bool = false
+    pub blocked: bool = false
+    pub free: bool = false
+    pub prerequisites: Vec<str>
+}
+
+pub struct PromotionNode {
+    pub promotion: Promotion
+    pub depth: i32 = -2147483648
+    pub distance: i32 = 2147483647
+    pub parents: Vec<u64>
+    pub children: Vec<u64>
+    pub preferred: Option<u64> = .None
+    pub ambiguous: bool = false
+    pub unreachable: bool = false
+    pub levels: i32 = 1
+}
+
+pub struct PromotionTree {
+    pub nodes: Vec<PromotionNode>
+    priv indices: Map<str, u64>
+}
+
+@overflow(wrap)
+priv fn sort_key(p: Promotion) -> i32 {
+    if p.row < 0 { return 2147483647 }
+    if p.row == 0 { return -2147483648 + p.column }
+    p.column
+}
+
+priv fn before(a: Promotion, b: Promotion) -> bool {
+    if sort_key(a) != sort_key(b) { return sort_key(a) < sort_key(b) }
+    if a.row != b.row { return a.row < b.row }
+    a.name_rank < b.name_rank
+}
+
+pub fn PromotionTree.new(candidates: [Promotion]) -> PromotionTree {
+    let tree = PromotionTree { nodes: [], indices: Map.new() }
+    tree.update(candidates)
+    tree
+}
+
+pub fn PromotionTree.update(mut tree: PromotionTree, candidates: [Promotion]) {
+    tree.nodes.clear()
+    tree.indices.clear()
+    let order: Vec<u64> = []
+    for i in 0..candidates.len() {
+        let j = order.len()
+        order.push(i)
+        while j > 0 && before(candidates[i], candidates[order[j - 1]]) {
+            order[j] = order[j - 1]
+            j -= 1
+        }
+        order[j] = i
+    }
+    for i in order {
+        let p = candidates[i]
+        if tree.indices.lookup_str(p.name) is .Some(existing) {
+            if p.adopted { tree.nodes[existing].promotion.adopted = true }
+            if p.blocked { tree.nodes[existing].promotion.blocked = true }
+            continue
+        }
+        tree.indices.insert(p.name.clone(), tree.nodes.len())
+        tree.nodes.push(PromotionNode { promotion: p.clone(), parents: [], children: [] })
+    }
+    for i in 0..tree.nodes.len() {
+        let prerequisites = tree.nodes[i].promotion.prerequisites.clone()
+        for name in prerequisites {
+            let .Some(parent) = tree.indices.lookup_str(name) else { continue }
+            let seen = false
+            for old in tree.nodes[i].parents { if old == parent { seen = true; break } }
+            if !seen {
+                tree.nodes[i].parents.push(parent)
+                tree.nodes[parent].children.push(i)
+            }
+            if tree.nodes[i].promotion.level > 0 && tree.nodes[i].promotion.base_name == tree.nodes[parent].promotion.base_name {
+                tree.nodes[parent].levels += 1
+            }
+        }
+        let root = tree.nodes[i].parents.is_empty()
+        let blocked = tree.nodes[i].promotion.blocked || (root && !prerequisites.is_empty())
+        tree.nodes[i].unreachable = blocked
+        if root {
+            tree.nodes[i].depth = 0
+            if tree.nodes[i].promotion.adopted { tree.nodes[i].distance = 0 }
+            else if !blocked { tree.nodes[i].distance = 1 }
+        }
+    }
+    tree.resolve_paths()
+}
+
+// The depth cap also bounds malformed cycles with no reachable root.
+priv fn PromotionTree.resolve_paths(mut tree: PromotionTree) {
+    for depth in 0..100 {
+        let complete = true
+        for i in 0..tree.nodes.len() {
+            if tree.nodes[i].depth == -2147483648 { complete = false; continue }
+            if tree.nodes[i].depth != depth.to_i32() { continue }
+            let children = tree.nodes[i].children.clone()
+            for child in children {
+                let parent_distance = tree.nodes[i].distance
+                let distance: i32 = if tree.nodes[child].promotion.adopted { 0 }
+                    else if parent_distance == 2147483647 || tree.nodes[child].unreachable { 2147483647 }
+                    else { parent_distance + 1 }
+                if tree.nodes[child].depth != -2147483648 {
+                    if tree.nodes[child].distance < distance { continue }
+                    if tree.nodes[child].distance == distance {
+                        tree.nodes[child].ambiguous = true
+                        tree.nodes[child].preferred = .None
+                        continue
+                    }
+                }
+                let ambiguous = tree.nodes[i].ambiguous
+                tree.nodes[child].depth = depth.to_i32() + 1
+                tree.nodes[child].distance = distance
+                tree.nodes[child].ambiguous = ambiguous
+                tree.nodes[child].preferred = if ambiguous { .None } else { .Some(i) }
+            }
+        }
+        if complete { break }
+    }
+}
+
+pub fn PromotionTree.get_node(tree: PromotionTree, name: str) -> Option<u64> {
+    tree.indices.lookup_str(name)
+}
+
+pub fn PromotionTree.all_roots(tree: PromotionTree) -> Vec<u64> {
+    let roots: Vec<u64> = []
+    for i in 0..tree.nodes.len() { if tree.nodes[i].parents.is_empty() { roots.push(i) } }
+    roots
+}
+
+// Return indices into the ordered nodes, from the first needed step to the target.
+pub fn PromotionTree.get_path_to(tree: PromotionTree, name: str) -> Vec<u64> {
+    let result: Vec<u64> = []
+    let node = tree.get_node(name) ?? return result
+    if tree.nodes[node].distance == 2147483647 { return result }
+    let reverse: Vec<u64> = [node]
+    while tree.nodes[node].preferred is .Some(parent) {
+        if tree.nodes[parent].promotion.adopted { break }
+        reverse.push(parent)
+        node = parent
+    }
+    for i in 0..reverse.len() { result.push(reverse[reverse.len() - 1 - i]) }
+    result
+}
+
+pub fn PromotionTree.can_buy_up_to(tree: PromotionTree, name: str, can_afford: i32 -> bool) -> bool {
+    let node = tree.get_node(name) ?? return false
+    if tree.nodes[node].promotion.adopted || tree.nodes[node].distance == 2147483647 { return false }
+    let count: i32 = 0
+    for i in tree.get_path_to(name) { if !tree.nodes[i].promotion.free { count += 1 } }
+    can_afford(count)
+}
+
+pub fn PromotionTree.get_max_rows(tree: PromotionTree) -> i32 { tree.nodes.len().to_i32() }
+pub fn PromotionTree.get_max_columns(tree: PromotionTree) -> i32 {
+    let width: i32 = 0
+    for node in tree.nodes {
+        let row = if node.promotion.row > node.depth { node.promotion.row } else { node.depth }
+        if row + node.levels > width { width = row + node.levels }
+    }
+    width
+}
+
+pub fn main() {
+    let candidates: Vec<Promotion> = [
+        Promotion { name: "Drill I", base_name: "Drill", level: 1, name_rank: 0, prerequisites: [] },
+        Promotion { name: "Drill II", base_name: "Drill", level: 2, name_rank: 1, prerequisites: ["Drill I"] }
+    ]
+    let tree = PromotionTree.new(candidates)
+    let _ = tree.can_buy_up_to("Drill II", { count => count <= 2 })
+    let _ = tree.get_max_columns()
+}

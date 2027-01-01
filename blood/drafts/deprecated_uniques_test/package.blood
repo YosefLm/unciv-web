@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/uniques/DeprecatedUniquesTest.kt
+Package { name: "deprecated_uniques_test", caps: [], entry: "deprecated_uniques_test.main" }

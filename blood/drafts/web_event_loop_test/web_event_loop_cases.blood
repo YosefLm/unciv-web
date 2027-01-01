@@ -1,0 +1,13 @@
+// Original: web/src/test/kotlin/com/unciv/app/web/WebEventLoopTest.kt
+namespace web_event_loop_test
+
+pub fn fresh_only(queued_cancelled: bool, queued_done: bool, late_cancelled: bool, late_done: bool, calls: Vec<str>) -> bool {
+    queued_cancelled && queued_done && late_cancelled && late_done && calls.len() == 1 && calls[0] == "fresh"
+}
+pub fn cleanup(done: bool, cancelled: bool, calls: Vec<str>) -> bool {
+    done && cancelled && calls.len() == 2 && calls[0] == "started" && calls[1] == "cleanup"
+}
+
+pub fn main() {
+    let _ = cleanup(true, true, ["started", "cleanup"])
+}

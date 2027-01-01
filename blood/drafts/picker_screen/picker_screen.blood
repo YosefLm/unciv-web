@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/PickerScreen.kt
+namespace picker_screen
+
+pub struct Picker { pub disable_scroll: bool, pub fill_parent: bool, pub back_bound: bool, pub enabled: bool, pub label: str }
+pub fn create(disable_scroll: bool) -> Picker {
+    .{ disable_scroll, fill_parent: true, back_bound: false, enabled: false, label: "" }
+}
+pub fn set_default_close(mut p: Picker) { p.back_bound = true }
+pub fn set_enabled(mut p: Picker, enabled: bool) { p.enabled = enabled }
+pub fn pick(mut p: Picker, text: str) { p.label = text.clone(); p.enabled = true }
+
+pub fn main() {
+    let p = create(false)
+    set_default_close(mut p)
+    pick(mut p, "Choose")
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/managers/quests/AssignedQuest.kt
+Package { name: "assigned_quest", caps: [], entry: "assigned_quest.main" }

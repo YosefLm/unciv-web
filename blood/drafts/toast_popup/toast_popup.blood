@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/popups/ToastPopup.kt
+namespace toast_popup
+
+pub struct Toast { pub y: f32, pub force: bool, pub duration_ms: i64, pub timer: bool, pub pinned: bool, pub closed: bool }
+pub fn create(stage: f32, height: f32, another: bool, duration_ms: i64) -> Toast {
+    .{ y: stage - (height + 20.0), force: !another, duration_ms, timer: !another, pinned: false, closed: false }
+}
+pub fn visible(mut t: Toast) { if !t.closed { t.timer = true } }
+pub fn close(mut t: Toast) { t.timer = false; t.closed = true }
+pub fn click(mut t: Toast) {
+    if t.pinned { close(mut t); return }
+    t.timer = false
+    t.pinned = true
+}
+pub fn expired(mut t: Toast) { if t.timer { close(mut t) } }
+
+pub fn main() {
+    let t = create(720.0, 40.0, false, 2000)
+    click(mut t)
+    expired(mut t)
+}

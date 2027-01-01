@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/tabs/MapEditorLoadTab.kt
+namespace map_editor_load_tab
+
+pub fn list_height(stage: f32, header: f32, buttons: f32) -> f32 { stage - header - buttons - 2.0 }
+pub fn load_action(active: bool, missing_mods: bool, incompatible: bool) -> str {
+    if !active { return "Ignore" }
+    if missing_mods { return "MissingMods" }
+    if incompatible { return "MapErrors" }
+    "Load"
+}
+pub fn base_ruleset(original: str, mods: Vec<str>, bases: Vec<bool>) -> str {
+    for i in 0..mods.len() {
+        if i < bases.len() && bases[i] { return mods[i].clone() }
+    }
+    original.clone()
+}
+
+pub fn main() {
+    let _ = base_ruleset("Base", ["Mod"], [true])
+}

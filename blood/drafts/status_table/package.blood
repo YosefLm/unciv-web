@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/citybutton/StatusTable.kt
+Package { name: "status_table", caps: [], entry: "status_table.main" }

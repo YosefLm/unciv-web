@@ -1,0 +1,200 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/mapregions/StartNormalizer.kt
+namespace start_normalizer
+
+// The host refreshes ring snapshots after terrain changes. Potential yields
+// include the best non-great, non-unique improvement for the last terrain.
+// Food and strategic snapshots are shuffled by the host before ranking.
+pub struct Plot {
+    pub id: i32, pub ring: i32, pub land: bool, pub impassable: bool,
+    pub bare: bool, pub fresh: bool, pub occupied: bool,
+    pub food: f32, pub native_food: f32, pub production: f32, pub native_prod: f32,
+    pub blocked: bool, pub oasis: bool, pub accepts_oasis: bool
+}
+pub enum Phase { Adjacent, Strategic, Production, Food, Grass, Bonuses, Stone }
+pub enum Change { RemoveLastImpassable, Hill, Grass, Oasis, Food, Stone }
+pub struct Resource { pub id: i32, pub water_only: bool }
+pub struct Host {
+    pub plots: fn(Phase) -> Vec<Plot>,
+    pub change: fn(i32, Change) -> bool,
+    pub pick: fn(str, u64) -> u64,
+    pub balance: Vec<Resource>,
+    pub early_strategics: fn() -> Vec<Resource>,
+    pub place_resource: fn(i32, [i32], bool, bool) -> bool,
+    pub has_oasis: bool,
+    pub has_stone: bool
+}
+
+priv fn strategic_balance(h: Host) {
+    let plots = h.plots
+    let place = h.place_resource
+    let sites = plots(.Strategic)
+    let ids: Vec<i32> = []
+    for outer in [false, true] {
+        for p in sites { if (p.ring == 3) == outer { ids.push(p.id) } }
+    }
+    for resource in h.balance {
+        if place(resource.id, ids, true, false) { continue }
+        let fallback: Vec<i32> = []
+        for outer in [false, true] {
+            for p in sites {
+                if (p.ring == 3) == outer && !p.impassable && p.land != resource.water_only { fallback.push(p.id) }
+            }
+        }
+        // The last flag selects MapRegionResources placement with frequency 999.
+        let _ = place(resource.id, fallback, true, true)
+    }
+}
+
+priv fn normalize_production(h: Host, minor: bool) {
+    let plots = h.plots
+    let change = h.change
+    let pick = h.pick
+    let inner = 0i32
+    let outer = 0i32
+    let early = 0i32
+    let dry: Vec<i32> = []
+    let second: Vec<i32> = []
+    for p in plots(.Production) {
+        if p.ring > 2 { continue }
+        if p.ring == 1 {
+            inner += p.production.to_i32()
+            if p.land && p.bare && !p.fresh && !p.impassable { dry.push(p.id) }
+        } else {
+            outer += p.production.to_i32()
+            second.push(p.id)
+        }
+        if p.native_food > 0.0 { early += p.native_prod.to_i32() }
+    }
+    if !dry.is_empty() && (inner == 0 || (inner < 2 && outer < 8) || (minor && inner < 4)) {
+        let _ = change(dry[pick("StartNormalizer.normalizeProduction", dry.len())], .Hill)
+    }
+    if !minor && inner < 3 && early < 6 {
+        let resources = h.early_strategics
+        let place = h.place_resource
+        for r in resources() { if place(r.id, second, false, false) { break } }
+    }
+}
+
+priv fn food_count(minor: bool, inner: i32, total: i32, native_inner: i32, native_total: i32) -> i32 {
+    if minor {
+        if total < 12 || inner < 4 { return 2 }
+        if total < 16 || inner < 9 { return 1 }
+        return 0
+    }
+    if inner == 0 && total < 4 { return 5 }
+    if total < 6 { return 4 }
+    if total < 8 || (total < 12 && inner < 5) { return 3 }
+    if (total < 17 && inner < 9) || native_total < 2 { return 2 }
+    if (total < 24 && inner < 11) || native_total == 2 || native_inner == 0 || total < 20 { return 1 }
+    0
+}
+
+pub fn calculate_food_bonuses_needed(h: Host, minor: bool, legendary: bool) -> i32 {
+    let plots = h.plots
+    let change = h.change
+    let inner = 0i32
+    let total = 0i32
+    let native_inner = 0i32
+    let native_total = 0i32
+    for p in plots(.Food) {
+        if p.ring > 2 { continue }
+        let score = (p.food * p.food / 4.0).to_i32()
+        total += score
+        if p.ring == 1 { inner += score }
+        if p.native_food >= 2.0 {
+            native_total += 1
+            if p.ring == 1 { native_inner += 1 }
+        }
+    }
+    let needed = food_count(minor, inner, total, native_inner, native_total)
+    if legendary { needed += 2 }
+    if !minor && needed < 3 && native_total == 0 {
+        let sites = plots(.Grass)
+        for ring in [1i32, 2] {
+            for p in sites {
+                if p.ring != ring || !p.land || p.impassable || !p.bare || p.occupied { continue }
+                if change(p.id, .Grass) { return needed }
+                return 3
+            }
+        }
+        return 3
+    }
+    needed
+}
+
+priv fn place_food(h: Host, minor: bool, amount: i32) {
+    let plots = h.plots
+    let change = h.change
+    let sites = plots(.Bonuses)
+    let tried: Map<i32, bool> = Map.new()
+    let oasis = h.has_oasis
+    let first = 0i32
+    let second = 0i32
+    let order = [1i32, 2, 3]
+    let left = amount
+    while left > 0 {
+        let found = false
+        for ring in order {
+            if minor && ring == 3 { continue }
+            for p in sites {
+                if p.ring != ring || p.occupied || p.oasis || p.blocked || tried.contains(p.id) { continue }
+                tried.insert(p.id, true)
+                if oasis && p.accepts_oasis {
+                    if !change(p.id, .Oasis) { continue }
+                    oasis = false
+                } else if !change(p.id, .Food) { continue }
+                found = true
+                left -= 1
+                break
+            }
+            if found {
+                if ring == 1 { first += 1 }
+                if ring == 2 { second += 1 }
+                break
+            }
+        }
+        if !found { break }
+        if first == 2 { order = [2, 3, 1]; first += 1 }
+        if second == 3 { order = [3, 1, 2]; second += 1 }
+    }
+}
+
+priv fn stone(h: Host) {
+    let plots = h.plots
+    let pick = h.pick
+    let change = h.change
+    let grass: Vec<Plot> = []
+    let plains = 0i32
+    for p in plots(.Stone) {
+        if p.ring > 2 || !p.land { continue }
+        if p.native_food >= 2.0 && p.production == 0.0 { grass.push(p.clone()) }
+        if p.food >= 2.0 && p.native_prod >= 1.0 { plains += 1 }
+    }
+    let needed = if grass.len() >= 9 && plains == 0 { 2i32 } else if grass.len() >= 6 && plains <= 4 { 1i32 } else { 0i32 }
+    while needed > 0 && !grass.is_empty() {
+        let i = pick("StartNormalizer.addProductionBonuses", grass.len())
+        let p = grass[i].clone()
+        try { let _ = grass.remove(i)? } catch { std.NotFound { .. } => return }
+        if !p.occupied && change(p.id, .Stone) { needed -= 1 }
+    }
+}
+
+pub fn normalize_start(h: Host, minor: bool, balance: bool, legendary: bool) {
+    let plots = h.plots
+    let change = h.change
+    for p in plots(.Adjacent) { let _ = change(p.id, .RemoveLastImpassable) }
+    if !minor && balance { strategic_balance(h) }
+    normalize_production(h, minor)
+    place_food(h, minor, calculate_food_bonuses_needed(h, minor, legendary))
+    if !minor && h.has_stone { stone(h) }
+}
+
+priv fn plots(phase: Phase) -> Vec<Plot> { [] }
+priv fn change(id: i32, kind: Change) -> bool { false }
+priv fn pick(label: str, size: u64) -> u64 { 0 }
+priv fn early_strategics() -> Vec<Resource> { [] }
+priv fn place_resource(id: i32, tiles: [i32], major: bool, fallback: bool) -> bool { false }
+pub fn main() {
+    let h = Host { plots, change, pick, balance: [], early_strategics, place_resource, has_oasis: false, has_stone: true }
+    normalize_start(h, false, true, false)
+}

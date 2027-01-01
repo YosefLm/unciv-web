@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/diplomacyscreen/LeaderIntroTable.kt
+Package { name: "leader_intro_table", caps: [], entry: "leader_intro_table.main" }

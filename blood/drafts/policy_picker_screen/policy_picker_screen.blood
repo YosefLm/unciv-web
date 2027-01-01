@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/PolicyPickerScreen.kt
+namespace policy_picker_screen
+
+pub fn columns(count: i32, vertical: f32) -> i32 {
+    if vertical <= 1.5 { return count }
+    let rows: i32 = if vertical < 2.9 { 2 } else { (vertical + 0.1).to_i32() }
+    (count + rows - 1) / rows
+}
+pub fn position(left_to_right: bool, index: i32, width: i32) -> i32 {
+    if left_to_right { index } else { width - 1 - index }
+}
+
+pub fn main() {
+    let _ = columns(9, 2.5)
+}

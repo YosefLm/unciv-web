@@ -1,0 +1,20 @@
+// Original: tests/src/com/unciv/logic/filter/PolicyFilterTests.kt
+namespace policy_filter_tests
+
+pub fn scenario(query: fn(str) -> Vec<str>, tagged: str) -> bool {
+    let tradition = query("[Tradition] branch")
+    if tradition.len() != 7 { return false }
+    for expected in ["Tradition","Tradition Complete","Aristocracy","Legalism","Oligarchy","Landed Elite","Monarchy"] {
+        let found = false
+        for item in tradition { if item == expected { found = true } }
+        if !found { return false }
+    }
+    let markers = query("Some marker")
+    markers.len() == 1 && markers[0] == tagged && query("Tradition").len() == 1 &&
+    query("Tradition Complete").len() == 1 && query("Liberty Complete").len() == 0 &&
+    query("[Liberty] branch").len() == 2 && query("Military Tradition").len() == 0
+}
+
+pub fn main() {
+    let run: fn(fn(str) -> Vec<str>, str) -> bool = scenario
+}

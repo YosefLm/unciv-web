@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/GlobalPoliticsDiagramGroup.kt
+namespace global_politics_diagram_group
+
+pub fn priority(level: str) -> i32 {
+    if level == "Unforgivable" { return 7 }
+    if level == "Ally" { return 6 }
+    if level == "Enemy" { return 5 }
+    if level == "Afraid" { return 4 }
+    if level == "Friend" { return 3 }
+    if level == "Competitor" { return 2 }
+    if level == "Favorable" { return 1 }
+    0
+}
+pub fn alpha(selected: bool, circle: bool) -> f32 {
+    if circle { return if selected { 0.5 } else { 0.0 } }
+    if selected { 1.0 } else { 0.5 }
+}
+
+pub fn main() {
+    let _ = priority("Enemy")
+}

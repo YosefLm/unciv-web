@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/screens/savescreens/SaveGameScreen.kt
+namespace save_game_screen
+
+pub fn default_name(player: str, turns: i32) -> str { "[${player}] - [${turns}] turns" }
+pub fn save_action(valid: bool, exists: bool) -> str {
+    if !valid { return "Disabled" }
+    if exists { return "ConfirmOverwrite" }
+    "Save game"
+}
+pub fn custom_result(cancelled: bool, failed: bool) -> str {
+    if cancelled { return "" }
+    if failed { return "Could not save game!" }
+    "Close"
+}
+
+pub fn main() {
+    let _ = default_name("Rome", 12)
+}

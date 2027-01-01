@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/testing/MeasureDuration.kt
+Package { name: "measure_duration", caps: [], entry: "measure_duration.main" }

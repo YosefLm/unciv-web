@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/testing/GitInfo.kt
+Package { name: "git_info", caps: [], entry: "git_info.main" }

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/MultiplayerGamePreview.kt
+Package { name: "multiplayer_game_preview", caps: [], entry: "multiplayer_game_preview.main" }

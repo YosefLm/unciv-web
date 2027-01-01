@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/CivilopediaImageGetters.kt
+Package { name: "civilopedia_image_getters", caps: [], entry: "civilopedia_image_getters.main" }

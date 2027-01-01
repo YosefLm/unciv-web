@@ -1,0 +1,117 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/NextTurnAction.kt
+namespace next_turn_action
+
+@derive(Copy, Eq)
+pub enum NextTurnAction { Default, RetryUpload, AutoPlay, Working, Waiting, ReviewTrade, PickGreatPerson, PickConstruction, PickTech, PickPolicy, MoveSpies, FoundPantheon, ExpandPantheon, FoundReligion, EnhanceReligion, ReformReligion, WorldCongressVote, NextUnit, MoveAutomatedUnits, NextTurn }
+pub struct Button { pub text: str, pub color: str, pub icon: Option<str> }
+pub fn button(action: NextTurnAction, online: bool, player: str) -> Button {
+    if action == .Waiting && online {
+        return Button { text: "Waiting for [${player}]...", color: "GRAY", icon: .Some("NotificationIcons/Waiting") }
+    }
+    match action {
+        .Default => Button { text: "", color: "CHARCOAL", icon: .None }
+        .RetryUpload => Button { text: "Retry Upload", color: "RED", icon: .Some("NotificationIcons/RetryUpload") }
+        .AutoPlay => Button { text: "AutoPlay", color: "WHITE", icon: .Some("NotificationIcons/Working") }
+        .Working => Button { text: "Working...", color: "GRAY", icon: .Some("NotificationIcons/Working") }
+        .Waiting => Button { text: "Waiting for other players...", color: "GRAY", icon: .Some("NotificationIcons/Waiting") }
+        .ReviewTrade => Button { text: "Trade request", color: "GOLD", icon: .Some("StatIcons/Acquire") }
+        .PickGreatPerson => Button { text: "Choose a free great person", color: "GOLD", icon: .Some("OtherIcons/Personality") }
+        .PickConstruction => Button { text: "Pick construction", color: "CORAL", icon: .Some("NotificationIcons/PickConstruction") }
+        .PickTech => Button { text: "Pick a tech", color: "SKY", icon: .Some("NotificationIcons/PickTech") }
+        .PickPolicy => Button { text: "Pick a policy", color: "VIOLET", icon: .Some("NotificationIcons/PickPolicy") }
+        .MoveSpies => Button { text: "Move Spies", color: "WHITE", icon: .Some("NotificationIcons/MoveSpies") }
+        .FoundPantheon => Button { text: "Found Pantheon", color: "Pantheon", icon: .Some("NotificationIcons/FoundPantheon") }
+        .ExpandPantheon => Button { text: "Expand Pantheon", color: "Pantheon", icon: .Some("NotificationIcons/ExpandPantheon") }
+        .FoundReligion => Button { text: "Found Religion", color: "Founder", icon: .Some("NotificationIcons/FoundReligion") }
+        .EnhanceReligion => Button { text: "Enhance a Religion", color: "Enhancer", icon: .Some("NotificationIcons/EnhanceReligion") }
+        .ReformReligion => Button { text: "Reform Religion", color: "Enhancer", icon: .Some("NotificationIcons/ReformReligion") }
+        .WorldCongressVote => Button { text: "Vote for World Leader", color: "MAROON", icon: .Some("NotificationIcons/WorldCongressVote") }
+        .NextUnit => Button { text: "Next unit", color: "LIGHT_GRAY", icon: .Some("NotificationIcons/NextUnit") }
+        .MoveAutomatedUnits => Button { text: "Move automated units", color: "LIGHT_GRAY", icon: .Some("NotificationIcons/MoveAutomatedUnits") }
+        .NextTurn => Button { text: "Next turn", color: "WHITE", icon: .Some("NotificationIcons/NextTurn") }
+    }
+}
+pub fn subtext(action: NextTurnAction, count: i32) -> Option<str> {
+    if count > 0 && (action == .NextTurn || action == .NextUnit) { return .Some("[${count}] units idle") }
+    .None
+}
+pub struct City { pub id: u64, pub puppet: bool, pub empty_queue: bool }
+pub struct Unit { pub movement: f32, pub automated: bool, pub exploring: bool, pub moving: bool }
+pub struct Screen {
+    pub failed: bool, pub autoplay: bool, pub working: bool, pub players_turn: bool,
+    pub trade: bool, pub great_person: bool, pub cities: Vec<City>, pub tech: bool, pub policy: bool,
+    pub espionage: bool, pub spies: bool, pub pantheon: bool, pub expand: bool, pub founding: bool,
+    pub enhancing: bool, pub reforming: bool, pub vote: bool, pub check_units: bool, pub due: i32,
+    pub spectator: bool, pub move_at_start: bool, pub moved: bool, pub units: Vec<Unit>,
+    pub cycle: bool, pub confirm: bool, pub defer_trade: bool, pub update: bool, pub enabled: bool
+}
+pub fn Screen.empty_city(s: Screen) -> Option<u64> {
+    for city in s.cities { if !city.puppet && city.empty_queue { return .Some(city.id) } }
+    .None
+}
+pub fn Screen.choose(s: Screen) -> NextTurnAction {
+    if s.failed { return .RetryUpload }
+    if s.autoplay { return .AutoPlay }
+    if s.working { return .Working }
+    if !s.players_turn { return .Waiting }
+    if s.trade { return .ReviewTrade }
+    if s.great_person { return .PickGreatPerson }
+    if !s.empty_city().is_none() { return .PickConstruction }
+    if s.tech { return .PickTech }
+    if s.policy { return .PickPolicy }
+    if s.espionage && s.spies { return .MoveSpies }
+    if s.pantheon { return .FoundPantheon }
+    if s.expand { return .ExpandPantheon }
+    if s.founding { return .FoundReligion }
+    if s.enhancing { return .EnhanceReligion }
+    if s.reforming { return .ReformReligion }
+    if s.vote { return .WorldCongressVote }
+    if s.check_units && s.due > 0 { return .NextUnit }
+    if !s.spectator && !s.move_at_start && !s.moved {
+        for unit in s.units {
+            if unit.movement > 0.05f32 && (unit.automated || unit.exploring || unit.moving) { return .MoveAutomatedUnits }
+        }
+    }
+    .NextTurn
+}
+
+// Host opens pickers, records the tutorial task on confirmation and runs background movement.
+pub enum Command { Nothing, Retry, Stop, Picker(NextTurnAction), CityScreen(u64), SwitchUnit(bool), Automate, Confirm, PassTurn }
+pub fn Screen.activate(mut s: Screen, action: NextTurnAction) -> Command {
+    if action == .Default || action == .Working || action == .Waiting { return .Nothing }
+    if action == .RetryUpload { return .Retry }
+    if action == .AutoPlay { return .Stop }
+    if action == .ReviewTrade {
+        s.defer_trade = false
+        s.update = true
+        return .Nothing
+    }
+    if action == .PickConstruction {
+        if s.empty_city() is .Some(id) { return .CityScreen(id) }
+        return .Nothing
+    }
+    if action == .PickPolicy { s.policy = false }
+    if action == .MoveSpies { s.spies = false }
+    if action == .NextUnit { return .SwitchUnit(!s.cycle) }
+    if action == .MoveAutomatedUnits {
+        if !s.players_turn { return .Nothing }
+        s.players_turn = false
+        s.moved = true
+        s.enabled = false
+        return .Automate
+    }
+    if action == .NextTurn {
+        if s.confirm { return .Confirm }
+        return .PassTurn
+    }
+    .Picker(action)
+}
+pub fn Screen.finish_movement(mut s: Screen) {
+    s.update = true
+    s.players_turn = true
+    s.enabled = true
+}
+pub fn main() {
+    let display = button(.Waiting, true, "Player")
+    let idle = subtext(.NextTurn, 2)
+}

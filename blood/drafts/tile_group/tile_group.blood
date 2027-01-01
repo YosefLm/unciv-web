@@ -1,0 +1,132 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/TileGroup.kt
+// Original: core/src/com/unciv/ui/components/tilegroups/TileGroupMap.kt
+namespace tile_group
+
+@derive(Copy, Eq)
+pub enum Layer { Terrain, Features, Borders, Resource, Improvement, Misc, Yield, Overlay, UnitArt, UnitFlag, CityButton }
+
+pub const ALL_LAYERS: [Layer; 11] = [.Terrain, .Features, .Borders, .Resource, .Improvement,
+    .Misc, .Yield, .Overlay, .UnitArt, .UnitFlag, .CityButton]
+
+priv const RESET_LAYERS: [Layer; 9] = [.Terrain, .Borders, .Misc, .Resource, .Improvement,
+    .Yield, .Overlay, .UnitArt, .UnitFlag]
+
+// The host executes commands in order before the next update, using the group's
+// current tile view and shared explored neighbors. Layers live in map containers.
+pub enum Command {
+    Update(Layer, Option<u64>),
+    RemoveHexOutline,
+    HideTerrainOverlay,
+    HideHighlight,
+    HideCrosshair,
+    HideGoodCityLocationIndicator,
+    Invalidate(Layer),
+    Visible(Layer, bool),
+    Reset(Layer),
+    SetUnexplored(u64)
+}
+
+pub struct TileView {
+    pub id: u64
+    pub map_view: u64
+    pub civ_view: Option<u64>
+    pub force_visible: bool
+}
+
+pub struct Viewer {
+    pub id: u64
+    pub map_view: u64
+    pub spectator: bool
+}
+
+pub trait ViewHost {
+    fn switch_view(host: Self, viewer: Viewer, old: TileView) -> TileView
+    fn neighbors(host: Self, tile: TileView) -> Vec<u64>
+    fn can_see(host: Self, viewer: Viewer, tile: TileView) -> bool
+    fn explored(host: Self, viewer: Viewer, tile: TileView) -> bool
+}
+
+pub struct TileGroup {
+    pub tile_view: TileView
+    pub tile_set_strings: u64
+    pub neighbors: Vec<u64>
+    pub size: f32
+    pub transform: bool = false
+    pub is_for_map_editor_icon: bool = false
+    pub hexagon_image_width: f32
+    pub origin_x: f32
+    pub origin_y: f32
+    pub offset_x: f32
+    pub offset_y: f32
+    pub commands: Vec<Command>
+}
+
+pub fn TileGroup.new<H: ViewHost>(host: H, move tile: TileView, strings: u64, size: f32 = 54.0) -> TileGroup {
+    let width = size * 1.5
+    let x = width / 2.0
+    let quarter = width / 4.0
+    let y = (x * x - quarter * quarter).sqrt()
+    let neighbors = host.neighbors(tile)
+    TileGroup { tile_view: move tile, tile_set_strings: strings, neighbors, size,
+        hexagon_image_width: width, origin_x: x, origin_y: y,
+        offset_x: -x / 3.0, offset_y: -y / 4.0, commands: [.Update(.Terrain, .None)] }
+}
+
+pub fn TileGroup.is_viewable<H: ViewHost>(g: TileGroup, host: H, viewer: Viewer) -> bool {
+    g.tile_view.force_visible || host.can_see(viewer, g.tile_view) || viewer.spectator
+}
+
+priv fn set_visible(mut g: TileGroup, visible: bool) {
+    for layer in ALL_LAYERS { g.commands.push(.Visible(layer, visible)) }
+}
+
+// Return the Kotlin exception message on an invalid game-to-editor transition.
+pub fn TileGroup.update<H: ViewHost>(mut g: TileGroup, host: H, viewer: Option<Viewer> = .None) -> Option<str> {
+    let id: Option<u64> = .None
+    if viewer is .Some(civ) {
+        id = .Some(civ.id)
+        if g.tile_view.map_view != civ.map_view {
+            g.tile_view = host.switch_view(civ, g.tile_view)
+        }
+    } else if g.tile_view.civ_view is .Some(_) {
+        return .Some("Shouldn't be able to get from civ-view to null-view - civ-view is for games, null-view is for map editor and single-tile visualization!")
+    }
+    g.neighbors = host.neighbors(g.tile_view)
+    g.commands.push(.RemoveHexOutline)
+    g.commands.push(.HideTerrainOverlay)
+    g.commands.push(.HideHighlight)
+    g.commands.push(.HideCrosshair)
+    g.commands.push(.HideGoodCityLocationIndicator)
+    if viewer is .Some(civ) {
+        if !g.tile_view.force_visible && !host.explored(civ, g.tile_view) {
+            for layer in ALL_LAYERS { g.commands.push(.Invalidate(layer)) }
+            let partial = !g.neighbors.is_empty()
+            set_visible(mut g, partial)
+            if partial {
+                for layer in RESET_LAYERS { g.commands.push(.Reset(layer)) }
+                g.commands.push(.SetUnexplored(civ.id))
+            }
+            return .None
+        }
+    }
+    set_visible(mut g, true)
+    for layer in ALL_LAYERS { g.commands.push(.Update(layer, id)) }
+    .None
+}
+
+priv struct Preview {}
+impl ViewHost for Preview {
+    fn switch_view(host: Preview, viewer: Viewer, old: TileView) -> TileView {
+        TileView { id: old.id, map_view: viewer.map_view, civ_view: .Some(viewer.id), force_visible: old.force_visible }
+    }
+    fn neighbors(host: Preview, tile: TileView) -> Vec<u64> { [] }
+    fn can_see(host: Preview, viewer: Viewer, tile: TileView) -> bool { true }
+    fn explored(host: Preview, viewer: Viewer, tile: TileView) -> bool { true }
+}
+
+pub fn main() {
+    let host = Preview {}
+    let tile = TileView { id: 1, map_view: 1, civ_view: .None, force_visible: false }
+    let group = TileGroup.new(host, move tile, 1)
+    let _ = group.update(host)
+}

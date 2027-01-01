@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/VictoryScreenReplay.kt
+namespace victory_screen_replay
+
+pub fn slider_width(first: f32, last: f32, width: f32, portrait: bool) -> f32 {
+    let cap = if portrait { width * 0.75 } else { width * 0.5 }
+    let value = (last - first) * 15.0 + 60.0
+    if value > cap { value = cap }
+    if value > width - 190.0 { value = width - 190.0 }
+    if value < 120.0 { return 120.0 }
+    value
+}
+pub fn year_offset(turn: i32, last: i32) -> i32 { turn - last }
+
+pub fn main() {
+    let _ = slider_width(0.0, 45.0, 800.0, false)
+}

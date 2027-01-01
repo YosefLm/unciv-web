@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/unit/CivilianUnitAutomation.kt
+Package { name: "civilian_unit_automation", entry: "civilian_unit_automation.main", caps: [] }

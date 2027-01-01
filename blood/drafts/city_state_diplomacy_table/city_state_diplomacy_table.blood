@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/diplomacyscreen/CityStateDiplomacyTable.kt
+namespace city_state_diplomacy_table
+
+pub fn gifts(turn: bool, war: bool, gold: i32, cost: i32) -> bool {
+    turn && !war && gold >= cost
+}
+pub fn influence_tip(influence: i32) -> str {
+    if influence < 30 { return "Reach 30 for friendship." }
+    "Reach highest influence above 60 for alliance."
+}
+pub fn gift_label(gold: i32, influence: i32) -> str { "Gift [${gold}] gold (+[${influence}] influence)" }
+
+pub fn main() {
+    let _ = gift_label(250, 30)
+}

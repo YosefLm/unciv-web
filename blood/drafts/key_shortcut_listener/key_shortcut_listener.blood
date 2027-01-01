@@ -1,0 +1,88 @@
+// Original: core/src/com/unciv/ui/components/input/KeyShortcutListener.kt
+namespace key_shortcut_listener
+
+@derive(Copy, Eq)
+pub enum Key { Unknown, NumpadEnter, Return, Esc, Back, Other(i32) }
+@derive(Copy, Eq)
+pub enum Veto { Accept, Skip, SkipWithChildren }
+pub struct Binding { pub priority: i32, pub action: i32 }
+
+// Host callbacks expose actor IDs, live child lists and active matching
+// actions with resolved priorities. None identifies the global dispatcher.
+pub struct KeyShortcutListener {
+    pub roots: fn() -> Vec<i32>,
+    pub additional: bool,
+    pub children: fn(i32) -> Vec<i32>,
+    pub create_veto: fn() -> Option<fn(Option<i32>) -> Veto>,
+    pub matches: fn(Option<i32>, Key) -> Vec<Binding>,
+    pub invoke: fn(i32) -> (),
+    pub decode: fn(i32, bool) -> Key
+}
+
+priv fn accept(actor: Option<i32>) -> Veto { .Accept }
+
+priv fn KeyShortcutListener.activate(l: KeyShortcutListener, key: Key, veto: fn(Option<i32>) -> Veto) -> bool {
+    let roots = l.roots
+    let children = l.children
+    let matching = l.matches
+    let invoke = l.invoke
+    let pending = roots()
+    let head = 0u64
+    let global = l.additional
+    let actions: Vec<i32> = []
+    let best = -2147483647i32 - 1
+    while global || head < pending.len() {
+        let actor: Option<i32> = if global { .None } else { .Some(pending[head]) }
+        if global { global = false } else { head += 1 }
+        let decision = veto(actor)
+        if decision == .Accept {
+            for binding in matching(actor, key) {
+                if binding.priority < best { continue }
+                if binding.priority > best {
+                    actions.clear()
+                    best = binding.priority
+                }
+                actions.push(binding.action)
+            }
+        }
+        if decision != .SkipWithChildren {
+            if actor is .Some(id) {
+                for child in children(id) { pending.push(child) }
+            }
+        }
+    }
+    for action in actions { invoke(action) }
+    !actions.is_empty()
+}
+
+pub fn KeyShortcutListener.key_down(l: KeyShortcutListener, event_code: Option<i32>, control: bool) -> bool {
+    let .Some(code) = event_code else { return false }
+    let decode = l.decode
+    let key = decode(code, control)
+    if key == .Unknown { return false }
+    let create = l.create_veto
+    let veto = create() ?? accept
+    if l.activate(key, veto) { return true }
+    match key {
+        .NumpadEnter => l.activate(.Return, veto),
+        .Return => l.activate(.NumpadEnter, veto),
+        .Esc => l.activate(.Back, veto),
+        .Back => l.activate(.Esc, veto),
+        _ => false
+    }
+}
+
+priv fn demo_roots() -> Vec<i32> { [1] }
+priv fn demo_children(id: i32) -> Vec<i32> { [] }
+priv fn demo_veto() -> Option<fn(Option<i32>) -> Veto> { .None }
+priv fn demo_matches(actor: Option<i32>, key: Key) -> Vec<Binding> {
+    if key == .Return { return [Binding { priority: 1, action: 7 }] }
+    []
+}
+priv fn demo_invoke(action: i32) {}
+priv fn demo_decode(code: i32, control: bool) -> Key { .NumpadEnter }
+pub fn main() {
+    let listener = KeyShortcutListener { roots: demo_roots, additional: false, children: demo_children,
+        create_veto: demo_veto, matches: demo_matches, invoke: demo_invoke, decode: demo_decode }
+    let _ = listener.key_down(.Some(160), false)
+}

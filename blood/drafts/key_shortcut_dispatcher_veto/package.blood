@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/input/KeyShortcutDispatcherVeto.kt
+Package { name: "key_shortcut_dispatcher_veto", caps: [], entry: "key_shortcut_dispatcher_veto.main" }

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/files/IMediaFinder.kt
+Package { name: "i_media_finder", caps: [], entry: "i_media_finder.main" }

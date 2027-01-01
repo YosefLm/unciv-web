@@ -1,0 +1,16 @@
+// Original: tests/src/com/unciv/logic/civilization/EspionageTests.kt
+namespace espionage_tests
+
+pub fn efficiency(before: f64, constabulary: f64, stacked: f64) -> bool {
+    let first = before - 1.0
+    let second = constabulary - 0.75
+    first >= -0.1 && first <= 0.1 && second >= -0.1 && second <= 0.1 && stacked >= 0.0
+}
+pub fn defenses() -> Vec<str> {
+    ["Constabulary", "Police Station", "National Intelligence Agency", "Great Firewall"]
+}
+pub fn added(before: i32, after: i32) -> bool { before == 0 && after == 1 }
+
+pub fn main() {
+    let _ = defenses()
+}

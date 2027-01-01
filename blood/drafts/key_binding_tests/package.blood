@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/ui/KeyBindingTests.kt
+Package { name: "key_binding_tests", caps: [], entry: "key_binding_tests.main" }

@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/utils/PlatformSpecific.kt
+namespace platform_specific
+
+pub struct Platform {
+    pub online: bool, pub java_files: bool, pub downloads: bool,
+    pub directory: Option<str>, pub gc_count: Option<i32>, pub locale: str
+}
+pub fn fallback(locale: str) -> Platform {
+    .{ online: true, java_files: true, downloads: true, directory: .None, gc_count: .None, locale: locale.clone() }
+}
+pub fn current(initialized: bool, move platform: Option<Platform>, locale: str) -> Platform {
+    if initialized {
+        if move platform is .Some(p) { return move p }
+    }
+    fallback(locale)
+}
+
+pub fn main() {
+    let _ = current(false, .None, "en")
+}

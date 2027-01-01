@@ -1,0 +1,79 @@
+// Original: core/src/com/unciv/view/CivView.kt
+namespace civ_view
+
+// GameView supplies viewer-scoped snapshots and stable ids for host operations.
+pub struct UnitView { pub id: i32, pub idle: bool, pub due: bool }
+pub struct CityView { pub id: i32, pub capital: bool, pub blocked: bool, pub holy_for: Option<i32> }
+pub struct KnownCiv { pub defeated: bool, pub at_war: bool }
+@derive(Copy, Eq)
+pub enum ReligionState { None, Pantheon, FoundingReligion, Religion, EnhancingReligion, EnhancedReligion }
+pub struct CivView {
+    pub cities: Vec<CityView>, pub units: Vec<UnitView>, pub known: Vec<KnownCiv>,
+    pub online: bool, pub current: bool, pub defeated: bool,
+    pub religion: Option<i32>, pub state: ReligionState, pub pantheon_allowed: bool
+}
+
+pub fn map_revealed(c: CivView) -> bool { return !c.online && c.current && c.defeated }
+pub fn can_found_pantheon(c: CivView) -> bool { return c.state != .Pantheon && c.pantheon_allowed }
+pub fn can_expand_pantheon(c: CivView) -> bool { return c.state == .Pantheon && c.pantheon_allowed }
+pub fn is_founding(c: CivView) -> bool { return c.state == .FoundingReligion }
+pub fn is_enhancing(c: CivView) -> bool { return c.state == .EnhancingReligion }
+pub fn has_resource(amount: i32) -> bool { return amount > 0 }
+
+pub fn idle_units_count(units: Vec<UnitView>, due: bool) -> i32 {
+    let count: i32 = 0
+    for u in units {
+        if u.idle && u.due == due { count += 1 }
+    }
+    return count
+}
+pub fn due_units_count(c: CivView) -> i32 { return idle_units_count(c.units, true) }
+pub fn at_war(c: CivView) -> bool {
+    for other in c.known {
+        if !other.defeated && other.at_war { return true }
+    }
+    return false
+}
+pub fn capital(c: CivView) -> Option<i32> {
+    for city in c.cities {
+        if city.capital { return .Some(city.id) }
+    }
+    return .None
+}
+pub fn holy_city_blocked(c: CivView) -> bool {
+    let .Some(religion) = c.religion else { return false }
+    for city in c.cities {
+        if city.holy_for is .Some(id) {
+            if city.blocked && id == religion { return true }
+        }
+    }
+    return false
+}
+
+pub enum Action {
+    Construction(i32, bool), ScienceFraction(f32), UpdateStats,
+    DismissPolicy, DismissSpies, MarkAutomatedMoved, AutomateAll
+}
+pub enum Effect {
+    CityConstruction(i32, i32, bool), CivConstruction(i32, bool),
+    SetScience(f32), UpdateCity(i32), ClosePolicy, HideSpies, MarkMoved, RunUnit(i32)
+}
+// Construction flags indicate disabled status. Apply city changes before the civ default.
+pub fn perform(c: CivView, action: Action, apply: fn(Effect)) -> bool {
+    match action {
+        .Construction(id, disabled) => {
+            for city in c.cities { apply(.CityConstruction(city.id, id, disabled)) }
+            apply(.CivConstruction(id, disabled))
+        }
+        .ScienceFraction(value) => apply(.SetScience(value))
+        .UpdateStats => { for city in c.cities { apply(.UpdateCity(city.id)) } }
+        .DismissPolicy => apply(.ClosePolicy)
+        .DismissSpies => apply(.HideSpies)
+        .MarkAutomatedMoved => apply(.MarkMoved)
+        .AutomateAll => { for u in c.units { apply(.RunUnit(u.id)) } }
+    }
+    return true
+}
+pub fn main() {
+    let count = idle_units_count([UnitView { id: 1, idle: true, due: true }], true)
+}

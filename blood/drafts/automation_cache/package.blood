@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/civilization/AutomationCache.kt
+Package { name: "automation_cache", entry: "automation_cache.main", caps: [] }

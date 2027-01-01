@@ -1,0 +1,147 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/layers/TileLayer.kt
+namespace tile_layer
+
+// The host applies these ordered scene-graph operations using actor handles.
+pub enum ActorCommand {
+    AddToGroup(u64, u64),
+    AddToMap(u64, u64),
+    RemoveFromMap(u64, u64),
+    RemoveSelf(u64),
+    MoveBy(u64, f32, f32),
+    Visible(u64, bool)
+}
+
+pub struct HexGeometry {
+    pub width: f32
+    pub origin_x: f32
+    pub origin_y: f32
+    pub offset_x: f32
+    pub offset_y: f32
+}
+
+pub struct ImageLayout {
+    pub width: f32
+    pub height: f32
+    pub origin_x: f32
+    pub origin_y: f32
+    pub x: f32
+    pub y: f32
+    pub scale: f32
+}
+
+pub struct TileLayer {
+    pub tile_group: u64
+    pub size: f32
+    pub strings: u64
+    pub tile_x: f32 = 0.0
+    pub tile_y: f32 = 0.0
+    pub parent_map_layer: Option<u64> = .None
+    priv owned: Vec<u64>
+    priv visible: bool = true
+    priv last_key: Option<i64> = .None
+    pub commands: Vec<ActorCommand>
+}
+
+pub fn TileLayer.new(tile_group: u64, size: f32, strings: u64) -> TileLayer {
+    TileLayer { tile_group, size, strings, owned: [], commands: [] }
+}
+
+pub fn TileLayer.for_each_owned_actor(layer: TileLayer, action: u64 -> ()) {
+    for actor in layer.owned { action(actor) }
+}
+
+pub fn TileLayer.is_visible(layer: TileLayer) -> bool { layer.visible }
+
+pub fn TileLayer.set_visible(mut layer: TileLayer, value: bool) {
+    if layer.visible == value { return }
+    layer.visible = value
+    for actor in layer.owned { layer.commands.push(.Visible(actor, value)) }
+}
+
+pub fn TileLayer.add_owned_actor(mut layer: TileLayer, actor: u64) {
+    layer.owned.push(actor)
+    if layer.parent_map_layer is .Some(parent) {
+        layer.commands.push(.AddToMap(parent, actor))
+    } else {
+        layer.commands.push(.AddToGroup(layer.tile_group, actor))
+    }
+}
+
+pub fn TileLayer.remove_owned_actor(mut layer: TileLayer, actor: u64) {
+    for i in 0..layer.owned.len() {
+        if layer.owned[i] != actor { continue }
+        for j in (i + 1)..layer.owned.len() { layer.owned[j - 1] = layer.owned[j] }
+        let _ = layer.owned.pop() ?? return
+        if layer.parent_map_layer is .Some(parent) {
+            layer.commands.push(.RemoveFromMap(parent, actor))
+        } else {
+            layer.commands.push(.RemoveSelf(actor))
+        }
+        return
+    }
+}
+
+pub fn TileLayer.attach_to(mut layer: TileLayer, parent: u64, x: f32, y: f32) {
+    layer.tile_x = x
+    layer.tile_y = y
+    layer.parent_map_layer = .Some(parent)
+    for actor in layer.owned {
+        layer.commands.push(.MoveBy(actor, x, y))
+        layer.commands.push(.AddToMap(parent, actor))
+    }
+}
+
+pub fn TileLayer.set_hexagon_size(layer: TileLayer, hex: HexGeometry, width: f32, height: f32,
+        tile_scale: f32, scale: Option<f32> = .None, tile_local: bool = false) -> ImageLayout {
+    let base_x = if tile_local { 0.0 } else { layer.tile_x }
+    let base_y = if tile_local { 0.0 } else { layer.tile_y }
+    ImageLayout {
+        width: hex.width, height: height * hex.width / width,
+        origin_x: hex.origin_x, origin_y: hex.origin_y,
+        x: base_x + hex.offset_x, y: base_y + hex.offset_y,
+        scale: scale ?? tile_scale
+    }
+}
+
+pub fn TileLayer.is_viewable(layer: TileLayer, viewer: Option<u64>, can_see: (u64, u64) -> bool) -> bool {
+    if viewer is .Some(civ) { return can_see(layer.tile_group, civ) }
+    true
+}
+
+pub fn TileLayer.invalidate(mut layer: TileLayer) { layer.last_key = .None }
+
+// Subclasses supply the key (None means always refresh), update and optional
+// visibility override. The visibility pass runs even on cache hits.
+pub trait LayerHooks {
+    fn update_key(host: Self, layer: TileLayer, viewer: Option<u64>) -> Option<i64>
+    fn do_update(mut host: Self, mut layer: TileLayer, viewer: Option<u64>)
+    fn visibility(host: Self, layer: TileLayer) -> Option<bool>
+}
+
+pub fn TileLayer.update<H: LayerHooks>(mut layer: TileLayer, mut host: H, viewer: Option<u64>) {
+    let key = host.update_key(layer, viewer)
+    if key is .None || key != layer.last_key {
+        host.do_update(mut layer, viewer)
+        layer.last_key = key
+    }
+    let visible = host.visibility(layer) ?? !layer.owned.is_empty()
+    layer.set_visible(visible)
+}
+
+priv struct Preview {}
+impl LayerHooks for Preview {
+    fn update_key(host: Preview, layer: TileLayer, viewer: Option<u64>) -> Option<i64> { .None }
+    fn do_update(mut host: Preview, mut layer: TileLayer, viewer: Option<u64>) {
+        if layer.owned.is_empty() { layer.add_owned_actor(1) }
+    }
+    fn visibility(host: Preview, layer: TileLayer) -> Option<bool> { .None }
+}
+
+pub fn main() {
+    let layer = TileLayer.new(1, 50.0, 1)
+    let preview = Preview {}
+    layer.update(mut preview, .None)
+    layer.attach_to(2, 10.0, 20.0)
+    layer.remove_owned_actor(1)
+    layer.invalidate()
+}

@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/popups/options/ModCheckTab.kt
+namespace mod_check_tab
+
+pub fn should_check(base_mod: bool, without_base: bool, visual: bool, invalid_requirement: bool, compatible: bool) -> bool {
+    if base_mod { return without_base }
+    visual || invalid_requirement || compatible
+}
+pub fn base_index(has_requirements: bool, compatible: Vec<bool>) -> i32 {
+    if has_requirements {
+        for i in 0..compatible.len() {
+            if compatible[i] { return i.to_i32() }
+        }
+    }
+    -1
+}
+
+pub fn main() {
+    let _ = base_index(true, [false, true])
+}
+

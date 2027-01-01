@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/MapPathing.kt
+Package { name: "map_pathing", caps: [], entry: "map_pathing.main" }

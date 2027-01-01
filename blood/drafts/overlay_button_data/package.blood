@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/worldmap/OverlayButtonData.kt
+Package { name: "overlay_button_data", caps: [], entry: "overlay_button_data.main" }

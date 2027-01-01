@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/VictoryScreenOurVictory.kt
+Package { name: "victory_screen_our_victory", caps: [], entry: "victory_screen_our_victory.main" }

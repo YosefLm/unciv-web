@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/logic/map/tile/TileImprovementFunctions.kt
+namespace tile_improvement_functions
+
+pub fn restrictions(has_civ: bool, replaced: bool, exclusive: bool, civ_matches: bool, needs_tech: bool, researched: bool, blocked: bool) -> Vec<str> {
+    let reasons: Vec<str> = []
+    if has_civ && replaced { reasons.push("Replaced") }
+    if !has_civ || (exclusive && !civ_matches) { reasons.push("WrongCiv") }
+    if has_civ && needs_tech && !researched { reasons.push("MissingTech") }
+    if has_civ && blocked { reasons.push("Unbuildable") }
+    reasons
+}
+
+pub fn main() {
+    let _ = restrictions(true, false, false, true, true, false, false)
+}

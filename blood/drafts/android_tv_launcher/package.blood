@@ -1,0 +1,2 @@
+// Original: android/src/com/unciv/app/AndroidTvLauncher.kt
+Package { name: "android_tv_launcher", caps: [], entry: "android_tv_launcher.main" }

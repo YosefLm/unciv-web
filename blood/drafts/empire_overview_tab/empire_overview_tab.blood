@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/EmpireOverviewTab.kt
+namespace empire_overview_tab
+
+pub struct OverviewTab { pub viewer: i32, pub screen: i32, pub game: i32, pub persisted: Option<i32> }
+pub fn activated(index: i32, caption: str, last: i32) -> i32 {
+    if caption == "" { last } else { index }
+}
+pub fn default_selection(selection: str) -> Option<f32> { .None }
+
+pub fn main() {
+    let _ = activated(2, "Stats", 0)
+}

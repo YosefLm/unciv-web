@@ -1,0 +1,187 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/RawWebSocketSession.kt
+namespace raw_web_socket_session
+
+// The host executes the request and coroutine commands and reports session callbacks by ID.
+// Copyright 2014-2024 JetBrains s.r.o and contributors.
+// Based on Ktor's webSocketRawSession in buildersCio.kt, Apache License 2.0.
+
+@derive(Copy, Eq)
+pub enum HttpMethod { Get, Head, Post, Put, Patch, Delete, Options, Trace, Connect }
+
+pub struct Header {
+    pub name: str,
+    pub value: str
+}
+
+pub struct RawRequestBuilder {
+    pub method: HttpMethod,
+    pub protocol: Option<str>,
+    pub host: Option<str>,
+    pub port: Option<i32>,
+    pub path: Option<str>,
+    pub headers: Vec<Header>,
+    pub raw: bool
+}
+
+@derive(Copy, Eq)
+pub enum RawCommandKind {
+    PrepareRequest,
+    LaunchBody,
+    CompleteResult,
+    RegisterOnClose,
+    AwaitSessionCompleted,
+    CompleteSession,
+    CompleteSessionExceptionally,
+    CompleteResultExceptionally
+}
+
+pub struct RawCommand {
+    pub kind: RawCommandKind,
+    pub session_id: Option<i32>,
+    pub cause: Option<str>
+}
+
+@derive(Copy, Eq)
+pub enum RawPhase { Launched, WaitingForClose, FinishedNormal, FinishedWithCause, Failed }
+
+pub struct RawSessionState {
+    pub client_id: i32,
+    pub request: RawRequestBuilder,
+    pub phase: RawPhase,
+    pub session_id: Option<i32>,
+    pub result_completed: bool,
+    pub result_value: Option<i32>,
+    pub result_error: Option<str>,
+    pub session_completed: bool,
+    pub session_error: Option<str>,
+    pub commands: Vec<RawCommand>
+}
+
+pub fn RawRequestBuilder.empty() -> RawRequestBuilder {
+    let headers: Vec<Header> = []
+    RawRequestBuilder {
+        method: .Get,
+        protocol: .None,
+        host: .None,
+        port: .None,
+        path: .None,
+        headers,
+        raw: false
+    }
+}
+
+pub fn RawRequestBuilder.with_method(builder: RawRequestBuilder, method: HttpMethod) -> RawRequestBuilder {
+    let next = builder.clone()
+    next.method = method
+    next
+}
+
+pub fn RawRequestBuilder.with_url(builder: RawRequestBuilder, protocol: Option<str>, host: Option<str>, port: Option<i32>, path: Option<str>) -> RawRequestBuilder {
+    let next = builder.clone()
+    next.protocol = protocol.clone()
+    next.host = host.clone()
+    next.port = port
+    next.path = path.clone()
+    next
+}
+
+pub fn RawRequestBuilder.add_header(builder: RawRequestBuilder, name: str, value: str) -> RawRequestBuilder {
+    let next = builder.clone()
+    next.headers.push(Header { name: name.clone(), value: value.clone() })
+    next
+}
+
+pub fn default_raw_request(builder: RawRequestBuilder) -> RawRequestBuilder {
+    builder.clone()
+}
+
+pub fn prepare_raw_request(configure: RawRequestBuilder -> RawRequestBuilder) -> RawRequestBuilder {
+    let headers: Vec<Header> = []
+    let initial = RawRequestBuilder {
+        method: .Get,
+        protocol: .Some("ws"),
+        host: .None,
+        port: .None,
+        path: .None,
+        headers,
+        raw: true
+    }
+    let configured = configure(initial)
+    configured.raw = true
+    configured
+}
+
+priv fn raw_command(kind: RawCommandKind, session_id: Option<i32>) -> RawCommand {
+    RawCommand { kind, session_id, cause: .None }
+}
+
+priv fn raw_failure(kind: RawCommandKind, session_id: Option<i32>, cause: str) -> RawCommand {
+    RawCommand { kind, session_id, cause: .Some(cause.clone()) }
+}
+
+pub fn unciv_web_socket_raw_session(client_id: i32, configure: RawRequestBuilder -> RawRequestBuilder) -> RawSessionState {
+    let request = prepare_raw_request(configure)
+    let commands: Vec<RawCommand> = []
+    commands.push(raw_command(.PrepareRequest, .None))
+    commands.push(raw_command(.LaunchBody, .None))
+    RawSessionState {
+        client_id,
+        request,
+        phase: .Launched,
+        session_id: .None,
+        result_completed: false,
+        result_value: .None,
+        result_error: .None,
+        session_completed: false,
+        session_error: .None,
+        commands
+    }
+}
+
+pub fn deliver_session(state: RawSessionState, session_id: i32) -> RawSessionState {
+    let next = state.clone()
+    if state.phase != .Launched { return next }
+    next.session_id = .Some(session_id)
+    next.result_completed = true
+    next.result_value = .Some(session_id)
+    next.commands.push(raw_command(.CompleteResult, .Some(session_id)))
+    next.commands.push(raw_command(.RegisterOnClose, .Some(session_id)))
+    next.commands.push(raw_command(.AwaitSessionCompleted, .Some(session_id)))
+    next.phase = .WaitingForClose
+    next
+}
+
+pub fn fail_body(state: RawSessionState, cause: str) -> RawSessionState {
+    let next = state.clone()
+    if state.phase != .Launched && state.phase != .WaitingForClose { return next }
+    next.commands.push(raw_failure(.CompleteResultExceptionally, state.session_id, cause))
+    // Completing an already resolved result leaves its original value intact.
+    if !state.result_completed {
+        next.result_completed = true
+        next.result_error = .Some(cause.clone())
+    }
+    next.phase = .Failed
+    next
+}
+
+pub fn session_closed_normal(state: RawSessionState) -> RawSessionState {
+    let next = state.clone()
+    if state.phase != .WaitingForClose { return next }
+    next.session_completed = true
+    next.session_error = .None
+    next.commands.push(raw_command(.CompleteSession, state.session_id))
+    next.phase = .FinishedNormal
+    next
+}
+
+pub fn session_closed_with_error(state: RawSessionState, cause: str) -> RawSessionState {
+    let next = state.clone()
+    if state.phase != .WaitingForClose { return next }
+    next.session_completed = true
+    next.session_error = .Some(cause.clone())
+    next.commands.push(raw_failure(.CompleteSessionExceptionally, state.session_id, cause))
+    // The exceptional await reaches the outer catch after delivery.
+    next.commands.push(raw_failure(.CompleteResultExceptionally, state.session_id, cause))
+    next.phase = .FinishedWithCause
+    next
+}

@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/logic/civilization/diplomacy/CityStateFunctions.kt
+namespace city_state_functions
+
+pub fn spy_votes(influence: f32, skill_percent: f32, efficiency: f32) -> f32 {
+    let votes = influence / 2.0 + skill_percent * efficiency
+    if votes < 1.0 { return 1.0 }
+    votes
+}
+pub fn election_seed(x: i32, y: i32, turn: i32) -> i32 {
+    ((x * y).to_f32() + 123.0 * turn.to_f32()).to_i32()
+}
+
+pub fn main() {
+    let _ = spy_votes(-50.0, 30.0, 1.0)
+}

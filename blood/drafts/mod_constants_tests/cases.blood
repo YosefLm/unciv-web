@@ -1,0 +1,13 @@
+// Original: tests/src/com/unciv/logic/ModConstantsTests.kt
+namespace mod_constants_tests
+
+pub fn equality(first_hash: i32, second_hash: i32, equal_before: bool, equal_after: bool) -> bool {
+    first_hash == second_hash && !equal_before && equal_after
+}
+pub fn formatting(modified: str, defaults: str) -> bool {
+    modified == "{maxXPfromBarbarians:99,cityStrengthBase:6.0}" && defaults == "defaults"
+}
+
+pub fn main() {
+    let _ = equality(10, 10, false, true)
+}

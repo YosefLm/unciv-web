@@ -1,0 +1,48 @@
+// Original: core/src/com/unciv/logic/civilization/managers/ImprovementFunctions.kt
+namespace improvement_functions
+
+@derive(Copy, Eq)
+pub enum ImprovementBuildingProblem {
+    Replaced, WrongCiv, MissingTech, Unbuildable, ConditionallyUnbuildable,
+    NotJustOutsideBorders, OutsideBorders, UnmetConditional, Obsolete, MissingResources, Other
+}
+
+priv const ENTRIES: [ImprovementBuildingProblem; 11] = [
+    .Replaced, .WrongCiv, .MissingTech, .Unbuildable, .ConditionallyUnbuildable,
+    .NotJustOutsideBorders, .OutsideBorders, .UnmetConditional, .Obsolete, .MissingResources, .Other
+]
+
+// The tile rules adapter binds an improvement, game context and optional tile.
+pub trait Relevance {
+    fn is_relevant(query: Self, problem: ImprovementBuildingProblem) -> bool
+}
+
+pub struct Problems { priv cursor: u64 }
+
+pub fn get_improvement_building_problems() -> Problems { Problems { cursor: 0 } }
+
+pub fn Problems.next<Q: Relevance>(mut problems: Problems, query: Q) -> Option<ImprovementBuildingProblem> {
+    while problems.cursor < ENTRIES.len() {
+        let problem = ENTRIES[problems.cursor]
+        problems.cursor += 1
+        if query.is_relevant(problem) { return .Some(problem) }
+    }
+    .None
+}
+
+pub fn can_build_improvement<Q: Relevance>(query: Q) -> bool {
+    let problems = get_improvement_building_problems()
+    problems.next(query).is_none()
+}
+
+// Without a civilization only WrongCiv applies.
+priv struct NoCivilization {}
+impl Relevance for NoCivilization {
+    fn is_relevant(query: Self, problem: ImprovementBuildingProblem) -> bool {
+        problem == .WrongCiv
+    }
+}
+
+pub fn main() {
+    let _ = can_build_improvement(NoCivilization {})
+}

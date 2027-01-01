@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/options/KeyBindingsTab.kt
+Package { name: "key_bindings_tab", caps: [], entry: "key_bindings_tab.main" }

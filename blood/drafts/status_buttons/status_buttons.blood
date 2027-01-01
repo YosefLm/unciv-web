@@ -1,0 +1,28 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/StatusButtons.kt
+namespace status_buttons
+
+pub struct Buttons { pub next_turn: i32, pub small: Option<i32>, pub auto_play: Option<i32>, pub multiplayer: Option<i32> }
+pub struct Cell { pub id: i32, pub top_pad: f32, pub right_pad: f32, pub new_row: bool }
+pub fn layout(b: Buttons, vertical: bool) -> Vec<Cell> {
+    let cells: Vec<Cell> = Vec.new()
+    let next: Option<i32> = .Some(b.next_turn)
+    let order = if vertical { [next, b.small, b.auto_play, b.multiplayer] }
+        else { [b.multiplayer, b.auto_play, b.small, next] }
+    for item in order {
+        if item is .Some(id) {
+            let extra = id != b.next_turn
+            cells.push(Cell { id, top_pad: if extra && vertical { 5.0 } else { 0.0 },
+                right_pad: if extra && !vertical { 10.0 } else { 0.0 }, new_row: vertical && extra })
+        }
+    }
+    cells
+}
+pub fn dispose(b: Buttons, release: fn(i32) -> ()) {
+    if b.auto_play is .Some(id) { release(id) }
+    if b.multiplayer is .Some(id) { release(id) }
+}
+
+pub fn main() {
+    let _ = layout(Buttons { next_turn: 1, small: .Some(2), auto_play: .None, multiplayer: .None }, true)
+}
+

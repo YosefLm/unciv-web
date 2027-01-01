@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/logic/automation/Automation.kt
+namespace automation
+
+pub fn food_weight(happiness: i32, ai: bool, no_focus: bool, population: i32, surplus: f32, threshold: f32) -> f32 {
+    if happiness < -8 { return 0.0 }
+    if ai { return 1.5 }
+    if no_focus {
+        if population < 5 { return 2.0 }
+        if surplus > threshold { return 0.75 }
+    }
+    1.0
+}
+
+pub fn main() {
+    let _ = food_weight(5, false, true, 3, 2.0, 1.0)
+}

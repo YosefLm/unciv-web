@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/topbar/WorldScreenTopBar.kt
+Package { name: "world_screen_top_bar", caps: [], entry: "world_screen_top_bar.main" }

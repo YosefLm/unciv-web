@@ -1,0 +1,79 @@
+// Original: core/src/com/unciv/models/tilesets/TileSet.kt
+// Original: core/src/com/unciv/models/tilesets/TileSetConfig.kt
+// Original: core/src/com/unciv/Constants.kt
+// Original: core/src/com/unciv/ui/images/ImageGetter.kt
+namespace tile_set
+
+pub const DEFAULT: str = "INTERNAL"
+
+pub struct TileSetConfig {
+    pub use_color_as_base_terrain: bool = false
+    pub use_summary_images: bool = false
+    pub fog_of_war_color: u32 = 0x111111ff
+    pub fallback_tile_set: Option<str> = .Some("FantasyHex")
+    pub tile_scale: f32 = 1.0
+    pub tile_scales: Map<str, f32>
+    pub rule_variants: Map<str, Vec<str>>
+}
+
+pub fn TileSetConfig.new() -> TileSetConfig {
+    TileSetConfig { tile_scales: Map.with_capacity(0), rule_variants: Map.with_capacity(0) }
+}
+
+pub fn TileSetConfig.update_config(mut target: TileSetConfig, other: TileSetConfig) {
+    target.use_color_as_base_terrain = other.use_color_as_base_terrain
+    target.use_summary_images = other.use_summary_images
+    target.fog_of_war_color = other.fog_of_war_color
+    target.fallback_tile_set = other.fallback_tile_set.clone()
+    target.tile_scale = other.tile_scale
+    for key in other.tile_scales.keys_view() {
+        if other.tile_scales.lookup_str(key) is .Some(scale) {
+            target.tile_scales.insert(key.clone(), scale)
+        }
+    }
+    for key in other.rule_variants.keys_view() {
+        if other.rule_variants.lookup_str(key) is .Some(order) {
+            target.rule_variants.insert(key.clone(), order)
+        }
+    }
+}
+
+pub struct TileSet {
+    priv name: str
+    pub config: TileSetConfig
+    // Host registry handle preserves shared fallback identity without recursive ownership.
+    pub fallback: Option<u64>
+    priv mod_name_to_config: Map<str, TileSetConfig>
+}
+
+pub fn TileSet.new(name: str) -> TileSet {
+    TileSet { name: name.clone(), config: TileSetConfig.new(), fallback: .None, mod_name_to_config: Map.with_capacity(0) }
+}
+
+pub fn TileSet.name(t: TileSet) -> str { t.name.clone() }
+pub fn TileSet.to_string(t: TileSet) -> str { t.name.clone() }
+
+pub fn TileSet.cache_config_from_mod(mut t: TileSet, mod_name: str, move config: TileSetConfig) {
+    t.mod_name_to_config.insert(mod_name.clone(), move config)
+}
+
+pub fn TileSet.merge_mod_config(mut t: TileSet, mod_name: str) {
+    if t.mod_name_to_config.lookup_str(mod_name) is .Some(config) {
+        t.config.update_config(config)
+    }
+}
+
+pub fn TileSet.reset_config(mut t: TileSet) {
+    t.config = TileSetConfig.new()
+}
+
+pub fn main() {
+    let tiles = TileSet.new(DEFAULT)
+    let config = TileSetConfig.new()
+    config.tile_scales.insert("Grassland", 1.0)
+    config.rule_variants.insert("Grassland", ["Grassland"])
+    tiles.cache_config_from_mod(DEFAULT, move config)
+    tiles.reset_config()
+    tiles.merge_mod_config(DEFAULT)
+    let _ = tiles.to_string()
+}

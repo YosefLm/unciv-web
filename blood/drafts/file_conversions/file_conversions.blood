@@ -1,0 +1,144 @@
+// Original: core/src/com/unciv/logic/files/FileConversions.kt
+namespace file_conversions
+
+@derive(Copy)
+pub struct FileConversions {}
+
+// One-pass sources expose their data in successive chunks. Empty means EOF.
+// Close runs even if a read or conversion fails.
+pub trait JsonInput {
+    fn read_chunk(mut source: Self) -> Vec<u8> fails { std.sys.IoError }
+    fn close(mut source: Self)
+}
+
+pub fn FileConversions.encode(bytes: [u8]) -> str {
+    std.enc.base64_str(bytes, .Standard)
+}
+
+pub fn FileConversions.zip(data: str) -> str {
+    let gzip = std.compress.gzip.compress(data)
+    FileConversions.encode(gzip)
+}
+
+pub fn FileConversions.unzip(data: str) -> str fails { std.Malformed, std.compress.gzip.Error } {
+    let gzip = std.enc.base64_decode_vec(data, .Standard)?
+    let plain = std.compress.gzip.decompress(gzip, std.u64.MAX)?
+    std.text.from_utf8(plain)?
+}
+
+priv fn decode_json<T: std.Json>(bytes: [u8]) -> Option<T> fails { std.Malformed, std.compress.gzip.Error, std.json.Bad } {
+    if bytes.len == 0 { return .None }
+    // The first four Base64 characters hold the gzip magic and method.
+    // A failed header probe consumes no input from the fallback JSON reader.
+    if bytes.len >= 4 && bytes[0] == 'H' && bytes[1] == '4' && bytes[2] == 's' && bytes[3] == 'I' {
+        let text = std.text.from_utf8_slice(bytes)?
+        return decode_candidate<T>(text)?
+    }
+    let text = std.text.from_utf8_slice(bytes)?
+    decode_optional<T>(text)?
+}
+
+pub fn FileConversions.read_json_stream<T: std.Json, S: JsonInput>(mut source: S) -> Option<T>
+    fails { std.sys.IoError, std.Malformed, std.compress.gzip.Error, std.json.Bad } {
+    defer source.close()
+    let bytes: Vec<u8> = []
+    loop {
+        let chunk = source.read_chunk()?
+        if chunk.len() == 0 { break }
+        bytes.push_bytes(chunk)
+    }
+    decode_json<T>(bytes)?
+}
+
+pub fn FileConversions.read_json<T: std.Json>(path: str) -> Option<T>
+    needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.compress.gzip.Error, std.json.Bad } {
+    let bytes = std.sys.Fs.read(path)?
+    decode_json<T>(bytes)?
+}
+
+pub fn FileConversions.write_json<T: std.Json>(path: str, value: T, zip: bool)
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    let plain = std.json.encode(value)
+    if zip { std.sys.Fs.write(path, std.bytes.of_str(FileConversions.zip(plain)))? }
+    else { std.sys.Fs.write(path, std.bytes.of_str(plain))? }
+}
+
+// The buffered adapter can fall back before the gzip header is complete.
+// After a valid header, corrupt payloads propagate as decompression errors.
+priv fn decode_optional<T: std.Json>(text: str) -> Option<T> fails { std.json.Bad } {
+    let trimmed = text.trim()
+    if trimmed.is_empty() || trimmed == "null" { return .None }
+    .Some(std.json.decode<T>(text)?)
+}
+priv fn decode_candidate<T: std.Json>(text: str) -> Option<T>
+    fails { std.Malformed, std.compress.gzip.Error, std.json.Bad } {
+    if text.len() < 16 { return decode_optional<T>(text)? }
+    let encoded = try { std.enc.base64_decode_vec(text, .Standard)? } catch { std.Malformed { .. } => return decode_optional<T>(text)? }
+    if !header_present(encoded) { return decode_optional<T>(text)? }
+    let bytes = std.compress.gzip.decompress(encoded, std.u64.MAX)?
+    let json = std.text.from_utf8(bytes)?
+    decode_optional<T>(json)?
+}
+pub fn header_present(data: [u8]) -> bool {
+    if data.len < 10 || data[0] != 31 || data[1] != 139 || data[2] != 8 { return false }
+    let flags = data[3]
+    let pos = 10u64
+    if (flags & 4) != 0 {
+        if pos + 2 > data.len { return false }
+        let size = data[pos].to_u64() + 256 * data[pos + 1].to_u64()
+        pos += size + 2
+        if pos > data.len { return false }
+    }
+    let terminated = [8u8, 16u8]
+    for flag in terminated {
+        if (flags & flag) == 0 { continue }
+        while pos < data.len && data[pos] != 0 { pos += 1 }
+        if pos == data.len { return false }
+        pos += 1
+    }
+    if (flags & 2) != 0 { pos += 2 }
+    pos <= data.len
+}
+
+// Stream-capable hosts expose a buffered mark/reset reader and a streaming
+// JSON codec. The probe installs the Base64 -> gzip reader only on success.
+pub enum StreamError { Io, InvalidJson, InvalidPayload, ResetFailed }
+pub trait StreamReader<T> {
+    fn mark(mut reader: Self, limit: u64)
+    fn try_open_gzip_base64(mut reader: Self) -> bool
+    fn reset(mut reader: Self) fails { StreamError }
+    fn read_utf8_json(mut reader: Self) -> Option<T> from {} fails { StreamError }
+    fn close(mut reader: Self)
+}
+pub fn read_stream<T, R: StreamReader<T>>(mut reader: R) -> Option<T> fails { StreamError } {
+    defer reader.close()
+    reader.mark(1024)
+    if !reader.try_open_gzip_base64() { reader.reset()? }
+    reader.read_utf8_json()?
+}
+pub trait StreamWriter<T> {
+    fn open_overwrite(mut writer: Self, path: str) fails { StreamError }
+    fn wrap_gzip_base64(mut writer: Self) fails { StreamError }
+    fn write_utf8_json(mut writer: Self, value: T) fails { StreamError }
+    fn finish(mut writer: Self) fails { StreamError }
+    fn close(mut writer: Self)
+}
+pub fn write_stream<T, W: StreamWriter<T>>(mut writer: W, path: str, value: T, zip: bool) fails { StreamError } {
+    writer.open_overwrite(path)?
+    defer writer.close()
+    if zip { writer.wrap_gzip_base64()? }
+    writer.write_utf8_json(value)?
+    writer.finish()?
+}
+pub fn main() {
+    let encoded = FileConversions.zip("null")
+    try {
+        let _ = decode_candidate<str>(encoded)?
+    } catch {
+        std.Malformed { .. } => return
+        _ => return
+
+    }
+}
+
+

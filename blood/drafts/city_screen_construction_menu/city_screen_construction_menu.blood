@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/popups/CityScreenConstructionMenu.kt
+namespace city_screen_construction_menu
+
+pub fn queue_size(perpetual: Vec<bool>) -> i32 {
+    let count: i32 = 0
+    for i in 0..perpetual.len() { if !perpetual[i] { count += 1 } }
+    count
+}
+pub fn move_top(index: i32, perpetual: bool) -> bool { !perpetual && index > 0 }
+pub fn move_end(index: i32, size: i32, perpetual: bool) -> bool {
+    !perpetual && index >= 0 && index < size - 1
+}
+
+pub fn main() {
+    let _ = queue_size([false, true])
+}

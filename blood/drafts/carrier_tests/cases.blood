@@ -1,0 +1,13 @@
+// Original: tests/src/com/unciv/uniques/CarrierTests.kt
+namespace carrier_tests
+
+pub fn capacity(fighter_loaded: bool, fighters: i32, bombers: i32) -> bool {
+    if fighter_loaded { return fighters == 0 && bombers == 1 }
+    fighters == 1 && bombers == 1
+}
+pub fn overloaded(air: i32, fighters: i32, bombers: i32) -> bool { air == 6 && fighters == -2 && bombers == -1 }
+pub fn stealth(transportable: bool, stayed_in_city: bool) -> bool { !transportable && stayed_in_city }
+
+pub fn main() {
+    let _ = overloaded(6, -2, -1)
+}

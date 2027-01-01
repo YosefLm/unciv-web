@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/logic/city/CityFocus.kt
+namespace city_focus
+
+pub fn multiplier(focus: str, stat: str) -> f32 {
+    if focus == "GoldGrowthFocus" || focus == "ProductionGrowthFocus" {
+        if stat == "Food" { return 1.5 }
+        if (stat == "Gold" && focus == "GoldGrowthFocus") || (stat == "Production" && focus == "ProductionGrowthFocus") { return 2.0 }
+        return 1.0
+    }
+    if focus == "NoFocus" || focus == "Manual" { return 1.0 }
+    if focus == "${stat}Focus" { return 3.05 }
+    1.0
+}
+pub fn zero_food(focus: str) -> bool {
+    focus == "CultureFocus" || focus == "FaithFocus" || focus == "GoldFocus" ||
+    focus == "HappinessFocus" || focus == "ProductionFocus" || focus == "ScienceFocus"
+}
+
+pub fn main() {
+    let _ = multiplier("GoldGrowthFocus", "Food")
+}

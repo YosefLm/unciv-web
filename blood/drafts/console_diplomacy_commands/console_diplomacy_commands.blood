@@ -1,0 +1,97 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleDiplomacyCommands.kt
+namespace console_diplomacy_commands
+
+pub struct Civ {
+    pub id: u64
+    pub defeated: bool
+    pub city_state: bool
+    pub major: bool
+}
+
+pub struct Modifier { pub name: str, pub value: f32 }
+pub struct Flag { pub name: str, pub turns: i32 }
+pub struct Relation {
+    pub level: str
+    pub influence: f32
+    pub modifiers: Vec<Modifier>
+    pub flags: Vec<Flag>
+}
+
+pub enum Response { Ok, Hint(str), Error(str) }
+pub enum Change {
+    DirectWar, MakePeace, SetFlag(u64, i32), RemoveFlag(u64),
+    AddModifier(u64, f32), RemoveModifier(u64), SetInfluence(f32), Denounce
+}
+
+// Host uses the console's CliInput rules for lookup and conversion.
+// A failed conversion leaves its diagnostic available through last_error.
+pub trait Host {
+    fn civ(mut h: Self, name: str) -> Option<Civ>
+    fn manager(mut h: Self, first: u64, second: u64, meet: bool) -> Option<u64>
+    fn relation(h: Self, manager: u64) -> Relation
+    fn flag(mut h: Self, input: str) -> Option<u64>
+    fn modifier(mut h: Self, input: str) -> Option<u64>
+    fn integer(mut h: Self, input: str) -> Option<i32>
+    fn amount(mut h: Self, input: str) -> Option<f32>
+    fn last_error(h: Self) -> str
+    fn apply(mut h: Self, manager: u64, change: Change)
+}
+
+pub fn describe(r: Relation, city_state: bool) -> str {
+    let message = "Relation: ${r.level}\n"
+    if city_state { message.push("Influence: ${r.influence}\n") }
+    for m in r.modifiers { message.push("${m.name} = ${m.value}\n") }
+    for f in r.flags { message.push("${f.name}: ${f.turns} turns\n") }
+    message
+}
+
+pub fn execute<H: Host>(mut h: H, command: str, params: [str]) -> Response {
+    if params.len() < 2 { return .Error("command needs two civ names") }
+    let first = h.civ(params[0]) ?? return .Error(h.last_error())
+    let second = h.civ(params[1]) ?? return .Error(h.last_error())
+    if first.defeated || second.defeated { return .Error("both civs must be alive") }
+    let required: u64 = match command {
+        "list" => 2, "meet" => 2, "declare-war" => 2, "make-peace" => 2,
+        "denounce" => 2, "setflag" => 4, "removeflag" => 3,
+        "addmodifier" => 4, "removemodifier" => 3, "setinfluence" => 3,
+        _ => return .Error("Unknown diplomacy command")
+    }
+    if params.len() < required { return .Error("Missing diplomacy parameter") }
+    let manager = h.manager(first.id, second.id, command != "list")
+    if command == "list" {
+        let id = manager ?? return .Hint("not met")
+        return .Hint(describe(h.relation(id), first.city_state))
+    }
+    let id = manager ?? return .Error(h.last_error())
+    if command == "meet" { return .Ok }
+    if command == "declare-war" { h.apply(id, .DirectWar) }
+    if command == "make-peace" { h.apply(id, .MakePeace) }
+    if command == "denounce" { h.apply(id, .Denounce) }
+    if command == "setflag" || command == "removeflag" {
+        let key = h.flag(params[2]) ?? return .Error(h.last_error())
+        if command == "setflag" {
+            let turns = h.integer(params[3]) ?? return .Error(h.last_error())
+            h.apply(id, .SetFlag(key, turns))
+        } else { h.apply(id, .RemoveFlag(key)) }
+    }
+    if command == "addmodifier" || command == "removemodifier" {
+        let key = h.modifier(params[2]) ?? return .Error(h.last_error())
+        if command == "addmodifier" {
+            let value = h.amount(params[3]) ?? return .Error(h.last_error())
+            h.apply(id, .AddModifier(key, value))
+        } else { h.apply(id, .RemoveModifier(key)) }
+    }
+    if command == "setinfluence" {
+        if !first.city_state || !second.major {
+            return .Error("first civ must be the city-state, second a major civ")
+        }
+        let value = h.amount(params[2]) ?? return .Error(h.last_error())
+        h.apply(id, .SetInfluence(value))
+    }
+    .Ok
+}
+
+pub fn main() {
+    let relation = Relation { level: "Neutral", influence: 0.0, modifiers: [], flags: [] }
+    let summary = describe(relation, true)
+}

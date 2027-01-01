@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/MapElevationGenerator.kt
+Package { name: "map_elevation_generator", entry: "map_elevation_generator.main", caps: [] }

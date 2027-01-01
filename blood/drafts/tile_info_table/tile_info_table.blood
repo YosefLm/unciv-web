@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/bottombar/TileInfoTable.kt
+namespace tile_info_table
+
+pub struct Anchor { pub x: f32, pub y: f32 }
+pub fn visible(debug_map: bool, explored: bool) -> bool { debug_map || explored }
+pub fn drag_to_right(width: f32, x: f32, y: f32) -> bool { y > width - x }
+pub fn anchor(width: f32, minimap: bool, bottom: bool, mw: f32, mh: f32) -> Anchor {
+    let x = if minimap && bottom { width - (mw + 5.0) } else { width }
+    let y = if minimap && !bottom { mh + 5.0 } else { 0.0 }
+    .{ x: x, y: y }
+}
+pub fn covered(right: bool, minimap: bool, height: f32, y: f32, mh: f32) -> f32 {
+    if right { return height + y }
+    if minimap { mh } else { height }
+}
+
+pub fn main() {
+    let _ = anchor(800.0, true, false, 150.0, 100.0)
+}

@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/CityTileGroup.kt
+namespace city_tile_group
+
+pub fn state(owned: bool, buyable: bool, affordable: bool, in_range: bool, other_worker: bool, center: bool, empty: bool, blocked: bool, locked: bool, worked: bool, yields: bool) -> str {
+    if !owned {
+        if buyable && affordable { return "PURCHASABLE" }
+        return "NONE"
+    }
+    if !in_range || other_worker || center || empty { return "NONE" }
+    if blocked { return "BLOCKADED" }
+    if locked || worked || !yields { return "WORKABLE" }
+    "NONE"
+}
+
+pub fn main() {
+    let _ = state(true, false, false, true, false, false, false, false, false, true, true)
+}

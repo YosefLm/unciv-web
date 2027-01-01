@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/screens/modmanager/ModDecoratedButton.kt
+namespace mod_decorated_button
+
+pub fn indicators(installed: bool, visual: bool, update_available: bool) -> Vec<str> {
+    let images: Vec<str> = Vec.new()
+    if installed && visual { images.push("UnitPromotionIcons/Scouting") }
+    if installed && update_available { images.push("OtherIcons/ModUpdate") }
+    images
+}
+pub fn add_topic(previous: str, label: str, is_default: bool, matches: bool) -> str {
+    if is_default || !matches { return previous.clone() }
+    if previous == "" { return label.clone() }
+    "${previous}, ${label}"
+}
+
+pub fn main() {
+    let _ = indicators(true, true, true)
+}

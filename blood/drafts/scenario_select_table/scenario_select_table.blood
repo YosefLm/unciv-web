@@ -1,0 +1,24 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/ScenarioSelectTable.kt
+namespace scenario_select_table
+
+pub struct Preview { pub players: Vec<str>, pub ruleset: str, pub mods: Vec<str> }
+pub fn select(preview: Preview, spectator: str) -> Preview {
+    let players: Vec<str> = Vec.new()
+    for player in preview.players {
+        if player != spectator { players.push(player.clone()) }
+    }
+    .{ players: move players, ruleset: preview.ruleset.clone(), mods: preview.mods.clone() }
+}
+pub fn invalid(name: str) -> str { "Scenario file [${name}] is invalid." }
+pub fn cached(mut cache: Map<str, i32>, name: str, load: fn(str) -> Option<i32>) -> Option<i32> {
+    if cache.lookup_str(name) is .Some(id) { return .Some(id) }
+    let result = load(name)
+    if result is .Some(id) { cache.insert(name.clone(), id) }
+    result
+}
+
+pub fn main() {
+    let p = Preview { players: Vec.new<str>(), ruleset: "Base", mods: Vec.new<str>() }
+    p.players.push("Spectator")
+    let _ = select(p, "Spectator")
+}

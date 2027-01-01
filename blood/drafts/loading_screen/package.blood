@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/LoadingScreen.kt
+Package { name: "loading_screen", caps: [], entry: "loading_screen.main" }

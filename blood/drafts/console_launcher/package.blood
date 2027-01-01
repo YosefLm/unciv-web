@@ -1,0 +1,2 @@
+// Original: desktop/src/com/unciv/app/desktop/ConsoleLauncher.kt
+Package { name: "console_launcher", caps: [], entry: "console_launcher.main" }

@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/uniques/TimedUniquesTests.kt
+Package { name: "timed_uniques_tests", caps: [], entry: "timed_uniques_tests.main" }

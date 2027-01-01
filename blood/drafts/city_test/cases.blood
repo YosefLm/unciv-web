@@ -1,0 +1,18 @@
+// Original: tests/src/com/unciv/logic/city/CityTest.kt
+namespace city_test
+
+pub fn scenario(reset: fn(), destroy: fn(bool, bool), capital_present: fn() -> bool, other_present: fn() -> bool, capital_name: fn() -> str) -> bool {
+    reset()
+    destroy(true, false)
+    if !capital_present() { return false }
+    reset()
+    destroy(false, false)
+    if !capital_present() || other_present() { return false }
+    reset()
+    destroy(true, true)
+    !capital_present() && capital_name() == "Not capital"
+}
+
+pub fn main() {
+    let run: fn(fn(), fn(bool, bool), fn() -> bool, fn() -> bool, fn() -> str) -> bool = scenario
+}

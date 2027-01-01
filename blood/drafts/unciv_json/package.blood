@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/json/UncivJson.kt
+Package { name: "unciv_json", caps: [], entry: "unciv_json.main" }

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/ModCheckboxTable.kt
+Package { name: "mod_checkbox_table", caps: [], entry: "mod_checkbox_table.main" }

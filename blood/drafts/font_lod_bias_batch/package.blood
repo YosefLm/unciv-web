@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/basescreen/FontLodBiasBatch.kt
+Package { name: "font_lod_bias_batch", entry: "font_lod_bias_batch.main", caps: [] }

@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/logic/trade/TradeEvaluation.kt
+namespace trade_evaluation
+
+pub fn eligible(cities: i32, surrender: i32, wars: i32, pact: bool, relationship: str) -> bool {
+    surrender <= (cities + 4) / 5 && wars <= 1 && (!pact || relationship == "Ally")
+}
+pub fn asking_price(offers: Vec<i32>, peace_or_research: bool, relationship: str) -> i64 {
+    let sum: i64 = 0
+    for offer in offers { sum += offer.to_i64() }
+    if peace_or_research { return sum }
+    if relationship == "Enemy" { return sum * 3 / 2 }
+    if relationship == "Unforgivable" { return sum * 2 }
+    sum
+}
+
+pub fn main() {
+    let _ = asking_price([30, 12], false, "Enemy")
+}

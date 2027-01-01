@@ -3,7 +3,7 @@
 set -eu
 export BLOOD_NO_VERDICT_CACHE=1
 cd "$(dirname "$0")"
-for pkg in perlin hex stats calendar language rules research combat city backend counter deals difficulty terrain holidays history charts queue movement identifiers bindings civilopedia expressions mod_constants storage basics filters console saves translations victory tutorial_trigger translation_entry console_response multiplayer_config scene; do
+for pkg in update_key glyph perlin hex stats calendar language rules research combat city backend counter deals difficulty terrain holidays history charts queue movement identifiers bindings civilopedia expressions mod_constants storage basics filters console saves translations victory tutorial_trigger translation_entry console_response multiplayer_config scene; do
     echo "Testing $pkg"
     expected=$(awk '/^test "/ { n++ } END { print n+0 }' "$pkg"/*.blood)
     result=$(case "$pkg" in

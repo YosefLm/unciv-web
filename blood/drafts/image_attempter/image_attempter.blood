@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/images/ImageAttempter.kt
+namespace image_attempter
+
+// Candidate slots correspond to host image lookups in fallback order.
+pub fn attempt(selected: i32, active: bool, present: Vec<bool>) -> i32 {
+    if !active || selected >= 0 { return selected }
+    let index: i32 = 0
+    for exists in present {
+        if exists { return index }
+        index += 1
+    }
+    -1
+}
+
+pub fn main() {
+    let _ = attempt(-1, true, [false, true])
+}

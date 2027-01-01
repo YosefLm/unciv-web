@@ -1,0 +1,45 @@
+// Original: core/src/com/unciv/ui/components/fonts/ModFonts.kt
+namespace mod_fonts
+
+@derive(Copy, Eq)
+pub enum FileType { Local, Absolute, External, Internal, Classpath }
+
+pub struct FontFamilyData {
+    pub local_name: str,
+    pub invariant_name: str,
+    pub file_path: str
+}
+
+// The host resolves paths relative to its data folder. list_names returns
+// direct child names in filesystem order, closing the directory stream.
+pub fn scan(kind: FileType, has_file_access: bool, mods: str, is_dir: fn(str) -> bool,
+        list_names: fn(str) -> Vec<str>, emit_font: fn(FontFamilyData) -> ()) {
+    if kind == .Internal || kind == .Classpath || !has_file_access { return }
+    if !is_dir(mods) { return }
+    for folder in list_names(mods) {
+        let path = "${mods}/${folder}"
+        if !is_dir(path) { continue }
+        let fonts = "${path}/fonts"
+        if !is_dir(fonts) { continue }
+        for file in list_names(fonts) {
+            let lower = std.text.ascii_lower_str(file)
+            if !lower.ends_with(".ttf") && !lower.ends_with(".otf") { continue }
+            let name = file[0..file.len() - 4].clone()
+            emit_font(FontFamilyData {
+                local_name: "${name} (${folder})",
+                invariant_name: name,
+                file_path: "${fonts}/${file}"
+            })
+        }
+    }
+}
+
+priv fn demo_directory(path: str) -> bool { !path.is_empty() }
+priv fn demo_files(path: str) -> Vec<str> {
+    if path == "mods" { return ["Example"] }
+    ["Display.TTF"]
+}
+priv fn collect(font: FontFamilyData) {}
+pub fn main() {
+    scan(.Local, true, "mods", demo_directory, demo_files, collect)
+}

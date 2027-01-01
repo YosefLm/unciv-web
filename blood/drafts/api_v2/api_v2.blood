@@ -1,0 +1,158 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/ApiV2.kt
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/Conf.kt
+namespace api_v2
+
+pub struct GameDetails {
+    pub uuid: str
+    pub chat_room_uuid: str
+    pub data_id: i64
+    pub name: str
+}
+
+pub struct Api {
+    pub compatibility: Option<bool> = .None
+    pub initialized: bool = false
+    pub reconnect: bool = true
+    pub authenticated_ms: Option<i64> = .None
+    pub refreshed_ms: Option<i64> = .None
+    pub games: Map<str, GameDetails>
+    pub outgoing: Option<u64> = .None
+    pub subscribers: Vec<u64> = []
+    pub jobs: Vec<u64> = []
+}
+
+pub fn new_api() -> Api { Api { games: Map.new() } }
+
+// Offline boundary. The host serializes these transitions and owns all
+// channels, timers, storage, authentication, and deserialization.
+pub trait Host {
+    fn version_on_success(mut h: Self) -> Option<i32>
+    fn websocket_rejected_unauthenticated(mut h: Self) -> bool
+    fn login_suppressed(mut h: Self, credentials: u64) -> bool
+    fn settings_login(mut h: Self) -> bool
+    fn now_ms(h: Self) -> i64
+    fn refresh_background(mut h: Self)
+    fn install_storage(mut h: Self)
+    fn account_id(mut h: Self) -> Option<str>
+    fn save_user(mut h: Self, id: str)
+    fn open_socket(mut h: Self)
+    fn list_games(mut h: Self) -> Vec<GameDetails>
+    fn conflated_channel(mut h: Self) -> u64
+    fn close(mut h: Self, channel: u64)
+    fn cancel(mut h: Self, job: u64)
+    fn join(mut h: Self, job: u64)
+    fn cancel_client(mut h: Self)
+    fn start_pings(mut h: Self, channel: u64, interval_ms: i64) -> u64
+    fn close_and_flush(mut h: Self, session: u64)
+    fn deliver(mut h: Self, channel: u64, event: u64) -> bool
+}
+
+pub fn compatible<H: Host>(mut api: Api, mut h: H, update: bool) -> bool {
+    if !update { if api.compatibility is .Some(value) { return value } }
+    let ok = h.version_on_success() == .Some(2) && h.websocket_rejected_unauthenticated()
+    api.compatibility = .Some(ok)
+    ok
+}
+
+pub fn authenticated(api: Api, now_ms: i64) -> bool {
+    let last = api.authenticated_ms ?? return false
+    last + 900000 > now_ms
+}
+
+// The source requires size < 2 even though its default is 2. Its caller
+// catches the resulting exception and opens a new socket.
+pub fn valid_ping_size(size: i32) -> bool { size >= 0 && size < 2 }
+pub fn ping_measurement(nanos: i64) -> f64 { nanos.to_f64() / 10000000.0 }
+
+pub fn after_login<H: Host>(mut api: Api, mut h: H) {
+    api.reconnect = true
+    if h.account_id() is .Some(id) {
+        h.save_user(id)
+        if !valid_ping_size(2) { h.open_socket() }
+    }
+}
+
+pub fn initialize<H: Host>(mut api: Api, mut h: H, credentials: Option<u64>) {
+    compatible(mut api, mut h, false)
+    if credentials is .Some(handle) {
+        if h.login_suppressed(handle) {
+            after_login(mut api, mut h)
+            api.authenticated_ms = .Some(h.now_ms())
+            h.refresh_background()
+        }
+    }
+    h.install_storage()
+    api.initialized = true
+}
+
+pub fn refresh_session<H: Host>(mut api: Api, mut h: H, ignore_last: bool) -> bool {
+    if !ignore_last || !h.settings_login() { return false }
+    after_login(mut api, mut h)
+    api.authenticated_ms = .Some(h.now_ms())
+    true
+}
+
+pub fn refresh_games(mut api: Api, games: [GameDetails], now_ms: i64) {
+    api.games.clear()
+    for game in games { api.games.insert(game.uuid.clone(), game.clone()) }
+    api.refreshed_ms = .Some(now_ms)
+}
+
+// None represents MultiplayerFileNotFoundException.
+pub fn game_details<H: Host>(mut api: Api, mut h: H, id: str) -> Option<GameDetails> {
+    if api.refreshed_ms is .Some(last) {
+        if last + 1800000 > h.now_ms() {
+            if api.games.lookup_str(id) is .Some(game) { return .Some(game.clone()) }
+        }
+    }
+    let games = h.list_games()
+    refresh_games(mut api, games, h.now_ms())
+    api.games.lookup_str(id)
+}
+
+pub fn subscribe<H: Host>(mut api: Api, mut h: H) -> u64 {
+    let channel = h.conflated_channel()
+    api.subscribers.push(channel)
+    channel
+}
+
+pub fn publish<H: Host>(mut api: Api, mut h: H, event: u64) {
+    let live: Vec<u64> = []
+    for channel in api.subscribers {
+        if h.deliver(channel, event) { live.push(channel) }
+    }
+    api.subscribers = live
+}
+
+pub fn connected<H: Host>(mut api: Api, mut h: H, outgoing: u64) {
+    if api.outgoing is .Some(old) { h.close(old) }
+    api.outgoing = .Some(outgoing)
+    api.jobs.push(h.start_pings(outgoing, 15000))
+}
+
+pub fn disconnected<H: Host>(api: Api, mut h: H, session: u64, cancelled: bool) {
+    if api.outgoing is .Some(channel) { h.close(channel) }
+    h.close_and_flush(session)
+    if !cancelled && api.reconnect { h.open_socket() }
+}
+
+pub fn after_logout<H: Host>(mut api: Api, mut h: H, success: bool) {
+    api.reconnect = false
+    if api.outgoing is .Some(channel) { h.close(channel) }
+    if !success { return }
+    for channel in api.subscribers { h.close(channel) }
+    for job in api.jobs { h.cancel(job) }
+}
+
+pub fn dispose<H: Host>(mut api: Api, mut h: H) {
+    after_logout(mut api, mut h, true)
+    for job in api.jobs { h.join(job) }
+    h.cancel_client()
+}
+
+pub fn main() {
+    let api = new_api()
+    let games: Vec<GameDetails> = []
+    refresh_games(mut api, games, 0)
+    let active = authenticated(api, 0)
+}

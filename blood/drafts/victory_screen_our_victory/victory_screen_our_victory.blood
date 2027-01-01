@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/VictoryScreenOurVictory.kt
+namespace victory_screen_our_victory
+
+pub enum Status { Completed, Partially, Incomplete }
+pub fn column(completed: [bool]) -> Vec<Status> {
+    let result: Vec<Status> = Vec.new()
+    let first = true
+    for done in completed {
+        if done { result.push(.Completed) }
+        else if first { first = false; result.push(.Partially) }
+        else { result.push(.Incomplete) }
+    }
+    result
+}
+pub fn header(name: str) -> str { "[${name}] Victory" }
+pub fn column_width(stage: f32) -> f32 { stage / 5.0 }
+
+pub fn main() {
+    let _ = column([true, false, true, false])
+}

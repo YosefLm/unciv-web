@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/MultiFilterTests.kt
+Package { name: "multi_filter_tests", caps: [], entry: "multi_filter_tests.main" }

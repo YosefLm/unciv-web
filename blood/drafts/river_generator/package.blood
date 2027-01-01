@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/RiverGenerator.kt
+Package { name: "river_generator", caps: [], entry: "river_generator.main" }

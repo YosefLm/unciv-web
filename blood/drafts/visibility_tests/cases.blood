@@ -1,0 +1,12 @@
+// Original: tests/src/com/unciv/logic/map/VisibilityTests.kt
+namespace visibility_tests
+
+pub fn scenario(visible: fn(str, str, i32) -> bool) -> bool {
+    visible("", "Forest", 1) && visible("Plains", "Forest", 2) &&
+    !visible("Forest", "Plains", 2) && !visible("Forest", "Forest", 2) &&
+    visible("Plains", "Hill", 2) && !visible("Hill", "Plains", 2)
+}
+
+pub fn main() {
+    let run: fn(fn(str, str, i32) -> bool) -> bool = scenario
+}

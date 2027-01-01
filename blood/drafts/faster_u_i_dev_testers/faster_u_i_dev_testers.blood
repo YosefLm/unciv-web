@@ -1,0 +1,12 @@
+// Original: tests/src/com/unciv/dev/FasterUIDevTesters.kt
+namespace faster_u_i_dev_testers
+
+pub fn diagram_size(width: f32, height: f32) -> f32 {
+    let shortest = if width < height { width } else { height }
+    shortest * 0.9 - 10.0
+}
+pub fn add_relation(i: i32, j: i32, roll: i32) -> bool { j > i && roll != 0 }
+
+pub fn main() {
+    let _ = diagram_size(640.0, 480.0)
+}

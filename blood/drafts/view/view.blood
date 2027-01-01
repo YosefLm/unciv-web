@@ -1,0 +1,39 @@
+// Original: core/src/com/unciv/view/View.kt
+namespace game_view
+
+// Use stable game-object handles for T. The viewer is a civilization handle.
+pub struct View<T> {
+    priv wrapped: T,
+    priv viewer: Option<u64>,
+    priv spectator_mode: bool
+}
+
+pub fn View.new<T: std.Clone>(wrapped: T, viewer: Option<u64>) -> View<T> {
+    View.with_spectator_mode(wrapped, viewer, false)
+}
+
+pub fn View.with_spectator_mode<T: std.Clone>(wrapped: T, viewer: Option<u64>, spectator_mode: bool) -> View<T> {
+    View<T> { wrapped: wrapped.clone(), viewer, spectator_mode }
+}
+
+pub fn View.spectator_mode<T>(v: View<T>) -> bool { v.spectator_mode }
+
+// Keep access to the underlying handle inside the view implementation.
+priv fn unwrap<U: std.Clone>(v: View<U>) -> U { v.wrapped.clone() }
+
+// Neither viewer identity nor spectator permissions participate in key identity.
+impl<T: std.Eq> std.Eq for View<T> {
+    fn eq(a: Self, b: Self) -> bool { a.wrapped == b.wrapped }
+}
+
+impl<T: std.Hash> std.Hash for View<T> {
+    fn hash(v: Self) -> u64 { std.Hash.hash(v.wrapped) }
+}
+
+pub fn main() {
+    let owner = View.new(42u64, .Some(1))
+    let spectator = View.with_spectator_mode(unwrap(owner), .Some(2), true)
+    let objects: Map<View<u64>, str> = Map.new()
+    objects.insert(owner, "city")
+    let _ = objects.lookup(spectator)
+}

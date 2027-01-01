@@ -1,0 +1,190 @@
+// Original: core/src/com/unciv/logic/automation/civilization/DiplomacyAutomation.kt
+namespace diplomacy_automation
+
+@derive(Copy, Eq)
+pub enum Threat { VeryLow, Low, Medium, High, VeryHigh }
+
+// Major civ counts exclude us. Personality fields are already scaled by the host.
+pub struct Relations {
+    pub opinion: f32
+    pub diplomacy: f32
+    pub warmonger: f32
+    pub threat: Threat
+    pub all: i32
+    pub dead: i32
+    pub known: i32
+    pub wars: i32
+    pub friends: i32
+    pub their_friends: i32
+    pub other_unfriendly_neighbor: bool
+    pub pacts: i32
+    pub their_separate_pacts: i32
+    pub inverse_aggression: f32
+}
+
+priv fn threat_bonus(t: Threat, pact: bool) -> f32 {
+    if t == .VeryHigh { return 10.0 }
+    if t == .High { return 5.0 }
+    if t == .VeryLow {
+        if pact { return -7.0 }
+        return -5.0
+    }
+    if pact && t == .Low { return -3.0 }
+    0.0
+}
+
+// The host evaluates attack motivation with half of this score as the cutoff.
+pub fn friendship_score(r: Relations) -> f32 {
+    let alive = (r.all - r.dead).to_f32()
+    let known = r.known.to_f32()
+    let friends = r.friends.to_f32()
+    let target = 0.25 * alive * r.diplomacy
+    let score = r.opinion - 40.0 + r.warmonger * r.diplomacy + threat_bonus(r.threat, false)
+    if friends < target {
+        score += 10.0 - 10.0 * friends / target
+    } else {
+        score -= 120.0 * (friends - target) / (known - target)
+    }
+    score -= 10.0 * r.their_friends.to_f32()
+    score -= 50.0 * r.dead.to_f32() / r.all.to_f32()
+    score += 10.0 * r.wars.to_f32()
+    let know_target = 0.75 * alive
+    let penalty = (know_target - known) / know_target * 30.0
+    if penalty > 0.0 { score -= penalty }
+    if !r.other_unfriendly_neighbor { score -= 20.0 }
+    score
+}
+
+pub fn friendship(declined: bool, favorable: bool, score: f32, attack: f32) -> bool {
+    !declined && favorable && score - 2.0 * attack > 0.0
+}
+
+pub fn pact(r: Relations, declined: bool, our_friend_dislikes_them: bool, their_friend_below_neutral: bool) -> bool {
+    if declined || r.opinion < 65.0 * r.inverse_aggression { return false }
+    if our_friend_dislikes_them || their_friend_below_neutral { return false }
+    let alive = (r.all - r.dead).to_f32()
+    let score = r.opinion - 80.0 + r.warmonger * r.diplomacy + threat_bonus(r.threat, true)
+    score -= 15.0 * r.their_separate_pacts.to_f32()
+    score += 5.0 * r.wars.to_f32()
+    let target = 0.2 * alive * r.diplomacy
+    let penalty = 40.0 * (r.pacts.to_f32() - target) / (alive - target)
+    if penalty > 0.0 { score -= penalty }
+    score > 0.0
+}
+
+pub fn embassy(declined: bool, below_afraid: bool, afraid: bool, our_capital_known: bool,
+    their_capital_known: bool, ours: i32, theirs: i32) -> bool {
+    if declined || below_afraid { return false }
+    if !our_capital_known { return true }
+    if !their_capital_known && (afraid || (ours - theirs).to_f32() / theirs.to_f32() > 0.5) { return false }
+    true
+}
+
+pub enum Payment { Mutual, PerTurn(i32), Gold(i32), Skip }
+
+pub fn embassy_payment(mutual: bool, income: i32, gold: i32, price: i32, per_turn: i32) -> Payment {
+    if mutual { return .Mutual }
+    if per_turn >= 1 && per_turn <= income { return .PerTurn(per_turn) }
+    if gold >= price && income >= 0 { return .Gold(price) }
+    .Skip
+}
+
+// Attack evaluated at opinion * commerce / 2 by the host.
+pub fn open_borders(declined: bool, favorable: bool, friend_at_war: bool, unseen: i32, total: i32, attack: f32) -> bool {
+    if declined || !favorable || friend_at_war { return false }
+    unseen.to_f32() > total.to_f32() * 0.8 || attack <= 0.0
+}
+
+pub enum Offer { Friendship, Embassy, Borders, Research, Pact }
+
+// Use state-based rolls in 1..10 after filtering eligibility and pending offers.
+pub fn offer(kind: Offer, roll: i32, diplomacy: f32, inverse_loyalty: f32, opinion: f32, inverse_aggression: f32) -> bool {
+    match kind {
+        .Friendship => roll.to_f32() <= 2.0 * diplomacy,
+        .Research => true,
+        .Pact => opinion > 70.0 * inverse_aggression && roll.to_f32() > 7.0 * inverse_loyalty,
+        _ => roll >= 7
+    }
+}
+
+pub fn ready_for_war(cities: i32, known: i32, willingness: f32, happiness: i32, military: i32, population: i32) -> bool {
+    cities > 0 && known > 0 && willingness != 0.0 && happiness > 0 && military >= cities && military >= 4 && population >= 12
+}
+
+// Enemy already passed declaration, peace refusal, allied city-state and duplicate checks.
+// Positive gold is paid by us. Negative gold is requested from the enemy.
+pub fn peace(attack: f32, city_below_half: bool, force: i32, opposing: i32, roll: i32,
+    major: bool, cost_for_them: i32, gold: i32, enemy_gold: i32) -> Option<i32> {
+    if attack >= 10.0 || city_below_half { return .None }
+    if force.to_f32() > 0.8 * opposing.to_f32() && roll > 80 { return .None }
+    if major && cost_for_them < 0 && gold > 0 {
+        if -cost_for_them > gold { return .Some(gold) }
+        return .Some(-cost_for_them)
+    }
+    if major && cost_for_them > 100 && enemy_gold > 0 {
+        if cost_for_them > enemy_gold { return .Some(-enemy_gold) }
+        return .Some(-cost_for_them)
+    }
+    .Some(0)
+}
+
+pub struct Ally {
+    pub id: u64
+    pub known: bool
+    pub fighting_enemy: bool
+    pub friend: bool
+    pub declined: bool
+    pub force: i32
+    pub join_score: f32
+}
+
+pub fn ask_for_help(neighbors: [Ally]) -> Option<u64> {
+    let best: Option<u64> = .None
+    let force: i32 = 0
+    for a in neighbors {
+        if !a.known || a.fighting_enemy || !a.friend || a.declined || a.join_score <= 0.0 { continue }
+        if best is .None || a.force > force { best = .Some(a.id); force = a.force }
+    }
+    best
+}
+
+pub fn border_flag_turns(human: bool, war: bool, promise: bool, friends: bool, allied: bool,
+    open: bool, count: i32, threat: Threat, nearby: i32, total: i32) -> i32 {
+    if !human || war || promise || friends || allied || open || count < 8 { return 0 }
+    if threat == .VeryLow || threat == .VeryHigh || total.to_f32() > nearby.to_f32() / 0.5 { return 0 }
+    30
+}
+
+pub struct Relationship {
+    pub id: u64
+    pub war: bool
+    pub friend: bool
+    pub denounced: bool
+    pub opinion: f32
+    pub delta: f32
+}
+
+// Known major civilizations in diplomacy iteration order.
+pub fn denounce(relationships: [Relationship], willingness: f32) -> Vec<u64> {
+    let decisions: Vec<u64> = []
+    if willingness == 0.0 { return decisions }
+    let opinion_base: f32 = 1.005
+    let multiple_base: f32 = 1.1
+    let active: i32 = 0
+    for r in relationships { if r.denounced { active += 1 } }
+    for r in relationships {
+        if r.war || r.friend || r.denounced { continue }
+        let opinion = std.f64.pow(opinion_base.to_f64(), r.opinion.to_f64()).to_f32()
+        let concurrent = std.f64.pow(multiple_base.to_f64(), active.to_f64()).to_f32()
+        if r.delta <= -65.0 * (1.0 / willingness) * opinion * concurrent {
+            decisions.push(r.id)
+            active += 1
+        }
+    }
+    decisions
+}
+
+pub fn main() {
+    let proposed = peace(0.0, false, 30, 50, 20, true, -150, 100, 50)
+}
+

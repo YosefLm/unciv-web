@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/bottombar/BattleTable.kt
+Package { name: "battle_table", caps: [], entry: "battle_table.main" }

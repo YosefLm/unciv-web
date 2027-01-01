@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/ui/screens/modmanager/ModManagementScreen.kt
+namespace mod_management_screen
+
+pub fn has_update(installed: bool, updated: str, pushed: str) -> bool {
+    installed && updated != "" && updated != pushed
+}
+pub fn label_width(stage: f32) -> f32 {
+    let width = stage / 2.0 - 60.0
+    if width < 60.0 { 60.0 } else { width }
+}
+
+pub fn main() {
+    let _ = has_update(true, "a", "b")
+}

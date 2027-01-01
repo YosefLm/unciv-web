@@ -1,17 +1,62 @@
 // Original: core/src/com/unciv/models/skins/SkinConfig.kt
+// Original: core/src/com/unciv/Constants.kt
 namespace scene
 
-pub struct SkinElement {pub image: Option<str>, pub tint: Option<u32>, pub alpha: Option<f32>, pub foreground_color: Option<u32>, pub icon_color: Option<u32>}
-pub fn SkinElement.empty() -> SkinElement { .{image:.None,tint:.None,alpha:.None,foreground_color:.None,icon_color:.None} }
-pub struct SkinConfig {pub base_color:u32,pub clear_color:u32,pub default_variant_tint:Option<u32>,pub fallback_skin:Option<str>,pub skin_variants:Map<str,SkinElement>}
-pub fn SkinConfig.new(n:u64) -> SkinConfig { .{base_color:0x004085bf,clear_color:0x000033ff,default_variant_tint:.None,fallback_skin:.Some("Minimal"),skin_variants:Map.with_capacity(n)} }
+// Colors use RGBA8888 values so a copy is independent of later updates.
+pub struct SkinElement {
+    pub image: Option<str>
+    pub tint: Option<u32>
+    pub alpha: Option<f32>
+    pub foreground_color: Option<u32>
+    pub icon_color: Option<u32>
+}
+
+pub fn SkinElement.empty() -> SkinElement {
+    .{ image: .None, tint: .None, alpha: .None, foreground_color: .None, icon_color: .None }
+}
+
+pub struct SkinConfig {
+    pub base_color: u32
+    pub clear_color: u32
+    pub default_variant_tint: Option<u32>
+    pub fallback_skin: Option<str>
+    pub skin_variants: Map<str, SkinElement>
+}
+
+pub fn SkinConfig.new(initial_capacity: u64) -> SkinConfig {
+    .{
+        base_color: 0x004085bf,
+        clear_color: 0x000033ff,
+        default_variant_tint: .None,
+        fallback_skin: .Some("Minimal"),
+        skin_variants: Map.with_capacity(initial_capacity)
+    }
+}
+
 pub fn SkinConfig.defaults() -> SkinConfig { SkinConfig.new(16) }
-pub fn SkinConfig.duplicate(s:SkinConfig) -> SkinConfig { .{base_color:s.base_color,clear_color:s.clear_color,default_variant_tint:s.default_variant_tint.clone(),fallback_skin:s.fallback_skin.clone(),skin_variants:s.skin_variants.clone()} }
-pub fn SkinConfig.merged(s:SkinConfig,o:SkinConfig) -> SkinConfig {
- let r=o.duplicate()
- r.skin_variants=s.skin_variants.clone()
- for k in o.skin_variants.keys_view() {
-  if o.skin_variants.lookup_str(k) is .Some(item) { r.skin_variants.insert(k.clone(),item) }
- }
- r
+
+// Kotlin updateConfig replaces nullable fields even when the source is null.
+// Each matching key replaces the entire element, leaving unrelated entries intact.
+pub fn SkinConfig.update_config(mut target: SkinConfig, other: SkinConfig) {
+    target.base_color = other.base_color
+    target.clear_color = other.clear_color
+    target.default_variant_tint = other.default_variant_tint.clone()
+    target.fallback_skin = other.fallback_skin.clone()
+    for key in other.skin_variants.keys_view() {
+        if other.skin_variants.lookup_str(key) is .Some(item) {
+            target.skin_variants.insert(key.clone(), item)
+        }
+    }
+}
+
+pub fn SkinConfig.duplicate(source: SkinConfig) -> SkinConfig {
+    let copy = SkinConfig.new(source.skin_variants.len())
+    copy.update_config(source)
+    copy
+}
+
+pub fn SkinConfig.merged(source: SkinConfig, other: SkinConfig) -> SkinConfig {
+    let result = source.duplicate()
+    result.update_config(other)
+    result
 }

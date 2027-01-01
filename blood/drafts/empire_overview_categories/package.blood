@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/EmpireOverviewCategories.kt
+Package { name: "empire_overview_categories", caps: [], entry: "empire_overview_categories.main" }

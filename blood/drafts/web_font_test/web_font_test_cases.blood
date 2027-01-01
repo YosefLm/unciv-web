@@ -1,0 +1,42 @@
+// Original: web/src/test/kotlin/com/unciv/app/web/WebFontTest.kt
+namespace web_font_test
+
+// The adapter records font callback invocations before and after awaiting setup.
+pub fn setup_inline_once(start: fn() -> Vec<str>, await_setup: fn() -> Vec<str>) -> bool {
+    let calls = start()
+    calls.push("atlas")
+    for name in await_setup() { calls.push(name.clone()) }
+    return calls.len() == 2 && calls[0] == "font" && calls[1] == "atlas"
+}
+
+// Virtual children of mods/Example Mod/fonts. No native file access is exposed.
+pub struct Entry { pub name: str, pub directory: bool, pub bytes: Vec<u8> }
+pub struct Font { pub local_name: str, pub invariant_name: str, pub file_path: str }
+pub fn fixture() -> Vec<Entry> {
+    return [
+        Entry { name: "Display Face.ttf", directory: false, bytes: [1] },
+        Entry { name: "Reading.otf", directory: false, bytes: [2] },
+        Entry { name: "notes.txt", directory: false, bytes: [110,111,116,32,97,32,102,111,110,116] },
+        Entry { name: "nested", directory: true, bytes: [] },
+        Entry { name: "directory.ttf", directory: true, bytes: [] }
+    ]
+}
+fn matches(font: Font, name: str, path: str) -> bool {
+    return font.local_name == name && font.invariant_name == path && font.file_path == path
+}
+pub fn expected_fonts(found: Vec<Font>) -> bool {
+    if found.len() != 2 { return false }
+    let display = false
+    let reading = false
+    for font in found {
+        if matches(font, "Display Face (Example Mod)", "mods/Example Mod/fonts/Display Face.ttf") { display = true }
+        if matches(font, "Reading (Example Mod)", "mods/Example Mod/fonts/Reading.otf") { reading = true }
+    }
+    return display && reading
+}
+pub fn mod_font_discovery(discover: fn(str, Vec<Entry>) -> Vec<Font>) -> bool {
+    return expected_fonts(discover("mods/Example Mod/fonts", fixture()))
+}
+pub fn main() {
+    let entries = fixture()
+}

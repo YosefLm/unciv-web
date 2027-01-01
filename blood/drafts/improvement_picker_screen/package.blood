@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/ImprovementPickerScreen.kt
+Package { name: "improvement_picker_screen", caps: [], entry: "improvement_picker_screen.main" }

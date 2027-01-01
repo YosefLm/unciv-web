@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/actions/UiUnitAction.kt
+namespace ui_unit_action
+
+pub fn automation_page(builder: bool, primary: bool) -> i32 {
+    if builder || primary { return 0 }
+    1
+}
+pub fn sleep_page(healing_sleep: bool, health: i32, sleeping: bool, until_healed: bool) -> i32 {
+    if healing_sleep || (health < 100 && !(sleeping && !until_healed)) { return 1 }
+    0
+}
+pub fn sleep_frequency(sleeping: bool) -> f32 {
+    if sleeping { return 21.0 }
+    29.0
+}
+
+pub fn main() {
+    let _ = sleep_page(false, 80, false, false)
+}

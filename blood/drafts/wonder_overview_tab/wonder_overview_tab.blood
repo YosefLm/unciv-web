@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/WonderOverviewTab.kt
+namespace wonder_overview_tab
+
+pub fn location(status: i32, located: bool, center: bool, city: str, nearby: str, debug_position: str) -> str {
+    if status <= 3 || !located { return "" }
+    if center { return city.clone() }
+    if city != "" { return "Near [${city}]" }
+    if nearby != "" { return "Somewhere around [${nearby}]" }
+    if debug_position != "" { return debug_position.clone() }
+    "Far away"
+}
+pub fn image_size(unknown: bool, debug: bool, terrain: bool) -> i32 {
+    if unknown && !debug { return 0 }
+    if terrain { 50 } else { 45 }
+}
+
+pub fn main() {
+    let _ = image_size(false, false, true)
+}

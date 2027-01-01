@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/components/ParticleEffectFireworks.kt
+namespace particle_effect_fireworks
+
+pub struct Effect { pub end: [f32;2], pub delay: f32, pub travel: f32 }
+pub fn configure(index: u64, x: f32, y: f32, delay: f32) -> Effect {
+    let points = [[0.5f32,1.5],[0.2,1.0],[0.8,1.0]]
+    if index < 3 { return Effect { end: points[index], delay: index.to_f32()*0.6, travel: 0.6 } }
+    .{ end: [x,0.5+y], delay: delay*0.25, travel: 0.6 }
+}
+pub fn replacements(active: i32, roll: i32, draw: i32) -> i32 {
+    if roll > 0 { return 1 }
+    if active <= 3 { return 1 + draw % 2 }
+    if active >= 5 { return draw % 2 }
+    draw % 3
+}
+
+pub fn main() {
+    let _ = configure(1,0.0,0.0,0.0)
+    let _ = replacements(3,0,1)
+}

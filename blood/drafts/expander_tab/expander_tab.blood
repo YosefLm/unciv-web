@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/components/widgets/ExpanderTab.kt
+namespace expander_tab
+
+pub struct Transition { pub animated: bool, pub rotation: f32, pub notify: bool }
+pub fn transition(opened: bool, no_animation: bool, continuous: bool) -> Transition {
+    .{ animated: !no_animation && continuous, rotation: if opened { 90.0 } else { 0.0 }, notify: !no_animation }
+}
+pub fn header_y(y: f32, height: f32, header: f32, direct: bool, parent_y: f32) -> f32 {
+    let offset = if direct { 0.0 } else { parent_y }
+    y + height - header + offset
+}
+
+pub fn main() {
+    let _ = transition(true, false, true)
+}

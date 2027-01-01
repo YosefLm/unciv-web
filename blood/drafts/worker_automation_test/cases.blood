@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/logic/automation/unit/WorkerAutomationTest.kt
+namespace worker_automation_test
+
+pub fn iron(visible: bool, job: str, turns: i32) -> bool {
+    if visible { return job == "Mine" && turns > 0 }
+    job == "Farm" && turns > 0
+}
+pub fn luxury_forest(job: str, turns: i32) -> bool { job == "Remove Forest" && turns > 0 }
+pub fn gold_ore(job: str, turns: i32) -> bool { job == "Mine" && turns > 0 }
+pub fn pillaged(job: str, turns: i32) -> bool { job == "Repair" && turns > 0 }
+
+pub fn main() {
+    let _ = iron(true, "Mine", 1)
+}

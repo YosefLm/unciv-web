@@ -1,0 +1,108 @@
+// Original: core/src/com/unciv/models/ruleset/Belief.kt
+namespace belief
+
+@derive(Copy, Eq)
+pub enum BeliefType { None, Pantheon, Founder, Follower, Enhancer, Any }
+pub enum Target { FounderBelief, FollowerBelief }
+pub struct Belief { pub name: str, pub kind: BeliefType = .None }
+pub struct Line {
+    pub text: str = ""
+    pub link: str = ""
+    pub icon: str = ""
+    pub color: str = ""
+    pub header: i32 = 0
+    pub size: i32 = 0
+    pub centered: bool = false
+    pub indent: i32 = 0
+}
+
+pub fn BeliefType.ordinal(t: BeliefType) -> u64 {
+    match t { .None => 0, .Pantheon => 1, .Founder => 2, .Follower => 3, .Enhancer => 4, .Any => 5 }
+}
+pub fn BeliefType.name(t: BeliefType) -> str {
+    let names = ["None", "Pantheon", "Founder", "Follower", "Enhancer", "Any"]
+    names[t.ordinal()].clone()
+}
+pub fn BeliefType.color(t: BeliefType) -> str {
+    let colors = ["", "#44c6cc", "#c00000", "#ccaa44", "#72cc45", ""]
+    colors[t.ordinal()].clone()
+}
+pub fn BeliefType.is_founder(t: BeliefType) -> bool { t == .Founder || t == .Enhancer }
+pub fn BeliefType.is_follower(t: BeliefType) -> bool { t == .Pantheon || t == .Follower }
+pub fn BeliefType.sub_category(t: BeliefType) -> Option<str> {
+    if t == .None || t == .Any { return .None }
+    .Some(t.name())
+}
+pub fn Belief.unique_target(b: Belief) -> Target {
+    if b.kind.is_founder() { return .FounderBelief }
+    .FollowerBelief
+}
+pub fn Belief.matches_single_filter(b: Belief, term: str) -> bool {
+    term == b.name || term == "All" || term == "all" || term == b.kind.name()
+}
+pub fn Belief.matches_filter(b: Belief, term: str, has_tag: fn(str, str, Option<i32>) -> bool,
+        state: Option<i32> = .None, multi: bool = true) -> bool {
+    if multi && term.starts_with("{") && term.ends_with("}") && term.contains("} {") {
+        for part in term[1..term.len() - 1].clone().split("} {") {
+            if !b.matches_filter(part, has_tag, state, true) { return false }
+        }
+        return true
+    }
+    if multi && term.starts_with("non-[") && term.ends_with("]") {
+        return !b.matches_filter(term[5..term.len() - 1].clone(), has_tag, state, true)
+    }
+    b.matches_single_filter(term) || has_tag(b.name, term, state)
+}
+pub fn Belief.make_link(b: Belief) -> str {
+    let name = b.name.clone()
+    "Belief/${name}"
+}
+pub fn Belief.header(b: Belief) -> Line {
+    let color = if b.kind == .None { "#e34a2b" } else { "" }
+    Line { text: b.name.clone(), icon: b.make_link(), header: 2, color }
+}
+
+// Unique formatting and localized religion ordering are supplied by the host.
+pub fn Belief.lines(b: Belief, uniques: [Line], with_header: bool = false) -> Vec<Line> {
+    let out: Vec<Line> = []
+    if with_header {
+        out.push(Line { text: b.name.clone(), link: b.make_link(), centered: true, size: 24 })
+        out.push(Line {})
+    }
+    if b.kind != .None {
+        let name = b.kind.name()
+        out.push(Line { text: "{Type}: {${name}}", color: b.kind.color(), centered: with_header })
+    }
+    for line in uniques { out.push(line.clone()) }
+    out
+}
+pub fn matching_lines(beliefs: [Belief], name: str, hidden: fn(str) -> bool,
+        mentions: fn(str, str) -> bool, see_also: bool = true) -> Vec<Line> {
+    let out: Vec<Line> = []
+    for b in beliefs {
+        if hidden(b.name) || !mentions(b.name, name) { continue }
+        if see_also && out.is_empty() {
+            out.push(Line {})
+            out.push(Line { text: "{See also}:" })
+        }
+        out.push(Line { text: b.name.clone(), link: b.make_link(), indent: 1 })
+    }
+    out
+}
+pub fn beliefs_entry() -> Vec<Line> {
+    [Line { text: "There are four types of beliefs: Pantheon, Founder, Follower and Enhancer beliefs." },
+     Line { text: "Pantheon and Follower beliefs apply to each city following your religion, while Founder and Enhancer beliefs only apply to the founder of a religion." }]
+}
+pub fn religion_entry(sorted_names: [str]) -> Vec<Line> {
+    let out: Vec<Line> = []
+    for name in sorted_names { out.push(Line { text: name.clone(), icon: "Belief/${name}" }) }
+    out
+}
+priv fn no_tags(name: str, term: str, state: Option<i32>) -> bool { false }
+pub fn main() {
+    let b = Belief { name: "Tithe", kind: .Founder }
+    let uniques: Vec<Line> = []
+    let _ = b.matches_filter("{Founder} {non-[Pantheon]}", no_tags)
+    let _ = b.header()
+    let _ = b.lines(uniques, true)
+}

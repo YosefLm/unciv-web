@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/dev/FasterUIDevelopment.kt
+Package { name: "faster_u_i_development", caps: [], entry: "faster_u_i_development.main" }

@@ -1,0 +1,173 @@
+// Original: core/src/com/unciv/logic/civilization/transients/CivInfoTransientCache.kt
+namespace civ_info_transient_cache
+
+@derive(Copy, Eq)
+pub enum Proximity { None, Neighbors, Close, Far, Distant }
+@derive(Copy, Eq)
+pub enum Kind { Building, Improvement, Unit }
+pub struct Definition {
+    pub id: i32, pub kind: Kind, pub unique_to_civ: bool, pub equivalent: bool,
+    pub era: i32, pub strategic_requirements: Vec<str>
+}
+pub struct Vision {
+    pub all: bool, pub defeated: bool, pub ai: bool, pub barbarian: bool, pub spectator: bool,
+    pub map: Vec<i32>, pub units: Vec<i32>, pub allies: Vec<i32>, pub spies: Vec<i32>
+}
+pub struct City { pub id: i32, pub ours: bool, pub capital: bool, pub population: i32, pub connected: bool }
+pub struct Partner { pub alive: bool, pub ally: bool, pub influence: f32, pub ally_map: i32, pub friend_map: i32 }
+@derive(Eq)
+pub struct Supply { pub name: str, pub origin: str, pub amount: i32 }
+pub enum Effect {
+    Remember(i32), Explore(i32), Meet(i32, i32, bool), Discover(i32, bool),
+    Connected(i32, bool), SetConnected(i32, bool), UpdateStats, RefreshPenalties
+}
+pub struct CivInfoTransientCache {
+    pub civ: i32,
+    pub unit_eras: Map<str, i32>, pub building_eras: Map<str, i32>,
+    pub unique_units: Map<i32, bool>, pub unique_buildings: Map<i32, bool>, pub unique_improvements: Map<i32, bool>,
+    pub owned_and_neighbors: Map<i32, bool>, pub visible: Map<i32, bool>,
+    pub connections: Map<i32, i32>, pub bonus_maps: Vec<i32>,
+    pub detailed: Vec<Supply>, pub summarized: Map<str, i32>,
+    pub proximity: Map<i32, Proximity>
+}
+pub fn CivInfoTransientCache.new(civ: i32) -> CivInfoTransientCache {
+    CivInfoTransientCache { civ, unit_eras: Map.new(), building_eras: Map.new(), unique_units: Map.new(),
+        unique_buildings: Map.new(), unique_improvements: Map.new(), owned_and_neighbors: Map.new(),
+        visible: Map.new(), connections: Map.new(), bonus_maps: [], detailed: [], summarized: Map.new(), proximity: Map.new() }
+}
+
+priv fn latest(mut eras: Map<str, i32>, name: str, era: i32) {
+    if eras.lookup_str(name) is .Some(old) { if old >= era { return } }
+    eras.insert(name.clone(), era)
+}
+pub fn CivInfoTransientCache.set_transients(mut c: CivInfoTransientCache, definitions: [Definition]) {
+    for d in definitions {
+        if d.unique_to_civ {
+            match d.kind {
+                .Unit => c.unique_units.insert(d.id, true),
+                .Building => c.unique_buildings.insert(d.id, true),
+                .Improvement => c.unique_improvements.insert(d.id, true)
+            }
+        }
+        if !d.equivalent { continue }
+        for name in d.strategic_requirements {
+            if d.kind == .Building { latest(mut c.building_eras, name, d.era) }
+            if d.kind == .Unit { latest(mut c.unit_eras, name, d.era) }
+        }
+    }
+}
+
+// Host provides non-owned unit sight, allied city territories and spy tiles.
+// Contacts yields the owner and first unit owner if eligible for first contact.
+// Discovery handles wonder deduplication, first-discoverer rewards and triggers.
+pub fn CivInfoTransientCache.update_sight(mut c: CivInfoTransientCache, v: Vision,
+        invisible_filters: fn() -> (), contacts: fn(i32) -> Vec<i32>, emit: fn(Effect) -> ()) {
+    let visible: Map<i32, bool> = Map.new()
+    if v.all {
+        for id in v.map { visible.insert(id, true) }
+    } else if !v.defeated {
+        visible = c.owned_and_neighbors.clone()
+        for id in v.units { visible.insert(id, true) }
+        for id in v.allies { visible.insert(id, true) }
+        for id in v.spies { visible.insert(id, true) }
+    }
+    c.visible = visible
+    invisible_filters()
+    if !v.ai { for id in c.visible.keys_view() { emit(.Remember(id)) } }
+    for id in c.visible.keys_view() { emit(.Explore(id)) }
+    if v.barbarian { return }
+    let seen: Map<i32, i32> = Map.new()
+    for tile in c.visible.keys_view() {
+        for id in contacts(tile) { if id != c.civ { seen.insert(id, tile) } }
+    }
+    for i in 0..seen.len() { emit(.Meet(seen.keys_view()[i], seen.values_view()[i], v.spectator)) }
+    for tile in c.visible.keys_view() { emit(.Discover(tile, v.spectator)) }
+}
+
+// Include recently razed cities when supplying metadata for old routes.
+pub fn CivInfoTransientCache.update_connections(mut c: CivInfoTransientCache, cities: [City],
+        routes: Map<i32, i32>, initial: bool, emit: fn(Effect) -> ()) {
+    let any_ours = false
+    for city in cities { if city.ours && city.population > 0 { any_ours = true } }
+    if !any_ours { return }
+    for city in cities {
+        if !city.ours { continue }
+        let was = if initial { city.connected } else { c.connections.contains(city.id) }
+        let now = routes.contains(city.id)
+        if now && !was && !city.capital { emit(.Connected(city.id, true)) }
+        if !now && was && city.population > 0 { emit(.Connected(city.id, false)) }
+        if city.population > 0 { emit(.SetConnected(city.id, now)) }
+    }
+    c.connections = routes.clone()
+}
+
+pub fn CivInfoTransientCache.city_state_bonuses(mut c: CivInfoTransientCache, partners: [Partner]) {
+    c.bonus_maps.clear()
+    for p in partners {
+        if !p.alive { continue }
+        if p.ally { c.bonus_maps.push(p.ally_map) }
+        else if p.influence >= 30.0 { c.bonus_maps.push(p.friend_map) }
+    }
+}
+
+// Supply normalized non-city-wide rows ordered by city, ally, unique,
+// trade and unit costs. Host collects nonlocal uniques for positive totals.
+pub fn CivInfoTransientCache.update_resources(mut c: CivInfoTransientCache, rows: Vec<Supply>,
+        rebuild_uniques: fn([Supply]) -> (), emit: fn(Effect) -> ()) {
+    if c.detailed == rows { return }
+    let totals: Map<str, i32> = Map.new()
+    for row in rows {
+        let sum = (totals.lookup_str(row.name) ?? 0) + row.amount
+        if sum == 0 { let _ = totals.shift_remove(row.name) }
+        else { totals.insert(row.name.clone(), sum) }
+    }
+    c.detailed = rows.clone()
+    c.summarized = totals
+    rebuild_uniques(c.detailed)
+    emit(.UpdateStats)
+}
+
+priv fn clamp(x: i32, lo: i32, hi: i32) -> i32 {
+    if x < lo { return lo }
+    if x > hi { return hi }
+    x
+}
+
+pub struct Geography {
+    pub rectangular: bool, pub width: i32, pub height: i32, pub radius: i32,
+    pub water: bool, pub different_continents: bool, pub majors: i32
+}
+
+pub fn CivInfoTransientCache.update_proximity(mut c: CivInfoTransientCache, other: i32, distances: [i32],
+        g: Geography, calculated: Option<Proximity> = .None) -> Proximity {
+    if other == c.civ { return .None }
+    if calculated is .Some(value) { c.proximity.insert(other, value); return value }
+    if distances.len() == 0 { c.proximity.insert(other, .None); return .None }
+    let shortest = 100000i32
+    let total = 0i32
+    for d in distances { total += d; if d < shortest { shortest = d } }
+    let average = total / distances.len().to_i32()
+    let factor = if g.rectangular { (g.height + g.width) / 2 } else { g.radius * 3 / 2 }
+    let close = clamp(factor * 25 / 100, 10, 20)
+    let far = clamp(factor * 45 / 100, 20, 50)
+    let p: Proximity = if shortest <= 7 { .Neighbors }
+        else if shortest <= 11 && average <= close { .Close }
+        else if average <= far { .Far } else { .Distant }
+    if !g.water && g.different_continents {
+        p = match p { .Neighbors => Proximity.Close, .Close => Proximity.Far, .Far => Proximity.Distant, _ => p }
+    }
+    if g.majors <= 2 && (p == .Far || p == .Distant) { p = .Close }
+    if g.majors <= 4 && p == .Distant { p = .Far }
+    c.proximity.insert(other, p)
+    p
+}
+
+priv fn emit(event: Effect) {}
+priv fn rebuild(rows: [Supply]) {}
+pub fn main() {
+    let c = CivInfoTransientCache.new(1)
+    let g = Geography { rectangular: false, width: 0, height: 0, radius: 20, water: false, different_continents: true, majors: 5 }
+    let _ = c.update_proximity(2, [7i32, 12], g)
+    let rows: Vec<Supply> = [Supply { name: "Iron", origin: "Trade", amount: 1 }]
+    c.update_resources(rows, rebuild, emit)
+}

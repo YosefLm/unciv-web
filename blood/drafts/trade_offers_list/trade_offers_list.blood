@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/logic/trade/TradeOffersList.kt
+namespace trade_offers_list
+
+pub fn equivalent(name: str, kind: str, other_name: str, other_kind: str) -> bool {
+    name == other_name && kind == other_kind
+}
+pub fn combine(existing: i32, incoming: i32, subtract: bool) -> i32 {
+    if subtract { return existing - incoming }
+    existing + incoming
+}
+pub fn remove_after_merge(found: bool, amount: i32) -> bool { found && amount == 0 }
+
+pub fn main() {
+    let _ = combine(2, 2, true)
+}

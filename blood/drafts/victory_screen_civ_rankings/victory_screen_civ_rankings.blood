@@ -1,0 +1,29 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/VictoryScreenCivRankings.kt
+namespace victory_screen_civ_rankings
+
+pub struct Civ { pub major: bool, pub defeated: bool, pub visible: bool, pub value: i32, pub name: str }
+priv fn before(a: Civ, b: Civ) -> bool {
+    let x = if a.defeated { -2147483648i32 } else { a.value }
+    let y = if b.defeated { -2147483648i32 } else { b.value }
+    if x == y { a.name < b.name } else { x > y }
+}
+// Stable column order. The host resolves each row by its source index.
+pub fn column(civs: [Civ]) -> Vec<u64> {
+    let order: Vec<u64> = Vec.new()
+    for i in 0..civs.len() {
+        if !civs[i].major || !civs[i].visible { continue }
+        let j = order.len()
+        order.push(i)
+        while j > 0 && before(civs[i], civs[order[j - 1]]) {
+            let previous = order[j - 1]
+            order[j] = previous
+            j = j - 1
+        }
+        order[j] = i
+    }
+    order
+}
+
+pub fn main() {
+    let _ = column([Civ { major: true, defeated: false, visible: true, value: 1, name: "Rome" }])
+}

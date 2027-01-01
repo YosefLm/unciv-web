@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/WorldTileGroup.kt
+namespace world_tile_group
+
+pub struct Tile { pub overlay: bool, pub visible: bool, pub owned: bool, pub worked: bool, pub locked: bool, pub yields: bool }
+pub struct Icon { pub image: str, pub x: f32, pub y: f32, pub size: f32, pub shade: f32 }
+pub fn worked_icon(t: Tile, x: f32, y: f32, w: f32, h: f32) -> Option<Icon> {
+    if !t.overlay || !t.visible || !t.owned || !t.worked { return .None }
+    let path = if t.locked { "TileIcons/Locked" } else if t.yields { "TileIcons/Worked" } else { return .None }
+    .Some(Icon { image: path.clone(), x: x + (w - 20.0) / 2.0 + 20.0, y: y + (h - 20.0) / 2.0, size: 20.0, shade: 0.5 })
+}
+
+pub fn main() {
+    let _ = worked_icon(Tile { overlay: true, visible: true, owned: true, worked: true, locked: false, yields: true }, 0.0, 0.0, 50.0, 50.0)
+}

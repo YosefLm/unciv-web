@@ -1,0 +1,74 @@
+// Original: core/src/com/unciv/logic/battle/ICombatant.kt
+namespace combatant
+
+@derive(Copy)
+pub struct UnitFlags {
+    pub ranged: bool,
+    pub air: bool,
+    pub water: bool,
+    pub land: bool,
+    pub civilian: bool
+}
+
+@derive(Copy)
+pub enum CombatantKind { City, MapUnit(UnitFlags) }
+
+// The host resolves combatants, civilizations, tiles, contexts and uniques by ID.
+pub trait ICombatant {
+    fn kind(c: Self) -> CombatantKind
+    fn get_name(c: Self) -> str from {}
+    fn get_health(c: Self) -> i32
+    fn get_max_health(c: Self) -> i32
+    fn get_unit_type(c: Self) -> str from {}
+    fn get_attacking_strength(c: Self, defender: Option<u64>) -> i32
+    fn get_defending_strength(c: Self, attacker: Option<u64>) -> i32
+    fn take_damage(mut c: Self, damage: i32)
+    fn is_defeated(c: Self) -> bool
+    fn get_civ_info(c: Self) -> u64
+    fn get_tile(c: Self) -> u64
+    fn is_visible_to(c: Self, civ: u64) -> bool
+    fn can_attack(c: Self) -> bool
+    fn matches_filter(c: Self, filter: str, multi_filter: bool) -> bool
+    fn get_attack_sound(c: Self) -> str from {}
+    fn get_triggered_uniques(c: Self, trigger: str, context: u64, filter: u64 -> bool) -> Vec<u64> from {}
+}
+
+pub fn CombatantKind.is_city(c: CombatantKind) -> bool { c is .City }
+
+pub fn CombatantKind.is_ranged(c: CombatantKind) -> bool {
+    if c is .MapUnit(unit) { return unit.ranged }
+    true
+}
+
+pub fn CombatantKind.is_melee(c: CombatantKind) -> bool { !c.is_ranged() }
+
+pub fn CombatantKind.is_air_unit(c: CombatantKind) -> bool {
+    if c is .MapUnit(unit) { return unit.air }
+    false
+}
+
+pub fn CombatantKind.is_water_unit(c: CombatantKind) -> bool {
+    if c is .MapUnit(unit) { return unit.water }
+    false
+}
+
+pub fn CombatantKind.is_land_unit(c: CombatantKind) -> bool {
+    if c is .MapUnit(unit) { return unit.land }
+    false
+}
+
+pub fn CombatantKind.is_civilian(c: CombatantKind) -> bool {
+    if c is .MapUnit(unit) { return unit.civilian }
+    false
+}
+
+pub fn default_notification_display(leading_text: str) -> str { "" }
+
+pub fn main() {
+    let city: CombatantKind = .City
+    let unit: CombatantKind = .MapUnit(UnitFlags {
+        ranged: false, air: false, water: false, land: true, civilian: false
+    })
+    let _ = city.is_ranged()
+    let _ = unit.is_melee()
+}

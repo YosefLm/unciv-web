@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/tabs/MapEditorViewTab.kt
+namespace map_editor_view_tab
+
+pub fn abundance_visible(resource: bool, amount: i32, strategic: bool) -> bool {
+    resource && (amount > 0 || strategic)
+}
+pub fn slider(amount: i32) -> i32 {
+    if amount < 0 { return 0 }
+    if amount > 42 { 42 } else { amount }
+}
+pub fn grouped(name: str, count: i32) -> str {
+    if count == 1 { return name.clone() }
+    "{${name}} (${count})"
+}
+
+pub fn main() {
+    let _ = grouped("Grassland", 3)
+}
+

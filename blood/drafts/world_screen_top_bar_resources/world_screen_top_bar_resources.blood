@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/topbar/WorldScreenTopBarResources.kt
+namespace world_screen_top_bar_resources
+
+pub fn visible(hidden: bool, revealed: bool, amount: i32) -> bool {
+    !hidden && (revealed || amount != 0)
+}
+pub fn label(amount: i32, stockpiled: bool, rate: i32) -> str {
+    if !stockpiled || rate == 0 { return "${amount}" }
+    if rate > 0 { return "${amount} (+${rate})" }
+    "${amount} (${rate})"
+}
+
+pub fn main() {
+    let _ = label(5, true, 2)
+}

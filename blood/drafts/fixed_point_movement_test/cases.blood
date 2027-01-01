@@ -1,0 +1,15 @@
+// Original: tests/src/com/unciv/logic/map/FixedPointMovementTest.kt
+namespace fixed_point_movement_test
+
+pub fn scenario(calculate: fn(str, f32, f32) -> f32) -> bool {
+    let sum = calculate("+", 0.5, 1.5)
+    let doubled = calculate("*", 0.5, 2.0)
+    let halved = calculate("/", 1.5, 3.0)
+    sum >= 1.9999 && sum <= 2.0001 && doubled >= 0.9999 && doubled <= 1.0001 &&
+    halved >= 0.4999 && halved <= 0.5001 &&
+    calculate("coerceAtLeast", 0.5, 1.0) == 1.0 && calculate("coerceAtMost", 6.0, 5.0) == 5.0
+}
+
+pub fn main() {
+    let run: fn(fn(str, f32, f32) -> f32) -> bool = scenario
+}

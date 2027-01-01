@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/logic/civilization/Notification.kt
+namespace notification
+
+pub fn next_action(index: i32, count: i32) -> i32 {
+    if count <= 0 { return index }
+    (index + 1) % count
+}
+pub fn write_fields(category: str, text: str, icons: i32, actions: i32) -> Vec<bool> {
+    [category != "General", text != "", icons > 0, actions > 0]
+}
+
+pub fn main() {
+    let _ = next_action(2, 3)
+}

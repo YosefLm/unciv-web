@@ -3,9 +3,16 @@ namespace multiplayer_config
 
 pub const SESSION_COOKIE_NAME: str = "id";
 pub const DEFAULT_LOBBY_MAX_PLAYERS: i32 = 32;
-pub const DEFAULT_WEBSOCKET_PING_FREQUENCY: i64 = 15000;
-pub const DEFAULT_SESSION_TIMEOUT: i64 = 900000;
-pub const DEFAULT_CACHE_EXPIRY: i64 = 1800000;
+
+// This standalone port uses signed milliseconds for all timeouts. Kotlin
+// expresses WebSocket durations in seconds and Java durations in minutes.
+// Request and connection timeouts are already millisecond Longs in Conf.kt.
+priv const MS_PER_SECOND: i64 = 1000;
+priv const MS_PER_MINUTE: i64 = 60 * MS_PER_SECOND;
+
+pub const DEFAULT_WEBSOCKET_PING_FREQUENCY: i64 = 15 * MS_PER_SECOND;
+pub const DEFAULT_SESSION_TIMEOUT: i64 = 15 * MS_PER_MINUTE;
+pub const DEFAULT_CACHE_EXPIRY: i64 = 30 * MS_PER_MINUTE;
 pub const DEFAULT_REQUEST_TIMEOUT: i64 = 10000;
 pub const DEFAULT_CONNECT_TIMEOUT: i64 = 5000;
-pub const DEFAULT_WEBSOCKET_PING_TIMEOUT: i64 = 10000;
+pub const DEFAULT_WEBSOCKET_PING_TIMEOUT: i64 = 10 * MS_PER_SECOND;

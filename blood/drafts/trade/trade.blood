@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/logic/trade/Trade.kt
+namespace trade
+
+pub fn peace(kind: str, name: str) -> bool { kind == "Treaty" && name == "Peace Treaty" }
+pub fn declined_access_turns(ai: bool) -> i32 {
+    if ai { return 5 }
+    10
+}
+// Host supplies offer identities keyed by name, type and amount.
+pub fn same_side(side: Vec<i32>, other: Vec<i32>) -> bool {
+    if side.len() != other.len() { return false }
+    for offer in other {
+        let found = false
+        for item in side { if item == offer { found = true } }
+        if !found { return false }
+    }
+    true
+}
+
+pub fn main() {
+    let _ = same_side([1, 2], [2, 1])
+}

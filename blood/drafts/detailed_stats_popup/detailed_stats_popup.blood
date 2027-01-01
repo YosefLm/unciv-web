@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/DetailedStatsPopup.kt
+namespace detailed_stats_popup
+
+pub fn show_stat(stat: str, selected: str, faith: bool) -> bool {
+    if selected != "" { return stat == selected }
+    faith || stat != "Faith"
+}
+pub fn column_width(single: bool) -> f32 { if single { 150.0 } else { 110.0 } }
+pub fn highlight(previous: str, clicked: str) -> str {
+    if previous == clicked { return "" }
+    clicked.clone()
+}
+
+pub fn main() {
+    let _ = show_stat("Faith", "", false)
+}

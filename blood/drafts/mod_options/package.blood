@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/ModOptions.kt
+Package { name: "mod_options", caps: [], entry: "mod_options.main" }

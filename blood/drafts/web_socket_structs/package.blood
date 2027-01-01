@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/WebSocketStructs.kt
+Package { name: "web_socket_structs", caps: [], entry: "web_socket_structs.main" }

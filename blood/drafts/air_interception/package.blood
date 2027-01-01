@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/battle/AirInterception.kt
+Package { name: "air_interception", caps: [], entry: "air_interception.main" }

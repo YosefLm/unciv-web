@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/worldmap/WorldMapHolder.kt
+namespace world_map_holder
+
+pub fn minimum(width: f32, radius: f32, scale: f32, extent: f32, zoom_out: f32, wrapped: bool) -> f32 {
+    let base = 1.0 / zoom_out
+    let limit = (radius < 21.0 && zoom_out < 3.0) || (radius > 20.0 && zoom_out < 4.0)
+    if !limit { return base }
+    let pad = if wrapped { width / radius * 0.7 } else { 0.0 }
+    let adjusted = (width + pad) * scale / extent
+    if adjusted > base { adjusted } else { base }
+}
+
+pub fn main() {
+    let _ = minimum(900.0, 25.0, 1.0, 1800.0, 3.0, true)
+}

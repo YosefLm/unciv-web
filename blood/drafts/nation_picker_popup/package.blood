@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/NationPickerPopup.kt
+Package { name: "nation_picker_popup", caps: [], entry: "nation_picker_popup.main" }

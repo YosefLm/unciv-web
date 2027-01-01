@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/unit/EspionageAutomation.kt
+Package { name: "espionage_automation", caps: [], entry: "espionage_automation.main" }

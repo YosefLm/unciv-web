@@ -1,0 +1,22 @@
+// Original: tests/src/com/unciv/logic/civilization/managers/GoldenAgeManagerTest.kt
+namespace golden_age_manager_test
+
+pub fn scenario(reset: fn(i32), enter: fn(i32), end_turn: fn(i32), stored: fn() -> i32, remaining: fn() -> i32) -> bool {
+    reset(0)
+    end_turn(10)
+    if stored() != 10 { return false }
+    reset(100)
+    end_turn(-10)
+    if stored() != 90 { return false }
+    reset(5)
+    end_turn(-10)
+    if stored() != 0 { return false }
+    reset(5)
+    enter(10)
+    end_turn(10)
+    stored() == 5 && remaining() == 9
+}
+
+pub fn main() {
+    let run: fn(fn(i32), fn(i32), fn(i32), fn() -> i32, fn() -> i32) -> bool = scenario
+}

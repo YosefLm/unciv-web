@@ -1,0 +1,67 @@
+// Original: core/src/com/unciv/ui/screens/basescreen/FontLodBiasBatch.kt
+namespace font_lod_bias_batch
+
+// Host returns stable shader and texture identities, including cached LFU slots.
+pub struct Texture { pub id: i32, pub mipmapped_font: bool }
+pub struct Renderer {
+    pub fragment_source: fn(u64) -> str
+    pub create_batch: fn(i32, str) -> i32
+    pub shader: fn(i32) -> i32
+    pub active_slots: fn(i32) -> u64
+    pub texture_at: fn(i32, u64) -> Texture
+    pub prepare_for_draw: fn(i32, u64)
+    pub set_uniform_1fv: fn(i32, str, Vec<f32>, u64, u64)
+}
+pub struct FontLodBiasBatch {
+    pub handle: i32, pub font_shader: i32
+    priv biases: Vec<f32>
+}
+
+// Called before batch fields exist. Keep sampler indices constant for GLES 2.
+pub fn fragment_shader(base: str, units: u64) -> str {
+    let prefix = "uniform sampler2D u_textures["
+    let source = base.replace(prefix, "uniform float u_lodBias[${units}];\n${prefix}")
+    for slot in 0..units {
+        let sample = "texture2D(u_textures[${slot}], uv)"
+        source = source.replace(sample, "texture2D(u_textures[${slot}], uv, u_lodBias[${slot}])")
+    }
+    return source
+}
+pub fn create(renderer: Renderer, size: i32, units: u64) -> FontLodBiasBatch {
+    let base = renderer.fragment_source
+    let allocate = renderer.create_batch
+    let shader = renderer.shader
+    let handle = allocate(size, fragment_shader(base(units), units))
+    let biases: Vec<f32> = []
+    for i in 0..units { biases.push(0.0) }
+    return FontLodBiasBatch { handle, font_shader: shader(handle), biases }
+}
+
+// Invoke immediately before the host submits the draw. Reject inconsistent
+// slot counts before any texture side effects or writes to the bias array.
+pub fn prepare_flush(mut batch: FontLodBiasBatch, renderer: Renderer) -> bool {
+    let active = renderer.active_slots
+    let texture_at = renderer.texture_at
+    let prepare = renderer.prepare_for_draw
+    let shader = renderer.shader
+    let upload = renderer.set_uniform_1fv
+    let count = active(batch.handle)
+    if count > batch.biases.len() { return false }
+    for slot in 0..count {
+        let texture = texture_at(batch.handle, slot)
+        if texture.mipmapped_font {
+            batch.biases[slot] = -0.5
+            prepare(texture.id, slot)
+        } else {
+            batch.biases[slot] = 0.0
+        }
+    }
+    // Inactive slots retain their previous values, just like the Kotlin FloatArray.
+    if shader(batch.handle) == batch.font_shader {
+        upload(batch.font_shader, "u_lodBias", batch.biases, 0, batch.biases.len())
+    }
+    return true
+}
+pub fn main() {
+    let source = fragment_shader("uniform sampler2D u_textures[1];\nvec4 sampleColor(vec2 uv) { return texture2D(u_textures[0], uv); }", 1)
+}

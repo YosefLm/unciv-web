@@ -1,0 +1,65 @@
+// Original: desktop/src/com/unciv/app/desktop/HardenGdxAudio.kt
+namespace harden_gdx_audio
+
+pub struct Application {
+    pub update_callback: Option<u64> = .None
+    pub exception_handler: Option<u64> = .None
+    pub clipboard: Option<u64> = .None
+}
+
+pub struct Audio {
+    pub no_device: bool
+    pub music_list: u64
+}
+
+// Handles reference the live desktop objects. The adapter catches decoder
+// failures during update_stream and returns the throwable handle on failure.
+pub trait Desktop {
+    fn no_device(h: Self) -> bool
+    fn music_list(h: Self) -> u64
+    fn size(h: Self, list: u64) -> u64
+    fn item(h: Self, list: u64, index: u64) -> u64
+    fn update_stream(mut h: Self, stream: u64) -> Option<u64>
+    fn dispose(mut h: Self, stream: u64)
+    fn report(mut h: Self, handler: u64, error: u64, stream: u64)
+    fn invoke(mut h: Self, callback: u64)
+    fn new_clipboard(mut h: Self) -> u64
+}
+
+pub fn create_audio<H: Desktop>(h: H) -> Audio {
+    Audio { no_device: h.no_device(), music_list: h.music_list() }
+}
+
+pub fn install_hooks(mut app: Application, callback: Option<u64>, handler: Option<u64>) {
+    app.update_callback = callback
+    app.exception_handler = handler
+}
+
+pub fn clipboard<H: Desktop>(mut app: Application, mut h: H) -> u64 {
+    if app.clipboard is .Some(existing) { return existing }
+    let id = h.new_clipboard()
+    app.clipboard = .Some(id)
+    id
+}
+
+pub fn update<H: Desktop>(audio: Audio, app: Application, mut h: H) {
+    if audio.no_device { return }
+    let i: u64 = 0
+    // Disposal can remove an item. Follow the upstream loop by reading the
+    // current size on each iteration and incrementing even after removal.
+    while i < h.size(audio.music_list) {
+        let stream = h.item(audio.music_list, i)
+        if h.update_stream(stream) is .Some(error) {
+            h.dispose(stream)
+            if app.exception_handler is .Some(handler) { h.report(handler, error, stream) }
+        }
+        i += 1
+    }
+    if app.update_callback is .Some(callback) { h.invoke(callback) }
+}
+
+pub fn main() {
+    let app = Application {}
+    install_hooks(mut app, .Some(1), .Some(2))
+    install_hooks(mut app, .None, .None)
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/widgets/TranslatedSelectBox.kt
+Package { name: "translated_select_box", caps: [], entry: "translated_select_box.main" }

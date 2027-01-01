@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/CivilopediaSearchPopup.kt
+namespace civilopedia_search_popup
+
+pub fn include_entry(base: bool, category: str, sort: i32, none_ordinal: i32, named: bool, hidden: bool) -> bool {
+    if !named || hidden { return false }
+    if base { return true }
+    if category == "Tutorial" { return false }
+    if category == "UnitType" && sort < 2 { return false }
+    if category == "Belief" && sort == none_ordinal { return false }
+    true
+}
+pub fn matches_words(found: Vec<bool>) -> bool {
+    for i in 0..found.len() { if !found[i] { return false } }
+    true
+}
+
+pub fn main() {
+    let _ = matches_words([true, false])
+}

@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/topbar/WorldScreenTopBar.kt
+namespace world_screen_top_bar
+
+pub fn filler(side: f32, target: f32, resources: f32, stats: f32, overlay: f32, row: f32) -> f32 {
+    if side * 2.0 > target - resources { return overlay }
+    if side * 2.0 > target - stats { return row }
+    0.0
+}
+pub fn supply_size(deficit: i32) -> f32 { if deficit > 0 { 50.0 } else { 0.0 } }
+
+pub fn main() {
+    let _ = supply_size(2)
+}

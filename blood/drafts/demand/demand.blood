@@ -1,0 +1,118 @@
+// Original: core/src/com/unciv/logic/civilization/diplomacy/Demand.kt
+namespace demand
+
+@derive(Copy, Eq)
+pub enum Demand { DontSpyOnUs, DoNotSpreadReligion, DoNotSettleNearUs, DoNotAttackUs }
+
+// Flag, modifier and alert keys belong to the civilization receiving the promise.
+pub struct DemandInfo {
+    pub agreed_to_demand: str,
+    pub violation_occurred: str,
+    pub will_ignore_violation: str,
+    pub refused_diplomatic_modifier: str,
+    pub betrayed_promise_diplomacy_modifier: str,
+    pub fulfilled_promise_diplomacy_modifier: str,
+    pub demand_alert: str,
+    pub violation_discovered_alert: str,
+    pub demand_text: str,
+    pub accept_demand_text: str,
+    pub refuse_demand_text: str,
+    pub agreed_to_demand_text: str,
+    pub refused_demand_text: str,
+    pub violation_noticed_text: str,
+    pub we_promised_text: str,
+    pub they_promised_text: str
+}
+
+pub fn show(d: Demand, espionage_enabled: bool, religion_enabled: bool) -> bool {
+    match d {
+        .DontSpyOnUs => espionage_enabled
+        .DoNotSpreadReligion => religion_enabled
+        .DoNotSettleNearUs => true
+        .DoNotAttackUs => false
+    }
+}
+
+pub fn info(d: Demand) -> DemandInfo {
+    match d {
+        .DontSpyOnUs => DemandInfo {
+            agreed_to_demand: "AgreedToNotSendSpies",
+            violation_occurred: "DiscoveredSpiesInOurCities",
+            will_ignore_violation: "IgnoreThemSendingSpies",
+            refused_diplomatic_modifier: "RefusedToNotSendingSpiesToUs",
+            betrayed_promise_diplomacy_modifier: "BetrayedPromiseToNotSendingSpiesToUs",
+            fulfilled_promise_diplomacy_modifier: "FulfilledPromiseToNotSpy",
+            demand_alert: "DemandToStopSpyingOnUs",
+            violation_discovered_alert: "SpyingOnUsDespiteOurPromise",
+            demand_text: "Stop spying on us.",
+            accept_demand_text: "We see our people are not welcome in your lands... we will take our attention elsewhere.",
+            refuse_demand_text: "I'll do what's necessary for my empire to survive.",
+            agreed_to_demand_text: "[civName] agreed to stop spying on us!",
+            refused_demand_text: "[civName] refused to stop spying on us!",
+            violation_noticed_text: "Take back your spy and your broken promises.",
+            we_promised_text: "We promised not to send spies to them ([turns] turns remaining)",
+            they_promised_text: "They promised not to send spies to us ([turns] turns remaining)"
+        }
+        .DoNotSpreadReligion => DemandInfo {
+            agreed_to_demand: "AgreedToNotSpreadReligion",
+            violation_occurred: "SpreadReligionInOurCities",
+            will_ignore_violation: "IgnoreThemSpreadingReligion",
+            refused_diplomatic_modifier: "RefusedToNotSpreadReligionToUs",
+            betrayed_promise_diplomacy_modifier: "BetrayedPromiseToNotSpreadReligionToUs",
+            fulfilled_promise_diplomacy_modifier: "FulfilledPromiseToNotSpreadReligion",
+            demand_alert: "DemandToStopSpreadingReligion",
+            violation_discovered_alert: "ReligionSpreadDespiteOurPromise",
+            demand_text: "Please don't spread your religion to us.",
+            accept_demand_text: "Very well, we shall spread our faith elsewhere.",
+            refuse_demand_text: "We shall do as we please.",
+            agreed_to_demand_text: "[civName] agreed to stop spreading religion to us!",
+            refused_demand_text: "[civName] refused to stop spreading religion to us!",
+            violation_noticed_text: "We noticed you have continued spreading your religion to us, despite your promise. This will have....consequences.",
+            we_promised_text: "We promised not to spread religion to them ([turns] turns remaining)",
+            they_promised_text: "They promised not to spread religion to us ([turns] turns remaining)"
+        }
+        .DoNotSettleNearUs => DemandInfo {
+            agreed_to_demand: "AgreedToNotSettleNearUs",
+            violation_occurred: "SettledCitiesNearUs",
+            will_ignore_violation: "IgnoreThemSettlingNearUs",
+            refused_diplomatic_modifier: "RefusedToNotSettleCitiesNearUs",
+            betrayed_promise_diplomacy_modifier: "BetrayedPromiseToNotSettleCitiesNearUs",
+            fulfilled_promise_diplomacy_modifier: "FulfilledPromiseToNotSettleCitiesNearUs",
+            demand_alert: "DemandToStopSettlingCitiesNear",
+            violation_discovered_alert: "CitySettledNearOtherCivDespiteOurPromise",
+            demand_text: "Please don't settle new cities near us.",
+            accept_demand_text: "Very well, we shall look for new lands to settle.",
+            refuse_demand_text: "We shall do as we please.",
+            agreed_to_demand_text: "[civName] agreed to stop settling cities near us!",
+            refused_demand_text: "[civName] refused to stop settling cities near us!",
+            violation_noticed_text: "We noticed your new city near our borders, despite your promise. This will have....implications.",
+            we_promised_text: "We promised not to settle near them ([turns] turns remaining)",
+            they_promised_text: "They promised not to settle near us ([turns] turns remaining)"
+        }
+        .DoNotAttackUs => DemandInfo {
+            agreed_to_demand: "AgreedToNotAttackUs",
+            violation_occurred: "MilitaryPresenceNearBorderOrAttackedUsDespitePromise",
+            will_ignore_violation: "IgnoreMilitaryPresenceNearBorder",
+            refused_diplomatic_modifier: "RefusedToPromiseNotToAttackUs",
+            betrayed_promise_diplomacy_modifier: "BetrayedPromiseToNotAttackUs",
+            fulfilled_promise_diplomacy_modifier: "FulfilledPromiseToNotAttackUs",
+            demand_alert: "DemandToNotAttackUs",
+            violation_discovered_alert: "AttackedUsDespitePromise",
+            demand_text: "We have noticed substantial military activity near our borders. How should we interpret this?",
+            accept_demand_text: "Do not worry. Our soldiers are merely passing by.",
+            refuse_demand_text: "Our military stands ready to finish what diplomacy could not! (DECLARE WAR)",
+            agreed_to_demand_text: "[civName] has promised not to attack us!",
+            refused_demand_text: "[civName] declared war on us after we questioned the positioning of their military!",
+            violation_noticed_text: "You have exposed yourself as a treacherous warmonger.",
+            we_promised_text: "We promised not to attack them ([turns] turns remaining)",
+            they_promised_text: "They promised not to attack us ([turns] turns remaining)"
+        }
+    }
+}
+
+pub fn main() {
+    let demand = Demand.DontSpyOnUs
+    if show(demand, true, false) {
+        let entry = info(demand)
+    }
+}

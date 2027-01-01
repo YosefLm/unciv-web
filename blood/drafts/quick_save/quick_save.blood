@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/savescreens/QuickSave.kt
+namespace quick_save
+
+pub fn save_job(online: bool) -> str {
+    if online { return "" }
+    "QuickSaveGame"
+}
+pub fn save_result(failed: bool) -> str {
+    if failed { "Could not save game!" } else { "Quicksave successful." }
+}
+pub fn autoload(online: bool, low_memory: bool, error_message: str) -> str {
+    if low_memory { return "Not enough memory on phone to load game!" }
+    if error_message != "" { return error_message.clone() }
+    if online { "downloadGame" } else { "loadGame" }
+}
+
+pub fn main() {
+    let _ = autoload(false, false, "")
+}

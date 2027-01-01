@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/ResourcesOverviewTab.kt
+namespace resources_overview_tab
+
+pub fn unimproved(owned: bool, city_state: bool, allied: bool, needs_work: bool) -> bool {
+    (owned || (city_state && allied)) && needs_work
+}
+pub fn amount_text(stockpiled: bool, origin: str, amount: i32) -> str {
+    if stockpiled && amount >= 0 && origin != "Stockpile" { return "+${amount}" }
+    "${amount}"
+}
+
+pub fn main() {
+    let _ = amount_text(true, "Tiles", 4)
+}

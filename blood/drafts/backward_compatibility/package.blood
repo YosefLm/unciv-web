@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/BackwardCompatibility.kt
+Package { name: "backward_compatibility", entry: "backward_compatibility.main", caps: [] }

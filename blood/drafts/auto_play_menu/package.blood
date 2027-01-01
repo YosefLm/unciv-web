@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/AutoPlayMenu.kt
+Package { name: "auto_play_menu", caps: [], entry: "auto_play_menu.main" }

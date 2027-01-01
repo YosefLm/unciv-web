@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DiplomacyManager.kt
+Package { name: "diplomacy_manager", caps: [], entry: "diplomacy_manager.main" }

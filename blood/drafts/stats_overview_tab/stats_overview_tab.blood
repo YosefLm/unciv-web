@@ -1,0 +1,23 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/StatsOverviewTab.kt
+namespace stats_overview_tab
+
+pub fn columns(widths: Vec<f32>, stage: f32) -> i32 {
+    let n = widths.len().to_i32()
+    while n > 1 {
+        let total: f32 = 0.0
+        for col in 0..n {
+            let widest: f32 = 0.0
+            for i in 0..widths.len() {
+                if i.to_i32() % n == col && widths[i] > widest { widest = widths[i] }
+            }
+            total += widest + 60.0
+        }
+        if total < stage { return n }
+        n -= 1
+    }
+    1
+}
+
+pub fn main() {
+    let _ = columns([120.0, 200.0], 400.0)
+}

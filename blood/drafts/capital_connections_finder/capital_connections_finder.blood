@@ -1,0 +1,119 @@
+// Original: core/src/com/unciv/logic/civilization/transients/CapitalConnectionsFinder.kt
+namespace capital_connections_finder
+
+// Bit positions follow CapitalConnectionMedium declaration order.
+pub const UNKNOWN: u32 = 1
+pub const START: u32 = 2
+pub const ROAD: u32 = 4
+pub const RAILROAD: u32 = 8
+pub const HARBOR: u32 = 16
+pub const HARBOR_FROM_ROAD: u32 = 32
+pub const HARBOR_FROM_RAILROAD: u32 = 64
+
+@derive(Copy)
+pub struct Borders {
+    pub own: bool, pub barbarian: bool, pub encountered: bool,
+    pub city_state: bool, pub war: bool, pub open_borders: bool
+}
+
+pub fn can_enter(ours_barbarian: bool, other: Borders) -> bool {
+    if other.own { return true }
+    if other.barbarian || ours_barbarian || !other.encountered { return false }
+    (other.city_state && !other.war) || other.open_borders
+}
+
+pub struct Tile {
+    pub neighbors: Vec<u64>, pub owner: Option<Borders>, pub city_center: bool,
+    pub water: bool, pub connected: bool, pub unpillaged_railroad: bool
+}
+
+@derive(Copy)
+pub struct City { pub center: u64, pub owner: Borders, pub harbor: bool, pub blockaded: bool }
+
+pub struct World {
+    pub tiles: Vec<Tile>, pub cities: Vec<City>, pub capital: Option<u64>,
+    pub barbarian: bool, pub road_researched: bool, pub railroad_researched: bool
+}
+
+priv fn traversable(world: World, id: u64, medium: u32) -> bool {
+    let tile = world.tiles[id]
+    if tile.owner is .Some(owner) {
+        if !can_enter(world.barbarian, owner) { return false }
+    }
+    if tile.city_center { return true }
+    if medium == ROAD { return tile.connected }
+    if medium == RAILROAD { return tile.unpillaged_railroad }
+    tile.water
+}
+
+priv fn explore(world: World, source: u64, medium: u32, override_mask: u32,
+    mut reached: [u32], mut pending: Vec<u64>) {
+    let mask = medium | override_mask
+    if (reached[source] & mask) != 0 { return }
+    let start = world.cities[source].center
+    let seen: Set<u64> = Set.new()
+    seen.insert(start)
+    let queue: Vec<u64> = [start]
+    let head = 0u64
+    while head < queue.len() {
+        let current = queue[head]
+        head += 1
+        for neighbor in world.tiles[current].neighbors {
+            if seen.contains(neighbor) || !traversable(world, neighbor, medium) { continue }
+            seen.insert(neighbor)
+            queue.push(neighbor)
+        }
+    }
+    for i in 0..world.cities.len() {
+        let city = world.cities[i]
+        if i == source || !seen.contains(city.center) || !can_enter(world.barbarian, city.owner) { continue }
+        if medium == HARBOR_FROM_ROAD || medium == HARBOR_FROM_RAILROAD {
+            if !city.owner.own || !city.harbor || city.blockaded { continue }
+        }
+        if reached[i] == 0 { pending.push(i) }
+        if (reached[i] & mask) == 0 { reached[i] = reached[i] | medium }
+    }
+}
+
+// Keys are city indexes, values are sets of connection media encoded as masks.
+pub fn find(world: World) -> Map<u64, u32> {
+    let result: Map<u64, u32> = Map.new()
+    let capital = world.capital ?? return result
+    let reached: Vec<u32> = []
+    let limit = 0u64
+    for city in world.cities {
+        reached.push(0)
+        if can_enter(world.barbarian, city.owner) { limit += 1 }
+    }
+    reached[capital] = START
+    let frontier: Vec<u64> = [capital]
+    let count = 1u64
+    while !frontier.is_empty() && count < limit {
+        let pending: Vec<u64> = []
+        for source in frontier {
+            if world.cities[source].harbor {
+                let medium = if (reached[source] & RAILROAD) != 0 { HARBOR_FROM_RAILROAD } else { HARBOR_FROM_ROAD }
+                explore(world, source, medium, HARBOR_FROM_RAILROAD, mut reached, mut pending)
+            }
+            if world.railroad_researched && (reached[source] & (START | RAILROAD | HARBOR_FROM_RAILROAD)) != 0 {
+                explore(world, source, RAILROAD, 0, mut reached, mut pending)
+            }
+            if world.road_researched {
+                explore(world, source, ROAD, RAILROAD, mut reached, mut pending)
+            }
+        }
+        count += pending.len()
+        frontier = pending
+    }
+    for i in 0..reached.len() {
+        if reached[i] != 0 { result.insert(i, reached[i]) }
+    }
+    result
+}
+
+pub fn main() {
+    let owner = Borders { own: true, barbarian: false, encountered: true, city_state: false, war: false, open_borders: true }
+    let city = City { center: 0, owner, harbor: false, blockaded: false }
+    let world = World { tiles: [], cities: [city], capital: .Some(0), barbarian: false, road_researched: true, railroad_researched: false }
+    let _ = find(world)
+}

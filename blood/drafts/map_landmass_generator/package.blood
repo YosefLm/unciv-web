@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/MapLandmassGenerator.kt
+Package { name: "map_landmass_generator", caps: [], entry: "map_landmass_generator.main" }

@@ -1,0 +1,236 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/NaturalWonderGenerator.kt
+namespace natural_wonder_generator
+
+pub enum Condition {
+    NeighborRange(str, i32, i32), Smaller(i32), Larger(i32), Latitude(i32, i32)
+}
+
+pub struct Wonder {
+    pub name: str
+    pub weight: i32
+    pub occurs_on: Vec<str>
+    pub conditions: Vec<Condition>
+    pub min_group: u64 = 1
+    pub max_group: u64 = 1
+    pub turns_into: Option<str> = .None
+    pub conversions: Vec<u64>
+}
+
+pub struct Terrain {
+    pub base: str
+    pub last: str
+    pub wonder: Option<str>
+    pub mountain: bool
+    pub hill: bool
+    pub water: bool
+    pub land: bool
+    pub fresh: bool
+    pub features: Vec<str>
+}
+
+pub struct Conversion {
+    pub name: str
+    pub fresh: bool
+    pub coast: bool
+    pub base: bool
+    pub feature: bool
+    pub occurs_on: Vec<str>
+}
+
+// The host supplies map-order IDs, live terrain data and the map generator RNG.
+// conversion returns None for a failed conditional or unknown terrain.
+// clear retains only allowed features, removes resources and improvement,
+// and refreshes terrain transients.
+pub trait MapHost {
+    fn tiles(h: Self) -> Vec<u64>
+    fn neighbors(h: Self, tile: u64) -> Vec<u64>
+    fn within(h: Self, tile: u64, radius: i32) -> Vec<u64>
+    fn terrain(h: Self, tile: u64) -> Terrain
+    fn has_resource(h: Self, tile: u64) -> bool
+    fn continent_rank(h: Self, tile: u64) -> Option<i32>
+    fn absolute_latitude(h: Self, tile: u64) -> f32
+    fn max_latitude(h: Self) -> i32
+    fn random_double(mut h: Self) -> f64
+    fn random_index(mut h: Self, bound: u64) -> u64
+    fn mark_wonder(mut h: Self, tile: u64, name: str)
+    fn clear(mut h: Self, tile: u64, keep: [str])
+    fn set_base(mut h: Self, tile: u64, name: str)
+    fn add_feature(mut h: Self, tile: u64, name: str)
+    fn conversion(h: Self, tile: u64, unique: u64) -> Option<Conversion>
+    fn next_to_coast(h: Self, tile: u64) -> bool
+    fn remove_river(mut h: Self, tile: u64, neighbor: u64)
+}
+
+priv fn contains(names: [str], name: str) -> bool {
+    for item in names { if item == name { return true } }
+    false
+}
+
+pub fn matches(t: Terrain, filter: str) -> bool {
+    if filter == "Elevated" { return t.mountain || t.hill }
+    if filter == "Water" { return t.water }
+    if filter == "Land" { return t.land }
+    if filter == "Hill" { return t.hill }
+    if t.wonder is .Some(name) { if name == filter { return true } }
+    t.last == filter || t.base == filter
+}
+
+pub fn fits<H: MapHost>(h: H, tile: u64, wonder: Wonder) -> bool {
+    for condition in wonder.conditions {
+        match condition {
+            .NeighborRange(filter, low, high) => {
+                let count: i32 = 0
+                for n in h.neighbors(tile) { if matches(h.terrain(n), filter) { count += 1 } }
+                if count < low || count > high { return false }
+            }
+            .Smaller(count) => {
+                if h.continent_rank(tile) is .Some(rank) { if rank < count { return false } }
+            }
+            .Larger(count) => {
+                let rank = h.continent_rank(tile) ?? return false
+                if rank >= count { return false }
+            }
+            .Latitude(low, high) => {
+                let lat = h.absolute_latitude(tile)
+                if lat < (h.max_latitude() * low).to_f32() * 0.01 || lat > (h.max_latitude() * high).to_f32() * 0.01 { return false }
+            }
+        }
+    }
+    true
+}
+
+priv fn coast_cleanup<H: MapHost>(mut h: H, tile: u64, name: str) {
+    let queue: Vec<u64> = [tile]
+    let seen: Map<u64, bool> = Map.new()
+    seen.insert(tile, true)
+    let i = 0u64
+    while i < queue.len() {
+        for n in h.neighbors(queue[i]) {
+            if seen.lookup(n) is .Some(_) || !h.terrain(n).fresh { continue }
+            queue.push(n)
+            seen.insert(n, true)
+        }
+        i += 1
+    }
+    for lake in queue {
+        if lake == tile { continue }
+        h.clear(lake, [])
+        h.set_base(lake, name)
+    }
+    for coast in queue {
+        let adjacent = h.neighbors(coast)
+        for n in adjacent { h.remove_river(coast, n) }
+    }
+}
+
+pub fn place<H: MapHost>(mut h: H, tile: u64, wonder: Wonder) {
+    h.mark_wonder(tile, wonder.name)
+    if wonder.turns_into is .Some(base) {
+        h.clear(tile, [])
+        h.set_base(tile, base)
+    } else { h.clear(tile, wonder.occurs_on) }
+    let neighbors = h.neighbors(tile)
+    for n in neighbors {
+        for id in wonder.conversions {
+            let .Some(c) = h.conversion(n, id) else { continue }
+            let t = h.terrain(n)
+            if t.base == c.name || contains(t.features, c.name) { continue }
+            if c.fresh && h.next_to_coast(n) { continue }
+            if c.feature && !contains(c.occurs_on, t.base) { continue }
+            if c.coast { coast_cleanup(mut h, n, c.name) }
+            if c.base { h.clear(n, []); h.set_base(n, c.name) }
+            if c.feature { h.clear(n, t.features); h.add_feature(n, c.name) }
+        }
+    }
+}
+
+pub struct Generator { priv blocked: Map<u64, bool> }
+pub fn Generator.new() -> Generator { Generator { blocked: Map.new() } }
+priv struct Batch { index: u64, candidates: Vec<u64> }
+
+priv fn attempt<H: MapHost>(mut g: Generator, mut h: H, w: Wonder, candidates: [u64], height: i32) -> bool {
+    let suitable: Vec<u64> = []
+    for id in candidates { if g.blocked.lookup(id) is .None { suitable.push(id) } }
+    let target = w.min_group
+    if w.max_group > w.min_group { target += h.random_index(w.max_group - w.min_group + 1) }
+    if suitable.len() < w.min_group || suitable.is_empty() { return false }
+    let group: Vec<u64> = [suitable[h.random_index(suitable.len())]]
+    while group.len() < target {
+        let adjacent: Map<u64, bool> = Map.new()
+        for id in group { for n in h.neighbors(id) { adjacent.insert(n, true) } }
+        for id in group { let _ = adjacent.shift_remove(id) }
+        let choices: Vec<u64> = []
+        for id in suitable { if adjacent.lookup(id) is .Some(_) { choices.push(id) } }
+        if choices.is_empty() { break }
+        group.push(choices[h.random_index(choices.len())])
+    }
+    if group.len() < w.min_group { return false }
+    for id in group {
+        place(mut h, id, w)
+        for n in h.within(id, height / 5) { g.blocked.insert(n, true) }
+    }
+    true
+}
+
+pub fn spawn_count(radius: i32, multiplier: f32, extra: f32) -> i32 {
+    (radius.to_f32() * multiplier + extra + 0.5).floor().to_i32()
+}
+
+// Pass zero for a map with wonders disabled. Fallback candidates are recomputed
+// after the first pass because placements can modify adjacent terrain.
+pub fn Generator.spawn<H: MapHost>(mut g: Generator, mut h: H, wonders: [Wonder], starts: [u64], height: i32, count: i32) -> Vec<u64> {
+    let spawned: Vec<u64> = []
+    if count <= 0 { return spawned }
+    let chosen: Vec<u64> = []
+    let used: Map<u64, bool> = Map.new()
+    while chosen.len() < wonders.len() && chosen.len().to_i32() < count {
+        let total: i32 = 0
+        for i in 0..wonders.len() { if used.lookup(i) is .None { total += wonders[i].weight } }
+        if total <= 0 { break }
+        let draw = h.random_double()
+        let sum: f32 = 0.0
+        for i in 0..wonders.len() {
+            if used.lookup(i) is .Some(_) { continue }
+            sum += wonders[i].weight.to_f32() / total.to_f32()
+            if draw <= sum.to_f64() { chosen.push(i); used.insert(i, true); break }
+        }
+    }
+    let excluded: Map<u64, bool> = Map.new()
+    for start in starts { for tile in h.within(start, 5) { excluded.insert(tile, true) } }
+    let fallback: Vec<u64> = []
+    for i in 0..wonders.len() { if used.lookup(i) is .None { fallback.push(i) } }
+    for pass in 0..2 {
+        let ids = if pass == 0 { chosen.clone() } else { fallback.clone() }
+        let batches: Vec<Batch> = []
+        let order: Vec<u64> = []
+        for id in ids {
+            let candidates: Vec<u64> = []
+            for tile in h.tiles() {
+                if h.has_resource(tile) || excluded.lookup(tile) is .Some(_) { continue }
+                if contains(wonders[id].occurs_on, h.terrain(tile).last) && fits(h, tile, wonders[id]) { candidates.push(tile) }
+            }
+            let index = batches.len()
+            batches.push(Batch { index: id, candidates })
+            let j = order.len()
+            order.push(index)
+            while j > 0 && batches[order[j - 1]].candidates.len() > batches[index].candidates.len() {
+                order[j] = order[j - 1]
+                j -= 1
+            }
+            order[j] = index
+        }
+        for i in order {
+            let id = batches[i].index
+            if attempt(mut g, mut h, wonders[id], batches[i].candidates, height) { spawned.push(id) }
+            if spawned.len().to_i32() >= count { return spawned }
+        }
+    }
+    spawned
+}
+
+pub fn main() {
+    let _ = spawn_count(20, 0.124, 0.1)
+    let tile = Terrain { base: "Grassland", last: "Hill", wonder: .None, mountain: false, hill: true,
+        water: false, land: true, fresh: false, features: ["Hill"] }
+    let _ = matches(tile, "Elevated")
+}

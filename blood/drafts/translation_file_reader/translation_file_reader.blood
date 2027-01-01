@@ -1,0 +1,182 @@
+// Original: core/src/com/unciv/models/translations/TranslationFileReader.kt
+namespace translation_file_reader
+
+pub const TEMPLATE: str = "jsons/translations/template.properties"
+pub const PERCENTAGES: str = "jsons/translations/completionPercentages.properties"
+pub const CHARSET: str = "UTF-8"
+pub const KEY_VALUE_SEPARATOR: str = " = "
+pub fn is_comment_line(line: str) -> bool {
+    line.trim().is_empty() || line.starts_with("#") || line.starts_with(" #") || !line.contains(KEY_VALUE_SEPARATOR)
+}
+pub trait TranslationInput {
+    fn next_line(mut source: Self) -> Option<str>
+    fn close(mut source: Self)
+}
+
+// Fs.read_text owns and closes the file handle. This buffered reader owns the decoded text.
+pub struct TranslationBuffer {
+    pub text: str
+    pub offset: u64 = 0
+}
+
+impl TranslationInput for TranslationBuffer {
+    fn next_line(mut source: TranslationBuffer) -> Option<str> {
+        let start = source.offset
+        if start >= source.text.len() { return .None }
+        let end = start
+        while end < source.text.len() && source.text.byte(end) != 10 && source.text.byte(end) != 13 { end += 1 }
+        source.offset = end
+        if end < source.text.len() {
+            source.offset += 1
+            if source.text.byte(end) == 13 && source.offset < source.text.len() && source.text.byte(source.offset) == 10 {
+                source.offset += 1
+            }
+        }
+        .Some(source.text[start..end].clone())
+    }
+    fn close(mut source: TranslationBuffer) { source.text = ""; source.offset = 0 }
+}
+
+pub const COMMENT_UNIQUE: str = "Comment [comment]"
+
+pub fn read_translation<R: TranslationInput>(mut source: R) -> Map<str, str> {
+    defer source.close()
+    let translations: Map<str, str> = Map.new()
+    let first = true
+    loop {
+        let raw = source.next_line() ?? break
+        let line = if first && raw.starts_with("﻿") { raw[3..raw.len()].clone() } else { raw.clone() }
+        first = false
+        if is_comment_line(line) { continue }
+        let offset = line.find(KEY_VALUE_SEPARATOR) ?? continue
+        let value = line[offset + KEY_VALUE_SEPARATOR.len()..line.len()].clone()
+        if value.is_empty() { continue }
+        let key = line[0..offset].clone().replace("\\n", "\n")
+        let _ = translations.insert(key, if value == "\"\"" { "" } else { value.replace("\\n","\n") })
+    }
+    let _ = translations.insert(COMMENT_UNIQUE.clone(), "[comment]")
+    translations
+}
+
+pub fn read_translation_file(path: str) -> Map<str,str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let source = TranslationBuffer { text: std.sys.Fs.read_text(path)? }
+    read_translation(mut source)
+}
+
+// Standalone parser adapted from blood/language/completion.blood
+@derive(Copy, Eq)
+pub struct CompletionPercentage { pub tenths: i32 }
+
+pub const COMPLETE: CompletionPercentage = CompletionPercentage { tenths: 1000 }
+pub const ZERO: CompletionPercentage = CompletionPercentage { tenths: 0 }
+
+pub fn CompletionPercentage.of(translated: i32, total: i32) -> CompletionPercentage {
+    if total <= 0 || translated >= total { return COMPLETE }
+    if translated <= 0 { return ZERO }
+    CompletionPercentage { tenths: (translated.to_i64() * 1000 / total.to_i64()).to_i32() }
+}
+
+// Kotlin/JVM parses decimal digits one UTF-16 Char at a time. Supplementary
+// digits are surrogate pairs, so only BMP decimal blocks are accepted.
+priv fn completion_digit(c: u32) -> Option<i32> {
+    if c < 128 {
+        if c >= 48 && c <= 57 { return .Some((c - 48).to_i32()) }
+        return .None
+    }
+    let zeros = [
+        0x0660u32, 0x06f0, 0x07c0, 0x0966, 0x09e6, 0x0a66, 0x0ae6, 0x0b66,
+        0x0be6, 0x0c66, 0x0ce6, 0x0d66, 0x0de6, 0x0e50, 0x0ed0, 0x0f20,
+        0x1040, 0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90,
+        0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0,
+        0xa9f0, 0xaa50, 0xabf0, 0xff10
+    ]
+    for zero in zeros {
+        if c >= zero && c < zero + 10 { return .Some((c - zero).to_i32()) }
+    }
+    .None
+}
+
+priv fn completion_space(c: u32) -> bool {
+    (c >= 9 && c <= 13) || (c >= 28 && c <= 32) || c == 160 || c == 0x1680 ||
+        (c >= 0x2000 && c <= 0x200a) || c == 0x2028 || c == 0x2029 ||
+        c == 0x202f || c == 0x205f || c == 0x3000
+}
+
+// Match Kotlin Int arithmetic even for malformed, very large percentages.
+@overflow(wrap)
+pub fn CompletionPercentage.parse(text: str) -> Option<CompletionPercentage> {
+    let whole = 0i64
+    let fraction = 0i32
+    let signed = false
+    let negative = false
+    let digits = false
+    let trailing = false
+    let dot = false
+    for c: u32 in text.chars() {
+        if dot {
+            // Kotlin takes only the first character after the decimal point.
+            fraction = completion_digit(c) ?? return .None
+            dot = false
+            break
+        }
+        if completion_space(c) {
+            if signed && !digits { return .None }
+            if digits { trailing = true }
+            continue
+        }
+        if trailing { return .None }
+        if !signed && !digits && (c == 43 || c == 45) {
+            signed = true
+            negative = c == 45
+            continue
+        }
+        if c == 46 {
+            dot = true
+            continue
+        }
+        let digit = completion_digit(c) ?? return .None
+        digits = true
+        whole = whole * 10 + digit.to_i64()
+        if whole > 2147483647 { return .None }
+    }
+    if !digits || dot || (negative && whole != 0) { return .None }
+    let tenths = whole.to_i32() * 10 + fraction
+    if tenths > 1000 { return .None }
+    .Some(CompletionPercentage { tenths })
+}
+
+pub fn CompletionPercentage.whole(p: CompletionPercentage) -> i32 { p.tenths / 10 }
+pub fn percentages<R: TranslationInput>(mut source: R) -> Map<str, CompletionPercentage> {
+    defer source.close()
+    let result: Map<str, CompletionPercentage> = Map.new()
+    loop {
+        let line = source.next_line() ?? break
+        if is_comment_line(line) { continue }
+        let fields = line.split(KEY_VALUE_SEPARATOR)
+        if fields.len() < 2 { continue }
+        let value = CompletionPercentage.parse(fields[1]) ?? continue
+        let _ = result.insert(fields[0].clone(), value)
+    }
+    result
+}
+pub fn read_language_percentages() -> Map<str, CompletionPercentage> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    if !std.sys.Fs.exists(PERCENTAGES)? { return Map.new() }
+    let source = TranslationBuffer { text: std.sys.Fs.read_text(PERCENTAGES)? }
+    percentages(mut source)
+}
+// Consumers receive the unfiltered stream including blank lines and comments.
+pub trait TemplateBlock<T> {
+    fn apply(mut block: Self, mut lines: TranslationBuffer) -> T
+}
+pub fn read_templates<T, B: TemplateBlock<T>>(mut block: B) -> Option<T> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    if !std.sys.Fs.exists(TEMPLATE)? { return .None }
+    let source = TranslationBuffer { text: std.sys.Fs.read_text(TEMPLATE)? }
+    defer source.close()
+    .Some(block.apply(mut source))
+}
+pub fn main() {
+    let source = TranslationBuffer { text: "English = 100.0" }
+    let _ = percentages(mut source)
+    let text = TranslationBuffer { text: "First = uno" }
+    let _ = read_translation(mut text)
+}

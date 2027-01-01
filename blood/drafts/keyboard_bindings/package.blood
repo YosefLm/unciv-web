@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/input/KeyboardBindings.kt
+Package { name: "keyboard_bindings", entry: "keyboard_bindings.main", caps: [] }

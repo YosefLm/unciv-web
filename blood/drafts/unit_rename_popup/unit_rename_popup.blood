@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/UnitRenamePopup.kt
+namespace unit_rename_popup
+
+pub struct Prompt { pub label: str, pub initial: str, pub icon_size: f32 }
+pub fn prompt(base: str, translated: str, instance: Option<str>) -> Prompt {
+    let initial = match instance { .Some(s) => s.clone(), .None => translated.clone() }
+    .{ label: "Choose name for [${base}]", initial: move initial, icon_size: 80.0 }
+}
+pub fn submitted(input: str, translated: str) -> Option<str> {
+    if input == "" || input == translated { return .None }
+    .Some(input.clone())
+}
+
+pub fn main() {
+    let _ = prompt("Scout", "Scout", .None)
+    let _ = submitted("Scout", "Scout")
+}

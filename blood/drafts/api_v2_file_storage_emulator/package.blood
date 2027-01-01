@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/storage/ApiV2FileStorageEmulator.kt
+Package { name: "api_v2_file_storage_emulator", entry: "api_v2_file_storage_emulator.main", caps: [] }

@@ -1,0 +1,60 @@
+// Original: desktop/src/com/unciv/app/desktop/UncivWindowListener.kt
+namespace unciv_window_listener
+
+// Initialize once in the desktop host. Error handles represent caught host exceptions.
+pub fn load_user32(os_name: Option<str>, load: fn() -> Result<(), i32>,
+        log_error: fn(str, i32) -> ()) -> bool {
+    let .Some(name) = os_name else { return false }
+    if !name.contains("Windows") { return false }
+    if load() is .Err(error) {
+        log_error("Error while initializing turn notifier", error)
+        return false
+    }
+    true
+}
+
+pub struct UncivWindowListener {
+    priv window: Option<u64> = .None
+    priv has_focus: bool = true
+}
+
+pub fn UncivWindowListener.new() -> UncivWindowListener { UncivWindowListener {} }
+
+pub fn UncivWindowListener.created(mut listener: UncivWindowListener, window: Option<u64>) {
+    listener.window = window
+}
+
+pub fn UncivWindowListener.focus_lost(mut listener: UncivWindowListener) {
+    listener.has_focus = false
+}
+
+pub fn UncivWindowListener.focus_gained(mut listener: UncivWindowListener) {
+    listener.has_focus = true
+}
+
+// Run on the main thread. The Windows callback maps GLFW's handle to an HWND,
+// sets FLASHW_ALL and the flash count, and reports only host exceptions as Err.
+pub fn UncivWindowListener.turn_started(listener: UncivWindowListener, user32: bool,
+        flash: fn(u64) -> Result<(), i32>, flash_windows: fn(u64, i32, i32) -> Result<(), i32>,
+        log_error: fn(str, i32) -> ()) {
+    let .Some(window) = listener.window else { return }
+    if listener.has_focus { return }
+    let status = if user32 { flash_windows(window, 3, 3) } else { flash(window) }
+    if status is .Err(error) {
+        log_error("Error while notifying the user of their turn", error)
+    }
+}
+
+priv fn demo_load() -> Result<(), i32> { .Ok(()) }
+priv fn demo_flash(window: u64) -> Result<(), i32> { .Ok(()) }
+priv fn demo_windows(window: u64, flags: i32, count: i32) -> Result<(), i32> { .Ok(()) }
+priv fn demo_log(message: str, error: i32) {}
+
+pub fn main() {
+    let user32 = load_user32(.Some("Windows"), demo_load, demo_log)
+    let listener = UncivWindowListener.new()
+    listener.created(.Some(1))
+    listener.focus_lost()
+    listener.turn_started(user32, demo_flash, demo_windows, demo_log)
+    listener.focus_gained()
+}

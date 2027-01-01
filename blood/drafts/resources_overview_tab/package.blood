@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/ResourcesOverviewTab.kt
+Package { name: "resources_overview_tab", caps: [], entry: "resources_overview_tab.main" }

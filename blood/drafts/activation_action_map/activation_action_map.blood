@@ -1,0 +1,76 @@
+// Original: core/src/com/unciv/ui/components/input/ActivationActionMap.kt
+namespace activation_action_map
+
+@derive(Copy, Eq)
+pub enum Activation { Keystroke, Tap, Doubletap, Tripletap, RightClick, DoubleRightClick, Longpress }
+
+priv fn equivalent(kind: Activation) -> Option<Activation> {
+    match kind {
+        .Tap => .Some(.Keystroke),
+        .Keystroke => .Some(.Tap),
+        .RightClick => .Some(.Longpress),
+        .Longpress => .Some(.RightClick),
+        _ => .None
+    }
+}
+
+// Sound and action IDs are host handles. None represents UncivSound.Silent.
+priv struct Entry { kind: Activation, sound: Option<i32>, action: i32 }
+pub struct ActivationActionMap { priv entries: Vec<Entry> }
+
+pub fn ActivationActionMap.new() -> ActivationActionMap {
+    ActivationActionMap { entries: [] }
+}
+
+pub fn ActivationActionMap.add(mut m: ActivationActionMap, kind: Activation, sound: Option<i32>,
+        action: i32, no_equivalence: bool = false) {
+    m.entries.push(Entry { kind, sound, action })
+    if no_equivalence { return }
+    if equivalent(kind) is .Some(other) {
+        m.entries.push(Entry { kind: other, sound, action })
+    }
+}
+
+// Kotlin clear(type) only clears that type. Passing false opts into equivalence.
+pub fn ActivationActionMap.clear(mut m: ActivationActionMap, kind: Activation, no_equivalence: bool = true) {
+    let other: Option<Activation> = if no_equivalence { .None } else { equivalent(kind) }
+    let kept: Vec<Entry> = []
+    for entry in m.entries {
+        if entry.kind != kind && other != .Some(entry.kind) { kept.push(entry.clone()) }
+    }
+    m.entries = kept
+}
+
+pub fn ActivationActionMap.clear_gestures(mut m: ActivationActionMap) {
+    let kept: Vec<Entry> = []
+    for entry in m.entries {
+        if entry.kind == .Keystroke { kept.push(entry.clone()) }
+    }
+    m.entries = kept
+}
+
+pub fn ActivationActionMap.is_not_empty(m: ActivationActionMap) -> bool { !m.entries.is_empty() }
+
+pub fn ActivationActionMap.activate(mut m: ActivationActionMap, kind: Activation,
+        enqueue_gl_sound: fn(i32) -> (), invoke: fn(mut ActivationActionMap, i32) -> ()) -> bool {
+    let actions: Vec<i32> = []
+    for entry in m.entries {
+        if entry.kind != kind { continue }
+        if actions.is_empty() {
+            if entry.sound is .Some(sound) { enqueue_gl_sound(sound) }
+        }
+        actions.push(entry.action)
+    }
+    // Handlers may change registrations without affecting this activation.
+    for action in actions { invoke(mut m, action) }
+    !actions.is_empty()
+}
+
+priv fn queue_sound(sound: i32) {}
+priv fn unregister(mut m: ActivationActionMap, action: i32) { m.clear(.Tap, false) }
+pub fn main() {
+    let m = ActivationActionMap.new()
+    m.add(.Tap, .Some(1), 7)
+    let _ = m.activate(.Keystroke, queue_sound, unregister)
+    m.clear_gestures()
+}

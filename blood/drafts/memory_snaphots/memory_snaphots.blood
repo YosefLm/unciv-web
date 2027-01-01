@@ -1,0 +1,23 @@
+// Original: tests/src/com/unciv/testing/MemorySnaphots.kt
+namespace memory_snaphots
+
+pub struct Heap { pub total: i64, pub free: i64 }
+pub struct Measurement<T> { pub result: T, pub allocated_bytes: i64 }
+pub fn snapshot(after_gc: fn() -> Heap) -> i64 {
+    let heap = after_gc()
+    heap.total - heap.free
+}
+pub fn measure<T>(after_gc: fn() -> Heap, block: fn() -> T) -> Measurement<T> {
+    let before = snapshot(after_gc)
+    let result = block()
+    let delta = snapshot(after_gc) - before
+    Measurement<T> { result: move result, allocated_bytes: delta }
+}
+pub fn to_mb(bytes: i64) -> f64 { bytes.to_f64() / 1048576.0 }
+priv fn sample() -> Heap { .{ total: 1024, free: 512 } }
+priv fn work() -> i32 { 7 }
+
+pub fn main() {
+    let m = measure(sample, work)
+    let _ = to_mb(m.allocated_bytes)
+}

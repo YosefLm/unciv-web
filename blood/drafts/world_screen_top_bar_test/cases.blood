@@ -1,0 +1,12 @@
+// Original: tests/src/com/unciv/ui/screens/worldscreen/WorldScreenTopBarTest.kt
+namespace world_screen_top_bar_test
+
+pub fn sequence() -> Vec<str> { ["Rome", "The Netherlands", "The Netherlands", "Rome"] }
+pub fn same(a: f32, b: f32) -> bool { a - b <= 0.01 && b - a <= 0.01 }
+pub fn widths(short: f32, first: f32, settled: f32, restored: f32) -> bool {
+    settled > short && same(short, restored) && same(settled, first)
+}
+
+pub fn main() {
+    let _ = sequence()
+}

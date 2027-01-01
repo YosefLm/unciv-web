@@ -1,0 +1,32 @@
+// Original: core/src/com/unciv/logic/multiplayer/MultiplayerFiles.kt
+namespace multiplayer_files
+
+pub struct Save { pub file: i32, pub name: str, pub game_id: Option<str>, pub updated: Option<i64> }
+pub fn by_name(saves: [Save], name: str) -> Option<i32> {
+    for save in saves { if save.name == name { return .Some(save.file) } }
+    .None
+}
+pub fn by_game(saves: [Save], id: str) -> Option<i32> {
+    for save in saves {
+        if save.game_id is .Some(key) { if key == id { return .Some(save.file) } }
+    }
+    .None
+}
+pub fn renamed(old: Save, new_file: i32, name: str) -> Option<Save> {
+    if old.game_id is .None { return .None }
+    .Some(Save { file: new_file, name: name.clone(), game_id: old.game_id.clone(), updated: old.updated })
+}
+pub fn difference(left: [i32], right: [i32]) -> Vec<i32> {
+    let result: Vec<i32> = Vec.new()
+    for file in left {
+        let found = false
+        for other in right { if file == other { found = true; break } }
+        if !found { result.push(file) }
+    }
+    result
+}
+
+pub fn main() {
+    let _ = difference([1,2], [2,3])
+    let _ = renamed(Save { file: 1, name: "old", game_id: .Some("id"), updated: .None }, 2, "new")
+}

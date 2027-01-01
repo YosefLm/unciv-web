@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/ParticleEffectAnimation.kt
+Package { name: "particle_effect_animation", caps: [], entry: "particle_effect_animation.main" }

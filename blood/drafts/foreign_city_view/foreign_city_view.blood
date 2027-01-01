@@ -1,0 +1,125 @@
+// Original: core/src/com/unciv/view/ForeignCityView.kt
+namespace foreign_city_view
+
+// Host handles identify city, civilization and game views within the same game.
+pub struct ForeignCityView {
+    pub city: u64
+    pub viewer: u64
+    pub owner: u64
+    pub game_view: u64
+    pub spectator_mode: bool = false
+}
+
+pub struct CitySnapshot {
+    pub name: str
+    pub owning_civ_view: u64
+    pub owning_foreign_civ: u64
+    pub founding_foreign_civ: Option<u64>
+    pub health: i32
+    pub max_health: i32
+    pub defending_strength: i32
+    pub attacking_strength: i32
+    pub bombardable_tiles: Vec<u64>
+    pub center_tile: u64
+    pub tiles: Vec<u64>
+    pub can_bombard: bool
+    pub bombard_range: i32
+    pub population_count: i32
+    pub is_capital: bool
+    pub is_puppet: bool
+    pub is_being_razed: bool
+    pub is_in_resistance: bool
+    pub is_we_love_the_king_day_active: bool
+    pub is_blockaded: bool
+    pub is_connected_to_capital: bool
+    pub production_markup: u64
+    pub city_state_type_name: str
+    pub is_espionage_enabled: bool
+    pub is_religion_enabled: bool
+    pub majority_religion: Option<u64>
+    pub followers: Map<str, i32>
+    pub surrounding_pressures: Map<str, i32>
+    pub holy_city_religion: Option<str>
+    pub is_blocked_holy_city: bool
+    pub is_holy_city: bool
+    pub location_x: i32
+    pub location_y: i32
+    pub is_city_state: bool
+    pub nation_outer_color: u64
+    pub civ_inner_color: u64
+}
+
+// Snapshots are resolved from the viewer's perspective. Tile lists hold TileView handles.
+pub trait CityHost {
+    fn snapshot(host: Self, view: ForeignCityView) -> CitySnapshot
+    fn is_spectator(host: Self, viewer: u64) -> bool
+    fn spy_set_up(host: Self, viewer: u64, city: u64) -> bool
+    fn visible_map(host: Self) -> bool
+    fn inner_city(host: Self, game: u64, city: u64) -> u64
+    fn neighbors(host: Self, view: ForeignCityView, max_distance: i32) -> Vec<ForeignCityView>
+    fn at_war(host: Self, owner: u64, other: u64) -> bool
+    fn knows(host: Self, civ: u64, other: u64) -> bool
+    fn diplomacy(host: Self, owner: u64, other: u64) -> Option<u64>
+    fn protected_by_inquisitor(host: Self, city: u64, from_religion: Option<str>) -> bool
+    fn pressure_deficit(host: Self, city: u64, other_religion: Option<str>) -> i32
+    fn religion(host: Self, game: u64, name: str) -> Option<u64>
+    fn combatant(host: Self, view: ForeignCityView) -> u64
+}
+
+// Spectator mode alone does not grant access while posing as another player.
+pub fn ForeignCityView.can_see_city_data(v: ForeignCityView, actual_spectator: bool, spy_ready: bool, debug_visible: bool) -> bool {
+    actual_spectator || v.owner == v.viewer || spy_ready || debug_visible
+}
+
+pub fn ForeignCityView.try_get_city_view<H: CityHost>(v: ForeignCityView, host: H) -> Option<u64> {
+    if host.is_spectator(v.viewer) || v.owner == v.viewer || host.spy_set_up(v.viewer, v.city) || host.visible_map() {
+        return .Some(host.inner_city(v.game_view, v.city))
+    }
+    .None
+}
+
+pub fn ForeignCityView.get_neighboring_cities<H: CityHost>(v: ForeignCityView, host: H, max_distance: i32 = 12) -> Vec<ForeignCityView> {
+    host.neighbors(v, max_distance)
+}
+
+pub fn ForeignCityView.is_at_war_with<H: CityHost>(v: ForeignCityView, host: H, civ: u64) -> bool {
+    host.at_war(v.owner, civ)
+}
+
+pub fn ForeignCityView.civ_knows<H: CityHost>(v: ForeignCityView, host: H, civ: u64) -> bool {
+    host.knows(v.owner, civ)
+}
+
+pub fn ForeignCityView.is_known_to<H: CityHost>(v: ForeignCityView, host: H, civ: u64) -> bool {
+    host.knows(civ, v.owner)
+}
+
+pub fn ForeignCityView.get_diplomacy_manager_with<H: CityHost>(v: ForeignCityView, host: H, civ: u64) -> Option<u64> {
+    host.diplomacy(v.owner, civ)
+}
+
+pub fn ForeignCityView.spy_is_set_up_at_city<H: CityHost>(v: ForeignCityView, host: H, viewer: u64) -> bool {
+    host.spy_set_up(viewer, v.city)
+}
+
+pub fn ForeignCityView.is_protected_by_inquisitor<H: CityHost>(v: ForeignCityView, host: H, from_religion: Option<str> = .None) -> bool {
+    host.protected_by_inquisitor(v.city, from_religion)
+}
+
+pub fn ForeignCityView.get_pressure_deficit<H: CityHost>(v: ForeignCityView, host: H, other_religion: Option<str>) -> i32 {
+    host.pressure_deficit(v.city, other_religion)
+}
+
+pub fn ForeignCityView.get_religion<H: CityHost>(v: ForeignCityView, host: H, religion_name: Option<str>) -> Option<u64> {
+    if religion_name is .Some(name) { return host.religion(v.game_view, name) }
+    .None
+}
+
+pub fn ForeignCityView.as_combatant<H: CityHost>(v: ForeignCityView, host: H) -> u64 {
+    host.combatant(v)
+}
+
+pub fn main() {
+    let view = ForeignCityView { city: 1, viewer: 2, owner: 3, game_view: 1 }
+    let _ = view.can_see_city_data(false, true, false)
+}

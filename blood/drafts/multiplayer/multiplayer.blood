@@ -1,0 +1,84 @@
+// Original: core/src/com/unciv/logic/multiplayer/Multiplayer.kt
+namespace multiplayer
+
+pub struct State { pub current_player: str, pub turns: i32 }
+pub fn has_latest(game: State, preview: State) -> bool {
+    return game.current_player == preview.current_player && game.turns == preview.turns
+}
+pub fn has_newer(first: State, second: State) -> bool {
+    return first.turns > second.turns || (first.turns == second.turns && first.current_player != second.current_player)
+}
+pub fn users_turn(game: State, player_id: str, user_id: str) -> bool {
+    return game.current_player != "" && player_id == user_id
+}
+pub fn save_name(id: str, requested: Option<str>) -> str {
+    if requested is .Some(name) {
+        if name.trim() != "" { return name.clone() }
+    }
+    return id.clone()
+}
+
+pub enum Outcome { Skipped, Failed, Success }
+// The host supplies an atomic timestamp slot. Roll back a failed reservation
+// only when no concurrent action has replaced its timestamp.
+pub struct Gate {
+    pub read: fn() -> Option<i64>
+    pub swap: fn(Option<i64>, Option<i64>) -> bool
+    pub clock: fn() -> i64
+}
+pub fn attempt(gate: Gate, action: fn() -> bool) -> Outcome {
+    let read = gate.read
+    let swap = gate.swap
+    let clock = gate.clock
+    let previous = read()
+    let now: Option<i64> = .Some(clock())
+    if !swap(previous, now) { return .Skipped }
+    if action() { return .Success }
+    let restored = swap(now, previous)
+    return .Failed
+}
+pub fn throttle(gate: Gate, interval_ms: i64, action: fn() -> bool) -> Outcome {
+    let read = gate.read
+    let clock = gate.clock
+    if read() is .Some(last) {
+        if clock() - last <= interval_ms { return .Skipped }
+    }
+    return attempt(gate, action)
+}
+pub struct Save { pub id: str, pub modified_ms: i64, pub excluded: bool }
+pub struct Updates {
+    pub refresh_files: fn() -> bool
+    pub snapshot: fn() -> Vec<Save>
+    pub update: fn(str, bool)
+}
+pub fn request_update(gate: Gate, host: Updates, force: bool) {
+    let interval: i64 = if force { 0 } else { 60000 }
+    let outcome = throttle(gate, interval, host.refresh_files)
+    let snapshot = host.snapshot
+    let clock = gate.clock
+    let update = host.update
+    for game in snapshot() {
+        if game.excluded || clock() - game.modified_ms > 1209600000 { continue }
+        update(game.id, force)
+    }
+}
+
+// Decide the next host operation without performing network or file I/O.
+pub enum Operation { LoadLocal, DownloadFull, AddSave, UpdatePreview, RefreshAndAbort, ApplyTurnChange }
+pub fn download(game: State, preview: State) -> Operation {
+    if has_latest(game, preview) { return .LoadLocal }
+    return .DownloadFull
+}
+pub fn after_upload(saved: bool) -> Operation {
+    if saved { return .UpdatePreview }
+    return .AddSave
+}
+pub fn before_resign_or_skip(server: State, preview: State) -> Operation {
+    if server.current_player != preview.current_player { return .RefreshAndAbort }
+    return .ApplyTurnChange
+}
+pub fn main() {
+    let local = State { current_player: "A", turns: 1 }
+    let remote = State { current_player: "B", turns: 1 }
+    let operation = download(local, remote)
+}

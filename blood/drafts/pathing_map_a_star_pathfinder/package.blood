@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/pathingmap/PathingMapAStarPathfinder.kt
+Package { name: "pathing_map_a_star_pathfinder", caps: [], entry: "pathing_map_a_star_pathfinder.main" }

@@ -1,0 +1,160 @@
+// Original: core/src/com/unciv/logic/files/UncivFiles.kt
+namespace unciv_files
+
+// Paths and storage selection are handled by the existing storage package.
+pub struct File { pub id: u64, pub name: str, pub modified_ms: i64 }
+pub enum Source { File(u64), Json(str), ReopenableStream(u64) }
+pub enum Decode { Game(u64, i32), Null, Failed, OutOfMemory }
+pub enum Load { Game(u64), Empty, Corrupt, OutOfMemory, Incompatible(i32), Failed }
+pub enum Write { Saved, Failed, Cancelled, OutOfMemory }
+
+pub trait Files {
+    fn unzip(h: Self, data: str) -> Option<str>
+    fn zip(h: Self, data: str) -> str
+    fn length(h: Self, file: u64) -> i64
+    fn decode(mut h: Self, source: Source) -> Decode
+    fn version_only(h: Self, source: Source) -> Option<i32>
+    fn current_version(h: Self) -> i32
+    fn set_transients(mut h: Self, game: u64)
+    fn set_current_version(mut h: Self, game: u64)
+    fn update_checksum(mut h: Self, game: u64)
+    fn json(h: Self, game: u64) -> str
+    fn preview(mut h: Self, file: u64) -> Option<u64>
+    fn migrate_civ_id(mut h: Self, preview: u64)
+    fn read_settings(mut h: Self) -> Option<u64>
+    fn needs_migration(h: Self, settings: u64) -> bool
+    fn migrate_or_log(mut h: Self, settings: u64)
+    fn fresh_settings(mut h: Self) -> u64
+    fn autosave(mut h: Self) -> u64
+    fn temp_sibling(mut h: Self, file: u64, prefix: str, extension: str) -> u64
+    fn write_json(mut h: Self, game: u64, file: u64, zipped: bool) -> Write
+    fn active(h: Self, job: u64) -> bool
+    fn rename_or_move(mut h: Self, from: u64, to: u64) -> Write
+    fn delete_if_exists(mut h: Self, file: u64)
+    fn saves(h: Self) -> Vec<File>
+    fn autosave_folder(h: Self) -> Vec<File>
+    fn now_ms(h: Self) -> i64
+    fn max_autosaves(h: Self) -> u64
+    fn copy_to_save_folder(mut h: Self, file: u64, name: str)
+}
+
+pub fn valid_name(name: str) -> bool {
+    name != "" && !name.starts_with(" ") && !name.ends_with(" ")
+}
+
+pub fn allowed_char(c: u32) -> bool { c != 92 && c != 47 && c != 58 }
+
+pub fn settings<H: Files>(mut h: H) -> u64 {
+    if h.read_settings() is .Some(id) {
+        if h.needs_migration(id) { h.migrate_or_log(id) }
+        return id
+    }
+    h.fresh_settings()
+}
+
+pub fn load<H: Files>(mut h: H, source: Source) -> Load {
+    if source is .File(id) { if h.length(id) == 0 { return .Empty } }
+    let decoded = h.decode(source)
+    if decoded is .Game(game, version) {
+        if version > h.current_version() { return .Incompatible(version) }
+        h.set_transients(game)
+        return .Game(game)
+    }
+    if decoded is .Null { return .Corrupt }
+    if decoded is .OutOfMemory { return .OutOfMemory }
+    if h.version_only(source) is .Some(v) { return .Incompatible(v) }
+    .Failed
+}
+
+pub fn from_string<H: Files>(mut h: H, raw: str) -> Load {
+    let fixed = raw.trim().replace("\r", "").replace("\n", "")
+    let data = h.unzip(fixed) ?? fixed
+    load(mut h, .Json(data))
+}
+
+pub fn to_string<H: Files>(mut h: H, game: u64, force_zip: Option<bool>, zipped: bool, checksum: bool) -> str {
+    h.set_current_version(game)
+    if checksum { h.update_checksum(game) }
+    let text = h.json(game)
+    if force_zip ?? zipped { return h.zip(text) }
+    text
+}
+
+pub fn load_preview<H: Files>(mut h: H, file: u64) -> Option<u64> {
+    let preview = h.preview(file) ?? return .None
+    h.migrate_civ_id(preview)
+    .Some(preview)
+}
+
+// Stable newest-first order across both storage roots.
+pub fn ordered(saves: [File]) -> Vec<File> {
+    let result: Vec<File> = []
+    for file in saves {
+        if !file.name.starts_with("Autosave") || file.name.ends_with(".tmp") { continue }
+        let i = result.len()
+        result.push(file.clone())
+        while i > 0 && result[i - 1].modified_ms < file.modified_ms {
+            result[i] = result[i - 1].clone()
+            i -= 1
+        }
+        result[i] = file.clone()
+    }
+    result
+}
+
+pub fn purge<H: Files>(mut h: H) {
+    let folder = h.autosave_folder()
+    for file in folder {
+        if file.name.starts_with("Autosave-") && file.name.ends_with(".tmp") && h.now_ms() - file.modified_ms > 60000 {
+            h.delete_if_exists(file.id)
+        }
+    }
+    let saves = ordered(h.saves())
+    let keep = h.max_autosaves() + 1
+    let n = saves.len()
+    while n > keep {
+        n -= 1
+        h.delete_if_exists(saves[n].id)
+    }
+}
+
+pub fn latest<H: Files>(mut h: H) -> Load {
+    let primary = h.autosave()
+    let result = load(mut h, .File(primary))
+    if result is .Game(_) { return result }
+    let saves = ordered(h.saves())
+    for file in saves {
+        if file.name != "Autosave" { return load(mut h, .File(file.id)) }
+    }
+    result
+}
+
+// The adapter reports failed writes and moves as values so cleanup always runs.
+pub fn write_autosave<H: Files>(mut h: H, game: u64, job: Option<u64>, zipped: bool) -> Write {
+    let target = h.autosave()
+    let temp = h.temp_sibling(target, "Autosave-", ".tmp")
+    h.set_current_version(game)
+    let status = h.write_json(game, temp, zipped)
+    if status is .Saved {
+        if job is .Some(id) { if !h.active(id) { status = .Cancelled } }
+    }
+    if status is .Saved { status = h.rename_or_move(temp, target) }
+    h.delete_if_exists(temp)
+    status
+}
+
+pub fn next_turn<H: Files>(mut h: H, game: u64, job: u64, zipped: bool, player: str, turn: i32) -> Write {
+    let status = write_autosave(mut h, game, .Some(job), zipped)
+    if status is .Saved {
+        if !h.active(job) { return .Cancelled }
+        let primary = h.autosave()
+        h.copy_to_save_folder(primary, "Autosave-$player-$turn")
+        purge(mut h)
+    }
+    status
+}
+
+pub fn main() {
+    let files: Vec<File> = []
+    let saves = ordered(files)
+}

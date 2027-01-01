@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/RulesetCache.kt
+Package { name: "ruleset_cache", caps: [], entry: "ruleset_cache.main" }

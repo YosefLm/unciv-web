@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/metadata/LocaleCode.kt
+Package { name: "locale_code", caps: [], entry: "locale_code.main" }

@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/components/widgets/BasicTileInfo.kt
+namespace basic_tile_info
+
+pub struct TileContent { pub visible: bool, pub use_city: bool, pub rows: Vec<str> }
+pub fn content(has_tile: bool, allowed: bool, spying: bool, has_city: bool) -> TileContent {
+    let visible = has_tile && allowed
+    let rows: Vec<str> = []
+    if visible {
+        rows.push("Stats")
+        rows.push("Description")
+        rows.push("AdditionalContent")
+    }
+    .{ visible: visible, use_city: visible && spying && has_city, rows: rows }
+}
+pub fn stat_label(icon: str, rounded: i32) -> str { "${icon}${rounded}" }
+pub fn breakdown(name: str, stats: str) -> str { "{${name}}: {${stats}}" }
+
+pub fn main() {
+    let _ = content(true, true, false, false)
+}
+

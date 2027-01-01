@@ -1,0 +1,2 @@
+// Original: desktop/src/com/unciv/app/desktop/DesktopLauncher.kt
+Package { name: "desktop_launcher", caps: [], entry: "desktop_launcher.main" }

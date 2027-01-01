@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/view/RoadPathingCache.kt
+Package { name: "road_pathing_cache", entry: "road_pathing_cache.main", caps: [] }

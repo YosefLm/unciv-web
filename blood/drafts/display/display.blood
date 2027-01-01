@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/utils/Display.kt
+namespace display
+
+pub enum Orientation { Landscape, Portrait, Auto }
+pub fn description(o: Orientation) -> str {
+    match o { .Landscape => "Landscape (fixed)", .Portrait => "Portrait (fixed)", .Auto => "Auto (sensor adjusted)" }
+}
+pub struct ScreenMode { pub id: i32, pub selectable_size: bool }
+pub struct Display { pub modes: Vec<ScreenMode>, pub cutout: bool, pub orientation: bool, pub system_ui: bool }
+pub fn defaults() -> Display { .{ modes: Vec.new<ScreenMode>(), cutout: false, orientation: false, system_ui: false } }
+pub fn selectable(d: Display, id: i32) -> bool {
+    for mode in d.modes { if mode.id == id { return mode.selectable_size } }
+    false
+}
+
+pub fn main() {
+    let _ = selectable(defaults(), 0)
+    let _ = description(.Auto)
+}

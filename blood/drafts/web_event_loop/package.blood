@@ -1,0 +1,2 @@
+// Original: web/src/main/kotlin/com/unciv/app/web/WebEventLoop.kt
+Package { name: "web_event_loop", caps: [], entry: "web_event_loop.main" }

@@ -1,0 +1,72 @@
+// Original: core/src/com/unciv/logic/MultiFilter.kt
+namespace multi_filter
+
+pub struct MultiFilter {}
+
+pub fn MultiFilter.is_and(input: str) -> bool {
+    input.starts_with("{") && input.ends_with("}") && input.contains("} {")
+}
+
+pub fn MultiFilter.is_not(input: str) -> bool {
+    input.starts_with("non-[") && input.ends_with("]")
+}
+
+pub fn MultiFilter.get_and_filters(input: str) -> Vec<str> {
+    let text = if input.starts_with("{") && input.ends_with("}") { input[1..input.len() - 1].clone() } else { input.clone() }
+    text.split("} {")
+}
+
+pub fn MultiFilter.get_not_filter(input: str) -> str {
+    if MultiFilter.is_not(input) { input[5..input.len() - 1].clone() } else { input.clone() }
+}
+
+pub fn MultiFilter.multi_filter(input: str, predicate: fn(str) -> bool, for_unique_validity_tests: bool = false) -> bool {
+    MultiFilter.evaluate(input, predicate, for_unique_validity_tests)
+}
+
+pub fn MultiFilter.evaluate(input: str, predicate: fn(str) -> bool, validating: bool) -> bool {
+    if MultiFilter.is_and(input) {
+        for part in MultiFilter.get_and_filters(input) {
+            if !MultiFilter.evaluate(part, predicate, validating) { return false }
+        }
+        return true
+    }
+    if MultiFilter.is_not(input) {
+        let result = MultiFilter.evaluate(MultiFilter.get_not_filter(input), predicate, validating)
+        return if validating { result } else { !result }
+    }
+    predicate(input)
+}
+
+// Forward leaves in Kotlin sequence order. Returning false ends traversal early.
+// Validation mode strips negation and preserves the visitor's stop signal.
+pub fn MultiFilter.visit_single_filters(input: str, visit: fn(str) -> bool) -> bool {
+    return MultiFilter.evaluate(input, visit, true)
+}
+fn collect(input: str, mut terms: Vec<str>) {
+    if MultiFilter.is_and(input) {
+        for part in MultiFilter.get_and_filters(input) { collect(part, mut terms) }
+    } else if MultiFilter.is_not(input) {
+        collect(MultiFilter.get_not_filter(input), mut terms)
+    } else {
+        terms.push(input.clone())
+    }
+}
+pub fn MultiFilter.get_all_single_filters(input: str) -> Vec<str> {
+    let terms: Vec<str> = []
+    collect(input, mut terms)
+    return terms
+}
+
+fn is_land(name: str) -> bool { return name == "Land" }
+pub fn main() {
+    let conjunction: fn(str) -> bool = MultiFilter.is_and
+    let negation: fn(str) -> bool = MultiFilter.is_not
+    let parts: fn(str) -> Vec<str> = MultiFilter.get_and_filters
+    let inner: fn(str) -> str = MultiFilter.get_not_filter
+    let leaves: fn(str) -> Vec<str> = MultiFilter.get_all_single_filters
+    let visit: fn(str, fn(str) -> bool) -> bool = MultiFilter.visit_single_filters
+    let evaluate: fn(str, fn(str) -> bool, bool) -> bool = MultiFilter.evaluate
+    let filter: fn(str, fn(str) -> bool, bool) -> bool = MultiFilter.multi_filter
+    let matched = filter("{Land} {non-[Water]}", is_land, false)
+}

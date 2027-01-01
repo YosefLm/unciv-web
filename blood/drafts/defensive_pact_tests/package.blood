@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/civilization/DefensivePactTests.kt
+Package { name: "defensive_pact_tests", caps: [], entry: "defensive_pact_tests.main" }

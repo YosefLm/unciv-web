@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/popups/options/SoundTab.kt
+namespace sound_tab
+
+pub fn controls(voices: bool, music: bool, has_default: bool) -> Vec<str> {
+    let items: Vec<str> = Vec.new()
+    items.push("Sound effects")
+    items.push("City sounds")
+    if voices { items.push("Voices") }
+    if music { items.push("Music") }
+    if !has_default { items.push("Download music") }
+    items
+}
+pub enum DownloadState { Pending, Failed, ReplaceTabAndPlayDefault }
+pub fn download_state(result: Option<bool>) -> DownloadState {
+    if result is .Some(ok) { if ok { .ReplaceTabAndPlayDefault } else { .Failed } } else { .Pending }
+}
+
+pub fn main() {
+    let _ = controls(true, false, false)
+    let _ = download_state(.None)
+}

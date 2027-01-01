@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/mapregions/MinorCivPlacer.kt
+namespace minor_civ_placer
+
+pub fn eligible(water: bool, impassable: bool, junk: bool, undesirable: bool, neighbors: i32) -> bool {
+    !water && !impassable && !junk && !undesirable && neighbors == 6
+}
+pub fn impact(kind: str) -> i32 {
+    if kind == "MinorCiv" { return 4 }
+    if kind == "Luxury" || kind == "Bonus" { return 3 }
+    if kind == "Strategic" { return 0 }
+    -1
+}
+
+pub fn main() {
+    let _ = impact("Luxury")
+}

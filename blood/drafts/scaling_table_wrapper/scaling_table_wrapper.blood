@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/ui/components/widgets/ScalingTableWrapper.kt
+namespace scaling_table_wrapper
+
+pub fn apply(preferred: f32, available: f32, minimum: f32, current: f32) -> f32 {
+    let scale = available / preferred
+    if scale < minimum { scale = minimum }
+    if scale >= 1.0 { return current }
+    scale
+}
+
+pub fn main() {
+    let run: fn(f32, f32, f32, f32) -> f32 = apply
+}

@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/ui/popups/AskNumberPopup.kt
+namespace ask_number_popup
+
+pub fn adjust(value: i32, delta: i32, low: i32, high: i32) -> i32 {
+    let next = value + delta
+    if next < low { return low }
+    if next > high { return high }
+    next
+}
+pub fn enabled(parsed: bool, value: i32, low: i32, high: i32) -> bool {
+    parsed && value >= low && value <= high
+}
+pub fn buttons(amounts: Vec<i32>) -> Vec<i32> {
+    let result: Vec<i32> = Vec.new()
+    for i in 0..amounts.len() { result.push(-amounts[amounts.len() - 1 - i]) }
+    for i in 0..amounts.len() { result.push(amounts[i]) }
+    result
+}
+
+pub fn main() {
+    let _ = buttons([1, 5])
+}

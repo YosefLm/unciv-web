@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/basescreen/TutorialController.kt
+Package { name: "tutorial_controller", caps: [], entry: "tutorial_controller.main" }

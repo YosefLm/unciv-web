@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/widgets/TabbedPager.kt
+Package { name: "tabbed_pager", caps: [], entry: "tabbed_pager.main" }

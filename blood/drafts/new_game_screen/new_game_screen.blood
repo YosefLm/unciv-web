@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/NewGameScreen.kt
+namespace new_game_screen
+
+pub fn error_text(online: bool, supported: bool, ids_valid: bool, spectator_allowed: bool, human: bool, victories: bool, map_loaded: bool, compatible: bool) -> str {
+    if online && !supported { return "Online multiplayer is unavailable in this browser preview." }
+    if online && !ids_valid { return "Invalid player ID!" }
+    if online && !spectator_allowed { return "You are not allowed to spectate!" }
+    if !human { return "No human players selected!" }
+    if !victories { return "No victory conditions were selected!" }
+    if !map_loaded { return "Could not load map" }
+    if !compatible { return "Map is incompatible with the chosen ruleset!" }
+    ""
+}
+
+pub fn main() {
+    let _ = error_text(false, true, true, true, true, false, true, true)
+}

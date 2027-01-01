@@ -1,0 +1,17 @@
+// Original: tests/src/com/unciv/testing/TestParcours.kt
+namespace test_parcours
+
+pub fn failures(expected: Vec<str>, actual: Vec<str>) -> Vec<i32> {
+    let result: Vec<i32> = []
+    for i in 0..expected.len() {
+        if i >= actual.len() || expected[i] != actual[i] { result.push(i.to_i32()) }
+    }
+    result
+}
+pub fn report(input: str, expected: str, actual: str) -> str {
+    "Input: ${input}, Expected: ${expected}, Actual: ${actual}"
+}
+
+pub fn main() {
+    let _ = failures(["A"], ["B"])
+}

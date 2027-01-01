@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/files/FileConversions.kt
+Package { name: "file_conversions", caps: [], entry: "file_conversions.main" }

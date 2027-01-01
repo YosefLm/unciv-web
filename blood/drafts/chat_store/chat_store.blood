@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/logic/multiplayer/chat/ChatStore.kt
+namespace chat_store
+
+pub fn unread(popup_for_game: bool, sender: str, current_game: bool, player: str) -> bool {
+    !popup_for_game && sender != "System" && (!current_game || sender != player)
+}
+pub fn indicate(popup_for_game: bool, sender: str, current_game: bool, player: str) -> bool {
+    current_game && unread(popup_for_game, sender, current_game, player)
+}
+pub fn global_indication(sender: str) -> bool { sender != "System" }
+
+pub fn main() {
+    let _ = unread(false, "Rome", true, "Greece")
+}

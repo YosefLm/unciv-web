@@ -1,0 +1,55 @@
+// Original: web/validation/json-roundtrip/src/main/kotlin/validation/JsonContract.kt
+namespace json_contract
+
+@derive(std.Json)
+struct AutoPlay { autoPlayMaxTurns: i32 }
+@derive(std.Json)
+struct Multiplayer { userId: str }
+@derive(std.Json)
+struct Settings { language: str, showMinimap: bool, soundEffectsVolume: f32, displayOrientation: str, autoPlay: AutoPlay, multiplayer: Multiplayer }
+@derive(std.Json)
+struct Victory { winningCiv: str, victoryType: str, victoryTurn: i32 }
+@derive(std.Json)
+struct Game { turns: i32, gameId: str, unitNamesTaken: Vec<str>, victoryData: Victory }
+@derive(std.Json)
+struct Building { name: str, cost: i32, science: f32, uniques: Vec<str> }
+@derive(std.Json)
+struct Color { r: f32, g: f32, b: f32, a: f32 }
+@derive(std.Json)
+struct Variant { image: str, alpha: f32 }
+@derive(std.Json)
+struct Skin { baseColor: Color, skinVariants: Map<str, Variant> }
+@derive(std.Json)
+struct Promotion { class: str, selected: Color }
+
+fn valid_settings(s: Settings) -> bool {
+    s.language == "Hebrew" && !s.showMinimap && s.soundEffectsVolume == 0.25f32 && s.displayOrientation == "Portrait" && s.autoPlay.autoPlayMaxTurns == 31 && s.multiplayer.userId == "fixture-user"
+}
+fn valid_game(g: Game) -> bool {
+    g.turns == 17 && g.gameId == "fixture-game" && g.unitNamesTaken.len() == 2 && g.unitNamesTaken[0] == "עברית" && g.unitNamesTaken[1] == "العربية" && g.victoryData.winningCiv == "Rome" && g.victoryData.victoryType == "Scientific" && g.victoryData.victoryTurn == 16
+}
+pub fn contract() -> bool fails { std.json.Bad } {
+    let settings = std.json.decode<Settings>("{\"language\":\"Hebrew\",\"showMinimap\":false,\"soundEffectsVolume\":0.25,\"displayOrientation\":\"Portrait\",\"autoPlay\":{\"autoPlayMaxTurns\":31},\"multiplayer\":{\"userId\":\"fixture-user\"}}")?
+    if !valid_settings(settings) { return false }
+    let copy = std.json.decode<Settings>(std.json.encode(settings))?
+    if !valid_settings(copy) { return false }
+    let game = std.json.decode<Game>("{\"turns\":17,\"gameId\":\"fixture-game\",\"unitNamesTaken\":[\"עברית\",\"العربية\"],\"victoryData\":{\"winningCiv\":\"Rome\",\"victoryType\":\"Scientific\",\"victoryTurn\":16}}")?
+    if !valid_game(game) { return false }
+    let saved = std.json.decode<Game>(std.json.encode(game))?
+    if !valid_game(saved) { return false }
+    let b = std.json.decode<Building>("{\"name\":\"Fixture library\",\"cost\":73,\"science\":2.5,\"uniques\":[\"Fixture unique\"]}")?
+    if b.name != "Fixture library" || b.cost != 73 || b.science != 2.5f32 || b.uniques.len() != 1 || b.uniques[0] != "Fixture unique" { return false }
+    let skin = std.json.decode<Skin>("{\"baseColor\":{\"r\":0.25,\"g\":0.5,\"b\":0.75,\"a\":1},\"skinVariants\":{\"Fixture\":{\"image\":\"fixture-image\",\"alpha\":0.5}}}")?
+    let v = skin.skinVariants.lookup_str("Fixture") ?? return false
+    if skin.baseColor.r != 0.25f32 || skin.baseColor.g != 0.5f32 || v.image != "fixture-image" || v.alpha != 0.5f32 { return false }
+    let p = std.json.decode<Promotion>("{\"class\":\"com.unciv.ui.screens.pickerscreens.PromotionScreenColors\",\"selected\":{\"r\":0.125,\"g\":0.25,\"b\":0.5,\"a\":1}}")?
+    p.class == "com.unciv.ui.screens.pickerscreens.PromotionScreenColors" && p.selected.r == 0.125f32 && p.selected.b == 0.5f32
+}
+pub fn main() -> u8 {
+    let ok = try { contract()? } catch { std.json.Bad { .. } => false }
+    if ok { 0 } else { 1 }
+}
+
+
+
+

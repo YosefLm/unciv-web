@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/map/HexmathTests.kt
+Package { name: "hexmath_tests", caps: [], entry: "hexmath_tests.main" }

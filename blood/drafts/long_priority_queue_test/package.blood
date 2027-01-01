@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/utils/LongPriorityQueueTest.kt
+Package { name: "long_priority_queue_test", caps: [], entry: "long_priority_queue_test.main" }

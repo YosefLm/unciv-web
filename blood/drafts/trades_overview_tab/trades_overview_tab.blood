@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/TradesOverviewTab.kt
+namespace trades_overview_tab
+
+pub fn duration(offers: Vec<i32>) -> i32 {
+    if offers.len() == 0 { return 0 }
+    let longest = offers[0]
+    for i in 1..offers.len() { if offers[i] > longest { longest = offers[i] } }
+    longest
+}
+pub fn compare(a: i32, b: i32) -> i32 {
+    if a > b { return 1 }
+    if a == b { 0 } else { -1 }
+}
+
+pub fn main() {
+    let _ = duration([4, 8])
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/civilization/UseGoldAutomation.kt
+Package { name: "use_gold_automation", entry: "use_gold_automation.main", caps: [] }

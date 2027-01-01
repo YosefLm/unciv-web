@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/citybutton/CityButton.kt
+Package { name: "city_button", caps: [], entry: "city_button.main" }

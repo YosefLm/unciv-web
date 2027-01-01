@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/managers/EspionageManager.kt
+Package { name: "espionage_manager", caps: [], entry: "espionage_manager.main" }

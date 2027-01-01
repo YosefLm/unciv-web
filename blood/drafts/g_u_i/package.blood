@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/GUI.kt
+Package { name: "g_u_i", caps: [], entry: "g_u_i.main" }

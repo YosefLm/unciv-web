@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/TradePopup.kt
+namespace trade_popup
+
+pub fn scroll_height(table: f32, stage: f32) -> f32 {
+    if table < stage / 2.0 { table } else { stage / 2.0 }
+}
+pub fn rows(ours: i32, theirs: i32) -> i32 { if ours > theirs { ours } else { theirs } }
+pub fn offer(text: str, resource: bool, owned: str) -> str {
+    if !resource { return text.clone() }
+    "${text}\nOwned by you: [${owned}]"
+}
+
+pub fn main() {
+    let _ = offer("Gold", false, "0")
+}

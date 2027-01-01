@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/VictoryScreenDemographics.kt
+Package { name: "victory_screen_demographics", caps: [], entry: "victory_screen_demographics.main" }

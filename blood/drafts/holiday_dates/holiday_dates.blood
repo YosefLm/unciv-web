@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/logic/HolidayDates.kt
+namespace holiday_dates
+
+// Fixed observances as month, first day, duration in days.
+pub fn fixed_range(name: str) -> Vec<i32> {
+    if name == "Samhain" { return [10, 31, 1] }
+    if name == "Xmas" { return [12, 24, 4] }
+    if name == "DiaDeLosMuertos" { return [11, 1, 2] }
+    if name == "AprilFoolsDay" { return [4, 1, 1] }
+    if name == "PrideDay" { return [6, 28, 3] }
+    if name == "TowelDay" { return [5, 25, 1] }
+    if name == "UncivBirthday" { return [11, 21, 1] }
+    if name == "StarWarsDay" { return [5, 4, 1] }
+    []
+}
+
+pub fn main() {
+    let _ = fixed_range("Xmas")
+}
+

@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/filter/UnitFilterTests.kt
+Package { name: "unit_filter_tests", caps: [], entry: "unit_filter_tests.main" }

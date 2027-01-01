@@ -1,0 +1,90 @@
+// Original: core/src/com/unciv/ui/components/fonts/FontRulesetIcons.kt
+namespace font_ruleset_icons
+
+@derive(Copy, Eq)
+pub enum Kind { Resource, Building, Unit, Promotion, Improvement, Technology, Nation, Policy, Terrain }
+pub struct Catalog {
+    pub names: fn(Kind) -> Vec<str>
+    pub branch: fn(str) -> bool
+    pub exists: fn(str) -> bool
+    pub actor: fn(Kind, str, f32) -> i32
+    pub resize_and_center_children: fn(i32, f32)
+    pub tileset_loaded: bool
+}
+pub struct Icons { pub codes: Map<str, u32>, pub actors: Map<u32, i32> }
+pub fn add_ruleset_images(c: Catalog) -> Icons {
+    let codes: Map<str, u32> = Map.new()
+    let actors: Map<u32, i32> = Map.new()
+    let code = 57344u32
+    let names = c.names
+    let branch = c.branch
+    let exists = c.exists
+    let actor = c.actor
+    let resize = c.resize_and_center_children
+    let order: Vec<Kind> = [.Resource, .Building, .Unit, .Promotion, .Improvement, .Technology, .Nation, .Policy, .Terrain]
+    for kind in order {
+        if kind == .Terrain && !c.tileset_loaded { continue }
+        for name in names(kind) {
+            if name.is_empty() || code > 63743 { continue }
+            let key = name.clone()
+            if kind == .Policy {
+                key = if branch(name) { "PolicyBranchIcons/${name}" } else { "PolicyIcons/${name}" }
+                if !exists(key) { continue }
+            }
+            let handle = actor(kind, key, 100.0)
+            if kind == .Terrain { resize(handle, 1.5) }
+            codes.insert(name.clone(), code)
+            actors.insert(code, handle)
+            code += 1
+        }
+    }
+    return Icons { codes, actors }
+}
+
+pub struct Metrics { pub ascent: f32, pub leading: f32, pub height: f32 }
+pub struct Actor { pub id: i32, pub width: f32, pub height: f32, pub border: f32, pub group: bool }
+pub struct Box { pub width: i32, pub height: i32 }
+pub enum Step {
+    ReleaseOldResources, CreateFramebuffer(i32, i32), CreateBatch,
+    ScaleGroup(i32, f32, f32, f32), ResizeImage(i32, f32, f32, f32), FlipBatch(i32),
+    BeginFramebuffer, ClearTransparent, BeginBatch, Draw(i32), EndBatch,
+    EndFramebuffer, InvalidateBindings
+}
+fn ceiling(x: f32) -> i32 {
+    let n = x.to_i32()
+    if n.to_f32() < x { return n + 1 }
+    return n
+}
+pub fn position(a: Actor, m: Metrics, apply: fn(Step)) -> Box {
+    let height = m.ascent * 0.93
+    let width = a.width * (height / a.height)
+    let bounds = Box { width: ceiling(width), height: ceiling(m.height) }
+    if a.group {
+        let scale = width / a.width
+        apply(.ScaleGroup(a.id, scale, -scale, m.leading + m.ascent + a.border * scale + 1.0))
+    } else {
+        apply(.ResizeImage(a.id, width, height, m.leading + a.border))
+        apply(.FlipBatch(bounds.height))
+    }
+    return bounds
+}
+// Release is best effort after GL context loss. The caller owns the resulting RGBA pixmap.
+pub fn reset(width: i32, height: i32, apply: fn(Step)) {
+    apply(.ReleaseOldResources)
+    apply(.CreateFramebuffer(width, height))
+    apply(.CreateBatch)
+}
+pub fn render(id: i32, bounds: Box, apply: fn(Step), read_rgba: fn(Box) -> Option<i32>) -> Option<i32> {
+    apply(.BeginFramebuffer)
+    apply(.ClearTransparent)
+    apply(.BeginBatch)
+    apply(.Draw(id))
+    apply(.EndBatch)
+    let pixmap = read_rgba(bounds)
+    apply(.EndFramebuffer)
+    apply(.InvalidateBindings)
+    return pixmap
+}
+pub fn main() {
+    let height = ceiling(93.5)
+}

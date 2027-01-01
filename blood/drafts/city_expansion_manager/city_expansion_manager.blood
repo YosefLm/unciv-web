@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/logic/city/managers/CityExpansionManager.kt
+namespace city_expansion_manager
+
+pub fn may_buy(puppet: bool, razing: bool, owned: bool, resistance: bool, in_range: bool, adjacent: bool) -> bool {
+    !puppet && !razing && !owned && !resistance && in_range && adjacent
+}
+pub fn culture_cost(base: f64, speed: f64, city_state: bool, modifiers: Vec<f64>) -> i32 {
+    let cost = base * speed
+    if city_state { cost *= 1.5 }
+    for percent in modifiers { cost *= 1.0 + percent / 100.0 }
+    (cost + 0.5).to_i32()
+}
+
+pub fn main() {
+    let _ = may_buy(false, false, false, false, true, true)
+}

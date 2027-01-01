@@ -1,11 +1,50 @@
 // Original: core/src/com/unciv/ui/images/ImageWithCustomSize.kt
 namespace scene
 
-pub struct ImageWithCustomSize { w:f32, h:f32 }
-pub fn ImageWithCustomSize.new(w:f32,h:f32,p:bool,m:f32,n:f32) -> ImageWithCustomSize {
- let x = if w > 0.0 { w } else if p { m } else { 0.0 }
- let y = if h > 0.0 { h } else if p { n } else { 0.0 }
- ImageWithCustomSize { w:x, h:y }
+// Scene2D supplies the current drawable minimums independently of actor size.
+@derive(Copy)
+pub struct ImageMinimums { pub width: f32, pub height: f32 }
+
+pub struct ImageWithCustomSize {
+    priv width: f32,
+    priv height: f32,
+    priv drawable: Option<ImageMinimums>
 }
-pub fn ImageWithCustomSize.pref_width(t: ImageWithCustomSize) -> f32 { t.w }
-pub fn ImageWithCustomSize.pref_height(t: ImageWithCustomSize) -> f32 { t.h }
+
+// Construct from the live actor state, including actors with a cleared drawable.
+pub fn ImageWithCustomSize.new(width: f32, height: f32, present: bool, min_width: f32, min_height: f32) -> ImageWithCustomSize {
+    let drawable: Option<ImageMinimums> = if present {
+        .Some(ImageMinimums { width: min_width, height: min_height })
+    } else { .None }
+    ImageWithCustomSize { width, height, drawable }
+}
+
+// Image initializes actor size from preferred dimensions on construction.
+pub fn ImageWithCustomSize.from_drawable(minimums: ImageMinimums) -> ImageWithCustomSize {
+    ImageWithCustomSize { width: minimums.width, height: minimums.height, drawable: .Some(minimums) }
+}
+
+pub fn ImageWithCustomSize.from_region(width: i32, height: i32) -> ImageWithCustomSize {
+    ImageWithCustomSize.from_drawable(ImageMinimums { width: width.to_f32(), height: height.to_f32() })
+}
+
+pub fn ImageWithCustomSize.set_size(mut image: ImageWithCustomSize, width: f32, height: f32) {
+    image.width = width
+    image.height = height
+}
+
+pub fn ImageWithCustomSize.set_drawable(mut image: ImageWithCustomSize, drawable: Option<ImageMinimums>) {
+    image.drawable = drawable
+}
+
+pub fn ImageWithCustomSize.pref_width(image: ImageWithCustomSize) -> f32 {
+    if image.width > 0.0 { return image.width }
+    if image.drawable is .Some(d) { return d.width }
+    0.0
+}
+
+pub fn ImageWithCustomSize.pref_height(image: ImageWithCustomSize) -> f32 {
+    if image.height > 0.0 { return image.height }
+    if image.drawable is .Some(d) { return d.height }
+    0.0
+}

@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/audio/CityAmbiencePlayer.kt
+namespace city_ambience_player
+
+pub struct Overlay { pub sound: str, pub volume: f32, pub looping: bool, pub fade_in: bool }
+pub fn start(sound: str, volume: f32) -> Option<Overlay> {
+    if volume > 0.0 {
+        return .Some(Overlay { sound: sound.clone(), volume, looping: true, fade_in: true })
+    }
+    .None
+}
+pub fn dispose(stop_overlay: () -> ()) { stop_overlay() }
+
+pub fn main() {
+    let _ = start("city", 0.5)
+}
+

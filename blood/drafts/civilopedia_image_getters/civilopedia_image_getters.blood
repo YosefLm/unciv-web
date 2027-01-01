@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/CivilopediaImageGetters.kt
+namespace civilopedia_image_getters
+
+pub fn base_terrain(bases: Vec<str>, land: str, first: str) -> str {
+    if bases.len() > 0 { return bases[bases.len() - 1].clone() }
+    if land != "" { return land.clone() }
+    first.clone()
+}
+pub fn policy_color(branch_image: bool, complete: bool) -> str {
+    if branch_image && !complete { "CHARCOAL" } else { "BROWN" }
+}
+
+pub fn main() {
+    let _ = base_terrain(["Hill", "Grassland"], "Hill", "Lake")
+}

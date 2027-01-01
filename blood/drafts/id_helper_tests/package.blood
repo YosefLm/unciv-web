@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/IdHelperTests.kt
+Package { name: "id_helper_tests", caps: [], entry: "id_helper_tests.main" }

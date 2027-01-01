@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/logic/civilization/diplomacy/DeclareWar.kt
+namespace declare_war
+
+pub fn shared_enemy_gain(influence: f32) -> f32 {
+    let room = 30.0 - influence
+    if room <= 0.0 { return 0.0 }
+    if room < 10.0 { return room }
+    10.0
+}
+
+pub fn main() {
+    let _ = shared_enemy_gain(27.0)
+}

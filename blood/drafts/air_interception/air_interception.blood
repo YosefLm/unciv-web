@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/logic/battle/AirInterception.kt
+namespace air_interception
+
+// Host shuffles ties before selection.
+pub fn preferred(any_air: bool, air: bool) -> bool { !any_air || air }
+pub fn better(eligible: bool, chance: i32, best: i32) -> bool { eligible && chance > best }
+pub fn may_move_after(move_unique: bool, max_attacks: i32, attacks: i32) -> bool {
+    move_unique || max_attacks > attacks
+}
+
+pub fn main() {
+    let _ = preferred(true, false)
+}

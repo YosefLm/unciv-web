@@ -1,0 +1,2 @@
+// Original: android/src/com/unciv/app/CopyToClipboardReceiver.kt
+Package { name: "copy_to_clipboard_receiver", caps: [], entry: "copy_to_clipboard_receiver.main" }

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/FriendTable.kt
+Package { name: "friend_table", caps: [], entry: "friend_table.main" }

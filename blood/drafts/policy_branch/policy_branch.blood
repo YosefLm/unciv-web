@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/models/ruleset/PolicyBranch.kt
+namespace policy_branch
+
+pub struct PolicyBranch {
+    pub base_policy: i32,
+    pub policies: Vec<i32>,
+    pub priorities: Map<str, i32>,
+    pub era: str
+}
+pub fn PolicyBranch.new(base_policy: i32) -> PolicyBranch {
+    .{ base_policy, policies: Vec.new<i32>(), priorities: Map.new<str, i32>(), era: "" }
+}
+
+pub fn main() {
+    let _ = PolicyBranch.new(0)
+}

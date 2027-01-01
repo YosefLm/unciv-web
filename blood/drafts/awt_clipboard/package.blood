@@ -1,0 +1,2 @@
+// Original: desktop/src/com/unciv/app/desktop/AwtClipboard.kt
+Package { name: "awt_clipboard", caps: [], entry: "awt_clipboard.main" }

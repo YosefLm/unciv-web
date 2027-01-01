@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/CarrierSlotMatcher.kt
+Package { name: "carrier_slot_matcher", caps: [], entry: "carrier_slot_matcher.main" }

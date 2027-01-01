@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/NextTurnProgress.kt
+Package { name: "next_turn_progress", caps: [], entry: "next_turn_progress.main" }

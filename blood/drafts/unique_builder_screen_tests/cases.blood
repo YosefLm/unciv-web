@@ -1,0 +1,18 @@
+// Original: tests/src/com/unciv/ui/screens/UniqueBuilderScreenTests.kt
+namespace unique_builder_screen_tests
+
+pub fn labels(whole: str, errors: str) -> bool {
+    whole == "Whole unique:" && errors == "Errors:"
+}
+
+pub fn unacceptable(count: i32, first: str, second: str) -> bool {
+    count == 2 && first == "by consuming this unit" && second == "3 times"
+}
+
+pub fn clipboard(label: str, visible: bool, disabled: bool) -> bool {
+    label == "Copy to clipboard" && visible == true && disabled == false
+}
+
+pub fn main() {
+    let _ = clipboard("Copy to clipboard", true, false)
+}

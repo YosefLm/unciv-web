@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/CityReligionInfoTable.kt
+namespace city_religion_info_table
+
+pub struct ReligionLabel { pub icon: str, pub label: str }
+pub fn religion(found: bool, icon: str, display: str) -> ReligionLabel {
+    if !found { return .{ icon: "Religion", label: "None" } }
+    .{ icon: icon.clone(), label: display.clone() }
+}
+pub fn pressure(known: bool, amount: i32) -> str {
+    if !known { return "" }
+    "+ [${amount}] pressure"
+}
+
+pub fn main() {
+    let _ = pressure(true, 15)
+}

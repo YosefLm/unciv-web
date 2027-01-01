@@ -1,0 +1,335 @@
+// Original: core/src/com/unciv/models/ruleset/validation/TextSimilarity.kt
+namespace text_similarity
+
+// Simple BMP lowercase ranges, Unicode 15.1.0 (U+0130 maps to i).
+fn lower_unit(unit: i32) -> i32 {
+    if unit >= 65 && unit <= 90 { return unit + 32 }
+    if unit >= 192 && unit <= 214 { return unit + 32 }
+    if unit >= 216 && unit <= 222 { return unit + 32 }
+    if unit >= 256 && unit <= 302 && unit % 2 == 0 { return unit + 1 }
+    if unit == 304 { return unit - 199 }
+    if unit >= 306 && unit <= 310 && unit % 2 == 0 { return unit + 1 }
+    if unit >= 313 && unit <= 327 && unit % 2 == 1 { return unit + 1 }
+    if unit >= 330 && unit <= 374 && unit % 2 == 0 { return unit + 1 }
+    if unit == 376 { return unit - 121 }
+    if unit >= 377 && unit <= 381 && unit % 2 == 1 { return unit + 1 }
+    if unit == 385 { return unit + 210 }
+    if unit >= 386 && unit <= 388 && unit % 2 == 0 { return unit + 1 }
+    if unit == 390 { return unit + 206 }
+    if unit == 391 { return unit + 1 }
+    if unit >= 393 && unit <= 394 { return unit + 205 }
+    if unit == 395 { return unit + 1 }
+    if unit == 398 { return unit + 79 }
+    if unit == 399 { return unit + 202 }
+    if unit == 400 { return unit + 203 }
+    if unit == 401 { return unit + 1 }
+    if unit == 403 { return unit + 205 }
+    if unit == 404 { return unit + 207 }
+    if unit == 406 { return unit + 211 }
+    if unit == 407 { return unit + 209 }
+    if unit == 408 { return unit + 1 }
+    if unit == 412 { return unit + 211 }
+    if unit == 413 { return unit + 213 }
+    if unit == 415 { return unit + 214 }
+    if unit >= 416 && unit <= 420 && unit % 2 == 0 { return unit + 1 }
+    if unit == 422 { return unit + 218 }
+    if unit == 423 { return unit + 1 }
+    if unit == 425 { return unit + 218 }
+    if unit == 428 { return unit + 1 }
+    if unit == 430 { return unit + 218 }
+    if unit == 431 { return unit + 1 }
+    if unit >= 433 && unit <= 434 { return unit + 217 }
+    if unit >= 435 && unit <= 437 && unit % 2 == 1 { return unit + 1 }
+    if unit == 439 { return unit + 219 }
+    if unit == 440 { return unit + 1 }
+    if unit == 444 { return unit + 1 }
+    if unit == 452 { return unit + 2 }
+    if unit == 453 { return unit + 1 }
+    if unit == 455 { return unit + 2 }
+    if unit == 456 { return unit + 1 }
+    if unit == 458 { return unit + 2 }
+    if unit >= 459 && unit <= 475 && unit % 2 == 1 { return unit + 1 }
+    if unit >= 478 && unit <= 494 && unit % 2 == 0 { return unit + 1 }
+    if unit == 497 { return unit + 2 }
+    if unit >= 498 && unit <= 500 && unit % 2 == 0 { return unit + 1 }
+    if unit == 502 { return unit - 97 }
+    if unit == 503 { return unit - 56 }
+    if unit >= 504 && unit <= 542 && unit % 2 == 0 { return unit + 1 }
+    if unit == 544 { return unit - 130 }
+    if unit >= 546 && unit <= 562 && unit % 2 == 0 { return unit + 1 }
+    if unit == 570 { return unit + 10795 }
+    if unit == 571 { return unit + 1 }
+    if unit == 573 { return unit - 163 }
+    if unit == 574 { return unit + 10792 }
+    if unit == 577 { return unit + 1 }
+    if unit == 579 { return unit - 195 }
+    if unit == 580 { return unit + 69 }
+    if unit == 581 { return unit + 71 }
+    if unit >= 582 && unit <= 590 && unit % 2 == 0 { return unit + 1 }
+    if unit >= 880 && unit <= 882 && unit % 2 == 0 { return unit + 1 }
+    if unit == 886 { return unit + 1 }
+    if unit == 895 { return unit + 116 }
+    if unit == 902 { return unit + 38 }
+    if unit >= 904 && unit <= 906 { return unit + 37 }
+    if unit == 908 { return unit + 64 }
+    if unit >= 910 && unit <= 911 { return unit + 63 }
+    if unit >= 913 && unit <= 929 { return unit + 32 }
+    if unit >= 931 && unit <= 939 { return unit + 32 }
+    if unit == 975 { return unit + 8 }
+    if unit >= 984 && unit <= 1006 && unit % 2 == 0 { return unit + 1 }
+    if unit == 1012 { return unit - 60 }
+    if unit == 1015 { return unit + 1 }
+    if unit == 1017 { return unit - 7 }
+    if unit == 1018 { return unit + 1 }
+    if unit >= 1021 && unit <= 1023 { return unit - 130 }
+    if unit >= 1024 && unit <= 1039 { return unit + 80 }
+    if unit >= 1040 && unit <= 1071 { return unit + 32 }
+    if unit >= 1120 && unit <= 1152 && unit % 2 == 0 { return unit + 1 }
+    if unit >= 1162 && unit <= 1214 && unit % 2 == 0 { return unit + 1 }
+    if unit == 1216 { return unit + 15 }
+    if unit >= 1217 && unit <= 1229 && unit % 2 == 1 { return unit + 1 }
+    if unit >= 1232 && unit <= 1326 && unit % 2 == 0 { return unit + 1 }
+    if unit >= 1329 && unit <= 1366 { return unit + 48 }
+    if unit >= 4256 && unit <= 4293 { return unit + 7264 }
+    if unit == 4295 { return unit + 7264 }
+    if unit == 4301 { return unit + 7264 }
+    if unit >= 5024 && unit <= 5103 { return unit + 38864 }
+    if unit >= 5104 && unit <= 5109 { return unit + 8 }
+    if unit >= 7312 && unit <= 7354 { return unit - 3008 }
+    if unit >= 7357 && unit <= 7359 { return unit - 3008 }
+    if unit >= 7680 && unit <= 7828 && unit % 2 == 0 { return unit + 1 }
+    if unit == 7838 { return unit - 7615 }
+    if unit >= 7840 && unit <= 7934 && unit % 2 == 0 { return unit + 1 }
+    if unit >= 7944 && unit <= 7951 { return unit - 8 }
+    if unit >= 7960 && unit <= 7965 { return unit - 8 }
+    if unit >= 7976 && unit <= 7983 { return unit - 8 }
+    if unit >= 7992 && unit <= 7999 { return unit - 8 }
+    if unit >= 8008 && unit <= 8013 { return unit - 8 }
+    if unit >= 8025 && unit <= 8031 && unit % 2 == 1 { return unit - 8 }
+    if unit >= 8040 && unit <= 8047 { return unit - 8 }
+    if unit >= 8072 && unit <= 8079 { return unit - 8 }
+    if unit >= 8088 && unit <= 8095 { return unit - 8 }
+    if unit >= 8104 && unit <= 8111 { return unit - 8 }
+    if unit >= 8120 && unit <= 8121 { return unit - 8 }
+    if unit >= 8122 && unit <= 8123 { return unit - 74 }
+    if unit == 8124 { return unit - 9 }
+    if unit >= 8136 && unit <= 8139 { return unit - 86 }
+    if unit == 8140 { return unit - 9 }
+    if unit >= 8152 && unit <= 8153 { return unit - 8 }
+    if unit >= 8154 && unit <= 8155 { return unit - 100 }
+    if unit >= 8168 && unit <= 8169 { return unit - 8 }
+    if unit >= 8170 && unit <= 8171 { return unit - 112 }
+    if unit == 8172 { return unit - 7 }
+    if unit >= 8184 && unit <= 8185 { return unit - 128 }
+    if unit >= 8186 && unit <= 8187 { return unit - 126 }
+    if unit == 8188 { return unit - 9 }
+    if unit == 8486 { return unit - 7517 }
+    if unit == 8490 { return unit - 8383 }
+    if unit == 8491 { return unit - 8262 }
+    if unit == 8498 { return unit + 28 }
+    if unit >= 8544 && unit <= 8559 { return unit + 16 }
+    if unit == 8579 { return unit + 1 }
+    if unit >= 9398 && unit <= 9423 { return unit + 26 }
+    if unit >= 11264 && unit <= 11311 { return unit + 48 }
+    if unit == 11360 { return unit + 1 }
+    if unit == 11362 { return unit - 10743 }
+    if unit == 11363 { return unit - 3814 }
+    if unit == 11364 { return unit - 10727 }
+    if unit >= 11367 && unit <= 11371 && unit % 2 == 1 { return unit + 1 }
+    if unit == 11373 { return unit - 10780 }
+    if unit == 11374 { return unit - 10749 }
+    if unit == 11375 { return unit - 10783 }
+    if unit == 11376 { return unit - 10782 }
+    if unit == 11378 { return unit + 1 }
+    if unit == 11381 { return unit + 1 }
+    if unit >= 11390 && unit <= 11391 { return unit - 10815 }
+    if unit >= 11392 && unit <= 11490 && unit % 2 == 0 { return unit + 1 }
+    if unit >= 11499 && unit <= 11501 && unit % 2 == 1 { return unit + 1 }
+    if unit == 11506 { return unit + 1 }
+    if unit >= 42560 && unit <= 42604 && unit % 2 == 0 { return unit + 1 }
+    if unit >= 42624 && unit <= 42650 && unit % 2 == 0 { return unit + 1 }
+    if unit >= 42786 && unit <= 42798 && unit % 2 == 0 { return unit + 1 }
+    if unit >= 42802 && unit <= 42862 && unit % 2 == 0 { return unit + 1 }
+    if unit >= 42873 && unit <= 42875 && unit % 2 == 1 { return unit + 1 }
+    if unit == 42877 { return unit - 35332 }
+    if unit >= 42878 && unit <= 42886 && unit % 2 == 0 { return unit + 1 }
+    if unit == 42891 { return unit + 1 }
+    if unit == 42893 { return unit - 42280 }
+    if unit >= 42896 && unit <= 42898 && unit % 2 == 0 { return unit + 1 }
+    if unit >= 42902 && unit <= 42920 && unit % 2 == 0 { return unit + 1 }
+    if unit == 42922 { return unit - 42308 }
+    if unit == 42923 { return unit - 42319 }
+    if unit == 42924 { return unit - 42315 }
+    if unit == 42925 { return unit - 42305 }
+    if unit == 42926 { return unit - 42308 }
+    if unit == 42928 { return unit - 42258 }
+    if unit == 42929 { return unit - 42282 }
+    if unit == 42930 { return unit - 42261 }
+    if unit == 42931 { return unit + 928 }
+    if unit >= 42932 && unit <= 42946 && unit % 2 == 0 { return unit + 1 }
+    if unit == 42948 { return unit - 48 }
+    if unit == 42949 { return unit - 42307 }
+    if unit == 42950 { return unit - 35384 }
+    if unit >= 42951 && unit <= 42953 && unit % 2 == 1 { return unit + 1 }
+    if unit == 42960 { return unit + 1 }
+    if unit >= 42966 && unit <= 42968 && unit % 2 == 0 { return unit + 1 }
+    if unit == 42997 { return unit + 1 }
+    if unit >= 65313 && unit <= 65338 { return unit + 32 }
+    unit
+}
+
+fn utf16_units(s: str) -> Vec<i32> {
+    let bytes: Vec<u8> = std.bytes.of_str(s)
+    let units: Vec<i32> = []
+    let byte_len: i64 = bytes.len().to_i64()
+    let idx: i64 = 0
+    while idx < byte_len {
+        let b0: i64 = bytes[idx.to_u64()].to_i64()
+        let cp: i64 = b0
+        let step: i64 = 1
+        if b0 < 128 {
+            cp = b0
+            step = 1
+        } else if b0 >= 194 && b0 <= 223 && idx + 1 < byte_len {
+            let b1: i64 = bytes[(idx + 1).to_u64()].to_i64()
+            cp = ((b0 & 31) << 6) | (b1 & 63)
+            step = 2
+        } else if b0 >= 224 && b0 <= 239 && idx + 2 < byte_len {
+            let b1: i64 = bytes[(idx + 1).to_u64()].to_i64()
+            let b2: i64 = bytes[(idx + 2).to_u64()].to_i64()
+            cp = ((b0 & 15) << 12) | ((b1 & 63) << 6) | (b2 & 63)
+            step = 3
+        } else if b0 >= 240 && b0 <= 244 && idx + 3 < byte_len {
+            let b1: i64 = bytes[(idx + 1).to_u64()].to_i64()
+            let b2: i64 = bytes[(idx + 2).to_u64()].to_i64()
+            let b3: i64 = bytes[(idx + 3).to_u64()].to_i64()
+            cp = ((b0 & 7) << 18) | ((b1 & 63) << 12) | ((b2 & 63) << 6) | (b3 & 63)
+            step = 4
+        } else {
+            cp = b0
+            step = 1
+        }
+        if cp <= 65535 {
+            units.push(cp.to_i32())
+        } else {
+            let v: i64 = cp - 65536
+            units.push((55296 + (v >> 10)).to_i32())
+            units.push((56320 + (v & 1023)).to_i32())
+        }
+        idx += step
+    }
+    units
+}
+
+fn lower_units(units: Vec<i32>) -> Vec<i32> {
+    let result: Vec<i32> = []
+    for unit in units {
+        result.push(lower_unit(unit))
+    }
+    result
+}
+
+fn reverse_units(units: Vec<i32>) -> Vec<i32> {
+    let result: Vec<i32> = []
+    let idx: i64 = units.len().to_i64() - 1
+    while idx >= 0 {
+        let unit: i32 = units[idx.to_u64()]
+        if unit >= 56320 && unit <= 57343 && idx > 0 {
+            let prev: i32 = units[(idx - 1).to_u64()]
+            if prev >= 55296 && prev <= 56319 {
+                result.push(prev)
+                result.push(unit)
+                idx -= 2
+            } else {
+                result.push(unit)
+                idx -= 1
+            }
+        } else {
+            result.push(unit)
+            idx -= 1
+        }
+    }
+    result
+}
+
+fn find_first(units: Vec<i32>, start: i64, target: i32) -> i64 {
+    let pos: i64 = start
+    let length: i64 = units.len().to_i64()
+    while pos < length {
+        if units[pos.to_u64()] == target {
+            return pos
+        }
+        pos += 1
+    }
+    -1
+}
+
+fn distance_units(a_units: Vec<i32>, b_units: Vec<i32>) -> i32 {
+    let a_lower: Vec<i32> = lower_units(a_units)
+    let b_lower: Vec<i32> = lower_units(b_units)
+    let dist: i32 = 0
+    let i1: i64 = 0
+    let i2: i64 = 0
+    let a_len: i64 = a_units.len().to_i64()
+    let b_len: i64 = b_units.len().to_i64()
+    while i1 < a_len && i2 < b_len {
+        let char1: i32 = a_units[i1.to_u64()]
+        let char2: i32 = b_units[i2.to_u64()]
+        if char1 == char2 {
+            i1 += 1
+            i2 += 1
+        } else if a_lower[i1.to_u64()] == b_lower[i2.to_u64()] {
+            dist += 1
+            i1 += 1
+            i2 += 1
+        } else {
+            let first1: i64 = find_first(a_units, i1, char2)
+            let first2: i64 = find_first(b_units, i2, char1)
+            if first1 == -1 && first2 == -1 {
+                dist += 1
+                i1 += 1
+                i2 += 1
+            } else {
+                let offset1: i64 = first1 - i1
+                let offset2: i64 = first2 - i2
+                if first2 == -1 || (first1 != -1 && offset1 < offset2) {
+                    dist += offset1.to_i32()
+                    i1 = first1 + 1
+                    i2 += 1
+                } else if first1 == -1 || offset1 >= offset2 {
+                    dist += offset2.to_i32()
+                    i1 += 1
+                    i2 = first2 + 1
+                } else {
+                    dist += 1
+                    i1 += 1
+                    i2 += 1
+                }
+            }
+        }
+    }
+    dist += (((a_len - i1) + (b_len - i2)) / 2).to_i32()
+    dist
+}
+
+pub fn get_text_distance(a: str, b: str) -> i32 {
+    distance_units(utf16_units(a), utf16_units(b))
+}
+
+pub fn get_relative_text_distance(a: str, b: str) -> f64 {
+    let a_units: Vec<i32> = utf16_units(a)
+    let b_units: Vec<i32> = utf16_units(b)
+    let denom: f64 = (a_units.len().to_i64() + b_units.len().to_i64()).to_f64()
+    let first: f64 = distance_units(a_units, b_units).to_f64() / denom * 2.0
+    let second: f64 = distance_units(reverse_units(a_units), reverse_units(b_units)).to_f64() / denom * 2.0
+    if first < second {
+        first
+    } else {
+        second
+    }
+}
+
+pub fn main() {
+    let distance = get_text_distance("on [] tiles", "in [] tiles")
+    let relative = get_relative_text_distance("on [] tiles", "in [] tiles")
+}

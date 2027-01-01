@@ -1,0 +1,31 @@
+// Original: core/src/com/unciv/models/ruleset/Quest.kt
+namespace quest
+
+pub struct Quest { pub name: str, pub description: str, pub global_quest: bool, pub influence: f32, pub duration: i32, pub minimum_civs: i32 }
+pub fn defaults() -> Quest { .{ name: "", description: "", global_quest: false, influence: 40.0, duration: 0, minimum_civs: 1 } }
+pub fn find(value: str) -> i32 {
+    if value == "" { return 0 }
+    if value == "Route" { return 1 }
+    if value == "Clear Barbarian Camp" { return 2 }
+    if value == "Construct Wonder" { return 3 }
+    if value == "Connect Resource" { return 4 }
+    if value == "Acquire Great Person" { return 5 }
+    if value == "Conquer City State" { return 6 }
+    if value == "Find Player" { return 7 }
+    if value == "Find Natural Wonder" { return 8 }
+    if value == "Give Gold" { return 9 }
+    if value == "Pledge to Protect" { return 10 }
+    if value == "Contest Culture" { return 11 }
+    if value == "Contest Faith" { return 12 }
+    if value == "Contest Technologies" { return 13 }
+    if value == "Invest" { return 14 }
+    if value == "Bully City State" { return 15 }
+    if value == "Denounce Civilization" { return 16 }
+    if value == "Spread Religion" { return 17 }
+
+    0
+}
+
+pub fn main() {
+    let _ = find("Route")
+}

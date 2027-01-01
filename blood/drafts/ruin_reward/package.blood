@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/RuinReward.kt
+Package { name: "ruin_reward", caps: [], entry: "ruin_reward.main" }

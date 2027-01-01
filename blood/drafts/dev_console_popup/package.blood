@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/DevConsolePopup.kt
+Package { name: "dev_console_popup", entry: "dev_console_popup.main", caps: [] }

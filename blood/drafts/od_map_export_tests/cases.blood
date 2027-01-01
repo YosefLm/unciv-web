@@ -1,0 +1,19 @@
+// Original: tests/src/com/unciv/logic/OdMapExportTests.kt
+namespace od_map_export_tests
+
+pub fn scenario(member: fn(str) -> bool, original_size: i32, restored_size: i32, same_terrain: fn(i32) -> bool) -> bool {
+    for name in ["provinces.png","land_sea.png","provinces.json","countries.json","metadata.json"] {
+        if !member(name) { return false }
+    }
+    if original_size != restored_size { return false }
+    let i: i32 = 0
+    while i < original_size {
+        if !same_terrain(i) { return false }
+        i += 1
+    }
+    true
+}
+
+pub fn main() {
+    let run: fn(fn(str) -> bool, i32, i32, fn(i32) -> bool) -> bool = scenario
+}

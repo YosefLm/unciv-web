@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/battle/TargetHelperTest.kt
+Package { name: "target_helper_test", entry: "target_helper_test.main", caps: [] }

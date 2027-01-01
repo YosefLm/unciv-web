@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/logic/automation/civilization/NextTurnAutomationTest.kt
+namespace next_turn_automation_test
+
+pub fn escort_positions(settler_x: i32, settler_y: i32, strong_x: i32, strong_y: i32, weak_x: i32, weak_y: i32) -> bool {
+    settler_x == 0 && settler_y == 2 && strong_x == 0 && strong_y == 2 && weak_x == 0 && weak_y == 1
+}
+
+pub fn escort_links(settler_to_strong: bool, strong_to_settler: bool, weak_linked: bool) -> bool {
+    settler_to_strong == true && strong_to_settler == true && weak_linked == false
+}
+
+pub fn main() {
+    let _ = escort_links(true, true, false)
+}

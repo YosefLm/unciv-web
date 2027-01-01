@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/presenter/CityPresenter.kt
+namespace city_presenter
+
+pub struct Selection { pub city: Option<i32>, pub unit: Option<i32>, pub connecting: bool }
+pub fn select_city(mut s: Selection, id: i32) -> bool {
+    if !s.connecting { s.unit = .None }
+    if s.city is .Some(old) { if old == id { return false } }
+    s.city = .Some(id)
+    true
+}
+pub fn label(name: str, hp: i32, maximum: i32, localized_hp: str) -> str {
+    if hp < maximum { "${name} (${localized_hp})" } else { name.clone() }
+}
+pub fn can_rename(mutable_world: bool, own_view: bool) -> bool { mutable_world && own_view }
+
+pub fn main() {
+    let s = Selection { city: .None, unit: .Some(1), connecting: false }
+    let _ = select_city(mut s, 2)
+    let _ = label("Rome", 9, 10, "9")
+}

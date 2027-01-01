@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/chat/ChatPopup.kt
+namespace chat_popup
+
+pub fn hue(hash: i32) -> i32 { ((hash % 360) + 360) % 360 }
+pub fn acceptable(r: f32, g: f32, b: f32, contrast: f32, fallback: bool) -> bool {
+    if r > 0.82 && g > 0.82 && b > 0.82 { return false }
+    fallback || contrast >= 3.0
+}
+pub fn submit(key: str, message: str) -> bool {
+    (key == "ENTER" || key == "NUMPAD_ENTER") && message != ""
+}
+
+pub fn main() {
+    let _ = hue(-700)
+}

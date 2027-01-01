@@ -1,0 +1,102 @@
+// Original: tests/src/com/unciv/uniques/GlobalUniquesTests.kt
+namespace global_uniques_tests
+
+@derive(Copy, Eq)
+pub enum Scenario { Building, CivGold, Happiness, City, Specialist, Population, Threshold, Desert, Grassland, Farm, WithoutForest }
+pub fn scenarios() -> Vec<Scenario> {
+    let cases: Vec<Scenario> = [.Building, .CivGold, .Happiness, .City, .Specialist, .Population,
+        .Threshold, .Desert, .Grassland, .Farm, .WithoutForest]
+    cases
+}
+pub trait Host {
+    fn reset(mut h: Self, radius: Option<i32>)
+    fn add_civ(mut h: Self, unique: Option<str>)
+    fn update_civ(mut h: Self)
+    fn only_gold(h: Self, expected: f32) -> bool
+    fn happiness(h: Self) -> i32
+    fn base_happiness(h: Self) -> i32
+    fn add_center_city(mut h: Self, replace_palace: bool, population: i32)
+    fn set_population(mut h: Self, population: i32)
+    fn terrain_and_transients(mut h: Self, x: i32, y: i32, terrain: str, feature: Option<str>)
+    fn add_tile(mut h: Self, x: i32, y: i32)
+    fn improve(mut h: Self, x: i32, y: i32, improvement: str)
+    fn tile_gold(h: Self, x: i32, y: i32) -> f32
+    fn create_building(mut h: Self, unique: str)
+    fn set_specialist_slots_and_allocation(mut h: Self, count: i32)
+    fn install_building(mut h: Self)
+    fn update_city(mut h: Self)
+    // Check the entire source bucket, with all other stat values zero.
+    fn only_stat(h: Self, source: str, stat: str, expected: f32) -> bool
+    fn building_gold(h: Self) -> f32
+}
+pub fn run_case<H: Host>(mut h: H, scenario: Scenario) -> bool {
+    let radius: Option<i32> = .None
+    if scenario == .Grassland || scenario == .Farm { radius = .Some(2) }
+    if scenario == .WithoutForest { radius = .Some(3) }
+    h.reset(radius)
+    if scenario == .CivGold {
+        h.add_civ(.Some("[+2 Gold]"))
+        h.update_civ()
+        return h.only_gold(2.0f32)
+    }
+    if scenario == .Happiness {
+        h.add_civ(.Some("[+7 Happiness]"))
+        h.update_civ()
+        return h.happiness() == h.base_happiness() + 7
+    }
+    h.add_civ(.None)
+    let population = 1i32
+    if scenario == .Specialist || scenario == .Threshold { population = 2 }
+    if scenario == .Population { population = 4 }
+    if scenario == .Desert { h.terrain_and_transients(0, 0, "Desert", .None) }
+    h.add_center_city(true, population)
+    let unique = match scenario {
+        .Building => "[+1 Food]"
+        .City => "[+1 Production] [in this city]"
+        .Specialist => "[+3 Gold] from every specialist [in this city]"
+        .Population => "[+3 Gold] per [2] population [in this city]"
+        .Threshold => "[+3 Gold] <in cities with at least [3] [Population]>"
+        .Desert => "[+3 Gold] in cities on [Desert] tiles"
+        .Grassland => "[+4 Gold] from [Grassland] tiles [in all cities]"
+        .Farm => "[+4 Gold] from [{Grassland} {Farm}] tiles [in all cities]"
+        .WithoutForest => "[+4 Gold] from [Grassland] tiles without [Forest] [in this city]"
+        _ => return false
+    }
+    h.create_building(unique)
+    if scenario == .Specialist { h.set_specialist_slots_and_allocation(2) }
+    h.install_building()
+    if !radius.is_none() {
+        h.terrain_and_transients(0, 1, "Grassland", .None)
+        if scenario == .Farm { h.improve(0, 1, "Farm") }
+        if scenario != .WithoutForest { return h.tile_gold(0, 1) == 4.0f32 }
+        h.add_tile(0, 1)
+        let delta = h.tile_gold(0, 1) - 4.0f32
+        if !(delta >= -0.005f32 && delta <= 0.005f32) { return false }
+        h.terrain_and_transients(0, 2, "Grassland", .Some("Forest"))
+        h.add_tile(0, 2)
+        return h.tile_gold(0, 2) != 4.0f32
+    }
+    h.update_city()
+    match scenario {
+        .Building => h.only_stat("Buildings", "Food", 1.0f32)
+        .City => h.only_stat("Buildings", "Production", 1.0f32)
+        .Specialist => h.only_stat("Specialists", "Gold", 6.0f32)
+        .Population => h.building_gold() == 6.0f32
+        .Threshold => {
+            if h.building_gold() != 0.0f32 { return false }
+            h.set_population(5)
+            h.update_city()
+            h.building_gold() == 3.0f32
+        }
+        .Desert => {
+            if h.building_gold() != 3.0f32 { return false }
+            h.terrain_and_transients(0, 0, "Grassland", .None)
+            h.update_city()
+            h.building_gold() == 0.0f32
+        }
+        _ => false
+    }
+}
+pub fn main() {
+    let cases = scenarios()
+}

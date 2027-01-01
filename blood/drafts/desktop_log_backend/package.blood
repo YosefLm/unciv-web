@@ -1,0 +1,2 @@
+// Original: desktop/src/com/unciv/app/desktop/DesktopLogBackend.kt
+Package { name: "desktop_log_backend", caps: [], entry: "desktop_log_backend.main" }

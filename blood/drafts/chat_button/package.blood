@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/chat/ChatButton.kt
+Package { name: "chat_button", caps: [], entry: "chat_button.main" }

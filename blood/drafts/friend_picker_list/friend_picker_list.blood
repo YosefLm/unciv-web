@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/screens/multiplayerscreens/FriendPickerList.kt
+namespace friend_picker_list
+
+pub struct Picker { pub names: Vec<str>, pub displays: Map<str, u64>, pub vertical_pad: f32, pub row_pad: f32 }
+pub fn picker(available: [str]) -> Picker {
+    let names: Vec<str> = Vec.new()
+    let displays: Map<str, u64> = Map.new()
+    for name in available {
+        displays.insert(name.clone(), names.len())
+        names.push(name.clone())
+    }
+    .{ names: move names, displays: move displays, vertical_pad: 10.0, row_pad: 5.0 }
+}
+pub fn click(p: Picker, index: u64, selected: fn(str) -> ()) { selected(p.names[index]) }
+
+pub fn main() {
+    let _ = picker(["Alice", "Bob"])
+}

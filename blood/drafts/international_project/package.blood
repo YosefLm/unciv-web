@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/InternationalProject.kt
+Package { name: "international_project", entry: "international_project.main", caps: [] }

@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/modmanager/ModInfoAndActionPane.kt
+namespace mod_info_and_action_pane
+
+pub fn local_preview(jpg: bool, png: bool) -> str {
+    if jpg { return "preview.jpg" }
+    if png { return "preview.png" }
+    ""
+}
+pub fn preview_scale(current: str, incoming: str, width: f32, height: f32, limit: f32) -> f32 {
+    if current != incoming { return 0.0 }
+    let largest = if width > height { width } else { height }
+    if largest > limit { limit / largest } else { 1.0 }
+}
+
+pub fn main() {
+    let _ = local_preview(false, true)
+}

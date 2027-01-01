@@ -1,0 +1,158 @@
+// Original: core/src/com/unciv/models/ruleset/tile/TileResource.kt
+// Original: core/src/com/unciv/logic/MultiFilter.kt
+namespace tile_resource
+
+@derive(Copy, Eq)
+pub enum ResourceType { Luxury, Strategic, Bonus }
+
+pub struct DepositAmount { pub sparse: i32 = 1, pub normal: i32 = 2, pub abundant: i32 = 3 }
+pub struct Improvement {
+    pub name: str
+    pub replaces: Option<str>
+    pub improves_resources: Vec<str>
+}
+
+pub struct TileResource {
+    pub name: str
+    pub resource_type: ResourceType = .Bonus
+    pub terrains: Vec<str>
+    pub stats: [f32; 7] = [0.0; 7]
+    pub improvement_stats: Option<[f32; 7]> = .None
+    pub revealed_by: Option<str> = .None
+    pub improvement: Option<str> = .None
+    pub improved_by: Vec<str>
+    pub major_deposit: DepositAmount
+    pub minor_deposit: DepositAmount
+    // Host resolves both flags with IgnoreConditionals.
+    pub is_city_wide: bool = false
+    pub is_stockpiled: bool = false
+    priv ruleset: Option<u64> = .None
+    priv cached: Option<Vec<str>> = .None
+}
+
+pub fn TileResource.new(name: str) -> TileResource {
+    TileResource { name: name.clone(), terrains: [], improved_by: [],
+        major_deposit: DepositAmount {}, minor_deposit: DepositAmount {} }
+}
+
+pub fn TileResource.set_transients(mut r: TileResource, ruleset: u64) {
+    r.ruleset = .Some(ruleset)
+    r.cached = .None
+}
+
+pub fn TileResource.unique_target(r: TileResource) -> str { "Resource" }
+pub fn TileResource.make_link(r: TileResource) -> str { "Resource/${r.name}" }
+pub fn TileResource.sort_group(r: TileResource) -> i32 {
+    match r.resource_type { .Luxury => 0, .Strategic => 1, .Bonus => 2 }
+}
+pub fn TileResource.type_name(r: TileResource) -> str {
+    match r.resource_type { .Luxury => "Luxury", .Strategic => "Strategic", .Bonus => "Bonus" }
+}
+pub fn TileResource.subcategory(r: TileResource) -> str { "${r.type_name()} resource" }
+
+priv fn includes(names: [str], name: str) -> bool {
+    for item in names { if item == name { return true } }
+    false
+}
+
+pub fn TileResource.matches_single_filter(r: TileResource, filter: str) -> bool {
+    if filter == "any" || filter == "all" || filter == "All" || filter == r.name || filter == r.type_name() { return true }
+    let names: [str; 7] = ["Production", "Food", "Gold", "Science", "Culture", "Happiness", "Faith"]
+    if r.improvement_stats is .Some(stats) {
+        for i in 0..7 {
+            if stats[i] != 0.0 && filter == names[i] { return true }
+        }
+    }
+    false
+}
+
+// The host supplies tags matching the optional game context.
+pub fn TileResource.matches_filter(r: TileResource, filter: str, tags: [str]) -> bool {
+    if filter.starts_with("{") && filter.ends_with("}") && filter.contains("} {") {
+        let inner = filter[1..filter.len() - 1].clone()
+        for part in inner.split("} {") {
+            if !r.matches_filter(part, tags) { return false }
+        }
+        return true
+    }
+    if filter.starts_with("non-[") && filter.ends_with("]") {
+        return !r.matches_filter(filter[5..filter.len() - 1], tags)
+    }
+    r.matches_single_filter(filter) || includes(tags, filter)
+}
+
+priv fn add_once(mut names: Vec<str>, name: str) {
+    if !includes(names, name) { names.push(name.clone()) }
+}
+
+// Resolver returns ruleset iteration order. No ruleset is represented by None.
+pub fn TileResource.get_improvements(mut r: TileResource, resolve: u64 -> Vec<Improvement>, tags: [str]) -> Option<Vec<str>> {
+    if r.cached is .Some(names) { return .Some(names.clone()) }
+    let ruleset = r.ruleset ?? return .None
+    let names: Vec<str> = []
+    if r.improvement is .Some(name) { add_once(mut names, name) }
+    for name in r.improved_by { add_once(mut names, name) }
+    for improvement in resolve(ruleset) {
+        let matches = false
+        for filter in improvement.improves_resources {
+            if r.matches_filter(filter, tags) { matches = true; break }
+        }
+        if improvement.replaces is .Some(old) {
+            if includes(names, old) { matches = true }
+        }
+        if matches { add_once(mut names, improvement.name) }
+    }
+    r.cached = .Some(names.clone())
+    .Some(names)
+}
+
+pub fn is_improved_by(names: [str], improvement: str) -> bool { includes(names, improvement) }
+pub fn get_improving_improvement(names: [str], has_civ: bool, can_build: str -> bool) -> Option<str> {
+    if !has_civ { return .None }
+    for name in names { if can_build(name) { return .Some(name.clone()) } }
+    .None
+}
+
+pub struct ClimateRange { pub min_temp: f64, pub max_temp: f64, pub min_humidity: f64, pub max_humidity: f64 }
+
+// Rank is zero-based in descending continent size order. None means unlisted.
+pub struct Generation {
+    pub last_terrain: str
+    pub no_natural_generation: bool
+    pub blocked_by_terrain: bool
+    pub rank: Option<i32>
+    pub smaller: Vec<i32>
+    pub larger: Vec<i32>
+    pub temperature: Option<f64>
+    pub humidity: Option<f64>
+    pub conditions: Vec<ClimateRange>
+}
+
+pub fn TileResource.generates_naturally_on(r: TileResource, g: Generation) -> bool {
+    if !includes(r.terrains, g.last_terrain) || g.no_natural_generation || g.blocked_by_terrain { return false }
+    for count in g.smaller {
+        if g.rank is .Some(rank) { if rank < count { return false } }
+    }
+    for count in g.larger {
+        let rank = g.rank ?? return false
+        if rank >= count { return false }
+    }
+    let temp = g.temperature ?? return true
+    let humidity = g.humidity ?? return true
+    for c in g.conditions {
+        if !(temp >= c.min_temp && temp <= c.max_temp && humidity >= c.min_humidity && humidity <= c.max_humidity) { return false }
+    }
+    true
+}
+
+priv fn improvements(id: u64) -> Vec<Improvement> {
+    [Improvement { name: "Mine", replaces: .None, improves_resources: ["{Strategic} {Iron}"] }]
+}
+
+pub fn main() {
+    let resource = TileResource.new("Iron")
+    resource.resource_type = .Strategic
+    resource.set_transients(1)
+    let _ = resource.get_improvements(improvements, [])
+    let _ = resource.make_link()
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/managers/quests/QuestTargetHelpers.kt
+Package { name: "quest_target_helpers", caps: [], entry: "quest_target_helpers.main" }

@@ -16,3 +16,24 @@ test "ClippingImage Kotlin behavior" {
     assert on[3] is .Flush
     assert on[4] is .End
 }
+
+// Verify that the same host can reject one draw and accept the next.
+test "ClippingImage retries with current parent bounds and forwards zero alpha" {
+    let trace = ClipTrace { width: 0.0, height: 9.25, accepted: false, commands: [] }
+    draw_clipping_image(mut trace, 1.0)
+    assert trace.commands.len() == 2
+    let .Begin(x, y, w, h) = trace.commands[1] else { assert false; return }
+    assert x == 0.0 && y == 0.0 && w == 0.0 && h == 9.25
+    trace.width = 12.5
+    trace.height = 20.0
+    trace.accepted = true
+    draw_clipping_image(mut trace, 0.0)
+    assert trace.commands.len() == 7
+    assert trace.commands[2] is .Flush
+    let .Begin(_, _, width, height) = trace.commands[3] else { assert false; return }
+    assert width == 12.5 && height == 20.0
+    let .Draw(alpha) = trace.commands[4] else { assert false; return }
+    assert alpha == 0.0
+    assert trace.commands[5] is .Flush
+    assert trace.commands[6] is .End
+}

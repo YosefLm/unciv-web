@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/multiplayerscreens/MultiplayerScreen.kt
+namespace multiplayer_screen
+
+pub fn resign_name(civ: str, spectator: bool, player_id: str) -> str {
+    if civ == "" || spectator { return player_id.clone() }
+    civ.clone()
+}
+pub fn load_action(selected: bool, missing_mods: Vec<str>) -> str {
+    if !selected { return "Disabled" }
+    if missing_mods.len() == 0 { "Load" } else { "MissingMods" }
+}
+pub fn unselect(selected: str, removed: str) -> bool { selected == removed }
+
+pub fn main() {
+    let _ = load_action(true, ["mod"])
+}

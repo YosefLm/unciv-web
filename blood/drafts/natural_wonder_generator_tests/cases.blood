@@ -1,0 +1,110 @@
+// Original: tests/src/com/unciv/logic/map/mapgenerator/NaturalWonderGeneratorTests.kt
+namespace natural_wonder_generator_tests
+
+@derive(Copy, Eq)
+pub struct Coord { pub x: i32, pub y: i32 }
+priv fn at(x: i32, y: i32) -> Coord { Coord { x: x, y: y } }
+
+pub trait Scenario {
+    fn new_hex_game(mut h: Self, radius: i32, terrain: str)
+    fn select_wonder(mut h: Self, name: str)
+    fn set_terrain(mut h: Self, pos: Coord, terrain: str)
+    fn set_feature(mut h: Self, pos: Coord, feature: str)
+    fn set_resource(mut h: Self, pos: Coord, resource: str)
+    fn set_improvement_basic(mut h: Self, pos: Coord, improvement: str)
+    fn neighbors(h: Self, pos: Coord) -> Vec<Coord>
+    fn set_river(mut h: Self, pos: Coord, other: Coord, connected: bool)
+    fn place_wonder(mut h: Self, pos: Coord)
+    fn terrain(h: Self, pos: Coord) -> str
+    fn freshwater(h: Self, pos: Coord) -> bool
+    fn river(h: Self, pos: Coord, other: Coord) -> bool
+    fn water(h: Self, pos: Coord) -> bool
+    fn features_empty(h: Self, pos: Coord) -> bool
+    fn has_resource(h: Self, pos: Coord) -> bool
+    fn has_improvement(h: Self, pos: Coord) -> bool
+    fn check(mut h: Self, pos: Coord, condition: bool, expectation: str)
+}
+
+priv fn setup<H: Scenario>(mut h: H) {
+    h.new_hex_game(3, "Grassland")
+    h.select_wonder("Rock of Gibraltar")
+}
+
+priv fn expect_terrain<H: Scenario>(mut h: H, pos: Coord, terrain: str) {
+    let ok = h.terrain(pos) == terrain
+    h.check(pos, ok, terrain)
+}
+
+pub fn connected_lakes<H: Scenario>(mut h: H) {
+    setup(mut h)
+    let tiles: Vec<Coord> = [at(1, 0), at(2, 0), at(3, 0)]
+    for tile in tiles { h.set_terrain(tile, "Lakes") }
+    h.place_wonder(at(0, 0))
+    for tile in tiles {
+        expect_terrain(mut h, tile, "Coast")
+        let fresh = false
+        for neighbor in h.neighbors(tile) {
+            if h.freshwater(neighbor) { fresh = true; break }
+        }
+        h.check(tile, !fresh, "No neighboring freshwater terrain")
+    }
+}
+
+pub fn filters_and_clearing<H: Scenario>(mut h: H) {
+    setup(mut h)
+    let land = at(1, 0)
+    h.set_terrain(at(0, 1), "Coast")
+    h.set_terrain(at(-1, 0), "Ocean")
+    h.set_terrain(at(0, -1), "Mountain")
+    h.set_terrain(at(-3, -3), "Lakes")
+    h.set_feature(land, "Forest")
+    h.set_resource(land, "Deer")
+    h.set_improvement_basic(land, "Camp")
+    h.place_wonder(at(0, 0))
+    expect_terrain(mut h, land, "Coast")
+    let water = h.water(land)
+    let empty = h.features_empty(land)
+    let resource = h.has_resource(land)
+    let improvement = h.has_improvement(land)
+    h.check(land, water, "Water")
+    h.check(land, empty, "No terrain features")
+    h.check(land, !resource, "No resource")
+    h.check(land, !improvement, "No improvement")
+    expect_terrain(mut h, at(0, 1), "Coast")
+    expect_terrain(mut h, at(-1, 0), "Coast")
+    expect_terrain(mut h, at(0, -1), "Mountain")
+    expect_terrain(mut h, at(-3, -3), "Lakes")
+}
+
+pub fn river_edges<H: Scenario>(mut h: H) {
+    setup(mut h)
+    let tiles: Vec<Coord> = [at(1, 0), at(2, 0)]
+    for tile in tiles { h.set_terrain(tile, "Lakes") }
+    for tile in tiles {
+        let neighbors = h.neighbors(tile)
+        for neighbor in neighbors { h.set_river(tile, neighbor, true) }
+    }
+    h.place_wonder(at(0, 0))
+    for tile in tiles {
+        expect_terrain(mut h, tile, "Coast")
+        let connected = false
+        for neighbor in h.neighbors(tile) {
+            if h.river(tile, neighbor) { connected = true; break }
+        }
+        h.check(tile, !connected, "All river edges removed")
+    }
+}
+
+pub enum Case { ConnectedLakes, FiltersAndClearing, RiverEdges }
+pub fn cases() -> Vec<Case> { [.ConnectedLakes, .FiltersAndClearing, .RiverEdges] }
+pub fn run_case<H: Scenario>(mut h: H, scenario: Case) {
+    match scenario {
+        .ConnectedLakes => connected_lakes(mut h),
+        .FiltersAndClearing => filters_and_clearing(mut h),
+        .RiverEdges => river_edges(mut h)
+    }
+}
+
+pub fn main() {
+    let scenarios = cases()
+}

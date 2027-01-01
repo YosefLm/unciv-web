@@ -1,0 +1,88 @@
+// Original: core/src/com/unciv/logic/civilization/managers/RuinsManager.kt
+namespace ruins_manager
+
+// Transient ruleset and civilization state are supplied for each selection.
+// Cloning the manager copies just the two serialized reward names.
+pub struct RuinsManager { priv previous: str, priv latest: str }
+
+pub fn RuinsManager.new() -> RuinsManager { RuinsManager { previous: "", latest: "" } }
+
+pub struct Reward {
+    pub name: str, pub weight: i32, pub notification: str, pub uniques: Vec<u64>,
+    pub disabled_by_settings: bool, pub unavailable: bool, pub only_available_conditions_met: bool
+}
+
+// The host binds the triggering unit and its live cache, and uses the tile's
+// Vector2 hash as the seed for Kotlin Random.nextInt(bound).
+pub trait RuinsHost {
+    fn reset_tile_random(mut host: Self)
+    fn next_index(mut host: Self, bound: u64) -> u64
+    fn applies(host: Self, unique: u64) -> bool
+    fn multiplier(host: Self, unique: u64) -> i32
+    fn trigger(mut host: Self, unique: u64, notification: str, source: str) -> bool
+}
+
+priv fn possible(manager: RuinsManager, reward: Reward) -> bool {
+    reward.name != manager.previous && reward.name != manager.latest &&
+        !reward.disabled_by_settings && !reward.unavailable && reward.only_available_conditions_met
+}
+
+pub fn RuinsManager.select_next_ruins_reward<H: RuinsHost>(mut manager: RuinsManager, rewards: [Reward], mut host: H) {
+    let candidates: Vec<u64> = []
+    for i in 0..rewards.len() {
+        let reward = rewards[i]
+        if !possible(manager, reward) { continue }
+        assert reward.weight >= 0
+        for j in 0..reward.weight.to_u64() { candidates.push(i) }
+    }
+    host.reset_tile_random()
+    let remaining = candidates.len()
+    while remaining > 1 {
+        let index = host.next_index(remaining)
+        remaining -= 1
+        let temp = candidates[remaining]
+        candidates[remaining] = candidates[index]
+        candidates[index] = temp
+    }
+
+    for index in candidates {
+        let reward = rewards[index]
+        let effective = false
+        for unique in reward.uniques {
+            if !host.applies(unique) { continue }
+            let times = host.multiplier(unique)
+            if times <= 0 { continue }
+            for n in 0..times.to_u64() {
+                // Continue activating the other effects after a successful trigger.
+                if host.trigger(unique, reward.notification, "from the ruins") { effective = true }
+            }
+        }
+        if effective {
+            manager.previous = manager.latest.clone()
+            manager.latest = reward.name.clone()
+            return
+        }
+    }
+}
+
+priv struct DraftHost { triggered: bool }
+impl RuinsHost for DraftHost {
+    fn reset_tile_random(mut host: Self) {}
+    fn next_index(mut host: Self, bound: u64) -> u64 { 0 }
+    fn applies(host: Self, unique: u64) -> bool { true }
+    fn multiplier(host: Self, unique: u64) -> i32 { 1 }
+    fn trigger(mut host: Self, unique: u64, notification: str, source: str) -> bool {
+        host.triggered = true
+        true
+    }
+}
+
+pub fn main() {
+    let manager = RuinsManager.new()
+    let host = DraftHost { triggered: false }
+    let rewards = [Reward {
+        name: "Gold", weight: 1, notification: "Gold", uniques: [1u64],
+        disabled_by_settings: false, unavailable: false, only_available_conditions_met: true
+    }]
+    manager.select_next_ruins_reward(rewards, mut host)
+}

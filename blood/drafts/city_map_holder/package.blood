@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/CityMapHolder.kt
+Package { name: "city_map_holder", caps: [], entry: "city_map_holder.main" }

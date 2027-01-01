@@ -1,0 +1,151 @@
+// Original: core/src/com/unciv/logic/city/CityResources.kt
+namespace city_resources
+
+@derive(Copy, Eq)
+pub enum ResourceType { Bonus, Strategic, Luxury }
+
+pub struct Resource {
+    pub name: str, pub kind: ResourceType, pub city_wide: bool, pub stockpiled: bool,
+    pub stock: i32, pub civ_amount: i32, pub matching_percent_bonuses: Vec<f32>
+}
+
+@derive(Copy)
+pub struct Amount { pub resource: u64, pub amount: i32 }
+pub struct Tile {
+    pub deposit: Option<Amount>, pub provides: bool, pub unpillaged: bool,
+    pub produced: Vec<Amount>, pub consumed: Vec<Amount>
+}
+pub struct Building { pub free: bool, pub requirements: Vec<Amount> }
+pub struct Supply { pub resource: u64, pub origin: str, pub amount: i32 }
+
+// Host resolves matching unique filters and skips unknown resources and stats.
+// Stat contributions come from matching buildings and worked, unpillaged improvements.
+pub struct Conversion {
+    pub resource: u64, pub origin: str, pub percent: f64,
+    pub buildings: Vec<f32>, pub improvements: Vec<f32>
+}
+pub struct Uniques { pub direct: Vec<Supply>, pub conversions: Vec<Conversion> }
+pub struct City {
+    pub resources: Vec<Resource>, pub tiles: Vec<Tile>, pub buildings: Vec<Building>,
+    pub extra_luxury: bool, pub mercantile_capital_resource: Option<u64>,
+    pub local: Uniques, pub including_civ: Uniques
+}
+
+@overflow(wrap)
+priv fn add(mut rows: Vec<Supply>, resource: u64, origin: str, amount: i32) {
+    if amount == 0 { return }
+    for i in 0..rows.len() {
+        if rows[i].resource != resource || rows[i].origin != origin { continue }
+        rows[i].amount += amount
+        if rows[i].amount == 0 { let _ = rows.remove(i) ?? return }
+        return
+    }
+    rows.push(Supply { resource, origin: origin.clone(), amount })
+}
+
+priv fn modify(mut rows: Vec<Supply>, resources: [Resource]) {
+    for i in 0..rows.len() {
+        let id = rows[i].resource
+        if resources[id].matching_percent_bonuses.is_empty() { continue }
+        let modifier = 1.0f32
+        for percent in resources[id].matching_percent_bonuses { modifier += percent / 100.0 }
+        rows[i].amount = (rows[i].amount.to_f32() * modifier).to_i32()
+    }
+}
+
+priv fn merge(mut rows: Vec<Supply>, other: [Supply]) {
+    for row in other { add(mut rows, row.resource, row.origin, row.amount) }
+}
+
+priv fn base_supply(city: City) -> Vec<Supply> {
+    let tiles: Vec<Supply> = []
+    let improvements: Vec<Supply> = []
+    for tile in city.tiles {
+        if tile.provides {
+            if tile.deposit is .Some(deposit) {
+                let kind = city.resources[deposit.resource].kind
+                let amount = if kind == .Strategic { deposit.amount } else { 1 }
+                if kind == .Luxury && city.extra_luxury { amount += 1 }
+                if amount > 0 { add(mut tiles, deposit.resource, "Tiles", amount) }
+            }
+        }
+        if tile.unpillaged {
+            for a in tile.produced { add(mut improvements, a.resource, "Improvements", a.amount) }
+        }
+    }
+    modify(mut tiles, city.resources)
+    modify(mut improvements, city.resources)
+    // Only production is modified. Consumption is deducted at face value.
+    for tile in city.tiles {
+        if !tile.unpillaged { continue }
+        for a in tile.consumed { add(mut improvements, a.resource, "Improvements", -a.amount) }
+    }
+    let rows: Vec<Supply> = []
+    merge(mut rows, tiles)
+    merge(mut rows, improvements)
+    for building in city.buildings {
+        if building.free { continue }
+        for a in building.requirements { add(mut rows, a.resource, "Buildings", -a.amount) }
+    }
+    if city.mercantile_capital_resource is .Some(id) { add(mut rows, id, "Mercantile City-State", 1) }
+    rows
+}
+
+priv fn unique_supply(resources: [Resource], uniques: Uniques) -> Vec<Supply> {
+    let rows: Vec<Supply> = []
+    merge(mut rows, uniques.direct)
+    for c in uniques.conversions {
+        let buildings = 0.0f64
+        let improvements = 0.0f64
+        for value in c.buildings { buildings += value.to_f64() }
+        for value in c.improvements { if value > 0.0 { improvements += value.to_f64() } }
+        let total = buildings + improvements
+        if total > 0.0 {
+            add(mut rows, c.resource, c.origin, (total * (c.percent / 100.0)).to_i32())
+        }
+    }
+    modify(mut rows, resources)
+    rows
+}
+
+pub fn generated_by_city(city: City) -> Vec<Supply> {
+    let result = base_supply(city)
+    merge(mut result, unique_supply(city.resources, city.local))
+    result
+}
+
+pub fn available_to_city(city: City) -> Vec<Supply> {
+    let rows = base_supply(city)
+    merge(mut rows, unique_supply(city.resources, city.including_civ))
+    let result: Vec<Supply> = []
+    for row in rows {
+        if city.resources[row.resource].city_wide { result.push(row.clone()) }
+    }
+    result
+}
+
+pub fn available_amount(city: City, id: u64) -> i32 {
+    if id >= city.resources.len() { return 0 }
+    if !city.resources[id].city_wide { return city.resources[id].civ_amount }
+    if city.resources[id].stockpiled { return city.resources[id].stock }
+    let total = 0i32
+    for row in available_to_city(city) { if row.resource == id { total += row.amount } }
+    total
+}
+
+pub fn amount_by_name(city: City, name: str) -> i32 {
+    for i in 0..city.resources.len() {
+        if city.resources[i].name == name { return available_amount(city, i) }
+    }
+    0
+}
+
+pub fn main() {
+    let uniques = Uniques { direct: [], conversions: [] }
+    let city = City {
+        resources: [], tiles: [], buildings: [], extra_luxury: false, mercantile_capital_resource: .None,
+        local: uniques.clone(), including_civ: uniques
+    }
+    let _ = generated_by_city(city)
+    let _ = amount_by_name(city, "Iron")
+}

@@ -1,0 +1,140 @@
+// Original: core/src/com/unciv/logic/civilization/managers/GreatPersonManager.kt
+namespace great_person_manager
+
+// Host supplies equivalent units after settings filtering and resolves GPPointPool.
+pub struct Civilization {
+    pub spectator: bool, pub speed: f32, pub people: Vec<str>,
+    pub pools: Map<str, str>, pub city_points: Vec<Map<str, i32>>
+}
+
+pub trait Grants {
+    fn place_at_capital(mut host: Self, name: str) -> Option<u64>
+    fn notify_maya_long_count(mut host: Self, message: str)
+}
+
+// No transient civilization reference is stored. Blood clone copies the counters and pool.
+pub struct GreatPersonManager {
+    pub next_people: Map<str, i32>, pub next_generals: Map<str, i32>,
+    pub people: Map<str, i32>, pub generals: Map<str, i32>,
+    pub points_for_next_great_general: i32, pub great_general_points: i32,
+    pub free_people: i32, pub maya_limited: i32, pub long_count_pool: Set<str>
+}
+
+pub fn GreatPersonManager.new() -> GreatPersonManager {
+    GreatPersonManager {
+        next_people: Map.new(), next_generals: Map.new(), people: Map.new(), generals: Map.new(),
+        points_for_next_great_general: 200, great_general_points: 0,
+        free_people: 0, maya_limited: 0, long_count_pool: Set.new()
+    }
+}
+
+priv fn put(mut counter: Map<str, i32>, name: str, amount: i32) {
+    if amount == 0 { let _ = counter.shift_remove(name) }
+    else { counter.insert(name.clone(), amount) }
+}
+
+@overflow(wrap)
+priv fn add(mut counter: Map<str, i32>, name: str, amount: i32) {
+    let old = counter.lookup_str(name) ?? 0
+    put(mut counter, name, old + amount)
+}
+
+pub fn GreatPersonManager.points_required(mut m: GreatPersonManager, civ: Civilization, person: str) -> i32 {
+    let key = civ.pools.lookup_str(person) ?? ""
+    let base = m.next_people.lookup_str(key) ?? 0
+    if base == 0 {
+        base = 100
+        m.next_people.insert(key, base)
+    }
+    let scaled = base.to_f32() * civ.speed
+    if scaled >= 2147483648.0 { return 2147483647 }
+    if scaled <= -2147483648.0 { return -2147483647 - 1 }
+    if scaled != scaled { return 0 }
+    scaled.to_i32()
+}
+
+@overflow(wrap)
+pub fn GreatPersonManager.get_new_great_person(mut m: GreatPersonManager, civ: Civilization) -> Option<str> {
+    for i in 0..m.generals.len() {
+        let unit = m.generals.keys_view()[i].clone()
+        let value = m.generals.values_view()[i]
+        let required = m.next_generals.lookup_str(unit) ?? 0
+        if required == 0 {
+            required = 200
+            m.next_generals.insert(unit.clone(), required)
+        }
+        if value >= required {
+            put(mut m.generals, unit, value - required)
+            put(mut m.next_generals, unit, required + 50)
+            return .Some(unit)
+        }
+    }
+    for i in 0..m.people.len() {
+        let person = m.people.keys_view()[i].clone()
+        let value = m.people.values_view()[i]
+        let required = m.points_required(civ, person)
+        if value >= required {
+            put(mut m.people, person, value - required)
+            let key = civ.pools.lookup_str(person) ?? ""
+            let base = m.next_people.lookup_str(key) ?? 100
+            put(mut m.next_people, key, base * 2)
+            return .Some(person)
+        }
+    }
+    .None
+}
+
+pub fn GreatPersonManager.add_points(mut m: GreatPersonManager, name: str, amount: i32) {
+    add(mut m.people, name, amount)
+}
+
+priv fn merge_points(mut counter: Map<str, i32>, source: Map<str, i32>) {
+    for i in 0..source.len() { add(mut counter, source.keys_view()[i], source.values_view()[i]) }
+}
+
+pub fn next_turn_points(civ: Civilization) -> Map<str, i32> {
+    let result: Map<str, i32> = Map.new()
+    for city in civ.city_points { merge_points(mut result, city) }
+    result
+}
+
+pub fn GreatPersonManager.add_all(mut m: GreatPersonManager, points: Map<str, i32>) {
+    merge_points(mut m.people, points)
+}
+
+pub fn GreatPersonManager.trigger_mayan_great_person<H: Grants>(mut m: GreatPersonManager, civ: Civilization, mut host: H) {
+    if civ.spectator { return }
+    if m.long_count_pool.is_empty() {
+        for name in civ.people { m.long_count_pool.insert(name.clone()) }
+    }
+    m.free_people += 1
+    m.maya_limited += 1
+    host.notify_maya_long_count("{A new b'ak'tun has just begun!}\n{A Great Person joins you!}")
+}
+
+pub fn GreatPersonManager.free_options(m: GreatPersonManager, civ: Civilization) -> Set<str> {
+    let options: Set<str> = Set.new()
+    if m.free_people <= 0 || civ.city_points.is_empty() { return options }
+    for name in civ.people {
+        if m.maya_limited <= 0 || m.long_count_pool.contains(name) { options.insert(name.clone()) }
+    }
+    options
+}
+
+pub fn GreatPersonManager.choose_free<H: Grants>(mut m: GreatPersonManager, civ: Civilization, name: str, mut host: H) -> Option<u64> {
+    if !m.free_options(civ).contains(name) { return .None }
+    let unit = host.place_at_capital(name) ?? return .None
+    m.free_people -= 1
+    if m.maya_limited > 0 {
+        m.maya_limited -= 1
+        let _ = m.long_count_pool.remove(name)
+    }
+    .Some(unit)
+}
+
+pub fn main() {
+    let civ = Civilization { spectator: false, speed: 1.0, people: [], pools: Map.new(), city_points: [] }
+    let manager = GreatPersonManager.new()
+    manager.add_points("Great Scientist", 100)
+    let _ = manager.get_new_great_person(civ)
+}

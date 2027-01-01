@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/civilization/NextTurnAutomation.kt
+Package { name: "next_turn_automation", caps: [], entry: "next_turn_automation.main" }

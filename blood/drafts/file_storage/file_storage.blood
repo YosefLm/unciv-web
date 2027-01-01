@@ -1,0 +1,62 @@
+// Original: core/src/com/unciv/logic/multiplayer/storage/FileStorage.kt
+namespace file_storage
+
+// Optional handles preserve the host exception cause without exposing it as UI text.
+pub enum StorageError {
+    Conflict,
+    RateLimitReached(i32),
+    MultiplayerFileNotFound(Option<u64>),
+    MultiplayerAuth(Option<u64>),
+    FileNotFound,
+    Io(u64)
+}
+
+pub fn StorageError.showable_message(error: StorageError) -> Option<str> {
+    match error {
+        .RateLimitReached(seconds) => .Some("Server limit reached! Please wait for [$seconds] seconds")
+        .MultiplayerFileNotFound(_) => .Some("File could not be found on the multiplayer server")
+        .MultiplayerAuth(_) => .Some("Authentication failed")
+        _ => .None
+    }
+}
+
+@derive(Copy, Eq)
+pub enum AuthStatus { Unauthorized, Unregistered, Verified, Unknown }
+
+pub fn AuthStatus.name(status: AuthStatus) -> str {
+    match status {
+        .Unauthorized => "UNAUTHORIZED"
+        .Unregistered => "UNREGISTERED"
+        .Verified => "VERIFIED"
+        .Unknown => "UNKNOWN"
+    }
+}
+
+// A Java Date is represented by signed milliseconds since the Unix epoch.
+pub struct FileMetaData { pub modified_ms: Option<i64> }
+pub fn FileMetaData.get_last_modified(meta: FileMetaData) -> Option<i64> { meta.modified_ms }
+
+pub enum StorageResult<T> { Success(T), Failure(StorageError) }
+pub struct InputStream { pub handle: u64 }
+
+// A successful load transfers the stream to the caller. Read incrementally
+// until an empty chunk, then close even if a read or parsing step failed.
+pub trait FileStorage {
+    fn save_file_data(mut storage: Self, file_name: str, data: str) -> Option<StorageError>
+    fn load_file_data(mut storage: Self, file_name: str) -> StorageResult<InputStream>
+    fn read_chunk(mut storage: Self, stream: InputStream, max_bytes: u64) -> StorageResult<Vec<u8>>
+    fn close_stream(mut storage: Self, move stream: InputStream) -> Option<StorageError>
+    fn get_file_meta_data(mut storage: Self, file_name: str) -> StorageResult<FileMetaData>
+    fn delete_file(mut storage: Self, file_name: str) -> Option<StorageError>
+    fn authenticate(mut storage: Self, user_id: str, password: str) -> StorageResult<bool>
+    fn set_password(mut storage: Self, new_password: str) -> StorageResult<bool>
+    fn check_auth_status(mut storage: Self, user_id: str, password: str) -> AuthStatus
+}
+
+pub fn main() {
+    let metadata = FileMetaData { modified_ms: .None }
+    let _ = metadata.get_last_modified()
+    let _ = AuthStatus.Unknown.name()
+    let error = StorageError.RateLimitReached(30)
+    let _ = error.showable_message()
+}

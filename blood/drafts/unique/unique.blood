@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/models/ruleset/unique/Unique.kt
+namespace unique
+
+pub fn applies(ignore: bool, timed: bool, conditions: Vec<bool>) -> bool {
+    if ignore || timed { return true }
+    for condition in conditions { if !condition { return false } }
+    true
+}
+pub fn deprecated(known: bool, old_placeholder: bool) -> bool { !known && old_placeholder }
+
+pub fn main() {
+    let _ = applies(false, false, [true, false])
+}

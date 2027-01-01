@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/ui/components/LineChartTests.kt
+Package { name: "line_chart_tests", caps: [], entry: "line_chart_tests.main" }

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/translations/TranslationFileWriter.kt
+Package { name: "translation_file_writer", entry: "translation_file_writer.main", caps: [] }

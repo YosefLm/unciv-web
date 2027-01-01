@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/AcceptModErrorsPopup.kt
+namespace accept_mod_errors_popup
+
+pub struct Prompt { pub width: f32, pub wrap_title: bool, pub question: str, pub warnings: str, pub dismiss_behind: bool }
+pub fn prompt(stage: f32, preferred: f32, errors: str) -> Prompt {
+    let limit = stage * 0.9 - 50.0
+    let width = if preferred > limit { limit } else if preferred < limit / 2.0 { limit / 2.0 } else { preferred }
+    let warnings = errors.replace("Error:", "«RED»Error«»:").replace("Warning:", "«GOLD»Warning«»:").replace("OK:", "«GREEN»OK«»:")
+    .{ width, wrap_title: preferred > width, question: "Are you really sure you want to play with the following known problems?", warnings: move warnings, dismiss_behind: false }
+}
+
+pub fn main() {
+    let _ = prompt(800.0, 900.0, "Error: mod")
+}

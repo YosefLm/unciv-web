@@ -1,0 +1,190 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/worldmap/WorldMapTileUpdater.kt
+namespace world_map_tile_updater
+
+// Target is RGB (237, 41, 57). None alpha uses the layer's own default.
+pub enum Color { White, Blue, Cyan, Purple, Red, Sky, Orange, Firebrick, Target }
+pub enum Command {
+    UpdateGroup(u64, u64), ResetOverlay(u64), DimImprovement(u64), DimPopulation(u64),
+    LowerCityButton(u64), SelectFlag(u64, u64), RemoveUnitOverlays,
+    Highlight(u64, Color, Option<f32>), Terrain(u64, Color, Option<f32>),
+    Crosshair(u64, Option<f32>), GoodCity(u64), Zoom(f32)
+}
+
+pub struct Group {
+    pub tile: u64
+    pub city_center: bool
+    // Shown improvement exists and is neither a barbarian camp nor ruins.
+    pub dimmable_improvement: bool
+}
+
+pub struct Reachable {
+    pub tile: u64
+    pub distance: i32
+    pub selected_distance: i32
+    pub explored: bool
+    pub can_move: bool
+    pub unknown_passable: bool
+}
+
+pub struct Attack { pub tile: u64, pub from_tile: u64, pub visible: bool }
+pub struct Site { pub tile: u64, pub score: f32 }
+pub struct Unit {
+    pub id: u64
+    pub tile: u64
+    pub air: bool
+    pub military: bool
+    pub paradrop: bool
+    pub air_sweep: bool
+    pub nuclear: bool
+    pub blast_radius: i32
+    pub range: i32
+    pub cannot_move: bool
+    pub has_road_improvement: bool
+    pub swappable: Vec<u64>
+    pub road_choices: Vec<u64>
+    pub road_path: Vec<u64>
+    pub reachable: Vec<Reachable>
+    pub attack_range: Vec<u64>
+    pub movement_path: Vec<u64>
+    pub automating_road: bool
+    pub future_road: Option<Vec<u64>>
+    pub destination: Option<u64>
+    pub attacks: Vec<Attack>
+    pub founder: bool
+    // Host supplies city ranker candidates from radius five.
+    pub sites: Vec<Site>
+}
+
+pub struct World {
+    pub civ: u64
+    pub groups: Vec<Group>
+    pub selected: Option<u64> = .None
+    pub scale: f32 = 1.0
+    pub single_tap: bool = false
+    pub circles: bool = true
+    pub suggest_sites: bool = false
+    pub swapping: bool = false
+    pub connecting: bool = false
+    pub has_overlays: bool = false
+    // Some(empty) indicates selection with no legal targets.
+    pub spy_destinations: Option<Vec<u64>> = .None
+    pub city_bombardable: Option<Vec<u64>> = .None
+    pub units: Vec<Unit>
+}
+
+priv fn present(world: World, tile: u64) -> bool {
+    for group in world.groups { if group.tile == tile { return true } }
+    false
+}
+
+priv fn show_sites(sites: [Site], mut out: Vec<Command>) {
+    let order: Vec<u64> = []
+    for i in 0..sites.len() {
+        if sites[i].score < 50.0 { continue }
+        let j = order.len()
+        order.push(i)
+        while j > 0 && sites[i].score > sites[order[j - 1]].score {
+            order[j] = order[j - 1]
+            j -= 1
+        }
+        order[j] = i
+    }
+    for i in 0..order.len() {
+        if i == 3 { break }
+        out.push(.GoodCity(sites[order[i]].tile))
+    }
+}
+
+priv fn update_unit(w: World, u: Unit, mut out: Vec<Command>) {
+    if !present(w, u.tile) { return }
+    if !u.air { out.push(.SelectFlag(u.tile, u.id)) }
+    if u.military {
+        for g in w.groups {
+            out.push(.DimPopulation(g.tile))
+            if g.dimmable_improvement { out.push(.DimImprovement(g.tile)) }
+        }
+    }
+    let alpha: f32 = if w.single_tap { 0.7 } else { 0.3 }
+    if w.swapping {
+        for t in u.swappable { out.push(.Highlight(t, .Purple, .Some(alpha))) }
+        return
+    }
+    if w.connecting {
+        if !u.has_road_improvement { return }
+        for t in u.road_choices { out.push(.Highlight(t, .Red, .Some(0.3))) }
+        for t in u.road_path { out.push(.Highlight(t, .Orange, .Some(0.8))) }
+        return
+    }
+    let blast = u.nuclear && w.selected is .Some(_) && w.selected != .Some(u.tile) && u.blast_radius >= 0
+    for t in u.reachable {
+        if u.air && !u.air_sweep {
+            if blast && t.selected_distance <= u.blast_radius {
+                out.push(.Terrain(t.tile, .Firebrick, .Some(0.6)))
+            } else if t.distance <= u.range {
+                out.push(.Terrain(t.tile, .Red, .None))
+            } else if t.explored && t.distance <= u.range * 2 {
+                let color: Color = if t.can_move { .White } else { .Blue }
+                out.push(.Terrain(t.tile, color, .None))
+            }
+        }
+        if t.can_move || (t.unknown_passable && !u.air) {
+            let color: Color = if u.paradrop { .Blue } else { .White }
+            if w.circles { out.push(.Highlight(t.tile, color, .Some(alpha))) }
+            else { out.push(.Terrain(t.tile, color, .Some(0.4))) }
+        }
+    }
+    if u.cannot_move && u.air && !u.air_sweep {
+        for t in u.attack_range { out.push(.Highlight(t, .Red, .Some(0.3))) }
+    }
+    for t in u.movement_path { out.push(.Highlight(t, .Sky, .Some(0.8))) }
+    if u.automating_road {
+        let .Some(path) = u.future_road else { return }
+        for t in path { out.push(.Highlight(t, .Orange, .Some(alpha))) }
+    }
+    if u.destination is .Some(t) { out.push(.Highlight(t, .White, .Some(0.7))) }
+    if u.military {
+        let seen: Map<u64, bool> = Map.new()
+        for attack in u.attacks {
+            if !u.nuclear && !attack.visible { continue }
+            if seen.lookup(attack.tile) is .Some(_) { continue }
+            seen.insert(attack.tile, true)
+            out.push(.Highlight(attack.tile, .Target, .None))
+            let strength: f32 = if attack.from_tile != u.tile { 0.5 } else { 1.0 }
+            out.push(.Crosshair(attack.tile, .Some(strength)))
+            if w.selected == .Some(attack.tile) { out.push(.Highlight(attack.from_tile, .Sky, .Some(0.7))) }
+        }
+    }
+    if u.founder && w.suggest_sites { show_sites(u.sites, mut out) }
+}
+
+pub fn update_tiles(w: World) -> Vec<Command> {
+    let out: Vec<Command> = []
+    for g in w.groups { out.push(.UpdateGroup(g.tile, w.civ)) }
+    if w.spy_destinations is .Some(destinations) {
+        for g in w.groups {
+            out.push(.ResetOverlay(g.tile))
+            if !g.city_center { out.push(.DimImprovement(g.tile)) }
+            out.push(.LowerCityButton(g.tile))
+        }
+        for t in destinations { out.push(.Highlight(t, .Cyan, .Some(0.7))) }
+    } else if w.city_bombardable is .Some(tiles) {
+        for t in tiles {
+            out.push(.Highlight(t, .Target, .None))
+            out.push(.Crosshair(t, .None))
+        }
+        if w.connecting && !w.units.is_empty() { update_unit(w, w.units[0], mut out) }
+    } else if !w.units.is_empty() {
+        for unit in w.units { update_unit(w, unit, mut out) }
+    } else if w.has_overlays { out.push(.RemoveUnitOverlays) }
+    if w.selected is .Some(t) {
+        if present(w, t) { out.push(.Highlight(t, .White, .None)) }
+    }
+    out.push(.Zoom(w.scale))
+    out
+}
+
+pub fn main() {
+    let w = World { civ: 1, groups: [Group { tile: 3, city_center: true, dimmable_improvement: false }],
+        selected: .Some(3), spy_destinations: .Some([3]), units: [] }
+    let _ = update_tiles(w)
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/options/ModCheckTab.kt
+Package { name: "mod_check_tab", caps: [], entry: "mod_check_tab.main" }

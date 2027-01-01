@@ -1,0 +1,156 @@
+// Original: core/src/com/unciv/logic/automation/civilization/ThreatManager.kt
+namespace threat_manager
+
+@derive(Copy)
+pub struct Unit { pub id: u64, pub tile: u64, pub military: bool, pub enemy: bool, pub attack_range: i32 }
+
+pub struct Tile {
+    pub explored: bool, pub visible: bool, pub enemy_city_bombard: Option<i32>,
+    pub visible_units: Vec<Unit>
+}
+
+// Host supplies the current civilization's explored rings in game order.
+pub trait World {
+    fn tile(world: Self, id: u64) -> Tile from {}
+    fn ring(world: Self, center: u64, distance: i32) -> Vec<u64> from {}
+    fn terrain_damage(world: Self, unit: u64, tile: u64) -> i32
+}
+
+@derive(Copy)
+priv struct Hit { id: u64, distance: i32 }
+priv struct Search { searched: i32, hits: Vec<Hit> }
+pub struct Cache { priv searches: Map<u64, Search> }
+
+pub fn Cache.new() -> Cache { Cache { searches: Map.new() } }
+
+pub fn does_tile_have_military_enemy(tile: Tile) -> bool {
+    if !tile.explored { return false }
+    if tile.enemy_city_bombard.is_some() { return true }
+    if !tile.visible { return false }
+    for unit in tile.visible_units { if unit.military && unit.enemy { return true } }
+    false
+}
+
+// Revalidate cached hits and extend only beyond the last explored ring.
+// Nearest queries retain farther hits even when the caller has a lower limit.
+priv fn search<W: World>(world: W, mut cache: Cache, center: u64, limit: i32, nearest: bool) -> Vec<Hit> {
+    let old = cache.searches.lookup(center) ?? Search { searched: 0, hits: [] }
+    let hits: Vec<Hit> = []
+    let result: Vec<Hit> = []
+    for hit in old.hits {
+        if (nearest && !result.is_empty()) || (!nearest && hit.distance > limit) {
+            hits.push(hit)
+            continue
+        }
+        if does_tile_have_military_enemy(world.tile(hit.id)) {
+            hits.push(hit)
+            result.push(hit)
+        }
+    }
+    let searched = old.searched
+    if !nearest || result.is_empty() {
+        let distance = std.num.max(searched, 0)
+        while distance < limit {
+            distance += 1
+            for id in world.ring(center, distance) {
+                if does_tile_have_military_enemy(world.tile(id)) {
+                    let hit = Hit { id, distance }
+                    hits.push(hit)
+                    result.push(hit)
+                }
+            }
+            searched = distance
+            if nearest && !result.is_empty() { break }
+        }
+    }
+    cache.searches.insert(center, Search { searched, hits })
+    result
+}
+
+pub fn closest_enemy_distance<W: World>(world: W, mut cache: Cache, center: u64, limit: i32, take_larger: bool) -> i32 {
+    let found = search(world, mut cache, center, limit, true)
+    if found.is_empty() { return if take_larger { 500000 } else { limit } }
+    if take_larger { found[0].distance } else { std.num.min(found[0].distance, limit) }
+}
+
+pub fn enemy_tiles<W: World>(world: W, mut cache: Cache, center: u64, limit: i32) -> Vec<u64> {
+    let result: Vec<u64> = []
+    for hit in search(world, mut cache, center, limit, false) { result.push(hit.id) }
+    result
+}
+
+pub fn enemy_units_on_tiles<W: World>(world: W, tiles: [u64]) -> Vec<Unit> {
+    let result: Vec<Unit> = []
+    for id in tiles {
+        let tile = world.tile(id)
+        for unit in tile.visible_units {
+            if unit.military && unit.enemy { result.push(unit) }
+        }
+    }
+    result
+}
+
+priv fn add_range<W: World>(world: W, mut danger: Set<u64>, center: u64, radius: i32) {
+    if radius < 0 { return }
+    for i in 0..=radius.to_u64() {
+        for tile in world.ring(center, i.to_i32()) { danger.insert(tile) }
+    }
+}
+
+pub fn dangerous_tiles<W: World>(world: W, mut cache: Cache, unit: Unit, distance: i32) -> Set<u64> {
+    let result: Set<u64> = Set.new()
+    let enemies = enemy_tiles(world, mut cache, unit.tile, distance)
+    for enemy in enemy_units_on_tiles(world, enemies) {
+        add_range(world, mut result, enemy.tile, enemy.attack_range)
+    }
+    for id in enemies {
+        if world.tile(id).enemy_city_bombard is .Some(radius) { add_range(world, mut result, id, radius) }
+    }
+    if distance >= 0 {
+        for i in 0..=distance.to_u64() {
+            for id in world.ring(unit.tile, i.to_i32()) {
+                if world.terrain_damage(unit.id, id) > 0 { result.insert(id) }
+            }
+        }
+    }
+    result
+}
+
+@derive(Copy)
+pub struct Neighbor { pub our_city: u64, pub other_city: u64, pub owner: u64, pub known: bool }
+
+pub fn neighboring_cities(ours: u64, neighbors: [Neighbor]) -> Vec<Neighbor> {
+    let result: Vec<Neighbor> = []
+    for pair in neighbors { if pair.owner != ours { result.push(pair) } }
+    result
+}
+
+pub fn neighboring_civilizations(ours: u64, neighbors: [Neighbor]) -> Set<u64> {
+    let result: Set<u64> = Set.new()
+    for pair in neighbors { if pair.owner != ours && pair.known { result.insert(pair.owner) } }
+    result
+}
+
+@overflow(wrap)
+pub fn combined_force_of_warring_civs(forces: [i32]) -> i32 {
+    let sum = 0i32
+    for force in forces { sum += force }
+    sum
+}
+
+priv struct DraftWorld {}
+impl World for DraftWorld {
+    fn tile(world: Self, id: u64) -> Tile {
+        Tile { explored: true, visible: true, enemy_city_bombard: .None, visible_units: [] }
+    }
+    fn ring(world: Self, center: u64, distance: i32) -> Vec<u64> { [] }
+    fn terrain_damage(world: Self, unit: u64, tile: u64) -> i32 { 0 }
+}
+
+pub fn main() {
+    let cache = Cache.new()
+    let world = DraftWorld {}
+    let unit = Unit { id: 1, tile: 0, military: true, enemy: false, attack_range: 1 }
+    let _ = closest_enemy_distance(world, mut cache, unit.tile, 3, true)
+    let _ = dangerous_tiles(world, mut cache, unit, 3)
+}

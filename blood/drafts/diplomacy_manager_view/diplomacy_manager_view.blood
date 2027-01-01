@@ -1,0 +1,24 @@
+// Original: core/src/com/unciv/view/DiplomacyManagerView.kt
+namespace diplomacy_manager_view
+
+// Host resolves each query against the current manager handle.
+pub struct DiplomacyManagerView {
+    pub manager: i32, pub viewer: i32, pub game: i32, pub spectator: bool
+}
+pub trait DiplomacyHost {
+    fn can_declare_war(h: Self, manager: i32) -> bool
+    fn flag(h: Self, manager: i32, key: i32) -> Option<i32>
+    fn has_modifier(h: Self, manager: i32, key: i32) -> bool
+    fn relationship_level(h: Self, manager: i32) -> i32
+    fn influence(h: Self, manager: i32) -> f32
+}
+pub fn has_flag<T: DiplomacyHost>(view: DiplomacyManagerView, host: T, key: i32) -> bool {
+    host.flag(view.manager, key) is .Some
+}
+pub fn get_flag<T: DiplomacyHost>(view: DiplomacyManagerView, host: T, key: i32) -> i32 {
+    host.flag(view.manager, key) ?? 0
+}
+
+pub fn main() {
+    let _ = DiplomacyManagerView { manager: 1, viewer: 2, game: 3, spectator: false }
+}

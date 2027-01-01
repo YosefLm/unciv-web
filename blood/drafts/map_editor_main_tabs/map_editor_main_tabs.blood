@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/MapEditorMainTabs.kt
+namespace map_editor_main_tabs
+
+pub struct Tab { pub label: str, pub image: str, pub ctrl: str, pub disabled: bool }
+pub fn pages(no_maps: bool) -> [Tab; 7] {
+    [
+        Tab { label: "View", image: "OtherIcons/Search", ctrl: "i", disabled: false },
+        Tab { label: "Generate", image: "OtherIcons/New", ctrl: "n", disabled: false },
+        Tab { label: "Edit", image: "OtherIcons/Terrains", ctrl: "e", disabled: false },
+        Tab { label: "Load", image: "OtherIcons/Load", ctrl: "l", disabled: no_maps },
+        Tab { label: "Save", image: "OtherIcons/Checkmark", ctrl: "s", disabled: false },
+        Tab { label: "Mods", image: "OtherIcons/Mods", ctrl: "d", disabled: false },
+        Tab { label: "Options", image: "OtherIcons/Settings", ctrl: "o", disabled: false }
+    ]
+}
+
+pub fn main() {
+    let _ = pages(true)
+}

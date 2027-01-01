@@ -1,0 +1,155 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/layers/TileLayerTerrain.kt
+namespace tile_layer_terrain
+
+// Asset paths and filter strings are interned by the tileset adapter.
+pub struct Edge {
+    pub file: u64
+    pub origin: u64
+    pub destination: u64
+    pub direction: i32
+}
+
+pub struct Terrain {
+    pub names: Vec<u64>
+    pub base_type: u64
+    pub set_key: u64
+}
+
+pub struct EdgeCache {
+    pub own_key: u64
+    pub neighbor_key: u64
+    pub files: Vec<u64>
+}
+
+priv fn matches(t: Terrain, filter: u64) -> bool {
+    if t.base_type == filter { return true }
+    for name in t.names { if name == filter { return true } }
+    false
+}
+
+// Each neighbor has a separate cache and fixed direction.
+pub fn edges(own: Terrain, neighbor: Terrain, direction: Option<i32>, rules: [Edge], cache: Option<EdgeCache>) -> EdgeCache {
+    if cache is .Some(old) {
+        if own.set_key == old.own_key && neighbor.set_key == old.neighbor_key { return old.clone() }
+    }
+    let files: Vec<u64> = []
+    if direction is .Some(d) {
+        for rule in rules {
+            if rule.direction == d && matches(own, rule.origin) && matches(neighbor, rule.destination) {
+                files.push(rule.file)
+            }
+        }
+    }
+    EdgeCache { own_key: own.set_key, neighbor_key: neighbor.set_key, files: files }
+}
+
+pub fn use_pillaged(pillaged: bool, pixels: bool, shown: bool, asset_exists: bool) -> bool {
+    pillaged && pixels && shown && asset_exists
+}
+
+// The adapter looks up combined keys in base + wonder (or features) +
+// visible resource + shown improvement order, applying pixel settings first.
+pub struct Assets {
+    pub hex: u64
+    pub colored_base: bool
+    pub has_viewer: bool
+    pub forced: bool
+    pub combined_rules: Option<Vec<u64>>
+    pub combined_image: Option<u64>
+    pub wonder: Option<u64>
+    pub summary_wonder: Option<u64>
+    pub terrain_rules: Option<Vec<u64>>
+    pub terrain_image: Option<u64>
+    pub terrain_fallbacks: Vec<u64>
+    pub edge_files: Vec<u64>
+    pub overlay_image: Option<u64>
+    pub overlay_fallbacks: Vec<u64>
+}
+
+pub fn locations(a: Assets) -> Vec<u64> {
+    let images: Vec<u64> = []
+    if !a.has_viewer && !a.forced {
+        images.push(a.hex)
+        return images
+    }
+    if a.colored_base { images.push(a.hex) }
+    let separate = false
+    if a.combined_rules is .Some(rules) {
+        for id in rules { images.push(id) }
+    } else if a.combined_image is .Some(id) {
+        images.push(id)
+    } else if a.wonder is .Some(wonder) {
+        images.push(a.summary_wonder ?? wonder)
+    } else {
+        separate = true
+        if a.terrain_rules is .Some(parts) {
+            for id in parts { images.push(id) }
+        } else if a.terrain_image is .Some(terrain) {
+            images.push(terrain)
+        } else {
+            for id in a.terrain_fallbacks { images.push(id) }
+        }
+    }
+    for id in a.edge_files { images.push(id) }
+    if separate {
+        if a.overlay_image is .Some(overlay) {
+            images.push(overlay)
+        } else {
+            for id in a.overlay_fallbacks { images.push(id) }
+        }
+    }
+    images
+}
+
+// Owner key is the interned era/style pair. Replacements reuse the first
+// terrain actor's map index and precede existing rivers in the owned list.
+pub fn rebuild(old: [u64], next: [u64], owner: Option<u64>, next_owner: Option<u64>) -> bool {
+    if owner != next_owner || old.len() != next.len() { return true }
+    for i in 0..old.len() { if old[i] != next[i] { return true } }
+    false
+}
+
+pub enum River { Keep, Append, Remove, Absent }
+
+pub fn river(present: bool, display: bool, exists: bool) -> River {
+    if present {
+        if display { return .Keep }
+        return .Remove
+    }
+    if display && exists { return .Append }
+    .Absent
+}
+
+@derive(Copy)
+pub struct Color { pub r: f32, pub g: f32, pub b: f32, pub a: f32 }
+
+priv fn lerp(x: Color, y: Color, t: f32) -> Color {
+    Color { r: x.r + (y.r - x.r) * t, g: x.g + (y.g - x.g) * t,
+        b: x.b + (y.b - x.b) * t, a: x.a + (y.a - x.a) * t }
+}
+
+pub fn tint(first: bool, terrain: Option<Color>, fog: Color, brown: Color, visible: bool,
+    pillaged: bool, pillage_sprite: bool) -> Color {
+    let white = Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 }
+    let base = white
+    if first { base = terrain ?? white }
+    if !visible { return lerp(base, fog, 0.6) }
+    if pillaged && !pillage_sprite {
+        if first { return lerp(base, brown, 0.6) }
+        return Color { r: 1.0, g: 0.5, b: 0.5, a: 1.0 }
+    }
+    base
+}
+
+// Host invalidates the layer on dim to restore normal tints at next update.
+pub fn dim(color: Color, clear: Color, brightness: f32) -> Color {
+    lerp(color, clear, 1.0 - brightness)
+}
+
+pub fn main() {
+    let before: Vec<u64> = [1, 2]
+    let after: Vec<u64> = [1, 3]
+    let changed = rebuild(before, after, .None, .None)
+    let action = river(false, changed, true)
+}
+

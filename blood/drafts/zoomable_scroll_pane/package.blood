@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/widgets/ZoomableScrollPane.kt
+Package { name: "zoomable_scroll_pane", caps: [], entry: "zoomable_scroll_pane.main" }

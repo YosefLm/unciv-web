@@ -14,6 +14,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {PNG, compare} = require('./run.cjs');
 
+const {changes} = require('./action-usage.cjs');
+
 const route = [
     ['04-tutorial', 640, 430],
     ['05-leader', 640, 408],
@@ -22,6 +24,7 @@ const route = [
     ['08-overview-stats', 167, 42],
     ['09-overview-units', 420, 42],
     ['10-map-return', 1236, 46],
+    ['10-warrior-route', 566, 396],
     ['11-settler', 640, 385],
     ['12-capital', 65, 400],
     ['13-tech-tree', 130, 143],
@@ -44,6 +47,7 @@ function ready(name, frame) {
         case '08-overview-stats': return menu < 50 && stats < 10 && units > 40;
         case '09-overview-units': return menu < 50 && stats > 40 && units < 10 && red(220, 243) > 40;
         case '10-map-return': return menu > 240 && red(154, 412) < 10 && red(80, 125) < 5;
+        case '10-warrior-route': return menu > 240 && red(80, 125) < 5 && red(567, 322) > 245 && red(567, 340) < 30;
         case '11-settler': return menu > 240 && red(154, 412) > 40 && red(80, 125) < 5;
         case '12-capital':
         case '14-capital-return': return menu > 240 && red(80, 125) > 5 && red(650, 355) > 200;
@@ -55,7 +59,10 @@ function ready(name, frame) {
 
 async function capture(page, dir) {
     let prior = PNG.sync.read(fs.readFileSync(path.join(dir, '03-world.png'))).data;
+    const measured = process.env.BLOOD_EXPECT_CALLS === '1';
+    const actions = {};
     for (const [name, x, y] of route) {
+        const before = measured && await page.evaluate(() => window.bloodUsage);
         await page.mouse.click(x, y);
         await page.mouse.move(1000, 660);
         await page.waitForTimeout(1200);
@@ -69,6 +76,10 @@ async function capture(page, dir) {
             if (stable >= 3 && !prior.equals(last) && ready(name, frame)) {
                 fs.writeFileSync(path.join(dir, name + '.png'), bytes);
                 console.log('Captured', name);
+                if (measured) {
+                    const after = await page.evaluate(() => window.bloodUsage);
+                    actions[name] = changes(before, after);
+                }
                 prior = last;
                 break;
             }
@@ -79,6 +90,8 @@ async function capture(page, dir) {
             await page.waitForTimeout(500);
         }
     }
+    if (measured)
+        fs.writeFileSync(path.join(dir, 'action-usage.json'), JSON.stringify(actions, null, 2));
 }
 
 function verify(left, right) {
@@ -90,3 +103,5 @@ function verify(left, right) {
     }
 }
 module.exports = {capture, verify};
+
+

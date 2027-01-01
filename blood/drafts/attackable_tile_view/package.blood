@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/view/AttackableTileView.kt
+Package { name: "attackable_tile_view", caps: [], entry: "attackable_tile_view.main" }

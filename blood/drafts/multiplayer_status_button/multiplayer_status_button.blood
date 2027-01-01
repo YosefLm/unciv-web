@@ -1,0 +1,87 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/MultiplayerStatusButton.kt
+namespace multiplayer_status_button
+
+pub const IDLE_ICON: str = "OtherIcons/Multiplayer"
+pub const ALERT_ICON: str = "OtherIcons/ExclamationMark"
+pub const ALERT_SIZE: f32 = 30.0
+pub const MIN_LOADING_MS: i32 = 500
+pub const FLASH_MS: i32 = 3000
+
+pub struct Preview { pub name: str, pub users_turn: Option<bool> }
+pub struct MultiplayerStatusButton {
+    priv current: Option<str>,
+    priv turns: Map<str, bool>,
+    priv disposed: bool = false
+}
+
+// Host translates the count, toggles the icon and label between white and
+// orange while flashing, and respects the loading image minimum display time.
+pub enum Effect {
+    Indicator(bool, Option<u64>), Flash(i32), QueueIndicatorUpdate, Loading(bool),
+    OpenStatusPopup, StopReceiving, StopFlash, DisposeLoading
+}
+
+priv fn MultiplayerStatusButton.is_current(b: MultiplayerStatusButton, name: str) -> bool {
+    if b.current is .Some(current) { return name == current }
+    false
+}
+
+pub fn MultiplayerStatusButton.new(current: Option<str>, games: [Preview], emit: fn(Effect) -> ()) -> MultiplayerStatusButton {
+    let b = MultiplayerStatusButton { current: current.clone(), turns: Map.new() }
+    for game in games {
+        if !b.is_current(game.name) && game.users_turn == .Some(true) {
+            b.turns.insert(game.name.clone(), true)
+        }
+    }
+    b.update_turn_indicator(emit, false)
+    b
+}
+
+// The host executes queued updates on the GL thread using the latest count.
+pub fn MultiplayerStatusButton.update_turn_indicator(b: MultiplayerStatusButton, emit: fn(Effect) -> (), flash: bool = true) {
+    if b.disposed { return }
+    let count = b.turns.len()
+    let label: Option<u64> = if count >= 2 { .Some(count) } else { .None }
+    emit(.Indicator(count > 0, label))
+    if flash { emit(.Flash(FLASH_MS)) }
+}
+
+// Kotlin excludes the current game only during initial collection.
+pub fn MultiplayerStatusButton.updated(mut b: MultiplayerStatusButton, name: str, users_turn: bool, emit: fn(Effect) -> ()) {
+    if b.disposed || b.turns.contains(name) == users_turn { return }
+    if users_turn { b.turns.insert(name.clone(), true) }
+    else { let _ = b.turns.shift_remove(name) }
+    emit(.QueueIndicatorUpdate)
+}
+
+pub fn MultiplayerStatusButton.renamed(mut b: MultiplayerStatusButton, name: str, replacement: str) {
+    if !b.disposed && b.is_current(name) { b.current = .Some(replacement.clone()) }
+}
+
+pub fn MultiplayerStatusButton.loading(b: MultiplayerStatusButton, name: str, started: bool, emit: fn(Effect) -> ()) {
+    if !b.disposed && b.is_current(name) { emit(.Loading(started)) }
+}
+
+pub fn MultiplayerStatusButton.click(b: MultiplayerStatusButton, emit: fn(Effect) -> ()) {
+    if !b.disposed { emit(.OpenStatusPopup) }
+}
+
+pub fn MultiplayerStatusButton.dispose(mut b: MultiplayerStatusButton, emit: fn(Effect) -> ()) {
+    if b.disposed { return }
+    b.disposed = true
+    emit(.StopReceiving)
+    emit(.StopFlash)
+    emit(.DisposeLoading)
+}
+
+priv fn demo_emit(effect: Effect) {}
+pub fn main() {
+    let games = [Preview { name: "Other", users_turn: .Some(true) }]
+    let b = MultiplayerStatusButton.new(.Some("Current"), games, demo_emit)
+    b.renamed("Current", "New")
+    b.loading("New", true, demo_emit)
+    b.updated("Other", false, demo_emit)
+    b.update_turn_indicator(demo_emit)
+    b.click(demo_emit)
+    b.dispose(demo_emit)
+}

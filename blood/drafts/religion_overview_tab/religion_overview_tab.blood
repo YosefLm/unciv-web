@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/ReligionOverviewTab.kt
+namespace religion_overview_tab
+
+pub fn minimum_width(label: f32, stage: f32) -> f32 {
+    if label > stage / 3.0 { label } else { stage / 3.0 }
+}
+pub fn founder_visible(known: bool, own: bool) -> bool { known || own }
+pub fn holy_city_visible(major: bool, exists: bool, explored: bool) -> bool { major && exists && explored }
+pub fn name_label(pantheon: bool) -> str { if pantheon { "Pantheon Name:" } else { "Religion Name:" } }
+
+pub fn main() {
+    let _ = minimum_width(150.0, 750.0)
+}

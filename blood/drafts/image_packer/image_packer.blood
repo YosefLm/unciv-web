@@ -1,0 +1,17 @@
+// Original: desktop/src/com/unciv/app/desktop/ImagePacker.kt
+namespace image_packer
+
+pub fn filter_mag(icons: bool) -> str {
+    if icons { "Linear" } else { "MipMapLinearLinear" }
+}
+pub fn needs_pack(atlas: bool, texture: bool, timestamp: i64, relevant_modified: Vec<i64>, relevant_created: Vec<i64>) -> bool {
+    if !atlas || !texture { return true }
+    for i in 0..relevant_modified.len() {
+        if relevant_modified[i] > timestamp || relevant_created[i] > timestamp { return true }
+    }
+    false
+}
+
+pub fn main() {
+    let _ = needs_pack(true, true, 10, [8], [12])
+}

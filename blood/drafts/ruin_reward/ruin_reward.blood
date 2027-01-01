@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/models/ruleset/RuinReward.kt
+namespace ruin_reward
+
+pub struct RuinReward {
+    pub notification: str, pub excluded_difficulties: Vec<str>, pub weight: i32, pub color: str
+}
+pub fn RuinReward.new() -> RuinReward {
+    .{ notification: "", excluded_difficulties: Vec.new<str>(), weight: 1, color: "" }
+}
+pub fn RuinReward.unavailable(r: RuinReward, difficulty: str, base_unavailable: bool) -> bool {
+    for excluded in r.excluded_difficulties { if excluded == difficulty { return true } }
+    base_unavailable
+}
+pub fn unique_target() -> str { "Ruins" }
+pub fn make_link() -> str { "" }
+
+pub fn main() {
+    let _ = RuinReward.new().unavailable("Prince", false)
+}

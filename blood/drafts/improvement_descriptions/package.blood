@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/ImprovementDescriptions.kt
+Package { name: "improvement_descriptions", caps: [], entry: "improvement_descriptions.main" }

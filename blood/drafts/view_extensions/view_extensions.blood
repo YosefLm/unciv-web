@@ -1,0 +1,26 @@
+// Original: core/src/com/unciv/ui/components/extensions/ViewExtensions.kt
+namespace view_extensions
+
+pub struct Price { pub gold: bool, pub available: bool, pub amount: i32, pub glyph: str }
+pub fn construction(perpetual: bool, buildable: bool, work: i32, cost: i32, turns: i32, production: str, turn: str, prices: [Price]) -> str {
+    if perpetual { return "" }
+    let result: str = "\n"
+    if buildable {
+        let prefix = if work == 0 { "" } else { "${work}/" }
+        result = "\n${prefix}${cost}${production} ${turns}${turn}"
+    }
+    let first = true
+    for price in prices {
+        if !price.available || (price.gold && buildable) { continue }
+        let separator = if !first { " / " } else if buildable { "\n" } else { "" }
+        let amount = price.amount
+        let glyph = price.glyph
+        result = "${result}${separator}${amount}${glyph}"
+        first = false
+    }
+    result
+}
+
+pub fn main() {
+    let _ = construction(false, true, 3, 10, 4, "P", "T", [Price { gold: true, available: true, amount: 8, glyph: "G" }])
+}

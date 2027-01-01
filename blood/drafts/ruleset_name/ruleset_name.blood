@@ -1,0 +1,47 @@
+// Original: core/src/com/unciv/models/ruleset/RulesetName.kt
+namespace ruleset_name
+
+@derive(Eq)
+pub struct RulesetName {
+    pub name: str,
+    pub source: str,
+    pub origin_ruleset: str
+}
+
+// The host resolves RulesetCache in mod order, skipping absent entries.
+// The callback searches the selected INamed collection by exact name.
+pub struct Component { pub handle: i32, pub name: str }
+
+pub fn ruleset_name(ruleset: str, name: str, source: str, origin: Option<str> = .None) -> RulesetName {
+    let resolved = if origin is .Some(value) { value.clone() } else { ruleset.clone() }
+    RulesetName { name: name.clone(), source: source.clone(), origin_ruleset: resolved }
+}
+
+priv fn find_origin(name: str, ruleset: str, components: [Component],
+        contains_name: Option<fn(i32, str) -> bool>) -> str {
+    if !ruleset.is_empty() { return ruleset.clone() }
+    let .Some(contains) = contains_name else { return ruleset.clone() }
+    let i = components.len()
+    while i > 0 {
+        i -= 1
+        if contains(components[i].handle, name) { return components[i].name.clone() }
+    }
+    ""
+}
+
+pub fn to_ruleset_name(name: str, simple_name: Option<str>, declared_origin: Option<str>,
+        ruleset: str, components: [Component], contains_name: Option<fn(i32, str) -> bool> = .None) -> RulesetName {
+    let source = if simple_name is .Some(value) { value.clone() } else { "RulesetObject" }
+    if declared_origin is .Some(origin) {
+        if !origin.is_empty() { return ruleset_name(ruleset, name, source, .Some(origin.clone())) }
+    }
+    let resolved = find_origin(name, ruleset, components, contains_name)
+    RulesetName { name: name.clone(), source, origin_ruleset: resolved }
+}
+
+priv fn has_unit(handle: i32, name: str) -> bool { handle == 1 && name == "Scout" }
+
+pub fn main() {
+    let components = [Component { handle: 1, name: "Base" }]
+    let _ = to_ruleset_name("Scout", .Some("Unit"), .None, "", components, .Some(has_unit))
+}

@@ -1,0 +1,13 @@
+// Original: tests/src/com/unciv/view/BorderViewTest.kt
+namespace border_view_test
+
+pub fn identity(owner: i32, repeated: i32, neighbor_owner: i32, other_view: i32) -> bool {
+    owner == repeated && owner == neighbor_owner && owner != other_view
+}
+pub fn shared(cached: i32, explored_neighbors: Vec<i32>, hidden_neighbors: Vec<i32>) -> bool {
+    explored_neighbors.len() == 1 && explored_neighbors[0] == cached && hidden_neighbors.len() == 0
+}
+
+pub fn main() {
+    let _ = identity(1, 1, 1, 2)
+}

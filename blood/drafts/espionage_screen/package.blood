@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/espionage/EspionageScreen.kt
+Package { name: "espionage_screen", caps: [], entry: "espionage_screen.main" }

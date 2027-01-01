@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/logic/files/IMediaFinder.kt
+namespace i_media_finder
+
+pub fn directory(internal: bool, android: bool, jar: bool, exists: bool, is_directory: bool) -> bool {
+    if !internal { return exists && is_directory }
+    if android { return is_directory }
+    if jar { return exists }
+    exists && is_directory
+}
+pub fn candidates(folders: Vec<str>, name: str, extensions: Vec<str>) -> Vec<str> {
+    let paths: Vec<str> = []
+    for folder in folders {
+        for ext in extensions { paths.push("${folder}/${name}${ext}") }
+    }
+    paths
+}
+
+pub fn main() {
+    let _ = candidates(["sounds"], "chimes", [".ogg"])
+}

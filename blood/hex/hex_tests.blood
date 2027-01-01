@@ -2,6 +2,22 @@
 // Original: core/src/com/unciv/logic/map/HexMath.kt
 namespace hex
 
+test "batched distances preserve scalar wrapping and unused output" {
+    let pairs = [1i32, 2, 3, 0, -3, -4, -3, -4, 50000, 50000, 0, 0]
+    let out = [-1i32, -1, -1, -1]
+    assert hex_distance_batch(pairs, mut out) == 3
+    assert out[0] == 4 && out[1] == 0
+    assert out[2] == hex_distance(50000, 50000, 0, 0)
+    assert out[3] == -1
+}
+
+test "invalid distance batches do not partially overwrite the result" {
+    let out = [42i32]
+    assert hex_distance_batch([1i32, 2, 3, 4, 5], mut out) == -1
+    assert hex_distance_batch([1i32, 2, 3, 4, 5, 6, 7, 8], mut out) == -1
+    assert out[0] == 42
+}
+
 // KotlinTest: tests/src/com/unciv/logic/map/HexmathTests.kt#zeroIndexed
 test "zeroIndexed" { assert zero_based_index(ZERO) == 0 }
 

@@ -1,0 +1,113 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/mapregions/Region.kt
+namespace map_region
+
+pub struct Rectangle { pub x: f32, pub y: f32, pub width: f32, pub height: f32 }
+pub struct Tile {
+    pub id: i32, pub continent: i32, pub column: i32, pub row: i32,
+    pub all_terrains: Vec<str>, pub features: Vec<str>,
+    pub ignore_base: bool, pub adjacent_to_coast: bool
+}
+pub struct Region {
+    pub rect: Rectangle,
+    pub continent_id: i32 = -1
+    pub tiles: Map<i32, Tile>,
+    pub terrain_counts: Map<str, i32>,
+    pub total_fertility: i32 = 0
+    pub kind: str = "Hybrid"
+    pub luxury: Option<str> = .None
+    pub start_position: Option<(i32, i32)> = .None
+    pub assigned_minor_civs: Vec<i32>,
+    pub affected_by_world_wrap: bool = false
+}
+
+pub fn Region.new(rect: Rectangle, continent_id: i32 = -1) -> Region {
+    Region { rect: rect.clone(), continent_id, tiles: Map.new(), terrain_counts: Map.new(), assigned_minor_civs: [] }
+}
+
+// Host enumerates getTilesInRectangle(rect) and supplies getTileFertility.
+// False reports an empty wrapped region where Kotlin maxOf would throw.
+@overflow(wrap)
+pub fn Region.update_tiles(mut r: Region, candidates: [Tile], fertility: fn(i32, bool) -> i32, trim: bool = true) -> bool {
+    r.total_fertility = 0
+    r.tiles.clear()
+    let columns: Map<i32, bool> = Map.new()
+    let min_x = 99999.0f32
+    let min_y = 99999.0f32
+    let max_x = -99999.0f32
+    let max_y = -99999.0f32
+    for tile in candidates {
+        if r.continent_id != -1 && r.continent_id != tile.continent { continue }
+        r.tiles.insert(tile.id, tile.clone())
+        r.total_fertility += fertility(tile.id, r.continent_id != -1)
+        if !trim { continue }
+        if r.affected_by_world_wrap { columns.insert(tile.column, true) }
+        let x = tile.column.to_f32()
+        let y = tile.row.to_f32()
+        if x < min_x { min_x = x }
+        if x > max_x { max_x = x }
+        if y < min_y { min_y = y }
+        if y > max_y { max_y = y }
+    }
+    if !trim { return true }
+    if r.affected_by_world_wrap {
+        if columns.is_empty() { return false }
+        let origin = -2147483647i32 - 1
+        for x in columns.keys_view() {
+            if !columns.contains(x - 1) && x > origin { origin = x }
+        }
+        r.rect.x = origin.to_f32()
+    } else { r.rect.x = min_x }
+    r.rect.y = min_y
+    r.rect.height = max_y - min_y + 1.0
+    if r.affected_by_world_wrap && min_x < r.rect.x {
+        r.rect.width = columns.len().to_f32()
+    } else {
+        r.rect.width = max_x - min_x + 1.0
+        r.affected_by_world_wrap = false
+    }
+    true
+}
+
+@overflow(wrap)
+priv fn increment(mut counts: Map<str, i32>, name: str) {
+    let n = counts.lookup_str(name) ?? 0
+    counts.insert(name.clone(), n + 1)
+}
+
+pub fn Region.count_terrains(mut r: Region) {
+    r.terrain_counts.clear()
+    for tile in r.tiles.values_view() {
+        if tile.ignore_base {
+            for name in tile.features { increment(mut r.terrain_counts, name) }
+        } else {
+            for name in tile.all_terrains { increment(mut r.terrain_counts, name) }
+        }
+        if tile.adjacent_to_coast { increment(mut r.terrain_counts, "Coastal") }
+    }
+}
+
+pub fn Region.get_terrain_amount(r: Region, name: str) -> i32 { r.terrain_counts.lookup_str(name) ?? 0 }
+
+pub fn Region.to_string(r: Region) -> str {
+    let kind = r.kind.clone()
+    let n = r.tiles.len()
+    let text = "Region(${kind}, ${n} tiles, "
+    for i in 0..r.terrain_counts.len() {
+        if i > 0 { text.push(", ") }
+        let name = r.terrain_counts.keys_view()[i].clone()
+        let amount = r.terrain_counts.values_view()[i]
+        text.push("${amount} ${name}")
+    }
+    text.push(")")
+    text
+}
+
+priv fn demo_fertility(id: i32, restricted: bool) -> i32 { 1 }
+pub fn main() {
+    let r = Region.new(Rectangle { x: 0.0, y: 0.0, width: 1.0, height: 1.0 })
+    let tiles = [Tile { id: 1, continent: 0, column: 0, row: 0, all_terrains: ["Grassland"],
+        features: [], ignore_base: false, adjacent_to_coast: true }]
+    let _ = r.update_tiles(tiles, demo_fertility)
+    r.count_terrains()
+    let _ = r.to_string()
+}

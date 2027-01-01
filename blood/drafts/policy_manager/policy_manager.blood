@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/logic/civilization/managers/PolicyManager.kt
+namespace policy_manager
+
+pub fn adoptable(adopted: bool, complete: bool, prerequisites_met: bool, check_era: bool, required_era: i32, era: i32, conditions: Vec<bool>, unavailable: bool) -> bool {
+    if adopted || complete || !prerequisites_met { return false }
+    if check_era && required_era > era { return false }
+    for applies in conditions { if !applies { return false } }
+    !unavailable
+}
+
+pub fn main() {
+    let _ = adoptable(false, false, true, true, 1, 1, [], false)
+}

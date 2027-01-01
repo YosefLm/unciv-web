@@ -1,0 +1,38 @@
+// Original: core/src/com/unciv/logic/map/OdTerrain.kt
+namespace od_terrain
+
+pub fn base(lower_token: str) -> str {
+    if lower_token == "ocean" { return "Ocean" }
+    if lower_token == "coastal_sea" { return "Coast" }
+    if lower_token == "lakes" { return "Lakes" }
+    if lower_token == "inland_sea" { return "Lakes" }
+    if lower_token == "mountain" { return "Mountain" }
+    if lower_token == "hills" { return "Plains" }
+    if lower_token == "desert" { return "Desert" }
+    if lower_token == "plains" { return "Plains" }
+    if lower_token == "forest" { return "Grassland" }
+    if lower_token == "jungle" { return "Plains" }
+    if lower_token == "swamp" { return "Grassland" }
+    if lower_token == "tundra" { return "Tundra" }
+    if lower_token == "frozen" { return "Snow" }
+    ""
+}
+pub fn token(base_name: str, features: Vec<str>) -> str {
+    if base_name == "Plains" { for item in features { if item == "Hill" { return "hills" } } }
+    if base_name == "Grassland" { for item in features { if item == "Forest" { return "forest" } } }
+    if base_name == "Plains" { for item in features { if item == "Jungle" { return "jungle" } } }
+    if base_name == "Grassland" { for item in features { if item == "Marsh" { return "swamp" } } }
+    if base_name == "Ocean" { return "ocean" }
+    if base_name == "Coast" { return "coastal_sea" }
+    if base_name == "Lakes" { return "lakes" }
+    if base_name == "Mountain" { return "mountain" }
+    if base_name == "Desert" { return "desert" }
+    if base_name == "Plains" { return "plains" }
+    if base_name == "Tundra" { return "tundra" }
+    if base_name == "Snow" { return "frozen" }
+    "plains"
+}
+
+pub fn main() {
+    let _ = token("Grassland", ["Forest"])
+}

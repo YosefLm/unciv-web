@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/IdleUnitButton.kt
+namespace idle_unit_button
+
+pub fn next_idle(idle: [i32], selected: Option<i32>, previous: bool) -> Option<i32> {
+    let count = idle.len()
+    if count == 0 { return .None }
+    if selected is .Some(id) {
+        for i in 0..count {
+            if idle[i] != id { continue }
+            let target = if previous { (i + count - 1) % count } else { (i + 1) % count }
+            return .Some(idle[target])
+        }
+    }
+    .Some(idle[0])
+}
+pub fn rotation(previous: bool) -> f32 { if previous { 0.0 } else { 180.0 } }
+
+pub fn main() {
+    let _ = next_idle([1i32, 3, 6], .Some(1), true)
+}

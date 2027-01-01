@@ -1,0 +1,126 @@
+// Original: core/src/com/unciv/view/MapUnitView.kt
+namespace map_unit_view
+
+pub struct UnitActionView {
+    pub kind: str, pub id: Option<str>, pub available: bool, pub title: str,
+    pub current: bool, pub confirmation: Option<str>, pub priority: Option<f32>,
+    pub unique_type: Option<str>
+}
+pub struct Upgrade { pub target: str, pub special: bool, pub allowed: bool }
+pub struct MapUnitView {
+    pub id: u64, pub owner: u64, pub tile: u64, pub due: bool, pub xp: i32,
+    pub destroyed: bool, pub promotions: Vec<str>, pub movement: f32,
+    pub action: Option<str>, pub automated: bool, pub road_destination: Option<u64>,
+    pub fortified: bool, pub air: bool, pub attack_range: i32,
+    pub nuclear: bool, pub blast_radius: Option<i32>
+}
+
+// The host retains live movement, combat and promotion data. Indices refer
+// to the ordered action or upgrade list returned for this dispatch.
+pub trait UnitHost {
+    fn actions(h: Self, unit: u64, tile: u64) -> Vec<UnitActionView> from {}
+    fn invoke(mut h: Self, unit: u64, index: u64)
+    fn upgrades(h: Self, unit: u64) -> Vec<Upgrade> from {}
+    fn upgrade(mut h: Self, unit: u64, index: u64)
+    fn road_path(h: Self, unit: u64, destination: u64) -> Option<Vec<u64>> from {}
+    fn distances(h: Self, unit: u64, origin: u64, budget: f32, cached: bool) -> Map<u64, f32> from {}
+    fn start(mut h: Self, unit: u64, improvement: str)
+    fn enqueue(mut h: Self, unit: u64, improvement: str)
+    fn trigger(mut h: Self, unit: u64, unique: u64)
+    fn side_effects(mut h: Self, unit: u64, unique: u64)
+}
+pub fn first_action(actions: Vec<UnitActionView>, kind: str, id: Option<str>, unique: Option<str>) -> Option<u64> {
+    for i in 0..actions.len() {
+        let a = actions[i]
+        if !a.available || a.kind != kind { continue }
+        if !id.is_none() && id != a.id { continue }
+        if !unique.is_none() && unique != a.unique_type { continue }
+        return .Some(i)
+    }
+    .None
+}
+pub fn MapUnitView.try_invoke<H: UnitHost>(v: MapUnitView, mut h: H, kind: str, id: Option<str>, unique: Option<str>) -> bool {
+    let index = first_action(h.actions(v.id, v.tile), kind, id, unique) ?? return false
+    h.invoke(v.id, index)
+    true
+}
+pub fn MapUnitView.try_upgrade<H: UnitHost>(v: MapUnitView, mut h: H, target: str) -> bool {
+    let choices = h.upgrades(v.id)
+    for i in 0..choices.len() {
+        let u = choices[i]
+        if !u.special && u.target == target && u.allowed {
+            h.upgrade(v.id, i)
+            return true
+        }
+    }
+    false
+}
+pub fn MapUnitView.distances<H: UnitHost>(v: MapUnitView, h: H, origin: Option<u64>, budget: Option<f32>) -> Map<u64, f32> {
+    h.distances(v.id, origin ?? v.tile, budget ?? v.movement, origin.is_none() && budget.is_none())
+}
+pub fn MapUnitView.start_work<H: UnitHost>(v: MapUnitView, mut h: H, improvement: str, queued: Option<str>) -> bool {
+    h.start(v.id, improvement)
+    if queued is .Some(next) { h.enqueue(v.id, next) }
+    true
+}
+pub fn MapUnitView.activate_unique<H: UnitHost>(v: MapUnitView, mut h: H, unique: u64) -> bool {
+    h.trigger(v.id, unique)
+    h.side_effects(v.id, unique)
+    true
+}
+pub fn MapUnitView.can_save_defaults(v: MapUnitView, city_owner: Option<u64>, puppet: bool) -> bool {
+    city_owner == .Some(v.owner) && !puppet
+}
+pub fn MapUnitView.has_disappeared(v: MapUnitView, occupants: Vec<u64>) -> bool { !occupants.contains(v.id) }
+pub fn MapUnitView.set_due(mut v: MapUnitView, due: bool) -> bool {
+    v.due = due
+    true
+}
+pub fn MapUnitView.start_road(mut v: MapUnitView, destination: u64) -> bool {
+    v.road_destination = .Some(destination)
+    v.action = .Some("Connect road")
+    v.automated = true
+    true
+}
+pub fn MapUnitView.stop_automation(mut v: MapUnitView) -> bool {
+    v.automated = false
+    v.action = .None
+    v.road_destination = .None
+    true
+}
+pub fn MapUnitView.set_move_to(mut v: MapUnitView, x: i32, y: i32) -> bool {
+    v.action = .Some("moveTo ${x},${y}")
+    true
+}
+pub fn future_tiles(tile: u64, path: Vec<u64>) -> Vec<u64> {
+    let result: Vec<u64> = []
+    let found = false
+    for step in path {
+        if found { result.push(step) }
+        else if step == tile { found = true }
+    }
+    result
+}
+pub fn MapUnitView.future_road<H: UnitHost>(v: MapUnitView, h: H) -> Option<Vec<u64>> {
+    let destination = v.road_destination ?? return .None
+    let path = h.road_path(v.id, destination) ?? return .None
+    .Some(future_tiles(v.tile, path))
+}
+pub fn MapUnitView.until_healed(v: MapUnitView) -> bool { (v.action ?? "").ends_with("until healed") }
+pub fn MapUnitView.sleeping(v: MapUnitView) -> bool { (v.action ?? "").starts_with("Sleep") }
+pub fn MapUnitView.sleeping_until_healed(v: MapUnitView) -> bool { v.sleeping() && v.until_healed() }
+pub fn MapUnitView.fortifying_until_healed(v: MapUnitView) -> bool { v.fortified && v.until_healed() }
+pub fn MapUnitView.moving(v: MapUnitView) -> bool { (v.action ?? "").starts_with("moveTo") }
+pub fn MapUnitView.exploring(v: MapUnitView) -> bool { v.action == .Some("Explore") }
+pub fn MapUnitView.connecting(v: MapUnitView) -> bool { v.action == .Some("Connect road") }
+pub fn MapUnitView.paradrop(v: MapUnitView) -> bool { v.action == .Some("Paradrop") }
+pub fn MapUnitView.air_sweep(v: MapUnitView) -> bool { v.action == .Some("Air Sweep") }
+pub fn MapUnitView.air_range(v: MapUnitView) -> Option<i32> {
+    if v.air { return .Some(v.attack_range * 2) }
+    .None
+}
+pub fn MapUnitView.nuke_radius(v: MapUnitView) -> i32 { v.blast_radius ?? 2 }
+pub fn main() {
+    let path: Vec<u64> = [1u64, 2u64, 3u64]
+    let remaining = future_tiles(2u64, path)
+}

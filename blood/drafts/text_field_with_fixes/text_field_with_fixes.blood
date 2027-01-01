@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/components/widgets/TextFieldWithFixes.kt
+namespace text_field_with_fixes
+
+pub fn focus_action(focused: bool, another_field: bool, password: bool) -> str {
+    if !focused && another_field { return "Keep" }
+    if !focused { return "Close" }
+    if password { "Password" } else { "Default" }
+}
+pub fn navigate(tab_shortcut: bool, up: bool) -> i32 {
+    if tab_shortcut { return 0 }
+    if up { -1 } else { 1 }
+}
+
+pub fn main() {
+    let _ = focus_action(true, false, true)
+}

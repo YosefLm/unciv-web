@@ -1,0 +1,16 @@
+// Original: desktop/src/com/unciv/app/desktop/DesktopLogBackend.kt
+namespace desktop_log_backend
+
+pub struct DesktopLogBackend { pub release: bool }
+pub fn configure(properties: Map<str, str>, assertions_disabled: bool) -> DesktopLogBackend {
+    for key in ["kotlinx.coroutines.debug", "kotlinx.coroutines.debug.enable.creation.stack.trace", "noLog", "onlyLog"] {
+        if properties.lookup_str(key) is .Some { return DesktopLogBackend { release: false } }
+    }
+    DesktopLogBackend { release: assertions_disabled }
+}
+pub fn system_info(read_info: fn() -> str) -> str { read_info() }
+
+pub fn main() {
+    let properties: Map<str, str> = Map.new()
+    let _ = configure(properties, true)
+}

@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/map/UnitMovementTests.kt
+Package { name: "unit_movement_tests", entry: "unit_movement_tests.main", caps: [] }

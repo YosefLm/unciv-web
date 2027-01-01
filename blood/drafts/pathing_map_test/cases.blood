@@ -1,0 +1,136 @@
+// Original: tests/src/com/unciv/logic/map/pathingmap/PathingMapTest.kt
+namespace pathing_map_test
+
+// Host initializes radius 8, first 100 explored and reuses the same cache
+// within a scenario. Arguments are fixture, target x/y and turn limit.
+// EnemyRow returns sorted matches. Warriors takes destination offsets and rounds.
+@derive(Copy, Eq)
+pub enum Fixture {
+    Logging,
+    Rail, // movement 1, railroad via (5,0), (5,4) to (0,4)
+    MountainGaps, // movement 3, plains at y=0,1,4,5,8 on x=0
+    Hill, // movement 2, hill at (0,1)
+    Corner, // movement 1 from (-8,-8)
+    Large, // radius 100, movement 1 from (-50,0)
+    EveryTile, // movement 4
+    EnemyRow, // movement 3, range 2, hills east, roads west, enemies y=2
+    SelfTile, // movement 1, friendly civilian
+    Safe, // movement 3, single mountain (1,0)
+    Damage, Chain, // movement 1, mountains except endpoints
+    Occupied, // movement 3, enemy at (1,0), mountain at (1,-1)
+    Pause, // movement 2, ocean corridor with mountain y=1 and ally y=2
+    Warriors // fully explored, road y=0, warriors x < -6 and y < 1, movement 2
+}
+@derive(Copy, Eq)
+pub struct Tile { pub x: i32, pub y: i32 }
+pub struct ResultData {
+    pub tiles: Vec<Tile>, pub found: bool, pub damage: i32,
+    pub turns: i32, pub tenths: i32, pub logging_disabled: bool
+}
+priv fn xy(x: i32,y: i32) -> Tile { Tile { x,y } }
+priv fn check(r: ResultData, expected: [Tile]) {
+    assert r.found && r.tiles.len() == expected.len()
+    for i in 0..expected.len() { assert r.tiles[i] == expected[i] }
+}
+
+pub fn verbose_pathing_logs_disabled(run: fn(Fixture,i32,i32,i32) -> ResultData) {
+    assert run(.Logging,0,0,0).logging_disabled
+}
+
+pub fn railroad_detour(run: fn(Fixture,i32,i32,i32) -> ResultData) {
+    for i in 0..2 {
+        let r = run(.Rail,0,4,62)
+        check(r,[xy(3,4),xy(0,4)])
+        assert r.turns == 1 && r.tenths == 3
+    }
+}
+
+pub fn pause_before_mountains(run: fn(Fixture,i32,i32,i32) -> ResultData) {
+    for i in 0..2 { check(run(.MountainGaps,0,8,62),[xy(0,1),xy(0,4),xy(0,5),xy(0,8)]) }
+}
+
+pub fn movement_to_tiles(run: fn(Fixture,i32,i32,i32) -> ResultData) {
+    let a = run(.Hill,0,0,1)
+    assert a.tiles.len() == 18
+    check(run(.Hill,0,0,1),a.tiles)
+}
+
+pub fn over_max_turns(run: fn(Fixture,i32,i32,i32) -> ResultData) {
+    for i in 0..2 { assert !run(.Corner,8,8,5).found }
+}
+
+pub fn over_63_turns(run: fn(Fixture,i32,i32,i32) -> ResultData) {
+    for i in 0..2 { assert !run(.Large,50,0,62).found }
+}
+
+pub fn cache_every_tile(run: fn(Fixture,i32,i32,i32) -> ResultData) {
+    for x in -8i32..9i32 {
+        for y in -8i32..9i32 {
+            if x-y < -8 || x-y > 8 { continue }
+            let r = run(.EveryTile,x,y,62)
+            let near = x >= -4 && x <= 4 && y >= -4 && y <= 4 && x-y >= -4 && x-y <= 4
+            let count = if near { 1u64 } else { 2u64 }
+            assert r.found && r.tiles.len() == count && r.tiles[count-1] == xy(x,y)
+        }
+    }
+}
+
+pub fn attack_ignores_range(run: fn(Fixture,i32,i32,i32) -> ResultData) {
+    check(run(.EnemyRow,0,0,1),[xy(-3,2),xy(-2,2),xy(-1,2),xy(0,2),xy(1,2),xy(2,2)])
+}
+
+pub fn attack_considers_self(run: fn(Fixture,i32,i32,i32) -> ResultData) {
+    for i in 0..2 { check(run(.SelfTile,0,0,1),[xy(0,0)]) }
+}
+
+pub fn safe_cache_preferred(run: fn(Fixture,i32,i32,i32) -> ResultData) {
+    let r = run(.Safe,2,0,62)
+    check(r,[xy(2,0)])
+    assert r.damage == 0
+}
+
+pub fn only_damaging_route(run: fn(Fixture,i32,i32,i32) -> ResultData) {
+    let r = run(.Damage,2,0,62)
+    check(r,[xy(1,0),xy(2,0)])
+    assert r.damage == 1
+}
+
+pub fn damage_chain(run: fn(Fixture,i32,i32,i32) -> ResultData) {
+    let r = run(.Chain,4,0,62)
+    check(r,[xy(1,0),xy(2,0),xy(3,0),xy(4,0)])
+    assert r.damage == 3
+}
+
+pub fn occupied_tile(run: fn(Fixture,i32,i32,i32) -> ResultData) {
+    check(run(.Occupied,2,0,62),[xy(2,0)])
+}
+
+pub fn retroactive_pause(run: fn(Fixture,i32,i32,i32) -> ResultData) {
+    let r = run(.Pause,0,3,62)
+    check(r,[xy(0,1),xy(0,3)])
+    assert r.damage == 1
+}
+
+pub fn road_convergence(run: fn(Fixture,i32,i32,i32) -> ResultData) {
+    let r = run(.Warriors,15,8,8)
+    assert r.tiles.len() == 18
+    for tile in r.tiles { assert tile.x > 0 }
+}
+
+pub fn main() {
+    let scenario_0: fn(fn(Fixture,i32,i32,i32) -> ResultData) -> () = verbose_pathing_logs_disabled
+    let scenario_1: fn(fn(Fixture,i32,i32,i32) -> ResultData) -> () = railroad_detour
+    let scenario_2: fn(fn(Fixture,i32,i32,i32) -> ResultData) -> () = pause_before_mountains
+    let scenario_3: fn(fn(Fixture,i32,i32,i32) -> ResultData) -> () = movement_to_tiles
+    let scenario_4: fn(fn(Fixture,i32,i32,i32) -> ResultData) -> () = over_max_turns
+    let scenario_5: fn(fn(Fixture,i32,i32,i32) -> ResultData) -> () = over_63_turns
+    let scenario_6: fn(fn(Fixture,i32,i32,i32) -> ResultData) -> () = cache_every_tile
+    let scenario_7: fn(fn(Fixture,i32,i32,i32) -> ResultData) -> () = attack_ignores_range
+    let scenario_8: fn(fn(Fixture,i32,i32,i32) -> ResultData) -> () = attack_considers_self
+    let scenario_9: fn(fn(Fixture,i32,i32,i32) -> ResultData) -> () = safe_cache_preferred
+    let scenario_10: fn(fn(Fixture,i32,i32,i32) -> ResultData) -> () = only_damaging_route
+    let scenario_11: fn(fn(Fixture,i32,i32,i32) -> ResultData) -> () = damage_chain
+    let scenario_12: fn(fn(Fixture,i32,i32,i32) -> ResultData) -> () = occupied_tile
+    let scenario_13: fn(fn(Fixture,i32,i32,i32) -> ResultData) -> () = retroactive_pause
+    let scenario_14: fn(fn(Fixture,i32,i32,i32) -> ResultData) -> () = road_convergence
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/NationDescriptions.kt
+Package { name: "nation_descriptions", caps: [], entry: "nation_descriptions.main" }

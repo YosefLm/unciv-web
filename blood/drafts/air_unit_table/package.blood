@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/citybutton/AirUnitTable.kt
+Package { name: "air_unit_table", caps: [], entry: "air_unit_table.main" }

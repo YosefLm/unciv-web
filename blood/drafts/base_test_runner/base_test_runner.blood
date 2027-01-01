@@ -1,0 +1,18 @@
+// Original: tests/src/com/unciv/testing/BaseTestRunner.kt
+namespace base_test_runner
+
+pub fn redirect(method: str, class_policy: str) -> str {
+    if method != "" { return method.clone() }
+    if class_policy != "" { return class_policy.clone() }
+    "ShowOnFailure"
+}
+pub fn output_visible(policy: str, failed: bool) -> bool {
+    policy == "Show" || (policy == "ShowOnFailure" && failed)
+}
+pub fn measured_delta(enabled: bool, start: i64, end: i64) -> i64 {
+    if enabled { end - start } else { 0 }
+}
+
+pub fn main() {
+    let _ = redirect("", "Discard")
+}

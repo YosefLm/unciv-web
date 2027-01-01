@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/RequestStructs.kt
+namespace request_structs
+
+// Wire field names. UUID values are serialized strings.
+pub struct AccountRegistrationRequest { pub username: str, pub display_name: str, pub password: str }
+pub struct CreateFriendRequest { pub uuid: str }
+pub struct CreateInviteRequest { pub friend_uuid: str, pub lobby_uuid: str }
+pub struct CreateLobbyRequest { pub name: str, pub password: Option<str>, pub max_players: i32 }
+pub struct GameUploadRequest { pub game_data: str }
+pub struct JoinLobbyRequest { pub password: Option<str> }
+pub struct LoginRequest { pub username: str, pub password: str }
+pub struct LookupAccountUsernameRequest { pub username: str }
+pub struct SendMessageRequest { pub message: str }
+pub struct SetPasswordRequest { pub old_password: str, pub new_password: str }
+pub struct UpdateAccountRequest { pub username: Option<str>, pub display_name: Option<str> }
+
+pub fn main() {
+    let _ = JoinLobbyRequest { password: .None }
+}

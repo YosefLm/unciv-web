@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/popups/options/OptionsPopupTab.kt
+namespace options_popup_tab
+
+pub struct Tab { pub popup: i32, pub initialized: bool, pub pad: f32, pub cell_pad: f32 }
+pub fn tab(popup: i32) -> Tab { .{ popup, initialized: false, pad: 10.0, cell_pad: 5.0 } }
+pub fn activated(mut t: Tab, initialize: fn(i32) -> ()) {
+    if !t.initialized {
+        initialize(t.popup)
+        t.initialized = true
+    }
+}
+pub fn replace(t: Tab, active_page: i32, factory: fn(i32) -> i32, install: fn(i32, i32) -> ()) {
+    install(active_page, factory(t.popup))
+}
+pub fn select_page(t: Tab, name: str, select: fn(i32, str) -> ()) { select(t.popup, name) }
+
+pub fn main() {
+    let _ = tab(1)
+}

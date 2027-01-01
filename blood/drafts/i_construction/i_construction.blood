@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/models/ruleset/IConstruction.kt
+namespace i_construction
+
+pub fn purchase_queue(queue: Vec<str>, name: str) -> Vec<str> {
+    let removed = false
+    let remaining: Vec<str> = []
+    for entry in queue {
+        if !removed && entry == name { removed = true }
+        else { remaining.push(entry.clone()) }
+    }
+    remaining
+}
+// Host computes reasons against purchase_queue, avoiding counting a queued copy twice.
+pub fn purchasable(reasons: Vec<str>) -> bool {
+    for reason in reasons { if reason != "Unbuildable" { return false } }
+    true
+}
+
+pub fn main() {
+    let _ = purchase_queue(["Scout", "Scout"], "Scout")
+}

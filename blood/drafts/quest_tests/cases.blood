@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/logic/civilization/QuestTests.kt
+namespace quest_tests
+
+pub fn deserialized(count: i32, first: str, data: str, second: str) -> bool {
+    count == 2 && first == "GreatPerson" && data == "Great Artist" && second == "Route"
+}
+
+pub fn camp(owned: bool) -> bool {
+    owned == false
+}
+
+pub fn main() {
+    let _ = camp(false)
+}

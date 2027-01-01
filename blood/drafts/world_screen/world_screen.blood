@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/WorldScreen.kt
+namespace world_screen
+
+pub fn view(fog: bool, spectator: bool) -> str {
+    if fog { return "Selected" }
+    if spectator { return "Spectator" }
+    "Invalid"
+}
+pub fn center(capital: bool, units: i32) -> str {
+    if capital { return "Capital" }
+    if units > 0 { return "FirstUnit" }
+    "Origin"
+}
+pub struct Layout { pub notifications: f32, pub battle_x: f32, pub battle_width: f32 }
+pub fn layout(width: f32) -> Layout {
+    .{ notifications: width / 2.0, battle_x: width / 3.0, battle_width: width / 3.0 }
+}
+
+pub fn main() {
+    let _ = layout(900.0)
+}

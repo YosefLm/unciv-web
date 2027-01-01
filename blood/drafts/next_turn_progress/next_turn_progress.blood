@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/NextTurnProgress.kt
+namespace next_turn_progress
+
+pub fn maximum(turn: i32, cities: i32, random_counts: bool, minimum: i32, ai_and_states: i32) -> i32 {
+    if turn > 0 { return 3 + cities * 2 }
+    if random_counts { return 3 + minimum }
+    3 + ai_and_states
+}
+pub fn fill(width: f32, progress: f32, total: f32, same_screen: bool) -> f32 {
+    if total == 0.0 || !same_screen { return 0.0 }
+    if progress >= total { return width }
+    width * progress / total
+}
+
+pub fn main() {
+    let _ = maximum(1, 4, false, 0, 2)
+}

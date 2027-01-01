@@ -31,3 +31,18 @@ test "validation ignores negation and keeps the order of every nested term" {
     assert MultiFilter.get_all_single_filters("non-[{A} {non-[B]}]") == ["A", "B"]
     assert MultiFilter.get_all_single_filters("{A}") == ["{A}"]
 }
+
+test "MultiFilter optional validity flag applies through nested negation" {
+    assert MultiFilter.multi_filter("non-[non-[A]]", accepts_a)
+    assert MultiFilter.multi_filter("{A} {non-[B]}", accepts_a)
+    assert !MultiFilter.multi_filter("{A} {non-[B]}", accepts_a, true)
+    assert MultiFilter.multi_filter("non-[{A} {non-[B]}]", accepts_both, true)
+}
+
+test "MultiFilter preserves empty duplicate and Unicode terms" {
+    assert MultiFilter.get_all_single_filters("{} {non-[]} {雪} {雪} {}") == ["", "", "雪", "雪", ""]
+    assert MultiFilter.get_not_filter("non-[雪]") == "雪"
+    assert MultiFilter.get_and_filters("{A}") == ["A"]
+    assert MultiFilter.get_all_single_filters("{A}  {B}") == ["{A}  {B}"]
+    assert MultiFilter.get_not_filter("non-[A") == "non-[A"
+}

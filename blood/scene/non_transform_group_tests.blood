@@ -1,30 +1,41 @@
 // Original: core/src/com/unciv/ui/components/NonTransformGroup.kt
 namespace scene
 
-test "NonTransformGroup Kotlin behavior" {
+priv struct DrawRecorder {
+    calls: i32 = 0
+    batch: Option<i32> = .None
+    alpha: f32 = 0.0
+}
+
+priv fn record_children(mut r: DrawRecorder, batch: Option<i32>, alpha: f32) {
+    r.calls += 1
+    r.batch = batch
+    r.alpha = alpha
+}
+
+test "non-transform groups forward each batch and alpha exactly once" {
     let group = NonTransformGroup.new()
-    assert group.is_transform == false
-    let cmd0: DrawChildren = group.draw(37, 0.0)
-    assert cmd0.batch == 37
-    assert cmd0.parent_alpha == 0.0
-    assert group.is_transform == false
-    let cmd1: DrawChildren = group.draw(0, 0.0)
-    assert cmd1.batch == 0
-    assert cmd1.parent_alpha == 0.0
-    assert group.is_transform == false
-    let cmd2: DrawChildren = group.draw(37, 0.25)
-    assert cmd2.batch == 37
-    assert cmd2.parent_alpha == 0.25
-    assert group.is_transform == false
-    let cmd3: DrawChildren = group.draw(0, 0.25)
-    assert cmd3.batch == 0
-    assert cmd3.parent_alpha == 0.25
-    assert group.is_transform == false
-    let cmd4: DrawChildren = group.draw(37, 1.0)
-    assert cmd4.batch == 37
-    assert cmd4.parent_alpha == 1.0
-    assert group.is_transform == false
-    let cmd5: DrawChildren = group.draw(0, 1.0)
-    assert cmd5.batch == 0
-    assert cmd5.parent_alpha == 1.0
+    let recorder = DrawRecorder {}
+    assert !group.is_transform
+    for alpha in [0.0f32, 0.25f32, 1.0f32] {
+        for handle in [37i32, 0i32] {
+            let previous = recorder.calls
+            group.draw(.Some(handle), alpha, mut recorder, record_children)
+            assert recorder.calls == previous + 1
+            assert recorder.batch == .Some(handle)
+            assert recorder.alpha == alpha
+            assert !group.is_transform
+        }
+    }
+}
+
+test "null batch still draws children without applying a transform or clamping alpha" {
+    let group = NonTransformGroup.new()
+    group.is_transform = true
+    let recorder = DrawRecorder { batch: .Some(0) }
+    group.draw(.None, 1.25, mut recorder, record_children)
+    assert recorder.calls == 1
+    assert recorder.batch is .None
+    assert recorder.alpha == 1.25
+    assert group.is_transform
 }

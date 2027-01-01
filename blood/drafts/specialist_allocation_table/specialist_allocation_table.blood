@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/SpecialistAllocationTable.kt
+namespace specialist_allocation_table
+
+pub fn assign(assigned: i32, maximum: i32, puppet: bool, free: i32, change: bool) -> str {
+    if !change || puppet || assigned >= maximum { return "Hidden" }
+    if free == 0 { "Disabled" } else { "Enabled" }
+}
+pub fn unassign(assigned: i32, puppet: bool, change: bool) -> bool {
+    change && assigned > 0 && !puppet
+}
+pub fn icon_row(index: i32) -> i32 { index / 5 }
+pub fn stat_row(index: i32) -> i32 { index / 3 }
+
+pub fn main() {
+    let _ = assign(0, 2, false, 1, true)
+}

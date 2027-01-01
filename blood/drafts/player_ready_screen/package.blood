@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/PlayerReadyScreen.kt
+Package { name: "player_ready_screen", caps: [], entry: "player_ready_screen.main" }

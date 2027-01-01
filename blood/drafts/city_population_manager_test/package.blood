@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/city/managers/CityPopulationManagerTest.kt
+Package { name: "city_population_manager_test", caps: [], entry: "city_population_manager_test.main" }

@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/json/LastSeenImprovement.kt
+namespace last_seen_improvement
+
+// Host JSON reader supplies numeric components and either the literal or legacy nested value.
+pub fn coordinate(x: f32, y: f32) -> Vec<i32> { [x.to_i32(), y.to_i32()] }
+pub fn read_value(literal: bool, direct: str, nested: str) -> str {
+    if literal { return direct.clone() }
+    nested.clone()
+}
+
+pub fn main() {
+    let _ = coordinate(-1.0, 2.0)
+}

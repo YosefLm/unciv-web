@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/IPreviousScreen.kt
+namespace i_previous_screen
+
+// Host object handles preserve screen identity.
+pub trait PreviousScreen {
+    fn game_setup_info(screen: Self) -> i32
+    fn stage(screen: Self) -> i32
+    fn ruleset(screen: Self) -> i32
+}
+pub struct ScreenRefs { pub setup: i32, pub stage_id: i32, pub rules: i32 }
+impl PreviousScreen for ScreenRefs {
+    fn game_setup_info(screen: Self) -> i32 { screen.setup }
+    fn stage(screen: Self) -> i32 { screen.stage_id }
+    fn ruleset(screen: Self) -> i32 { screen.rules }
+}
+
+pub fn main() {
+    let s = ScreenRefs { setup: 1, stage_id: 2, rules: 3 }
+    let _ = s.game_setup_info() + s.stage() + s.ruleset()
+}

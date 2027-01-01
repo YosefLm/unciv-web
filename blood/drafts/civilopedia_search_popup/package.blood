@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/CivilopediaSearchPopup.kt
+Package { name: "civilopedia_search_popup", caps: [], entry: "civilopedia_search_popup.main" }

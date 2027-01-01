@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/models/ruleset/nation/Personality.kt
+namespace personality
+
+pub fn scaled(value: f32, inverse: bool) -> f32 {
+    if inverse { return (10.0 - value) / 5.0 }
+    value / 5.0
+}
+pub fn modifier(value: f32, weight: f32, inverse: bool) -> f32 {
+    1.0 + (scaled(value, inverse) - 1.0) * weight
+}
+pub fn link(name: str) -> str { "Personality/${name}" }
+
+pub fn main() {
+    let _ = modifier(8.0, 0.5, false)
+}

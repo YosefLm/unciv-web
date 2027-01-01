@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/PlayerPickerTable.kt
+Package { name: "player_picker_table", caps: [], entry: "player_picker_table.main" }

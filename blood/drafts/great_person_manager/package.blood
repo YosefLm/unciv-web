@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/managers/GreatPersonManager.kt
+Package { name: "great_person_manager", caps: [], entry: "great_person_manager.main" }

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/TileGroup.kt
+Package { name: "tile_group", entry: "tile_group.main", caps: [] }

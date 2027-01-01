@@ -1,0 +1,93 @@
+// Original: core/src/com/unciv/models/tilesets/TileSetCache.kt
+namespace tile_set_cache
+
+// The host enumerates jsons/TileSets (console) or existing atlas-backed
+// configs (game), and supplies None for unreadable or malformed JSON.
+pub struct ConfigFile {
+    pub name: str
+    pub directory: bool = false
+    pub parsed: Option<TileSetConfig>
+}
+
+pub struct ModFolder {
+    pub name: str
+    pub directory: bool
+    pub files: Vec<ConfigFile>
+}
+
+pub struct TileSetCache {
+    pub selected: str
+    pub sets: Vec<TileSet>
+    priv indices: Map<str, u64>
+}
+
+pub fn TileSetCache.new(selected: str) -> TileSetCache {
+    TileSetCache { selected: selected.clone(), sets: [], indices: Map.new() }
+}
+
+// Indices are stable until the next load. A missing default is reported as None.
+pub fn TileSetCache.get_current(cache: TileSetCache) -> Option<u64> {
+    cache.indices.lookup_str(cache.selected)
+}
+
+priv fn load_files(mut cache: TileSetCache, files: [ConfigFile], config_id: str) {
+    for file in files {
+        if file.directory || !file.name.ends_with(".json") { continue }
+        let .Some(config) = file.parsed else { continue }
+        let stem = file.name[0..file.name.len() - 5]
+        let name = if stem.ends_with("Config") { stem[0..stem.len() - 6].clone() } else { stem.clone() }
+        let index = cache.indices.lookup_str(name) ?? cache.sets.len()
+        if index == cache.sets.len() {
+            cache.indices.insert(name.clone(), index)
+            cache.sets.push(TileSet.new(name))
+        }
+        cache.sets[index].cache_config_from_mod(config_id, config.clone())
+    }
+}
+
+priv fn append_distinct(mut mods: Vec<str>, names: [str]) {
+    for name in names {
+        let seen = false
+        for previous in mods {
+            if name == previous { seen = true; break }
+        }
+        if !seen { mods.push(name.clone()) }
+    }
+}
+
+// Pass an empty visual list before game initialization.
+pub fn TileSetCache.assemble_tile_set_configs(mut cache: TileSetCache, visual: [str], active: [str]) {
+    let mods: Vec<str> = [DEFAULT]
+    append_distinct(mut mods, visual)
+    append_distinct(mut mods, active)
+    for i in 0..cache.sets.len() { cache.sets[i].reset_config() }
+    for name in mods {
+        for i in 0..cache.sets.len() { cache.sets[i].merge_mod_config(name) }
+    }
+}
+
+pub fn TileSetCache.load_tile_set_configs(mut cache: TileSetCache, internal: [ConfigFile], folders: [ModFolder], visual: [str]) {
+    cache.sets.clear()
+    cache.indices.clear()
+    load_files(mut cache, internal, DEFAULT)
+    for folder in folders {
+        if !folder.directory || folder.name.starts_with(".") { continue }
+        load_files(mut cache, folder.files, folder.name)
+    }
+    // Match Kotlin's ordering: resolve fallback references before initial assembly.
+    for i in 0..cache.sets.len() {
+        if cache.sets[i].config.fallback_tile_set is .Some(name) {
+            let index = cache.indices.lookup_str(name)
+            cache.sets[i].fallback = index
+        }
+    }
+    if cache.get_current() is .None { cache.selected = "HexaRealm" }
+    cache.assemble_tile_set_configs(visual, [])
+}
+
+pub fn main() {
+    let cache = TileSetCache.new("HexaRealm")
+    let files: Vec<ConfigFile> = [ConfigFile { name: "HexaRealmConfig.json", parsed: .Some(TileSetConfig.new()) }]
+    cache.load_tile_set_configs(files, [], [])
+    let _ = cache.get_current()
+}

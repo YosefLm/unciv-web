@@ -1,0 +1,21 @@
+// Original: tests/src/com/unciv/uniques/AllObjectsTests.kt
+namespace all_objects_tests
+
+pub fn duplicates(handles: Vec<i32>) -> Vec<i32> {
+    let result: Vec<i32> = []
+    for i in 0..handles.len() {
+        let found = false
+        for j in 0..i {
+            if handles[i] == handles[j] { found = true }
+        }
+        if found { result.push(handles[i]) }
+    }
+    result
+}
+pub fn unique_references(objects: Vec<i32>, articles: Vec<i32>, uniques: Vec<i32>) -> bool {
+    duplicates(objects).len() == 0 && duplicates(articles).len() == 0 && duplicates(uniques).len() == 0
+}
+
+pub fn main() {
+    let _ = duplicates([1, 2, 1])
+}

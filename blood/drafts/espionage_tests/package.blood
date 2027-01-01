@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/civilization/EspionageTests.kt
+Package { name: "espionage_tests", caps: [], entry: "espionage_tests.main" }

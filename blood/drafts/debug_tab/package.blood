@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/options/DebugTab.kt
+Package { name: "debug_tab", caps: [], entry: "debug_tab.main" }

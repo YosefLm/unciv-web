@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/managers/GoldenAgeManager.kt
+Package { name: "golden_age_manager", caps: [], entry: "golden_age_manager.main" }

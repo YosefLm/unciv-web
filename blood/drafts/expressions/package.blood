@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/unique/expressions/Expressions.kt
+Package { name: "expressions", entry: "expressions.main", caps: [] }

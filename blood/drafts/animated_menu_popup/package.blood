@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/AnimatedMenuPopup.kt
+Package { name: "animated_menu_popup", caps: [], entry: "animated_menu_popup.main" }

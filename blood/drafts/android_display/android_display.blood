@@ -1,0 +1,22 @@
+// Original: android/src/com/unciv/app/AndroidDisplay.kt
+namespace android_display
+
+pub fn cutout_source(api: i32) -> str {
+    if api >= 30 { return "ActivityDisplay" }
+    if api >= 29 { return "DefaultDisplay" }
+    if api >= 28 { return "RootWindowInsets" }
+    "None"
+}
+pub fn cutout_mode(api: i32, enabled: bool) -> str {
+    if api < 28 { return "Unsupported" }
+    if enabled { "SHORT_EDGES" } else { "NEVER" }
+}
+pub fn orientation(mode: str) -> str {
+    if mode == "Landscape" { return "SENSOR_LANDSCAPE" }
+    if mode == "Portrait" { return "SENSOR_PORTRAIT" }
+    "SENSOR"
+}
+
+pub fn main() {
+    let _ = cutout_mode(30, true)
+}

@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/filter/PolicyFilterTests.kt
+Package { name: "policy_filter_tests", caps: [], entry: "policy_filter_tests.main" }

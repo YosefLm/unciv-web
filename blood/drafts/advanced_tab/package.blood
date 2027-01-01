@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/options/AdvancedTab.kt
+Package { name: "advanced_tab", caps: [], entry: "advanced_tab.main" }

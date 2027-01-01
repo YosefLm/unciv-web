@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/logic/github/GithubAPI.kt
+namespace github_a_p_i
+
+pub fn archive(repo: str, branch: str, length: i32, hex: bool) -> str {
+    if length == 40 && hex { return "${repo}/archive/${branch}.zip" }
+    "${repo}/archive/refs/heads/${branch}.zip"
+}
+pub fn retry(limited: bool, remaining: i32) -> bool { limited && remaining > 0 }
+pub fn message(known: bool, progress: i32) -> str {
+    if !known { return "Downloading..." }
+    let value = progress
+    if value > 100 { value = 100 }
+    if value < 0 { value = 0 }
+    "{Downloading...} ${value}%"
+}
+
+pub fn main() {
+    let _ = message(true, 55)
+}

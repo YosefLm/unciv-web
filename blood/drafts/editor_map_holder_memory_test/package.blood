@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/ui/components/tilegroups/EditorMapHolderMemoryTest.kt
+Package { name: "editor_map_holder_memory_test", entry: "editor_map_holder_memory_test.main", caps: [] }

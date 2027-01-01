@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/popups/AnimatedMenuPopup.kt
+namespace animated_menu_popup
+
+pub fn center(requested: f32, content: f32, stage: f32) -> f32 {
+    let half = content / 2.0 + 2.0
+    if half * 2.0 > stage { return stage / 2.0 }
+    if requested < half { return half }
+    if requested > stage - half { return stage - half }
+    requested
+}
+pub fn indicator(height: f32, factor: f32) -> f32 {
+    let size = height * factor
+    if size > 32.0 { 32.0 } else { size }
+}
+
+pub fn main() {
+    let _ = center(10.0, 80.0, 200.0)
+}

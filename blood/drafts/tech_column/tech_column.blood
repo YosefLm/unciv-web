@@ -1,0 +1,11 @@
+// Original: core/src/com/unciv/models/ruleset/tech/TechColumn.kt
+namespace tech_column
+
+pub struct Column { pub number: i32, pub era: str, pub techs: Vec<i32>, pub tech_cost: i32, pub building_cost: i32, pub wonder_cost: i32 }
+pub fn column(era: str) -> Column {
+    Column { number: 0, era: era.clone(), techs: [], tech_cost: 0, building_cost: -1, wonder_cost: -1 }
+}
+
+pub fn main() {
+    let _ = column("Ancient")
+}

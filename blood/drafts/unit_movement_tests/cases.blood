@@ -1,0 +1,79 @@
+// Original: tests/src/com/unciv/logic/map/UnitMovementTests.kt
+namespace unit_movement_tests
+
+@derive(Copy, Eq)
+pub enum Algorithm { Classic, AStar }
+@derive(Copy, Eq)
+pub enum Case { FriendlyCity, Ice, NaturalWonder, Coast, Ocean, Astronomy, Enemy }
+pub struct UnitType {
+    pub id: i32, pub land: bool, pub enter_ice: bool, pub pass_impassable: bool
+}
+// Reset creates a radius-two hex map and a civ with every technology.
+// All tile operations target (0,0). Terrain changes refresh tile transients.
+pub struct Host {
+    pub reset: fn(Algorithm, i32)
+    pub travel: fn(bool, bool)
+    pub terrain: fn(str, Vec<str>, Option<str>)
+    pub add_city: fn()
+    pub add_barbarian: fn(str)
+    pub types: fn() -> Vec<UnitType>
+    pub make_unit: fn(i32, Vec<str>) -> i32
+    pub can_pass: fn(i32) -> bool
+    pub forget: fn(str)
+    pub refresh_uniques: fn(i32)
+}
+pub fn cases() -> Vec<Case> {
+    return [.FriendlyCity, .Ice, .NaturalWonder, .Coast, .Ocean, .Astronomy, .Enemy]
+}
+pub fn run_case(host: Host, algorithm: Algorithm, scenario: Case) -> bool {
+    let reset = host.reset
+    let travel = host.travel
+    let terrain = host.terrain
+    let city = host.add_city
+    let enemy = host.add_barbarian
+    let types = host.types
+    let make = host.make_unit
+    let pass = host.can_pass
+    reset(algorithm, 2)
+    travel(scenario != .Coast, scenario != .Ocean)
+    match scenario {
+        .FriendlyCity => city()
+        .Ice => terrain("Ocean", ["Ice"], .None)
+        .NaturalWonder => terrain("Plains", [], .Some("Mount Fuji"))
+        .Coast => terrain("Coast", [], .None)
+        .Ocean => terrain("Ocean", [], .None)
+        .Astronomy => terrain("Ocean", [], .None)
+        .Enemy => enemy("Warrior")
+    }
+    let kinds = types()
+    if kinds.len() == 0 { return false }
+    if scenario == .Astronomy {
+        let id = kinds[0].id
+        let restricted = make(id, ["Cannot enter ocean tiles"])
+        if pass(restricted) { return false }
+        let conditional = make(id, ["Cannot enter ocean tiles <before discovering [Astronomy]>"])
+        if !pass(conditional) { return false }
+        let forget = host.forget
+        let refresh = host.refresh_uniques
+        forget("Astronomy")
+        refresh(conditional)
+        return !pass(conditional)
+    }
+    for kind in kinds {
+        let unit = make(kind.id, [])
+        let expected = match scenario {
+            .FriendlyCity => true
+            .Ice => kind.enter_ice || kind.pass_impassable
+            .NaturalWonder => kind.pass_impassable
+            .Coast => !kind.land
+            .Ocean => !kind.land
+            .Enemy => false
+            .Astronomy => false
+        }
+        if pass(unit) != expected { return false }
+    }
+    return true
+}
+pub fn main() {
+    let scenarios = cases()
+}

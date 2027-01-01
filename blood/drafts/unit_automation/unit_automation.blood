@@ -1,0 +1,189 @@
+// Original: core/src/com/unciv/logic/automation/unit/UnitAutomation.kt
+namespace unit_automation
+
+pub enum Action {
+    Heal, Civilian, Promote, Upgrade, Nuke, Fighter, Missile, Bomber,
+    Escort, Ruin, Retreat, DefendSiege, Disembark, Attack, Recapture,
+    EnemyCity, Encampment, Garrison, Advance, Prepare, ExploreStep,
+    FogBust, WanderInTerritory, NotifyAndReset
+}
+
+pub struct State {
+    pub barbarian: bool
+    pub damaging: bool
+    pub civilian: bool
+    pub human_manual: bool
+    pub civilian_ability: bool
+    pub war: bool
+    pub nuclear: bool
+    pub air: bool
+    pub intercept: bool
+    pub self_destruct: bool
+    pub city_state: bool
+    pub health: i32
+    pub movement: bool
+    pub destroyed: bool
+    pub tile: u64
+    pub heals_after_action: bool
+    pub city_health: i32
+    pub enemy_distance: i32
+    pub healing: i32
+}
+
+// The adapter owns the live unit and shared automation cache. Attempt returns
+// the Kotlin helper's result, including Attack stopping only at zero movement.
+pub trait Host {
+    fn read(h: Self) -> State
+    fn attempt(mut h: Self, action: Action) -> bool
+}
+
+pub fn can_heal(s: State, turns: i32, safe_radius: i32) -> bool {
+    if s.heals_after_action || turns <= 0 { return false }
+    if s.city_health <= 50 && s.enemy_distance <= safe_radius { return false }
+    (100 - s.health + turns - 1) / turns <= s.healing
+}
+
+pub fn explore<H: Host>(mut h: H) -> bool {
+    let moved = false
+    while h.read().movement && !h.read().destroyed {
+        let previous = h.read().tile
+        if !h.attempt(.Ruin) && !h.attempt(.ExploreStep) { break }
+        if h.read().tile == previous { break }
+        moved = true
+    }
+    moved
+}
+
+pub fn automated_explore<H: Host>(mut h: H) {
+    if h.attempt(.Ruin) && (!h.read().movement || h.read().destroyed) { return }
+    if h.read().health < 80 && h.attempt(.Heal) { return }
+    if !explore(mut h) { let _ = h.attempt(.NotifyAndReset) }
+}
+
+// False flags a rejected barbarian dispatch.
+pub fn automate<H: Host>(mut h: H) -> bool {
+    if h.read().barbarian { return false }
+    if h.read().damaging && h.attempt(.Heal) { return true }
+    if h.read().civilian { h.attempt(.Civilian); return true }
+    if h.read().human_manual {
+        h.attempt(.Promote)
+        if h.attempt(.Upgrade) { return true }
+    }
+    let s = h.read()
+    if s.civilian_ability && !s.war { h.attempt(.Civilian); return true }
+    if s.nuclear { h.attempt(.Nuke); return true }
+    if s.air {
+        if s.intercept { h.attempt(.Fighter) }
+        else if s.self_destruct { h.attempt(.Missile) }
+        else { h.attempt(.Bomber) }
+        return true
+    }
+    if h.attempt(.Escort) { return true }
+    if h.attempt(.Ruin) && !h.read().movement { return true }
+    if h.read().health < 50 && (h.attempt(.Retreat) || h.attempt(.Heal)) { return true }
+    if h.read().health < 100 && can_heal(h.read(), 2, 3) { return true }
+    if h.attempt(.DefendSiege) || h.attempt(.Disembark) || h.attempt(.Attack) { return true }
+    if h.attempt(.Recapture) || h.attempt(.EnemyCity) || h.attempt(.Encampment) { return true }
+    if h.attempt(.Garrison) { return true }
+    if h.read().health < 80 && h.attempt(.Heal) { return true }
+    if h.attempt(.Advance) { return true }
+    if h.read().health < 100 && h.attempt(.Heal) { return true }
+    if h.attempt(.Prepare) || explore(mut h) || h.attempt(.FogBust) { return true }
+    if h.read().city_state { h.attempt(.WanderInTerritory) }
+    true
+}
+
+pub struct Frontier {
+    pub id: u64
+    pub city_state_owner: bool
+    pub beside_owned: bool
+    pub damage: i32
+    pub explored: bool
+    pub height: i32
+    pub reveal_count: i32
+    pub estimate: i32
+    pub enemy_distance: i32
+    pub movable: bool
+    pub reachable: bool
+}
+
+pub fn reveal(same: bool, over: bool, from_height: i32, height: i32, unexplored_neighbor: bool) -> bool {
+    unexplored_neighbor && (same || over || height <= from_height)
+}
+
+// Pass this-turn tiles first, then the radius-five explored list as fallback.
+pub fn destination(s: State, tiles: [Frontier], visibility: i32, fallback: bool) -> Option<u64> {
+    let best: Option<u64> = .None
+    let score: i32 = 0
+    for t in tiles {
+        if t.id == s.tile || t.city_state_owner || (s.city_state && !t.beside_owned) { continue }
+        if t.damage > 0 || (t.explored && (visibility <= 0 || t.reveal_count == 0)) { continue }
+        if t.enemy_distance <= 3 || !t.movable || !t.reachable { continue }
+        if fallback { return .Some(t.id) }
+        let value = t.height + (if t.explored { t.reveal_count } else { t.estimate })
+        if best is .None || value > score {
+            best = .Some(t.id)
+            score = value
+        }
+    }
+    best
+}
+
+pub fn wander_allowed(avoid: bool, movable: bool, in_distance: bool, damage: i32,
+    stay: bool, own_source: bool, own_target: bool) -> bool {
+    !avoid && movable && in_distance && damage <= 0 && (!stay || own_target || !own_source)
+}
+
+pub struct Upgrade {
+    pub id: u64
+    pub available: bool
+    pub cost: i32
+    pub forbidden_barbarian: bool
+    pub additional_resources: bool
+    pub spending_allowed: bool
+}
+
+pub fn upgrade(options: [Upgrade], barbarian: bool, human: bool, automated_upgrades: bool,
+    full_auto: Option<bool>) -> Option<u64> {
+    if human && !automated_upgrades && full_auto == .Some(false) { return .None }
+    let best: Option<Upgrade> = .None
+    for u in options {
+        if !u.available || (barbarian && u.forbidden_barbarian) { continue }
+        if best is .Some(b) { if b.cost <= u.cost { continue } }
+        best = .Some(u)
+    }
+    let selected = best ?? return .None
+    if selected.additional_resources && !selected.spending_allowed { return .None }
+    .Some(selected.id)
+}
+
+pub struct Pillage {
+    pub id: u64
+    pub cost: f32
+    pub movable: bool
+    pub allowed: bool
+    pub improvement: bool
+    pub enemy_road: bool
+    pub defense_without_improvement: f32
+}
+
+pub fn pillage(tiles: [Pillage], civilian: bool, movement: f32, heal_only: bool) -> Option<u64> {
+    if civilian { return .None }
+    let best: Option<u64> = .None
+    let defense: f32 = 0.0
+    for t in tiles {
+        if t.cost >= movement || !t.movable || !t.allowed { continue }
+        if !t.improvement && (heal_only || !t.enemy_road) { continue }
+        if best is .None || t.defense_without_improvement > defense {
+            defense = t.defense_without_improvement
+            best = .Some(t.id)
+        }
+    }
+    best
+}
+
+pub fn main() {
+    let choices: Vec<Upgrade> = [Upgrade { id: 1, available: true, cost: 40,
+        forbidden_barbarian: false, additional_resources: false, spending_allowed: true }]
+    let chosen = upgrade(choices, false, false, true, .None)
+}

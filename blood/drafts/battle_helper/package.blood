@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/unit/BattleHelper.kt
+Package { name: "battle_helper", caps: [], entry: "battle_helper.main" }

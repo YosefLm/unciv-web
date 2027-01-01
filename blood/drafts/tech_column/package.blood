@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/tech/TechColumn.kt
+Package { name: "tech_column", caps: [], entry: "tech_column.main" }

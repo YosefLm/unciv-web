@@ -1,0 +1,196 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/resourceplacement/StrategicBonusResourcePlacementLogic.kt
+namespace strategic_bonus_resource_placement_logic
+
+// Host interns anonymized rule text to shared IDs and rejects impossible
+// region/water conditions. Tile inputs are shuffled and omit blocked bases.
+pub struct Rule { pub id: i32, pub possible: bool, pub frequency: Option<f32> }
+pub struct Resource {
+    pub id: i32, pub strategic: bool, pub bonus: bool, pub water_only: bool,
+    pub can_water: bool, pub weighting: bool, pub minor_weighting: bool,
+    pub era: Option<i32>, pub rules: Vec<Rule>, pub fallback_rules: Vec<i32>
+}
+pub struct Terrain { pub id: i32, pub water: bool, pub rule: i32 }
+pub struct Tile { pub id: i32, pub land: bool }
+pub struct Site { pub preferred: Option<i32>, pub possible: Vec<i32>, pub third_ring: Vec<i32> }
+pub struct StateStart { pub nearby: Vec<i32> }
+pub struct Count { pub id: i32, pub amount: i32 }
+pub struct Weight { pub id: i32, pub amount: f32 }
+pub struct Bucket { pub rule: i32, pub tiles: Vec<i32> }
+pub enum Stream { CityState, Minor, ThirdRing }
+
+// Host owns MapRegionResources and state-based RNG streams. The minor
+// weight callback uses natural occurrence in fallback mode, otherwise
+// sums matching MinorDepositWeighting values. minor_ok checks occupancy,
+// strategic impacts and the tile-only BlocksResources condition.
+pub struct Host {
+    pub matches: fn(i32, i32) -> bool,
+    pub major: fn(i32, [i32], bool, i32, i32) -> Vec<Count>,
+    pub try_add: fn(i32, [i32], i32, bool) -> i32,
+    pub pick: fn(Stream, u64) -> u64,
+    pub minor_ok: fn(i32) -> bool,
+    pub weight: fn(i32, i32, bool) -> f32,
+    pub weighted: fn([Weight]) -> i32,
+    pub put_minor: fn(i32, i32, i32) -> (),
+    pub water_tiles: fn() -> Vec<i32>,
+    pub fallback_tiles: fn(i32) -> Vec<i32>,
+    pub bonus: fn(i32, [i32], i32, i32, i32) -> ()
+}
+
+priv fn register(mut buckets: Vec<Bucket>, id: i32) {
+    for b in buckets { if b.rule == id { return } }
+    buckets.push(Bucket { rule: id, tiles: [] })
+}
+priv fn add(mut counts: Map<i32, i32>, id: i32, amount: i32) {
+    let n = counts.lookup(id) ?? 0
+    counts.insert(id, n + amount)
+}
+priv fn majors(h: Host, terrains: [Terrain], buckets: [Bucket], fallback: bool, water: bool, mut counts: Map<i32, i32>) {
+    let place = h.major
+    let base = if water { 4i32 } else { 2i32 }
+    let random = if water { 3i32 } else { 2i32 }
+    for t in terrains {
+        if t.water != water { continue }
+        for b in buckets {
+            if b.rule != t.rule { continue }
+            for count in place(t.id, b.tiles, fallback, base, random) {
+                add(mut counts, count.id, count.amount)
+            }
+        }
+    }
+}
+
+priv fn minors(h: Host, land: [i32], resources: [Resource], fallback: bool, multiplier: f32, mut counts: Map<i32, i32>) {
+    let frequency = (30.0f32 * multiplier).to_i32()
+    if frequency <= 0 || land.len() == 0 { return }
+    let remaining = land.len().to_i32() / frequency + 1
+    let eligible = h.minor_ok
+    let weight = h.weight
+    let weighted = h.weighted
+    let pick = h.pick
+    let put = h.put_minor
+    for tile in land {
+        if !eligible(tile) { continue }
+        let weights: Vec<Weight> = []
+        let sum = 0.0f32
+        for r in resources {
+            if !r.strategic { continue }
+            let amount = weight(tile, r.id, fallback)
+            weights.push(Weight { id: r.id, amount })
+            sum += amount
+        }
+        if sum <= 0.0 { continue }
+        let id = weighted(weights)
+        put(tile, id, (pick(.Minor, 2) + pick(.Minor, 2)).to_i32())
+        add(mut counts, id, 1)
+        remaining -= 1
+        if remaining == 0 { break }
+    }
+}
+
+// Site choices use the region type or its dominant non-Coastal terrain
+// for Hybrid regions. Third-ring candidates are pre-shuffled.
+pub fn place_strategic_and_bonuses(h: Host, resources: [Resource], terrains: [Terrain], tiles: [Tile],
+        states: [StateStart], sites: [Site], last_era: i32, multiplier: f32) {
+    let fallback = true
+    let default_bonus = true
+    let buckets: Vec<Bucket> = []
+    let counts: Map<i32, i32> = Map.new()
+    let modern: Vec<i32> = []
+    let fish: Vec<i32> = []
+    for r in resources {
+        if (r.strategic && r.weighting) || r.minor_weighting { fallback = false }
+        if r.strategic {
+            counts.insert(r.id, 0)
+            if r.era is .Some(era) { if era >= last_era / 2 { modern.push(r.id) } }
+        }
+        if r.bonus && r.can_water { fish.push(r.id) }
+        for rule in r.rules {
+            if rule.frequency is .Some(_) { default_bonus = false }
+            if (r.strategic || r.bonus) && rule.possible { register(mut buckets, rule.id) }
+        }
+    }
+    if fallback {
+        for r in resources {
+            if r.strategic { for id in r.fallback_rules { register(mut buckets, id) } }
+        }
+    }
+    let matches = h.matches
+    let land: Vec<i32> = []
+    for t in tiles {
+        if t.land { land.push(t.id) }
+        for i in 0..buckets.len() {
+            if matches(t.id, buckets[i].rule) { buckets[i].tiles.push(t.id) }
+        }
+    }
+    majors(h, terrains, buckets, fallback, false, mut counts)
+    let pick = h.pick
+    let place = h.try_add
+    if !modern.is_empty() {
+        for state in states {
+            let id = modern[pick(.CityState, modern.len())]
+            add(mut counts, id, place(id, state.nearby, 1, false))
+        }
+    }
+    minors(h, land, resources, fallback, multiplier, mut counts)
+    majors(h, terrains, buckets, fallback, true, mut counts)
+    let water_tiles = h.water_tiles
+    for r in resources {
+        if !r.strategic { continue }
+        let need = sites.len().to_i32() - (counts.lookup(r.id) ?? 0)
+        if need <= 0 { continue }
+        let amount = if need > 2 { 2i32 } else { need }
+        if r.water_only { let _ = place(r.id, water_tiles(), amount, true) }
+        else { let _ = place(r.id, land, amount, true) }
+    }
+    let bonus = h.bonus
+    let fallback_tiles = h.fallback_tiles
+    for water in [false, true] {
+        let extra = if water { 1i32 } else { 0i32 }
+        for r in resources {
+            if r.water_only != water { continue }
+            for rule in r.rules {
+                let .Some(rate) = rule.frequency else { continue }
+                for b in buckets {
+                    if b.rule == rule.id { bonus(r.id, b.tiles, (rate * multiplier).to_i32(), extra, 2 + extra) }
+                }
+            }
+            if default_bonus && r.bonus {
+                bonus(r.id, fallback_tiles(r.id), (20.0f32 * multiplier).to_i32(), 2 + extra, 2 + extra)
+            }
+        }
+    }
+    for site in sites {
+        let amount = 1i32
+        let id = 0i32
+        if site.preferred is .Some(resource) { amount = 2; id = resource }
+        else {
+            if site.possible.is_empty() { continue }
+            id = site.possible[pick(.ThirdRing, site.possible.len())]
+        }
+        if place(id, site.third_ring, amount, false) == 0 && !fish.is_empty() {
+            let _ = place(fish[pick(.ThirdRing, fish.len())], site.third_ring, 1, false)
+        }
+    }
+}
+
+priv fn matches(tile: i32, rule: i32) -> bool { true }
+priv fn major(id: i32, tiles: [i32], fallback: bool, base: i32, random: i32) -> Vec<Count> { [] }
+priv fn try_add(id: i32, tiles: [i32], amount: i32, respect: bool) -> i32 { 0 }
+priv fn pick(stream: Stream, size: u64) -> u64 { 0 }
+priv fn minor_ok(tile: i32) -> bool { true }
+priv fn weight(tile: i32, id: i32, fallback: bool) -> f32 { 1.0 }
+priv fn weighted(items: [Weight]) -> i32 { items[0].id }
+priv fn put_minor(tile: i32, id: i32, impact: i32) {}
+priv fn water_tiles() -> Vec<i32> { [] }
+priv fn fallback_tiles(id: i32) -> Vec<i32> { [] }
+priv fn bonus(id: i32, tiles: [i32], frequency: i32, base: i32, random: i32) {}
+pub fn main() {
+    let host = Host { matches, major, try_add, pick, minor_ok, weight, weighted, put_minor, water_tiles, fallback_tiles, bonus }
+    let resources = [Resource { id: 1, strategic: true, bonus: false, water_only: false, can_water: false,
+        weighting: false, minor_weighting: false, era: .None, rules: [], fallback_rules: [1] }]
+    let terrains = [Terrain { id: 1, water: false, rule: 1 }]
+    let tiles = [Tile { id: 1, land: true }]
+    let sites: Vec<Site> = []
+    let states: Vec<StateStart> = []
+    place_strategic_and_bonuses(host, resources, terrains, tiles, states, sites, 6, 1.0)
+}

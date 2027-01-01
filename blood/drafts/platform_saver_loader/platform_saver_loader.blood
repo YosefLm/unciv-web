@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/logic/files/PlatformSaverLoader.kt
+namespace platform_saver_loader
+
+pub fn apply(zipped: bool, suggested: str, data: str, choose: fn(str, str) -> Option<str>, write_close: fn(str, str) -> bool, saved: fn(str)) -> bool {
+    let mime = "application/json"
+    if zipped { mime = "application/gzip" }
+    let location = choose(suggested, mime) ?? return false
+    if !write_close(location, data) { return false }
+    saved(location)
+    true
+}
+
+pub fn main() {
+    let run: fn(bool, str, str, fn(str, str) -> Option<str>, fn(str, str) -> bool, fn(str)) -> bool = apply
+}

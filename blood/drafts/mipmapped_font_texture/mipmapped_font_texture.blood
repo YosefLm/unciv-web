@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/ui/components/fonts/MipmappedFontTexture.kt
+namespace mipmapped_font_texture
+
+pub fn apply(dirty: bool, disposed: bool, event: str, unit: i32, bind: fn(i32), generate: fn(), release: fn()) -> Vec<bool> {
+    if disposed { return [false, true] }
+    if event == "dispose" {
+        release()
+        return [false, true]
+    }
+    if event == "upload" { return [true, false] }
+    if event == "load" { return [false, false] }
+    if event == "bind" || (event == "prepare" && dirty) {
+        bind(unit)
+        if dirty { generate() }
+        return [false, false]
+    }
+    [dirty, false]
+}
+
+pub fn main() {
+    let run: fn(bool, bool, str, i32, fn(i32), fn(), fn()) -> Vec<bool> = apply
+}

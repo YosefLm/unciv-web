@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/ReligionPickerScreenCommon.kt
+Package { name: "religion_picker_screen_common", caps: [], entry: "religion_picker_screen_common.main" }

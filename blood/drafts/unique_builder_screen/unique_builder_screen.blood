@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/UniqueBuilderScreen.kt
+namespace unique_builder_screen
+
+pub fn assemble(base: str, modifiers: Vec<str>) -> str {
+    let result = base.clone()
+    for i in 0..modifiers.len() {
+        let item = modifiers[i].clone()
+        result = "${result} <${item}>"
+    }
+    result
+}
+pub fn valid_target(main_row: bool, modifier: bool) -> bool { main_row != modifier }
+
+pub fn main() {
+    let _ = assemble("Bonus", ["At war"])
+}

@@ -1,0 +1,130 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/actions/UiOnlyUnitActions.kt
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/actions/UiUnitAction.kt
+// Original: core/src/com/unciv/Constants.kt
+namespace ui_only_unit_actions
+
+@derive(Copy, Eq)
+pub enum Road { None, Road, Railroad }
+
+pub struct BuildUnique {
+    pub filter: str
+    pub extra_limited: bool
+    pub usable: bool
+    pub priority: Option<f32>
+}
+
+pub struct Improvement { pub reportable: bool, pub buildable: bool }
+
+pub struct Unit {
+    pub movement: bool
+    pub attacks: i32 = 0
+    pub build_improvements: bool = false
+    pub city_center: bool = false
+    pub improvement_in_progress: bool = false
+    pub best_road: Road = .None
+    pub automating_road: bool = false
+    pub promotable: bool = false
+    pub moving: bool = false
+    pub air: bool = false
+    pub selected_count: i32 = 1
+    pub swappable: bool = false
+    pub swapping: bool = false
+    pub owned_tile: bool = false
+    pub disband_gold: i32 = 0
+}
+
+@derive(Copy, Eq)
+pub enum Kind {
+    ConstructImprovement, ConnectRoad, Promote, ShowUnitDestination,
+    SwapUnits, DisbandUnit, ShowAdditionalActions, HideAdditionalActions
+}
+
+pub struct Confirmation { pub question: str, pub label: str }
+pub struct Action {
+    pub kind: Kind
+    pub enabled: bool = true
+    pub current: bool = false
+    pub frequency: Option<f32> = .None
+    pub confirmation: Option<Confirmation> = .None
+}
+
+priv fn road_frequency(road: Road, uniques: [BuildUnique]) -> Option<f32> {
+    if road == .None { return .None }
+    for unique in uniques {
+        if unique.extra_limited || !unique.usable { continue }
+        let f = unique.filter
+        if f == "Land" || f == "All" || f == "all" || f == "Road" || (f == "Railroad" && road == .Railroad) {
+            return .Some(unique.priority ?? 25.0)
+        }
+    }
+    .None
+}
+
+pub fn actions(u: Unit, uniques: [BuildUnique], improvements: [Improvement]) -> Vec<Action> {
+    let result: Vec<Action> = []
+    if u.build_improvements && uniques.len() > 0 {
+        let enabled = false
+        if u.movement && !u.city_center {
+            for improvement in improvements {
+                if improvement.reportable && improvement.buildable { enabled = true; break }
+            }
+        }
+        result.push(Action { kind: .ConstructImprovement, enabled: enabled,
+            current: u.improvement_in_progress, frequency: .Some(uniques[0].priority ?? 85.0) })
+        if road_frequency(u.best_road, uniques) is .Some(priority) {
+            result.push(Action { kind: .ConnectRoad, current: u.automating_road, frequency: .Some(priority) })
+        }
+    }
+    if u.promotable { result.push(Action { kind: .Promote, enabled: u.movement && u.attacks == 0 }) }
+    if u.moving { result.push(Action { kind: .ShowUnitDestination }) }
+    if !u.air && u.selected_count <= 1 && u.swappable {
+        result.push(Action { kind: .SwapUnits, current: u.swapping })
+    }
+    let question = "Do you really want to disband this unit?"
+    if u.owned_tile { question = "Disband this unit for [${u.disband_gold}] gold?" }
+    result.push(Action { kind: .DisbandUnit, enabled: u.movement,
+        confirmation: .Some(Confirmation { question: question, label: "Disband unit" }) })
+    result
+}
+
+pub fn paging() -> Vec<Action> {
+    [Action { kind: .ShowAdditionalActions }, Action { kind: .HideAdditionalActions }]
+}
+
+// Apply to the selected unit after confirmation. The picker calls picked()
+// only on successful selection, reading the auto-cycle setting at that time.
+pub enum Effect {
+    ImprovementPicker, NextUnit, SetConnecting(bool), SetSwapping(bool), Refresh,
+    ApplyPromotions, PromotionPicker, CenterDestination, Disband, UpdateStats, Page(i32)
+}
+
+pub fn picked(auto_cycle: bool) -> Option<Effect> {
+    if auto_cycle { return .Some(.NextUnit) }
+    .None
+}
+
+pub fn invoke(a: Action, confirmed: bool, connecting: bool, swapping: bool, auto_promote_all: bool) -> Vec<Effect> {
+    let effects: Vec<Effect> = []
+    if !a.enabled || (!confirmed && a.confirmation is .Some(_)) { return effects }
+    match a.kind {
+        .ConstructImprovement => effects.push(.ImprovementPicker),
+        .ConnectRoad => { effects.push(.SetConnecting(!connecting)); effects.push(.Refresh) },
+        .Promote => {
+            if auto_promote_all { effects.push(.ApplyPromotions) }
+            else { effects.push(.PromotionPicker) }
+        },
+        .ShowUnitDestination => effects.push(.CenterDestination),
+        .SwapUnits => { effects.push(.SetSwapping(!swapping)); effects.push(.Refresh) },
+        .DisbandUnit => { effects.push(.Disband); effects.push(.UpdateStats) },
+        .ShowAdditionalActions => effects.push(.Page(1)),
+        .HideAdditionalActions => effects.push(.Page(-1))
+    }
+    effects
+}
+
+pub fn main() {
+    let unit = Unit { movement: true, owned_tile: true, disband_gold: 12 }
+    let uniques: Vec<BuildUnique> = []
+    let improvements: Vec<Improvement> = []
+    let available = actions(unit, uniques, improvements)
+}

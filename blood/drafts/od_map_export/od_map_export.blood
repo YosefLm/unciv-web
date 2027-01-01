@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/logic/map/OdMapExport.kt
+namespace od_map_export
+
+pub fn height_rgba(land: bool) -> u32 {
+    let v: u32 = 40
+    if land { v = 200 }
+    (v << 24) | (v << 16) | (v << 8) | 255
+}
+pub fn country(continent_index: i32) -> i32 { continent_index + 1 }
+pub fn valid(cells: i32, tiles: i32, provinces: i32) -> bool { cells == tiles && provinces > 0 }
+
+pub fn main() {
+    let _ = height_rgba(true)
+}

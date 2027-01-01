@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/CitizenManagementTable.kt
+Package { name: "citizen_management_table", caps: [], entry: "citizen_management_table.main" }

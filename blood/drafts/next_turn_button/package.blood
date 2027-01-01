@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/status/NextTurnButton.kt
+Package { name: "next_turn_button", caps: [], entry: "next_turn_button.main" }

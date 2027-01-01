@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/logic/civilization/Civilization.kt
+namespace civilization
+
+pub fn difficulty(human: bool, game: str, ai: str, available: Vec<str>) -> str {
+    if human { return game.clone() }
+    for name in available { if name == ai { return name.clone() } }
+    for name in available { if name == "Chieftain" { return name.clone() } }
+    available[0].clone()
+}
+
+pub fn main() {
+    let _ = difficulty(false, "Prince", "King", ["Chieftain"])
+}

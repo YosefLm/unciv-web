@@ -1,0 +1,193 @@
+// Original: tests/src/com/unciv/ui/components/fonts/NativeBitmapFontDataTest.kt
+namespace native_bitmap_font_data_test
+
+pub struct Pixels {
+    pub position: i32
+    pub remaining: i32
+    pub rgba: Vec<u32>
+}
+
+// A fresh two-slot mock GL context per scenario. Clear resets call counters
+// and first-call indices (-1 if absent), preserving bindings and dirty pages.
+pub enum Op {
+    Begin, End, BeginInner, EndInner, DrawFont, DrawImage, DrawOther,
+    Flush, CustomShader, DefaultShader, Clear, GlyphA, GlyphB, GlyphC,
+    LayoutA, LayoutB, LayoutAB, LayoutABC, LayoutD, BindFirst, BindSecond,
+    ReadGlyphA, ReloadFirst
+}
+pub struct Snapshot {
+    pub renders: i32
+    pub biases: Vec<f32>
+    pub custom_bias_writes: i32
+    pub font_at_zero: bool
+    pub image_at_one: bool
+    pub rebound_image: bool
+    pub binds: i32
+    pub mipmap_generations: i32
+    pub higher_levels: i32
+    pub first_generation: i32
+    pub first_draw: i32
+    pub first_upload: i32
+    pub subimages: i32
+    pub pages: i32
+    pub glyph_pixel: i32
+    pub use_mipmaps: bool
+    pub min_trilinear: bool
+    pub mag_linear: bool
+}
+pub struct Host {
+    pub convert: fn(i32, i32, Vec<u32>) -> Pixels
+    // White RGBA square side, batch capacity, use SpriteBatch instead of FontLodBiasBatch.
+    pub setup: fn(i32, i32, bool) -> Snapshot
+    pub step: fn(Op) -> Snapshot
+}
+
+fn clean(s: Snapshot) -> bool {
+    s.mipmap_generations == 0 && s.higher_levels == 0
+}
+fn ready(s: Snapshot) -> bool {
+    s.mipmap_generations == 1 && s.first_generation >= 0 && s.first_generation < s.first_draw
+}
+fn filtered(s: Snapshot) -> bool {
+    s.use_mipmaps && s.min_trilinear && s.mag_linear
+}
+fn bias(s: Snapshot, first: f32) -> bool {
+    s.biases.len() == 2 && s.biases[0] == first && s.biases[1] == 0.0
+}
+
+pub fn bulk_pixels(h: Host) -> bool {
+    let convert: fn(i32, i32, Vec<u32>) -> Pixels = h.convert
+    let p = convert(3, 2, [0xff123456, 0x807fc321, 0x00123456, 0xffffffff, 0x01020304, 0])
+    p.position == 0 && p.remaining == 24 && p.rgba.len() == 6 &&
+        p.rgba[0] == 0x123456ff && p.rgba[1] == 0x7fc32180 && p.rgba[2] == 0xffffff00 &&
+        p.rgba[3] == 0xffffffff && p.rgba[4] == 0x02030401 && p.rgba[5] == 0xffffff00
+}
+
+pub fn mixed_textures(h: Host) -> bool {
+    let setup: fn(i32, i32, bool) -> Snapshot = h.setup
+    let step: fn(Op) -> Snapshot = h.step
+    setup(50, 2, false)
+    step(Op.Begin)
+    step(Op.DrawFont)
+    step(Op.DrawImage)
+    let shared = step(Op.Flush)
+    if shared.renders != 1 || !bias(shared, -0.5) { return false }
+    step(Op.DrawFont)
+    step(Op.DrawImage)
+    step(Op.DrawFont)
+    if !bias(step(Op.Flush), -0.5) { return false }
+    for i in 0..4 { step(Op.DrawImage) }
+    step(Op.DrawOther)
+    step(Op.DrawImage)
+    if !bias(step(Op.Flush), 0.0) { return false }
+    step(Op.CustomShader)
+    step(Op.DrawFont)
+    let custom = step(Op.DefaultShader)
+    if custom.biases.len() != 0 || custom.custom_bias_writes != 0 { return false }
+    step(Op.End)
+    step(Op.Begin)
+    step(Op.DrawImage)
+    step(Op.DrawOther)
+    bias(step(Op.End), 0.0)
+}
+
+pub fn cached_updates(h: Host) -> bool {
+    let setup: fn(i32, i32, bool) -> Snapshot = h.setup
+    let step: fn(Op) -> Snapshot = h.step
+    setup(50, 10, false)
+    step(Op.Begin)
+    step(Op.DrawFont)
+    step(Op.DrawImage)
+    step(Op.GlyphA)
+    step(Op.GlyphB)
+    step(Op.Clear)
+    let first = step(Op.Flush)
+    if !first.font_at_zero || !first.image_at_one || !ready(first) { return false }
+    step(Op.Clear)
+    step(Op.DrawFont)
+    step(Op.DrawImage)
+    let cached = step(Op.Flush)
+    if cached.binds != 0 || cached.mipmap_generations != 0 { return false }
+    step(Op.GlyphC)
+    step(Op.Clear)
+    step(Op.DrawFont)
+    let last = step(Op.End)
+    last.mipmap_generations == 1 && last.image_at_one
+}
+
+pub fn nested_batch(h: Host) -> bool {
+    let setup: fn(i32, i32, bool) -> Snapshot = h.setup
+    let step: fn(Op) -> Snapshot = h.step
+    setup(50, 10, false)
+    step(Op.Begin)
+    step(Op.DrawImage)
+    step(Op.BeginInner)
+    step(Op.DrawOther)
+    step(Op.EndInner)
+    step(Op.Clear)
+    let outer = step(Op.End)
+    outer.rebound_image && outer.renders == 1
+}
+
+pub fn multiple_labels(h: Host) -> bool {
+    let setup: fn(i32, i32, bool) -> Snapshot = h.setup
+    let step: fn(Op) -> Snapshot = h.step
+    if !filtered(setup(50, 1000, true)) { return false }
+    step(Op.Clear)
+    step(Op.Begin)
+    step(Op.LayoutA)
+    if !clean(step(Op.DrawFont)) { return false }
+    step(Op.LayoutB)
+    let second = step(Op.DrawFont)
+    if !clean(second) || second.subimages != 2 || second.first_upload >= 0 { return false }
+    if !ready(step(Op.End)) { return false }
+    step(Op.Clear)
+    step(Op.LayoutAB)
+    clean(step(Op.BindFirst))
+}
+
+pub fn new_page(h: Host) -> bool {
+    let setup: fn(i32, i32, bool) -> Snapshot = h.setup
+    let step: fn(Op) -> Snapshot = h.step
+    setup(400, 0, false)
+    if step(Op.LayoutABC).pages != 1 || step(Op.LayoutD).pages != 2 { return false }
+    step(Op.Clear)
+    if !clean(step(Op.BindSecond)) { return false }
+    step(Op.BindFirst).mipmap_generations == 1
+}
+
+pub fn full_reload(h: Host) -> bool {
+    let setup: fn(i32, i32, bool) -> Snapshot = h.setup
+    let step: fn(Op) -> Snapshot = h.step
+    setup(50, 0, false)
+    step(Op.LayoutA)
+    step(Op.GlyphA)
+    if step(Op.ReadGlyphA).glyph_pixel != -1 { return false }
+    step(Op.Clear)
+    let reload = step(Op.ReloadFirst)
+    if clean(reload) || (reload.first_generation >= 0 &&
+        (reload.first_upload < 0 || reload.first_upload >= reload.first_generation)) { return false }
+    step(Op.Clear)
+    clean(step(Op.BindFirst))
+}
+
+pub fn direct_lookups(h: Host) -> bool {
+    let setup: fn(i32, i32, bool) -> Snapshot = h.setup
+    let step: fn(Op) -> Snapshot = h.step
+    if !filtered(setup(50, 0, false)) { return false }
+    step(Op.Clear)
+    step(Op.GlyphA)
+    let b = step(Op.GlyphB)
+    clean(b) && b.subimages > 0 && step(Op.BindFirst).mipmap_generations == 1
+}
+
+pub fn main() {
+    let pixels: fn(Host) -> bool = bulk_pixels
+    let mixed: fn(Host) -> bool = mixed_textures
+    let cache: fn(Host) -> bool = cached_updates
+    let nested: fn(Host) -> bool = nested_batch
+    let labels: fn(Host) -> bool = multiple_labels
+    let pages: fn(Host) -> bool = new_page
+    let reload: fn(Host) -> bool = full_reload
+    let direct: fn(Host) -> bool = direct_lookups
+}

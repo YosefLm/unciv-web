@@ -1,0 +1,16 @@
+// Original: tests/src/com/unciv/models/UncivSoundTest.kt
+namespace unciv_sound_test
+
+pub fn apply(reflected: Vec<str>, registry: Vec<str>) -> bool {
+    if reflected.len() != registry.len() { return false }
+    let i: u64 = 0
+    for name in reflected {
+        if registry[i] != name { return false }
+        i += 1
+    }
+    true
+}
+
+pub fn main() {
+    let run: fn(Vec<str>, Vec<str>) -> bool = apply
+}

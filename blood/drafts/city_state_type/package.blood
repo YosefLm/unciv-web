@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/nation/CityStateType.kt
+Package { name: "city_state_type", caps: [], entry: "city_state_type.main" }

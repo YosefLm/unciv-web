@@ -1,0 +1,162 @@
+// Original: core/src/com/unciv/logic/map/mapunit/actions/UnitActionsPillage.kt
+namespace unit_actions_pillage
+
+pub struct Eligibility {
+    pub civilian: bool
+    pub transported: bool
+    pub tile_pillageable: bool
+    pub cannot_pillage: bool
+    pub owned_by_unit: bool
+    pub unowned: bool
+    pub at_war: bool
+    pub has_movement: bool
+    pub target: Option<str>
+}
+
+pub struct PillageAction {
+    pub title: str
+    pub confirmation: str
+    pub button: str = "Pillage"
+    pub enabled: bool
+}
+
+pub fn can_pillage(e: Eligibility) -> bool {
+    !e.transported && e.tile_pillageable && !e.cannot_pillage && (e.unowned || e.at_war)
+}
+
+pub fn get_pillage_action(e: Eligibility) -> Option<PillageAction> {
+    if e.civilian || e.owned_by_unit { return .None }
+    let .Some(name) = e.target else { return .None }
+    .Some(PillageAction {
+        title: "Pillage [$name]",
+        confirmation: "Are you sure you want to pillage this [$name]?",
+        enabled: e.has_movement && can_pillage(e)
+    })
+}
+
+// Stat indices follow Production, Food, Gold, Science, Culture, Happiness, Faith.
+pub struct YieldRule {
+    pub stats: [f32; 7]
+    pub speed: f32 = 1.0
+    pub progress: f32 = 1.0
+}
+
+pub struct Loot {
+    pub random: Vec<YieldRule>
+    pub fixed: Vec<YieldRule>
+    pub percentages: Vec<f32>
+    pub turns: i32
+    pub position_hash: i32
+    pub improvement: str
+}
+
+pub struct CandidateCity { pub id: u64, pub name: str, pub aerial_distance: i32 }
+
+// Host is bound to the acting unit and tile. Read dynamic state at execution,
+// especially after set_pillaged reassigns population and changes the target.
+pub trait PillageHost {
+    fn target(host: Self) -> Option<str>
+    fn unit_name(host: Self) -> str
+    fn is_improvement(host: Self) -> bool
+    fn has_owner(host: Self) -> bool
+    fn notify_owner_war(mut host: Self, text: str, icon: str, war_icon: str, unit: str)
+    fn cities(host: Self) -> Vec<CandidateCity>
+    fn matching_loot(host: Self) -> Loot
+    fn seed_kotlin_random(mut host: Self, seed: i64)
+    fn next_int(mut host: Self, exclusive: i32) -> i32
+    fn add_stat(mut host: Self, city: Option<u64>, stat: u64, amount: i32)
+    fn format_without_icons(host: Self, stats: [f32; 7]) -> str
+    fn notify_loot_war(mut host: Self, text: str, icon: str, war_icon: str)
+    fn set_pillaged(mut host: Self)
+    fn has_resource(host: Self) -> bool
+    fn refresh_owner_resources(mut host: Self)
+    fn free_pillage(host: Self) -> bool
+    fn use_movement(mut host: Self, amount: f32)
+    fn healing_percentages(host: Self) -> Vec<f32>
+    fn heal(mut host: Self, amount: i32)
+    fn destroyed_when_pillaged(host: Self) -> bool
+    fn remove_improvement(mut host: Self)
+}
+
+priv fn notify<H: PillageHost>(mut host: H, stats: [f32; 7], name: str, suffix: str) {
+    for amount in stats {
+        if amount != 0.0 {
+            let label = host.format_without_icons(stats)
+            host.notify_loot_war("We have looted [$label] from a [$name]$suffix", "ImprovementIcons/$name", "OtherIcons/Pillage")
+            return
+        }
+    }
+}
+
+pub fn pillage_looting<H: PillageHost>(mut host: H) {
+    let cities = host.cities()
+    let closest: Option<u64> = .None
+    let distance: i32 = 2147483647
+    for i in 0..cities.len() {
+        if closest is .None || cities[i].aerial_distance < distance {
+            closest = .Some(i)
+            distance = cities[i].aerial_distance
+        }
+    }
+    let loot = host.matching_loot()
+    host.seed_kotlin_random(loot.turns.to_i64() * loot.position_hash.to_i64())
+    let total: [f32; 7] = [0.0; 7]
+    for rule in loot.random {
+        for i in 0..7 {
+            if rule.stats[i] == 0.0 { continue }
+            let bound = (rule.stats[i] + 1.0).to_i32()
+            let first = host.next_int(bound)
+            let second = host.next_int(bound)
+            total[i] += (first.to_f32() + second.to_f32()) * rule.speed * rule.progress
+        }
+    }
+    for rule in loot.fixed {
+        for i in 0..7 { total[i] += rule.stats[i] * rule.speed * rule.progress }
+    }
+    for change in loot.percentages {
+        for i in 0..7 { total[i] *= 1.0 + change / 100.0 }
+    }
+    let local: [f32; 7] = [0.0; 7]
+    let global: [f32; 7] = [0.0; 7]
+    for i in 0..7 {
+        if total[i] == 0.0 { continue }
+        if i >= 2 {
+            host.add_stat(.None, i, total[i].to_i32())
+            global[i] = total[i]
+        } else if closest is .Some(index) {
+            host.add_stat(.Some(cities[index].id), i, total[i].to_i32())
+            local[i] = total[i]
+        }
+    }
+    if closest is .Some(index) {
+        notify(mut host, local, loot.improvement, " which has been sent to [${cities[index].name}]")
+    }
+    notify(mut host, global, loot.improvement, "")
+}
+
+pub fn execute<H: PillageHost>(mut host: H) -> bool {
+    let target = host.target() ?? return false
+    let improvement = host.is_improvement()
+    if host.has_owner() {
+        let unit = host.unit_name()
+        host.notify_owner_war("An enemy [$unit] has pillaged our [$target]", "ImprovementIcons/$target", "OtherIcons/Pillage", unit)
+    }
+    pillage_looting(mut host)
+    host.set_pillaged()
+    if host.has_resource() && host.has_owner() { host.refresh_owner_resources() }
+    if !host.free_pillage() { host.use_movement(1.0) }
+    if improvement {
+        let amount: f32 = 25.0
+        for change in host.healing_percentages() { amount *= 1.0 + change / 100.0 }
+        host.heal(amount.to_i32())
+    }
+    if host.destroyed_when_pillaged() { host.remove_improvement() }
+    true
+}
+
+pub fn main() {
+    let eligibility = Eligibility { civilian: false, transported: false, tile_pillageable: true,
+        cannot_pillage: false, owned_by_unit: false, unowned: false, at_war: true,
+        has_movement: true, target: .Some("Farm") }
+    let _ = get_pillage_action(eligibility)
+}

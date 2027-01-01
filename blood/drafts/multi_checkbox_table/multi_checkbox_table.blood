@@ -1,0 +1,24 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/MultiCheckboxTable.kt
+namespace multi_checkbox_table
+
+pub struct CheckboxTable { pub names: Vec<str>, pub selected: Map<str, bool>, pub expanded: bool }
+pub fn create(values: [str]) -> CheckboxTable {
+    let names: Vec<str> = Vec.new()
+    let selected: Map<str, bool> = Map.new()
+    for name in values {
+        if selected.lookup_str(name) is .Some { continue }
+        selected.insert(name.clone(), true)
+        names.push(name.clone())
+    }
+    .{ names: move names, selected: move selected, expanded: false }
+}
+pub fn change(mut table: CheckboxTable, name: str, checked: bool) -> bool {
+    if checked { table.selected.insert(name.clone(), true) }
+    else { let _ = table.selected.shift_remove(name) }
+    true
+}
+
+pub fn main() {
+    let t = create(["A","B"])
+    let _ = change(mut t, "A", false)
+}

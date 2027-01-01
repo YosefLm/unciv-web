@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/diplomacyscreen/MajorCivDiplomacyTable.kt
+namespace major_civ_diplomacy_table
+
+pub fn options(war: bool, friends: bool, denounced: bool, mutable_relations: bool) -> Vec<str> {
+    let result: Vec<str> = []
+    if !war {
+        result.push("Trade")
+        if !friends { result.push("Declare friendship") }
+        if !friends && !denounced { result.push("Denounce") }
+        if mutable_relations { result.push("Declare war") }
+    } else if mutable_relations { result.push("Make peace") }
+    result
+}
+
+pub fn main() {
+    let _ = options(false, false, false, true)
+}

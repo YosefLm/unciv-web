@@ -1,0 +1,141 @@
+// Original: core/src/com/unciv/logic/map/mapunit/movement/UnitMovement.kt
+namespace unit_movement
+
+@derive(Copy, Eq)
+pub enum Reason {
+    TerrainImpassable, BoatCannotGoOnLand, CannotEmbark, CannotEnterOcean,
+    CannotEnterForeignLand, CannotEnterCityCenter, EscortCannotMove, TileIsNotEmpty, NoAirUnitTransport
+}
+@derive(Copy, Eq)
+pub enum Occupant { Empty, Own, Peaceful, Enemy }
+pub struct Unit {
+    pub air: bool, pub water: bool, pub land: bool, pub civilian: bool,
+    pub cross_impassable: bool, pub enter_ice: bool, pub walk_water: bool,
+    pub embark_tech: bool, pub cannot_embark: bool, pub ocean_embark: bool,
+    pub ocean_all: bool, pub ocean_specific: bool, pub cannot_ocean: bool,
+    pub enter_minors: bool, pub foreign: bool, pub escorting: bool
+}
+pub struct Tile {
+    pub current: bool, pub impassable: bool, pub ice: bool, pub unlocked_terrain: bool,
+    pub land: bool, pub water: bool, pub ocean: bool, pub minor: bool, pub passage: bool,
+    pub center: bool, pub own: bool, pub conquered: bool, pub first_enemy: bool,
+    pub first_civilian: bool, pub military: Occupant, pub civilian: Occupant,
+    pub stationed_air: i32, pub air_limit: i32, pub carrier_available: bool
+}
+pub fn passage(u: Unit, t: Tile, escort_reason: Option<Reason>) -> Option<Reason> {
+    if t.impassable && !u.cross_impassable && !(u.enter_ice && t.ice) && !t.unlocked_terrain { return .Some(.TerrainImpassable) }
+    if t.land && u.water && !t.center { return .Some(.BoatCannotGoOnLand) }
+    let embarking = t.water && u.land && !u.walk_water
+    if embarking {
+        if !u.embark_tech || u.cannot_embark { return .Some(.CannotEmbark) }
+        if t.ocean && !u.ocean_embark && !u.ocean_specific { return .Some(.CannotEnterOcean) }
+    }
+    if t.ocean && !u.ocean_all && u.cannot_ocean && !u.ocean_specific { return .Some(.CannotEnterOcean) }
+    if u.enter_minors && t.minor { return .None }
+    if !u.foreign && !t.passage { return .Some(.CannotEnterForeignLand) }
+    if t.first_enemy {
+        if !embarking && t.first_civilian { return .None }
+        return .Some(.TileIsNotEmpty)
+    }
+    if u.escorting { return escort_reason }
+    .None
+}
+pub struct Checks {
+    pub assume_passage: bool, pub swap: bool, pub include_escort: bool,
+    pub escort_passage: Option<Reason>, pub escort_can_enter: bool, pub payload_fits: bool
+}
+pub fn blocked(u: Unit, t: Tile, checks: Checks) -> Option<Reason> {
+    if u.air {
+        if (t.center && t.own && t.stationed_air < t.air_limit) || t.carrier_available { return .None }
+        return .Some(.NoAirUnitTransport)
+    }
+    if !checks.assume_passage {
+        let reason = passage(u, t, checks.escort_passage)
+        if !reason.is_none() { return reason }
+    }
+    if t.center && !t.own && !t.conquered { return .Some(.CannotEnterCityCenter) }
+    if checks.include_escort && u.escorting && !checks.escort_can_enter { return .Some(.EscortCannotMove) }
+    let same = if u.civilian { t.civilian } else { t.military }
+    if same != .Empty && !(checks.swap && same == .Own) { return .Some(.TileIsNotEmpty) }
+    if u.civilian && t.military != .Empty && t.military != .Own { return .Some(.TileIsNotEmpty) }
+    if !u.civilian && t.civilian == .Peaceful { return .Some(.TileIsNotEmpty) }
+    if !t.current && !checks.payload_fits { return .Some(.NoAirUnitTransport) }
+    .None
+}
+pub struct Passenger { pub id: u64, pub transported: bool, pub leaves_on_swap: bool }
+pub fn payload_fits(payload: Vec<u64>, occupants: Vec<Passenger>, swap: bool, capacity: fn(u64, Vec<u64>) -> i32) -> bool {
+    let projected: Vec<u64> = []
+    for other in occupants {
+        if !other.transported || payload.contains(other.id) || (swap && other.leaves_on_swap) { continue }
+        projected.push(other.id)
+    }
+    for id in payload {
+        if capacity(id, projected) <= 0 { return false }
+        projected.push(id)
+    }
+    true
+}
+pub struct Reach {
+    pub immobile: bool, pub current: bool, pub distance: i32, pub air_range: Option<i32>,
+    pub paradrop: bool, pub visible: bool, pub impassable: bool, pub matching_ranges: Vec<i32>
+}
+pub fn reachable(r: Reach, path_exists: bool) -> bool {
+    if r.immobile { return r.current }
+    if r.air_range is .Some(range) { return r.distance <= range }
+    if !r.paradrop { return path_exists }
+    if !r.visible || r.impassable { return false }
+    for range in r.matching_ranges { if r.distance <= range { return true } }
+    false
+}
+pub struct SwapSide {
+    pub movable: bool, pub has_movement: bool, pub reaches: bool,
+    pub may_enter: bool, pub paradrop: bool, pub explored_passable_path: bool
+}
+fn ready(s: SwapSide) -> bool {
+    s.movable && s.has_movement && s.reaches && s.may_enter && (s.paradrop || s.explored_passable_path)
+}
+pub fn swap_allowed(air: bool, same_tile: bool, friendly_match: bool, a: SwapSide, b: SwapSide, escort_can_move_or_swap: bool) -> bool {
+    !air && !same_tile && friendly_match && ready(a) && ready(b) && escort_can_move_or_swap
+}
+pub struct Step { pub tile: u64, pub parent: u64, pub movement: f32, pub distance: i32, pub enter: bool }
+pub fn path_to(steps: Map<u64, Step>, target: u64) -> Option<Vec<u64>> {
+    let reverse: Vec<u64> = []
+    let tile = target
+    loop {
+        let step = steps.lookup(tile) ?? return .None
+        if step.parent == tile { break }
+        if reverse.len() >= steps.len() { return .None }
+        reverse.push(tile)
+        tile = step.parent
+    }
+    let path: Vec<u64> = []
+    for i in 0..reverse.len() { path.push(reverse[reverse.len() - i - 1]) }
+    .Some(path)
+}
+pub fn this_turn(origin: u64, target: u64, direct: bool, enter: bool, steps: Map<u64, Step>, neighbors: Vec<u64>, first_waypoint: Option<u64>) -> Option<u64> {
+    if origin == target || (direct && enter) { return .Some(target) }
+    if steps.lookup(target).is_none() {
+        let first = first_waypoint ?? return .None
+        if !steps.lookup(first).is_none() { return .Some(first) }
+        let nearest: Option<u64> = .None
+        let distance = 2147483647i32
+        for (id, step) in steps.entries() {
+            if step.distance < distance { nearest = .Some(id); distance = step.distance }
+        }
+        return nearest
+    }
+    if enter { return .Some(target) }
+    if neighbors.contains(origin) { return .Some(origin) }
+    let best = origin
+    let cost = 0.0f32
+    for id in neighbors {
+        let step = steps.lookup(id) ?? continue
+        if step.enter && (best == origin || step.movement < cost) { best = id; cost = step.movement }
+    }
+    .Some(best)
+}
+pub fn main() {
+    let reach = Reach { immobile: false, current: false, distance: 2, air_range: .None,
+        paradrop: true, visible: true, impassable: false, matching_ranges: [3] }
+    let _ = reachable(reach, false)
+}

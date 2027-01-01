@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/PlayerReadyScreen.kt
+namespace player_ready_screen
+
+pub struct ReadyScreen {
+    pub world: i32, pub background: str, pub tint: u32, pub text_color: u32,
+    pub heading: str, pub shortcut: str, pub fill_parent: bool, pub touchable: bool
+}
+pub fn ready(world: i32, civ: str, outer: u32, inner: u32) -> ReadyScreen {
+    .{ world, background: "PlayerReadyScreen/Background", tint: outer, text_color: inner,
+       heading: "[${civ}] ready?", shortcut: "NextTurnAlternate", fill_parent: true, touchable: true }
+}
+pub fn activate(s: ReadyScreen) -> i32 { s.world }
+
+pub fn main() {
+    let _ = activate(ready(1, "Rome", 0, 1))
+}

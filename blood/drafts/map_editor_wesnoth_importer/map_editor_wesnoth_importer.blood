@@ -1,0 +1,97 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/MapEditorWesnothImporter.kt
+namespace map_editor_wesnoth_importer
+
+pub struct Cell { pub start: bool, pub keys: Vec<str> }
+pub struct Terrain { pub base: Option<str>, pub features: Vec<str>, pub improvement: Option<str>, pub start: bool }
+pub struct Candidate { pub name: str, pub base: bool, pub hill: bool, pub feature: bool, pub improvement: bool }
+
+// The host resolves mapping keys against the GnK ruleset, including the
+// Grassland default when the JSON has no fallback entry.
+pub trait Host {
+    fn begin(mut h: Self, width: i32, height: i32)
+    fn contains(h: Self, column: i32, row: i32) -> bool
+    fn lookup(h: Self, key: str) -> Vec<Candidate> from {}
+    fn paint(mut h: Self, column: i32, row: i32, terrain: Terrain)
+}
+pub fn decode(code: str) -> Option<Cell> {
+    let words = code.trim().split(" ")
+    if words.len() == 0 { return .None }
+    let last = words.len() - 1
+    let start = false
+    for i in 0..last {
+        if words[i].len() == 0 { return .None }
+        let numeric = true
+        for c: u32 in words[i].chars() {
+            if c >= 48 && c <= 57 { continue }
+            numeric = false
+            if c != 95 && !(c >= 65 && c <= 90) && !(c >= 97 && c <= 122) { return .None }
+        }
+        if numeric { start = true }
+    }
+    let layers = words[last].split("^")
+    if layers.len() == 0 || layers.len() > 2 { return .None }
+    let keys: Vec<str> = []
+    for layer in layers {
+        if layer.len() < 2 || layer.len() > 4 { return .None }
+        let first = true
+        for c: u32 in layer.chars() {
+            if first {
+                if c != 95 && !(c >= 65 && c <= 90) { return .None }
+                first = false
+            } else if !(c >= 97 && c <= 122) && c != 92 && c != 124 && c != 47 { return .None }
+        }
+        let n = layer.len()
+        while n > 0 {
+            keys.push(layer[0..n].clone())
+            n -= 1
+        }
+    }
+    keys.push("fallback")
+    .Some(Cell { start: start, keys: keys })
+}
+pub fn resolve<H: Host>(cell: Cell, h: H) -> Terrain {
+    let result = Terrain { base: .None, features: [], improvement: .None, start: cell.start }
+    let candidates: Vec<Candidate> = []
+    for key in cell.keys {
+        for item in h.lookup(key) { candidates.push(item.clone()) }
+    }
+    for pass in 0..2 {
+        for item in candidates {
+            if item.hill != (pass == 0) { continue }
+            if item.base && result.base.is_none() { result.base = .Some(item.name.clone()) }
+            if item.feature && !result.features.contains(item.name) { result.features.push(item.name.clone()) }
+            if item.improvement && result.improvement.is_none() { result.improvement = .Some(item.name.clone()) }
+        }
+    }
+    result
+}
+// Coordinates are centered column/row values. The host converts them to hexes.
+pub fn parse<H: Host>(source: str, mut h: H) -> bool {
+    let rows: Vec<str> = []
+    for line in source.split("\n") {
+        let value = line.trim()
+        if value.len() == 0 || value == "usage=map" || value == "border_size=1" { continue }
+        rows.push(value.clone())
+    }
+    if rows.len() < 2 { return false }
+    let height = rows.len().to_i32() - 1
+    let width = rows[0].split(",").len().to_i32() - 2
+    if width <= 0 { return false }
+    h.begin(width, height)
+    for r in 0..rows.len() {
+        let cells = rows[r].split(",")
+        for c in 0..cells.len() {
+            let x = c.to_i32() - 1 - width / 2
+            let y = height / 2 - r.to_i32() + c.to_i32() % 2
+            if !h.contains(x, y) { continue }
+            let cell = decode(cells[c]) ?? return false
+            let terrain = resolve(cell, h)
+            if terrain.base.is_none() { return false }
+            h.paint(x, y, terrain)
+        }
+    }
+    true
+}
+pub fn main() {
+    let cell = decode("1 Gs^Fp")
+}

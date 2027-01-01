@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/TutorialTaskTable.kt
+namespace tutorial_task_table
+
+pub fn card_width(stage: f32, left: f32, right: f32, pad: f32) -> f32 {
+    let blocked = if left > right { left } else { right }
+    let full = stage * 0.5
+    let free = stage - 2.0 * blocked - pad * 4.0
+    if free < full / 2.0 || free > full { return full }
+    free
+}
+pub fn card_height(top: f32, bottom: f32, pad: f32, icon: f32) -> f32 {
+    let free = top - bottom - pad * 3.0
+    if free < icon { icon } else { free }
+}
+
+pub fn main() {
+    let _ = card_width(800.0, 90.0, 120.0, 4.0)
+}

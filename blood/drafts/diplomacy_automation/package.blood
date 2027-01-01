@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/civilization/DiplomacyAutomation.kt
+Package { name: "diplomacy_automation", entry: "diplomacy_automation.main", caps: [] }

@@ -1,0 +1,12 @@
+// Original: tests/src/com/unciv/testing/TestRunnerFactory.kt
+namespace test_runner_factory
+
+pub fn runner(with_gdx: bool) -> str {
+    if with_gdx { return "GdxTestRunner" }
+    "BaseTestRunner"
+}
+pub fn pathfinding() -> Vec<str> { ["ClassicPathfinding", "AStarPathfinding"] }
+
+pub fn main() {
+    let _ = runner(false)
+}

@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/MarkupRenderer.kt
+namespace markup_renderer
+
+pub fn row(empty: bool, separator: bool, width: f32) -> str {
+    if empty { return "Space" }
+    if separator { return "Separator" }
+    if width == 0.0 { "Natural" } else { "Fixed" }
+}
+pub fn click(kind: str, handler: bool) -> str {
+    if kind == "Internal" && handler { return "Navigate" }
+    if kind == "External" { return "OpenURI" }
+    "None"
+}
+pub fn thickness(size: i32) -> f32 {
+    if size == -2147483647 - 1 { return 2.0 }
+    size.to_f32()
+}
+
+pub fn main() {
+    let _ = click("Internal", true)
+}

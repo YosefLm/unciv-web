@@ -1,0 +1,25 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/MapGeneratorSteps.kt
+namespace map_generator_steps
+
+pub struct Parameters {
+    pub kind: str, pub water: f32, pub seed: i64, pub elevation: f32, pub intensity: f32, pub shift: f32,
+    pub coast: i32, pub vegetation: f32, pub rare: f32, pub resources: f32
+}
+pub const LABELS: [str; 14] = ["", "All", "Generate landmass", "Humidity and temperature", "Raise mountains and hills", "Lakes and coastline", "Sprout vegetation", "Spawn rare features", "Distribute ice", "Assign continent IDs", "Place Natural Wonders", "Let the rivers flow", "Spread Resources", "Create ancient ruins"]
+pub fn apply(step: str, mut dest: Parameters, src: Parameters) {
+    if step == "Landmass" { dest.kind = src.kind.clone(); dest.water = src.water; dest.seed = src.seed }
+    if step == "HumidityAndTemperature" { dest.intensity = src.intensity; dest.shift = src.shift }
+    if step == "Elevation" { dest.elevation = src.elevation }
+    if step == "LakesAndCoast" { dest.coast = src.coast }
+    if step == "Vegetation" { dest.vegetation = src.vegetation }
+    if step == "RareFeatures" { dest.rare = src.rare }
+    if step == "Resources" { dest.resources = src.resources }
+}
+priv fn sample(seed: i64) -> Parameters {
+    .{ kind: "Pangaea", water: 0.0, seed, elevation: 1.0, intensity: 1.0, shift: 0.0, coast: 2, vegetation: 0.5, rare: 0.1, resources: 0.2 }
+}
+
+pub fn main() {
+    let p = sample(0)
+    apply("Landmass", mut p, sample(1))
+}

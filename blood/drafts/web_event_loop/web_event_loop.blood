@@ -1,0 +1,30 @@
+// Original: web/src/main/kotlin/com/unciv/app/web/WebEventLoop.kt
+namespace web_event_loop
+
+pub struct WebEventLoop { pub jobs: Map<i32, bool>, pub closed: bool }
+pub struct Dispatch { pub enqueue: i32, pub cancel: Option<i32>, pub watch: Option<i32> }
+pub fn dispatch(mut state: WebEventLoop, job: Option<i32>, task: i32) -> Dispatch {
+    let action = Dispatch { enqueue: task, cancel: .None, watch: .None }
+    if job is .Some(id) {
+        if state.closed { action.cancel = .Some(id) }
+        else if state.jobs.lookup(id) is .None {
+            state.jobs.insert(id, true)
+            action.watch = .Some(id)
+        }
+    }
+    action
+}
+pub fn completed(mut state: WebEventLoop, id: i32) { let _ = state.jobs.shift_remove(id) }
+pub fn close(mut state: WebEventLoop) -> Vec<i32> {
+    state.closed = true
+    let cancel: Vec<i32> = Vec.new()
+    for id in state.jobs.keys_view() { cancel.push(id) }
+    cancel
+}
+
+pub fn main() {
+    let state = WebEventLoop { jobs: Map.new<i32, bool>(), closed: false }
+    let _ = dispatch(mut state, .Some(1), 2)
+    let _ = close(mut state)
+    completed(mut state, 1)
+}

@@ -1,0 +1,68 @@
+// Original: core/src/com/unciv/models/ruleset/unique/UniqueTriggerExecutors.kt
+// Original: core/src/com/unciv/logic/civilization/NotificationIcons.kt
+namespace unique_trigger_executors
+
+// Civilization IDs preserve identity independently of translated names.
+pub struct Civilization {
+    pub id: i32
+    pub name: str
+    pub is_major: bool
+    pub known_civs: Vec<i32>
+}
+
+pub struct Notification {
+    pub recipient: i32
+    pub text: str
+    pub category: str
+    pub icon: str
+}
+
+priv struct Message { suffix: str, icon: str }
+
+priv fn describe_trigger(text: str) -> Message {
+    let adopting = "due to adopting "
+    let researching = "due to researching "
+    let generic = "due to "
+    if text.starts_with(adopting) {
+        let policy = text[adopting.len()..text.len()]
+        return Message { suffix: "has adopted the $policy policy", icon: "StatIcons/Culture" }
+    }
+    if text.starts_with(researching) {
+        let tech = text[researching.len()..text.len()]
+        return Message { suffix: "has researched $tech", icon: "StatIcons/Science" }
+    }
+    if text.starts_with(generic) {
+        return Message { suffix: text[generic.len()..text.len()].clone(), icon: "" }
+    }
+    Message { suffix: text.clone(), icon: "" }
+}
+
+priv fn knows(civ: Civilization, id: i32) -> bool {
+    for known in civ.known_civs {
+        if known == id { return true }
+    }
+    false
+}
+
+// The host delivers the queued notifications in civilization iteration order.
+pub fn trigger_global_alerts(source: Civilization, civilizations: [Civilization], alert_text: str, trigger_notification_text: str, mut notifications: Vec<Notification>) -> bool {
+    let message = describe_trigger(trigger_notification_text)
+    for civ in civilizations {
+        if civ.id == source.id || !civ.is_major { continue }
+        let name = if knows(civ, source.id) { source.name.clone() } else { "An unknown civilization" }
+        let text = "{[$name] ${message.suffix}}.\n{$alert_text}"
+        notifications.push(Notification { recipient: civ.id, text, category: "General", icon: message.icon.clone() })
+    }
+    true
+}
+
+pub fn main() {
+    let source = Civilization { id: 1, name: "Rome", is_major: true, known_civs: [] }
+    let civs: Vec<Civilization> = [
+        source.clone(),
+        Civilization { id: 2, name: "Greece", is_major: true, known_civs: [1] },
+        Civilization { id: 3, name: "Egypt", is_major: true, known_civs: [] }
+    ]
+    let queue: Vec<Notification> = []
+    let _ = trigger_global_alerts(source, civs, "A new era begins", "due to researching [Writing]", mut queue)
+}

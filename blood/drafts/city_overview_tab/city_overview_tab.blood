@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/CityOverviewTab.kt
+namespace city_overview_tab
+
+pub fn empty_state(city_column: bool, descending: bool) -> bool { city_column && !descending }
+pub fn refresh(caption: str) -> bool { caption == "" }
+pub fn header_width(header: f32, tab: f32) -> f32 { if header < tab { tab } else { header } }
+pub struct Grid { pub icon: i32, pub vertical: i32, pub horizontal: i32, pub separate_header: bool }
+pub fn layout() -> Grid { .{ icon: 50, vertical: 5, horizontal: 8, separate_header: true } }
+
+pub fn main() {
+    let _ = layout()
+}

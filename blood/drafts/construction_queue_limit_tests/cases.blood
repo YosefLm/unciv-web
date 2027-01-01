@@ -1,0 +1,16 @@
+// Original: tests/src/com/unciv/logic/city/ConstructionQueueLimitTests.kt
+namespace construction_queue_limit_tests
+
+pub fn trimmed(built: i32, other: i32, requested: i32) -> i32 {
+    let room = 3 - built - other
+    if room <= 0 { return 0 }
+    if requested > room { return room }
+    requested
+}
+pub fn full(rejected: bool, displayed: bool, purchasable: bool, progress: i32) -> bool { rejected && !displayed && purchasable && progress == 40 }
+pub fn concurrent(before: i32, after: i32) -> bool { after == before + 8 * 250 }
+pub fn snapshot(full_add: bool, full_visible: bool, current_add: bool) -> bool { !full_add && !full_visible && current_add }
+
+pub fn main() {
+    let _ = trimmed(0, 2, 2)
+}

@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/presenter/UnitPresenter.kt
+namespace unit_presenter
+
+pub fn selection(previous: Vec<i32>, append: bool, has_unit: bool, unit: i32) -> Vec<i32> {
+    let result: Vec<i32> = []
+    if append {
+        for i in 0..previous.len() { result.push(previous[i]) }
+    }
+    if has_unit { result.push(unit) }
+    result
+}
+pub fn reset_action(paradrop: bool, sweep: bool) -> bool { paradrop || sweep }
+pub fn clear_selection(captured: bool, disappeared: bool) -> bool { captured || disappeared }
+
+pub fn main() {
+    let _ = selection([2], true, true, 5)
+}

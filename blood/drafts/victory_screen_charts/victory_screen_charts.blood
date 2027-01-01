@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/VictoryScreenCharts.kt
+namespace victory_screen_charts
+
+pub fn show_point(major: bool, visible: bool, has_stat: bool, turn: i32, zoom: bool, low: i32, high: i32) -> bool {
+    major && visible && has_stat && (!zoom || (turn >= low && turn <= high))
+}
+pub fn sort_value(defeated: bool, value: i32) -> i32 {
+    if defeated { return -2147483647 - 1 }
+    value
+}
+
+pub fn main() {
+    let _ = sort_value(true, 20)
+}

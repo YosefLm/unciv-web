@@ -1,0 +1,24 @@
+// Original: core/src/com/unciv/logic/simulation/SimulationStep.kt
+namespace simulation_step
+
+pub struct City { pub population: i32, pub production: f32 }
+pub struct Stats { pub population: i32, pub production: i32, pub cities: i32 }
+pub fn turn_key(turn: i32, victory: bool) -> i32 { if victory { -1 } else { turn } }
+pub fn snapshot(major: bool, spectator: bool, cities: [City]) -> Option<Stats> {
+    if spectator || !major { return .None }
+    let pop = 0i32
+    let production = 0i32
+    for city in cities {
+        pop = pop + city.population
+        let whole = city.production.to_i32()
+        let fraction = city.production - whole.to_f32()
+        let rounded = if fraction >= 0.5 { whole + 1 } else if fraction < -0.5 { whole - 1 } else { whole }
+        production = production + rounded
+    }
+    .Some(Stats { population: pop, production, cities: cities.len().to_i32() })
+}
+
+pub fn main() {
+    let _ = snapshot(true, false, [City { population: 3, production: 1.6 }])
+    let _ = turn_key(48, true)
+}

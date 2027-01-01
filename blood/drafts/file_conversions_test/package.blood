@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/files/FileConversionsTest.kt
+Package { name: "file_conversions_test", entry: "file_conversions_test.main", caps: [] }

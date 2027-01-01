@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/mainmenuscreen/EasterEggRulesets.kt
+Package { name: "easter_egg_rulesets", caps: [], entry: "easter_egg_rulesets.main" }

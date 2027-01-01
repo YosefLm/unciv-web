@@ -1,0 +1,129 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleTriggerAction.kt
+namespace console_trigger_action
+
+pub struct Selected { pub id: u64, pub owner: Option<u64> }
+pub struct Context {
+    pub civ: u64
+    pub city: Option<Selected>
+    pub unit: Option<Selected>
+    pub tile: Option<Selected>
+}
+pub struct Template {
+    pub text: str
+    pub placeholder: str
+    pub accepts_unit: bool
+    pub accepts_trigger: bool
+}
+pub struct Issue { pub options_only: bool, pub text: str }
+pub struct Validation {
+    pub invalid: bool
+    pub issues: Vec<Issue>
+    pub diagnostic: str
+    pub replacement: Option<str>
+}
+pub enum Response { Ok, Hint(str), Error(str), UniqueError(str) }
+
+// Inputs are original CLI tokens. The host supplies Kotlin-compatible quoting,
+// placeholder handling, ruleset validation, and the live selections.
+pub trait Host {
+    fn selection(h: Self, kind: str) -> Option<Selected>
+    fn selection_error(h: Self, kind: str) -> str
+    fn civ_by_name(h: Self, token: str) -> Option<u64>
+    fn selected_civ(h: Self) -> Option<u64>
+    fn quoted(h: Self, token: str) -> str
+    fn unquoted(h: Self, token: str) -> str
+    fn placeholder(h: Self, text: str) -> str
+    fn parameters(h: Self, text: str) -> Vec<str>
+    fn fill(h: Self, text: str, args: [str]) -> str
+    fn templates(h: Self) -> Vec<Template>
+    fn validate(h: Self, text: str, unit_target: bool, source: str) -> Validation
+    fn replace_input(mut h: Self, text: str, cursor: i32)
+    fn trigger(mut h: Self, text: str, unit_target: bool, context: Context, reason: str) -> bool
+    fn show_builder(mut h: Self)
+    fn complete(mut h: Self, command: str, tokens: [str]) -> Option<str>
+}
+
+pub fn autocomplete<H: Host>(mut h: H, command: str, tokens: [str]) -> Option<str> {
+    h.show_builder()
+    h.complete(command, tokens)
+}
+
+pub fn only_deprecated(issues: [Issue]) -> bool {
+    for issue in issues {
+        if !issue.options_only || !issue.text.contains("deprecated") { return false }
+    }
+    true
+}
+
+pub fn execute<H: Host>(mut h: H, command: str, tokens: [str]) -> Response {
+    let city = h.selection("city")
+    if command == "city" && city is .None { return .Error(h.selection_error("city")) }
+    let unit = h.selection("unit")
+    if command == "unit" && unit is .None { return .Error(h.selection_error("unit")) }
+    let tile = h.selection("tile")
+    if command == "tile" && tile is .None { return .Error(h.selection_error("tile")) }
+    let index: u64 = 0
+    let civ: Option<u64> = .None
+    if command == "civ" && tokens.len() > 0 {
+        civ = h.civ_by_name(tokens[0])
+        if civ is .Some(_) { index = 1 } else { civ = h.selected_civ() }
+    }
+    if civ is .None { if city is .Some(c) { civ = c.owner } }
+    if civ is .None { if unit is .Some(u) { civ = u.owner } }
+    if civ is .None { if tile is .Some(t) { civ = t.owner } }
+    let owner = civ ?? return .Error("A trigger command needs a Civilization from some source")
+    if index >= tokens.len() { return .Error("Parameter triggeredUnique missing") }
+    let text = h.quoted(tokens[index])
+    let filter = std.text.lower(h.quoted(h.placeholder(text)))
+    let found: Vec<Template> = []
+    for entry in h.templates() {
+        if std.text.lower(h.quoted(entry.placeholder)) != filter { continue }
+        found.push(entry.clone())
+        if found.len() == 4 { break }
+    }
+    let label = "`\"$text\"`"
+    if found.len() == 0 { return .UniqueError("$label not found in UniqueTypes") }
+    if found.len() > 1 {
+        let names = found[0].text.clone()
+        for i in 1..found.len() {
+            names.push(", ")
+            if i == 3 { names.push("...") } else { names.push(found[i].text) }
+        }
+        return .UniqueError("$label has ambiguous UniqueType: $names?")
+    }
+    let template = found[0]
+    let unit_target = command == "unit"
+    if (unit_target && !template.accepts_unit) || (!unit_target && !template.accepts_trigger) {
+        return .UniqueError("$label is not a Triggerable")
+    }
+    index += 1
+    let stripped = template.text.replace("[", "").replace("]", "")
+    if index < tokens.len() && std.text.lower(text) != std.text.lower(h.quoted(stripped)) {
+        let args: Vec<str> = []
+        for i in index..tokens.len() { args.push(h.unquoted(tokens[i])) }
+        text = h.quoted(h.fill(template.placeholder, args))
+    }
+    let result = h.validate(text, unit_target, "DevConsole")
+    if result.invalid {
+        if !only_deprecated(result.issues) { return .UniqueError(result.diagnostic.clone()) }
+        if result.replacement is .Some(recommendation) {
+            let params = h.parameters(text)
+            let replacement = recommendation.clone()
+            if params.len() == h.parameters(recommendation).len() {
+                replacement = h.fill(recommendation, params)
+            }
+            h.replace_input("$command activatetrigger \"$replacement\"", 1000)
+        }
+    }
+    let ctx = Context { civ: owner, city: city, unit: unit, tile: tile }
+    if !h.trigger(text, unit_target, ctx, "due to cheating") {
+        return .Error("The `triggerUnique` call failed\n${result.diagnostic}")
+    }
+    if result.diagnostic == "" { return .Ok }
+    .Hint(result.diagnostic.clone())
+}
+
+pub fn main() {
+    let issues: Vec<Issue> = [Issue { options_only: true, text: "deprecated" }]
+    let eligible = only_deprecated(issues)
+}

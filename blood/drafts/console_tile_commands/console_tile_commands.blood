@@ -1,0 +1,166 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleTileCommands.kt
+namespace console_tile_commands
+
+pub enum Response { Ok, Hint(str), Error(str) }
+pub struct City { pub id: u64, pub distance: i32, pub razing: bool }
+pub struct Civ {
+    pub id: u64
+    pub discovered: bool
+    pub defeated: bool
+    pub barbarian: bool
+    pub spectator: bool
+    pub explored: bool
+}
+pub struct Terrain { pub name: str, pub kind: str, pub turns_into: Option<str> }
+pub struct Neighbor { pub tile: u64, pub land: bool }
+
+// CLI adapter resolves ruleset names, validates feature types and converts
+// parameters. Empty owner and amount arguments become None.
+pub enum Command {
+    CheckFilter(str), Find(str, str), Improvement(Option<u64>, Option<u64>),
+    Pillaged(bool), RemoveRoad, Feature(str, bool), SetTerrain(Terrain),
+    Resource(u64, str, Option<i32>), RemoveResource, River(str, bool),
+    Owner(Option<str>), SpawnBarbarianEncampment
+}
+
+pub trait Host {
+    fn selected(h: Self) -> Option<u64>
+    fn selection_error(h: Self) -> str
+    fn tiles(h: Self) -> Vec<u64>
+    fn matches_viewer(h: Self, tile: u64, original_filter: str) -> bool
+    fn notify_spy_and_execute(mut h: Self, message: str, locations: Vec<u64>)
+    fn improvement(mut h: Self, tile: u64, value: Option<u64>, civ: Option<u64>)
+    fn set_pillaged_or_repaired(mut h: Self, tile: u64, pillaged: bool)
+    fn remove_road(mut h: Self, tile: u64)
+    fn owner(h: Self, tile: u64) -> Option<u64>
+    fn update_connections(mut h: Self, civ: u64)
+    fn continue_river(mut h: Self, tile: u64)
+    fn feature(mut h: Self, tile: u64, name: str, add: bool)
+    fn remove_features(mut h: Self, tile: u64)
+    fn wonder(mut h: Self, tile: u64, name: str)
+    fn base_name(h: Self, tile: u64) -> str
+    fn base_type(h: Self, tile: u64) -> str
+    fn base(mut h: Self, tile: u64, name: str)
+    fn observers(h: Self, tile: u64, wonder: str) -> Vec<Civ>
+    fn discover_wonders(mut h: Self, civ: u64)
+    fn update_stats(mut h: Self, civ: u64)
+    fn resource(mut h: Self, tile: u64, resource: Option<u64>)
+    fn amount(mut h: Self, tile: u64, amount: i32)
+    fn transients(mut h: Self, tile: u64)
+    fn neighbor(h: Self, tile: u64, direction: str) -> Option<Neighbor>
+    fn river(mut h: Self, tile: u64, neighbor: u64, connected: bool)
+    fn city(h: Self, tile: u64) -> Option<u64>
+    fn reassign(mut h: Self, city: u64)
+    fn named_city(h: Self, name: str) -> Option<u64>
+    fn civ_cities(h: Self, name: str, tile: u64) -> Option<Vec<City>>
+    fn relinquish(mut h: Self, city: u64, tile: u64)
+    fn take(mut h: Self, city: u64, tile: u64)
+    fn camp(mut h: Self, tile: u64)
+}
+
+pub fn nearest(cities: [City]) -> Option<u64> {
+    let best: Option<u64> = .None
+    let minimum: i32 = 0
+    for city in cities {
+        let score = city.distance
+        if city.razing { score += 5 }
+        if best is .None || score < minimum { best = .Some(city.id); minimum = score }
+    }
+    best
+}
+
+priv fn refresh<H: Host>(mut h: H, tile: u64, terrain: bool) {
+    if terrain { h.transients(tile) }
+    if h.city(tile) is .Some(city) { h.reassign(city) }
+}
+
+pub fn execute<H: Host>(mut h: H, command: Command) -> Response {
+    if command is .Find(filter, placeholder) {
+        let locations: Vec<u64> = []
+        for id in h.tiles() {
+            if h.matches_viewer(id, filter) { locations.push(id) }
+        }
+        let count = locations.len()
+        if count == 0 { return .Hint("None found") }
+        h.notify_spy_and_execute("tile find $placeholder: $count matches", locations)
+        return .Ok
+    }
+    let tile = h.selected() ?? return .Error(h.selection_error())
+    if command is .CheckFilter(filter) {
+        if h.matches_viewer(tile, filter) { return .Hint("true") }
+        return .Hint("false")
+    }
+    if command is .Improvement(value, civ) {
+        h.improvement(tile, value, civ)
+        refresh(mut h, tile, false)
+    }
+    if command is .Pillaged(value) { h.set_pillaged_or_repaired(tile, value) }
+    if command is .RemoveRoad {
+        h.remove_road(tile)
+        if h.owner(tile) is .Some(civ) { h.update_connections(civ) }
+    }
+    if command is .Feature(name, add) {
+        if name == "River" {
+            if !add { return .Hint("Rivers cannot be removed like a terrain feature - use tile removeriver <direction>") }
+            h.continue_river(tile)
+        } else { h.feature(tile, name, add) }
+        refresh(mut h, tile, false)
+    }
+    if command is .SetTerrain(t) {
+        if t.kind == "NaturalWonder" {
+            h.remove_features(tile)
+            h.wonder(tile, t.name)
+            let base = t.turns_into ?? h.base_name(tile)
+            h.base(tile, base)
+            refresh(mut h, tile, true)
+            let civs = h.observers(tile, t.name)
+            for c in civs {
+                if c.discovered || c.defeated || c.barbarian || c.spectator || !c.explored { continue }
+                h.discover_wonders(c.id)
+                h.update_stats(c.id)
+            }
+        } else {
+            if h.base_type(tile) != t.kind { return .Error("Changing terrain type is not allowed") }
+            h.base(tile, t.name)
+            refresh(mut h, tile, true)
+        }
+    }
+    if command is .Resource(id, kind, amount) {
+        if amount is .Some(n) {
+            if kind != "Strategic" { return .Error("Can't set resource amount for $kind resource") }
+            if n <= 0 { return .Error("Invalid resource amount") }
+        }
+        h.resource(tile, .Some(id))
+        if amount is .Some(n) { h.amount(tile, n) }
+        refresh(mut h, tile, true)
+    }
+    if command is .RemoveResource {
+        h.resource(tile, .None)
+        refresh(mut h, tile, true)
+    }
+    if command is .River(direction, connected) {
+        let neighbor = h.neighbor(tile, direction) ?? return .Error("tile has no neighbor to the $direction")
+        if !neighbor.land { return .Error("there's no land to the $direction") }
+        h.river(tile, neighbor.tile, connected)
+    }
+    if command is .Owner(param) {
+        let old = h.city(tile)
+        let next: Option<u64> = .None
+        if param is .Some(name) {
+            next = h.named_city(name)
+            if next is .None {
+                let cities = h.civ_cities(name, tile) ?? return .Error("$name is neither a city nor a civilization")
+                next = nearest(cities)
+            }
+        }
+        if old is .Some(city) { h.relinquish(city, tile) }
+        if next is .Some(city) { h.take(city, tile) }
+    }
+    if command is .SpawnBarbarianEncampment { h.camp(tile) }
+    .Ok
+}
+
+pub fn main() {
+    let cities: Vec<City> = [City { id: 1, distance: 3, razing: false }]
+    let owner = nearest(cities)
+}

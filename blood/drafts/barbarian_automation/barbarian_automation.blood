@@ -1,0 +1,96 @@
+// Original: core/src/com/unciv/logic/automation/civilization/BarbarianAutomation.kt
+namespace barbarian_automation
+
+@derive(Copy)
+pub struct UnitState {
+    pub ranged: bool, pub melee: bool, pub civilian: bool, pub on_camp: bool,
+    pub health: i32, pub has_movement: bool
+}
+
+@derive(Copy)
+pub struct Camp { pub tile: u64, pub distance: i32, pub occupied_by_civilian: bool }
+
+pub enum Action {
+    HeadTowards(u64), Wander, Upgrade, Attack(bool), Fortify, Pillage(bool), DisembarkToAttack
+}
+
+// The host binds a civilization and resolves its unit and tile handles.
+pub trait GameView {
+    fn units(game: Self) -> Vec<u64> from {}
+    fn state(game: Self, unit: u64) -> UnitState
+    fn camps(game: Self, unit: u64) -> Vec<Camp> from {}
+    fn can_reach(game: Self, unit: u64, tile: u64) -> bool
+    fn attempt(mut game: Self, unit: u64, action: Action) -> bool
+    fn clear_alerts(mut game: Self)
+}
+
+priv fn captured_civilian<G: GameView>(mut game: G, unit: u64) {
+    if game.state(unit).on_camp { return }
+    let best: Option<Camp> = .None
+    for camp in game.camps(unit) {
+        if camp.occupied_by_civilian { continue }
+        if best is .Some(previous) {
+            if previous.distance <= camp.distance { continue }
+        }
+        if game.can_reach(unit, camp.tile) { best = .Some(camp) }
+    }
+    if best is .Some(target) {
+        let _ = game.attempt(unit, .HeadTowards(target.tile))
+    } else {
+        let _ = game.attempt(unit, .Wander)
+    }
+}
+
+priv fn automate_unit<G: GameView>(mut game: G, unit: u64) {
+    let state = game.state(unit)
+    if state.civilian {
+        captured_civilian(mut game, unit)
+        return
+    }
+    if state.on_camp {
+        if game.attempt(unit, .Upgrade) { return }
+        if game.attempt(unit, .Attack(true)) { return }
+        let _ = game.attempt(unit, .Fortify)
+        return
+    }
+    if state.health < 50 && game.attempt(unit, .Pillage(true)) && !game.state(unit).has_movement { return }
+    if game.attempt(unit, .Upgrade) { return }
+    if game.attempt(unit, .DisembarkToAttack) { return }
+    if !game.state(unit).civilian && game.attempt(unit, .Attack(false)) { return }
+    while game.attempt(unit, .Pillage(false)) {
+        if !game.state(unit).has_movement { return }
+    }
+    let _ = game.attempt(unit, .Wander)
+}
+
+pub fn automate<G: GameView>(mut game: G) {
+    let units = game.units()
+    for phase in 0..3 {
+        // Snapshot each filtered group before any member takes its turn.
+        let group: Vec<u64> = []
+        for unit in units {
+            let state = game.state(unit)
+            if (phase == 0 && state.ranged) || (phase == 1 && state.melee) ||
+                (phase == 2 && !state.ranged && !state.melee) { group.push(unit) }
+        }
+        for unit in group { automate_unit(mut game, unit) }
+    }
+    game.clear_alerts()
+}
+
+priv struct DraftGame { alerts: u64 }
+impl GameView for DraftGame {
+    fn units(game: Self) -> Vec<u64> { [1u64] }
+    fn state(game: Self, unit: u64) -> UnitState {
+        UnitState { ranged: false, melee: true, civilian: false, on_camp: true, health: 100, has_movement: true }
+    }
+    fn camps(game: Self, unit: u64) -> Vec<Camp> { [] }
+    fn can_reach(game: Self, unit: u64, tile: u64) -> bool { false }
+    fn attempt(mut game: Self, unit: u64, action: Action) -> bool { action is .Fortify }
+    fn clear_alerts(mut game: Self) { game.alerts = 0 }
+}
+
+pub fn main() {
+    let game = DraftGame { alerts: 1 }
+    automate(mut game)
+}

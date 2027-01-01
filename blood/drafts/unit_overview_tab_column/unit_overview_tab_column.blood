@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/UnitOverviewTabColumn.kt
+namespace unit_overview_tab_column
+
+pub fn promotions(available: bool, names: i32) -> i32 {
+    if available { return 10000 + names }
+    names
+}
+pub fn health(value: i32) -> str { if value == 100 { "" } else { "${value}" } }
+pub fn alpha(idle: bool) -> f32 { if idle { 1.0 } else { 0.5 } }
+
+pub fn main() {
+    let _ = promotions(true, 3)
+}

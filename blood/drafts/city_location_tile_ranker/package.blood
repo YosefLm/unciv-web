@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/unit/CityLocationTileRanker.kt
+Package { name: "city_location_tile_ranker", caps: [], entry: "city_location_tile_ranker.main" }

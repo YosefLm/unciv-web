@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/WorldTileGroup.kt
+Package { name: "world_tile_group", caps: [], entry: "world_tile_group.main" }

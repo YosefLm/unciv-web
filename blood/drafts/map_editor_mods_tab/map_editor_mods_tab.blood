@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/tabs/MapEditorModsTab.kt
+namespace map_editor_mods_tab
+
+pub fn controls_enabled(current: str, selected: str, before: Vec<str>, after: Vec<str>) -> bool {
+    if current != selected || before.len() != after.len() { return true }
+    for i in 0..before.len() {
+        let found = false
+        for j in 0..after.len() {
+            if before[i] == after[j] { found = true }
+        }
+        if !found { return true }
+    }
+    false
+}
+pub fn apply_action(incompatible: bool, confirmed: bool) -> str {
+    if !incompatible { return "ApplyRuleset" }
+    if confirmed { "FitMapToRuleset" } else { "AskFitMapToRuleset" }
+}
+
+pub fn main() {
+    let _ = controls_enabled("Base", "Base", ["A"], ["B"])
+}

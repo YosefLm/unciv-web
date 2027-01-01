@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/modmanager/ModManagementOptions.kt
+namespace mod_management_options
+
+pub fn compare(mode: str, name_order: i32, date_order: i32, stars_delta: i32, status_delta: i32) -> i32 {
+    if mode == "NameDesc" { return -name_order }
+    if mode == "Date" { return date_order }
+    if mode == "DateDesc" { return -date_order }
+    let sign = name_order
+    if sign > 0 { sign = 1 }
+    if sign < 0 { sign = -1 }
+    if mode == "Stars" { return sign - 10 * stars_delta }
+    if mode == "Status" { return sign - 10 * status_delta }
+    name_order
+}
+pub fn allowed(installed: bool, mode: str) -> bool { !installed || mode != "Stars" }
+
+pub fn main() {
+    let _ = compare("Stars", 1, 0, 5, 0)
+}

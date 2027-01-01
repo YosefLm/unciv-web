@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/mainmenuscreen/EasterEggFloatingArt.kt
+Package { name: "easter_egg_floating_art", caps: [], entry: "easter_egg_floating_art.main" }

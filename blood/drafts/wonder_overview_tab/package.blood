@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/WonderOverviewTab.kt
+Package { name: "wonder_overview_tab", caps: [], entry: "wonder_overview_tab.main" }

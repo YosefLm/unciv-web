@@ -1,0 +1,199 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleCivCommands.kt
+namespace console_civ_commands
+
+pub enum Response { Ok, Hint(str), Error(str) }
+pub struct Founder { pub id: u64, pub unique_to: Option<str>, pub city_founder: bool }
+pub struct Civ {
+    pub id: str
+    pub name: str
+    pub major: bool
+    pub city_state: bool
+    pub defeated: bool
+}
+
+// CLI adapter resolves names and optional selected civs before dispatch.
+// Add takes an unused ruleset nation and the selected tile.
+pub enum Command {
+    AddStat(str, i32), PlayerType(bool), RevealMap, ActivateTrigger(Vec<str>),
+    Policy(str, bool), Technology(str, bool), Countable(str),
+    Add(str, u64), Remove, GreatPersonPoints(str, i32),
+    Quest(str, bool, Option<str>), RemoveQuests(str)
+}
+
+pub enum Change {
+    Stat(str, i32), Human(bool), RebuildExplored, Explore(u64),
+    GrantFreePolicy, Adopt(str), RemoveFreePolicy(str),
+    ResearchWithoutPopup(str), RemoveAllResearch(str),
+    GeneralPoints(str, i32), PersonPoints(str, i32),
+    RemoveUnit(u64), DetachUnit(u64), Unown(u64), ClearCenterImprovement(u64),
+    RemoveRoadOwner(u64), RemoveDiplomacy(str), RemoveQuests(str), RecallSpies(str)
+}
+
+pub trait Host {
+    fn civs(h: Self) -> Vec<Civ>
+    fn current_player(h: Self) -> str
+    fn apply(mut h: Self, id: str, change: Change)
+    fn tiles(h: Self) -> Vec<u64>
+    fn civ_wide(h: Self, stat: str) -> bool
+    fn trigger(mut h: Self, params: [str]) -> Response
+    fn policy_including_branch(h: Self, text: str) -> Option<str>
+    fn adopted(h: Self, id: str, name: str) -> bool
+    fn technology(h: Self, text: str) -> Option<str>
+    fn researched(h: Self, id: str, name: str) -> bool
+    fn countable(h: Self, id: str, filter: str) -> Option<i32>
+    fn founders(h: Self) -> Vec<Founder>
+    fn create(mut h: Self, nation: str) -> Civ
+    fn init_state(mut h: Self, id: str, majors: [str], random_key: str) -> bool
+    fn attach_update_cache_and_transients(mut h: Self, id: str)
+    fn register(mut h: Self, id: str)
+    fn place_near(mut h: Self, id: str, tile: u64, unit: u64) -> bool
+    fn update_viewable(mut h: Self, id: str)
+    fn remove_from_list(mut h: Self, id: str)
+    fn remove_from_index(mut h: Self, id: str)
+    fn units(h: Self, id: str) -> Vec<u64>
+    fn cities(h: Self, id: str) -> Vec<u64>
+    fn city_tiles(h: Self, city: u64) -> Vec<u64>
+    fn owns_road(h: Self, id: str, tile: u64) -> bool
+    fn confirm_removal(mut h: Self, id: str, text: str, button: str)
+    fn redraw(mut h: Self)
+    fn war_person(h: Self, name: str) -> bool
+    fn assignable(h: Self, state: str, id: str) -> bool
+    fn name(h: Self, id: str) -> str
+    fn assign(mut h: Self, state: str, quest: str, recipients: [str])
+}
+
+pub fn founder(nation: str, units: [Founder]) -> Option<u64> {
+    for unit in units {
+        if !unit.city_founder { continue }
+        if unit.unique_to is .Some(name) { if name != nation { continue } }
+        return .Some(unit.id)
+    }
+    .None
+}
+
+pub fn add<H: Host>(mut h: H, nation: str, tile: u64) -> Response {
+    let unit = founder(nation, h.founders()) ?? return .Error("No allowed Settler units in the ruleset")
+    let civ = h.create(nation)
+    if civ.city_state {
+        let majors: Vec<str> = []
+        for other in h.civs() { if other.major { majors.push(other.name.clone()) } }
+        if !h.init_state(civ.id, majors, "DevConsole civ add") { return .Error("City-state not allowed in this game") }
+    }
+    h.attach_update_cache_and_transients(civ.id)
+    h.register(civ.id)
+    let placed = h.place_near(civ.id, tile, unit)
+    h.update_viewable(civ.id)
+    if !placed {
+        h.remove_from_list(civ.id)
+        return .Error("No place for new Settler found")
+    }
+    .Ok
+}
+
+// Also called on confirmation for a living civilization.
+pub fn annihilate<H: Host>(mut h: H, id: str) {
+    let units = h.units(id)
+    for unit in units {
+        h.apply(id, .RemoveUnit(unit))
+        h.apply(id, .DetachUnit(unit))
+    }
+    let cities = h.cities(id)
+    for city in cities {
+        let tiles = h.city_tiles(city)
+        for tile in tiles { h.apply(id, .Unown(tile)) }
+        h.apply(id, .ClearCenterImprovement(city))
+    }
+    let map = h.tiles()
+    for tile in map { if h.owns_road(id, tile) { h.apply(id, .RemoveRoadOwner(tile)) } }
+    h.remove_from_list(id)
+    h.remove_from_index(id)
+    let remaining = h.civs()
+    for other in remaining {
+        h.apply(other.id, .RemoveDiplomacy(id.clone()))
+        if other.city_state { h.apply(other.id, .RemoveQuests(id.clone())) }
+        h.apply(other.id, .RecallSpies(id.clone()))
+    }
+    h.redraw()
+}
+
+pub fn execute<H: Host>(mut h: H, civ: Civ, command: Command) -> Response {
+    let id = civ.id
+    if command is .Add(nation, tile) { return add(mut h, nation, tile) }
+    if command is .ActivateTrigger(args) { return h.trigger(args) }
+    if command is .AddStat(stat, amount) {
+        if !h.civ_wide(stat) { return .Error("$stat is not civ-wide") }
+        h.apply(id, .Stat(stat.clone(), amount))
+    }
+    if command is .PlayerType(human) {
+        if !civ.major { return .Error("Can only change player type for major civs") }
+        h.apply(id, .Human(human))
+        if human { h.apply(id, .RebuildExplored) }
+    }
+    if command is .RevealMap {
+        let tiles = h.tiles()
+        for tile in tiles { h.apply(id, .Explore(tile)) }
+    }
+    if command is .Policy(input, adopting) {
+        let name = h.policy_including_branch(input) ?? return .Error("Unrecognized policy")
+        if adopting {
+            if h.adopted(id, name) { return .Hint("$id already has adopted $name") }
+            h.apply(id, .GrantFreePolicy)
+            h.apply(id, .Adopt(name))
+        } else {
+            if !h.adopted(id, name) { return .Hint("$id does not have $name") }
+            h.apply(id, .RemoveFreePolicy(name))
+        }
+    }
+    if command is .Technology(input, adding) {
+        let name = h.technology(input) ?? return .Error("Unrecognized technology")
+        if adding {
+            if h.researched(id, name) { return .Hint("$id already has researched $name") }
+            h.apply(id, .ResearchWithoutPopup(name))
+        } else {
+            if !h.researched(id, name) { return .Hint("$id does not have $name") }
+            h.apply(id, .RemoveAllResearch(name))
+        }
+    }
+    if command is .Countable(filter) {
+        let n = h.countable(id, filter) ?? return .Hint("Invalid countable")
+        return .Hint("$n")
+    }
+    if command is .Remove {
+        if id == h.current_player() { return .Error("Suicide is not yet supported") }
+        if civ.defeated { annihilate(mut h, id) }
+        else {
+            let cities = h.cities(id).len()
+            let units = h.units(id).len()
+            h.confirm_removal(id, "${civ.name} has $cities cities and $units units.\n\nDo you really want to annihilate the poor buggers?", "Yes")
+        }
+    }
+    if command is .GreatPersonPoints(name, amount) {
+        if h.war_person(name) { h.apply(id, .GeneralPoints(name.clone(), amount)) }
+        else { h.apply(id, .PersonPoints(name.clone(), amount)) }
+    }
+    if command is .Quest(name, global, target) {
+        if !civ.city_state { return .Error("Expected a city-state") }
+        let recipients: Vec<str> = []
+        if global {
+            for other in h.civs() { if h.assignable(id, other.id) { recipients.push(other.id.clone()) } }
+        } else {
+            let recipient = target ?? return .Error("No civilization selected")
+            if !h.assignable(id, recipient) {
+                let label = h.name(recipient)
+                return .Error("Cannot assign quest to $label")
+            }
+            recipients.push(recipient.clone())
+        }
+        h.assign(id, name, recipients)
+    }
+    if command is .RemoveQuests(target) {
+        if !civ.city_state { return .Error("Expected a city-state") }
+        h.apply(id, .RemoveQuests(target.clone()))
+    }
+    .Ok
+}
+
+pub fn main() {
+    let units: Vec<Founder> = [Founder { id: 1, unique_to: .None, city_founder: true }]
+    let selected = founder("England", units)
+}

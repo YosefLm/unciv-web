@@ -1,0 +1,11 @@
+// Original: core/src/com/unciv/ui/popups/LoadingPopup.kt
+namespace loading_popup
+
+pub struct LoadingPopup { pub screen: i32, pub scrollable: bool, pub label: str, pub force_open: bool }
+pub fn open_loading(screen: i32) -> LoadingPopup {
+    .{ screen, scrollable: false, label: "Loading...", force_open: true }
+}
+
+pub fn main() {
+    let _ = open_loading(0)
+}

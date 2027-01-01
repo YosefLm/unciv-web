@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/citybutton/DefenceTable.kt
+namespace defence_table
+
+pub struct Defence { pub label: str, pub border: u32, pub background: u32, pub thickness: f32, pub font: i32 }
+pub fn defence(own: bool, war: bool, strength: i32, glyph: str) -> Defence {
+    let border = if own { 0xffedc8ffu32 } else if war { 0xff0000ffu32 } else { 0x111111ffu32 }
+    .{ label: "${glyph}${strength}", border, background: 0x111111ff, thickness: 4.0, font: 12 }
+}
+
+pub fn main() {
+    let _ = defence(true, false, 12, "S")
+}

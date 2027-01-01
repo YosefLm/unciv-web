@@ -1,0 +1,109 @@
+// Original: core/src/com/unciv/logic/city/GreatPersonPointsBreakdown.kt
+namespace great_person_points_breakdown
+
+pub const FIXED_POINT_FACTOR: i32 = 1000
+pub struct Entry {
+    pub source: str, pub counter: Map<str, i32>,
+    pub pedia_link: Option<str> = .None
+    pub all_gp: bool = false
+}
+pub struct Specialist { pub count: i32, pub points: Option<Map<str, i32>> }
+pub struct Bonus {
+    pub percent: i32,
+    pub source: str = "Bonus"
+    pub pedia_link: Option<str> = .None
+    pub target: Option<str> = .None
+}
+pub struct GreatPersonPointsBreakdown {
+    pub all_names: Map<str, bool>, pub base_points: Vec<Entry>, pub percent_bonuses: Vec<Entry>
+}
+
+@overflow(wrap)
+priv fn add(mut counter: Map<str, i32>, name: str, amount: i32) {
+    let total = (counter.lookup_str(name) ?? 0) + amount
+    if total == 0 { let _ = counter.shift_remove(name) }
+    else { counter.insert(name.clone(), total) }
+}
+
+@overflow(wrap)
+priv fn accumulate(mut counter: Map<str, i32>, from_points: Map<str, i32>, factor: i32) {
+    for i in 0..from_points.len() {
+        add(mut counter, from_points.keys_view()[i], from_points.values_view()[i] * factor)
+    }
+}
+
+// The host filters city uniques and conditional bonuses. Append each side's
+// boosts once per active Declaration of Friendship, in known-civ order.
+pub fn add_friendship(mut bonuses: Vec<Bonus>, own: [i32], other: [i32]) {
+    for value in own { bonuses.push(Bonus { source: "Declaration of Friendship", percent: value }) }
+    for value in other { bonuses.push(Bonus { source: "Declaration of Friendship", percent: value }) }
+}
+
+@overflow(wrap)
+pub fn great_person_percentage_bonus(bonuses: [Bonus]) -> i32 {
+    let total = 0i32
+    for bonus in bonuses { if bonus.target is .None { total += bonus.percent } }
+    total
+}
+
+pub fn collect(specialists: [Specialist], buildings: [Entry], bonuses: [Bonus]) -> GreatPersonPointsBreakdown {
+    let points: Map<str, i32> = Map.new()
+    for s in specialists {
+        if s.points is .Some(values) { accumulate(mut points, values, s.count) }
+    }
+    let base: Vec<Entry> = [Entry { source: "Specialists", counter: points }]
+    for building in buildings {
+        if !building.counter.is_empty() { base.push(building.clone()) }
+    }
+    let names: Map<str, bool> = Map.new()
+    for entry in base {
+        for name in entry.counter.keys_view() { names.insert(name.clone(), true) }
+    }
+    let percentages: Vec<Entry> = []
+    for all in [true, false] {
+        for bonus in bonuses {
+            if (bonus.target is .None) != all { continue }
+            let values: Map<str, i32> = Map.new()
+            if bonus.target is .Some(name) {
+                if !names.contains(name) { continue }
+                add(mut values, name, bonus.percent)
+            } else {
+                for key in names.keys_view() { add(mut values, key, bonus.percent) }
+            }
+            percentages.push(Entry { source: bonus.source.clone(), pedia_link: bonus.pedia_link.clone(),
+                all_gp: all, counter: values })
+        }
+    }
+    GreatPersonPointsBreakdown { all_names: names, base_points: base, percent_bonuses: percentages }
+}
+
+@overflow(wrap)
+pub fn GreatPersonPointsBreakdown.sum(b: GreatPersonPointsBreakdown, valid_unit: fn(str) -> bool) -> Map<str, i32> {
+    let raw: Map<str, i32> = Map.new()
+    let rates: Map<str, i32> = Map.new()
+    let result: Map<str, i32> = Map.new()
+    for entry in b.base_points { accumulate(mut raw, entry.counter, FIXED_POINT_FACTOR) }
+    for entry in b.percent_bonuses { accumulate(mut rates, entry.counter, 1) }
+    for i in 0..raw.len() {
+        let name = raw.keys_view()[i].clone()
+        let points = raw.values_view()[i]
+        let percent = rates.lookup_str(name) ?? 0
+        let adjusted = points + points * percent / 100
+        if adjusted == 0 { continue }
+        let rounded = (adjusted + FIXED_POINT_FACTOR / 2) / FIXED_POINT_FACTOR
+        if rounded != 0 && valid_unit(name) { result.insert(name, rounded) }
+    }
+    result
+}
+
+priv fn demo_unit(name: str) -> bool { name == "Great Scientist" }
+pub fn main() {
+    let points: Map<str, i32> = Map.new()
+    points.insert("Great Scientist", 3)
+    let specialists = [Specialist { count: 2, points: .Some(points) }]
+    let buildings: Vec<Entry> = []
+    let bonuses: Vec<Bonus> = [Bonus { percent: 10 }]
+    add_friendship(mut bonuses, [10i32], [5i32])
+    let b = collect(specialists, buildings, bonuses)
+    let _ = b.sum(demo_unit)
+}

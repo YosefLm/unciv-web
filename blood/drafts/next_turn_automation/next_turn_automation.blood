@@ -1,0 +1,121 @@
+// Original: core/src/com/unciv/logic/automation/civilization/NextTurnAutomation.kt
+namespace next_turn_automation
+
+pub struct Turn {
+    pub barbarian: bool, pub spectator: bool, pub major: bool, pub city_state: bool,
+    pub change_state: bool, pub fixed_relations: bool, pub religion: bool, pub espionage: bool
+}
+
+pub enum Task {
+    Barbarians, Alerts, TradeRequests(bool), DeclareWar, Peace, Help, Friendship,
+    SpendFaith, Denounce, Embassy, OpenBorders, ResearchAgreement, DefensivePact,
+    BorderPresence, ExchangeLuxuries, Requests, Policy, FreeSpaceResources,
+    FreeTech, UpdateRelations, Research, Bombard, UseGold, Protect, Bully,
+    SnapshotUnits, Promote, MovePartsAndSettlers, EscortIfCities, Conquer, MoveRemaining,
+    Beliefs, Spies, Cities, TrainSettler, Vote
+}
+
+// Execute in sequence. Re-sort the same starting roster before each unit pass,
+// checking current ownership and destruction at dispatch time.
+pub fn automate_civ_moves(t: Turn) -> Vec<Task> {
+    let tasks: Vec<Task> = []
+    if t.barbarian {
+        tasks.push(.Barbarians)
+        return tasks
+    }
+    if t.spectator { return tasks }
+    tasks.push(.Alerts)
+    tasks.push(.TradeRequests(t.change_state))
+    if t.change_state && t.major {
+        if !t.fixed_relations {
+            tasks.push(.DeclareWar)
+            tasks.push(.Peace)
+            tasks.push(.Help)
+            tasks.push(.Friendship)
+        }
+        if t.religion { tasks.push(.SpendFaith) }
+        tasks.push(.Denounce)
+        tasks.push(.Embassy)
+        tasks.push(.OpenBorders)
+        tasks.push(.ResearchAgreement)
+        tasks.push(.DefensivePact)
+        tasks.push(.BorderPresence)
+        tasks.push(.ExchangeLuxuries)
+        tasks.push(.Requests)
+        tasks.push(.Policy)
+        tasks.push(.FreeSpaceResources)
+    } else if t.city_state {
+        tasks.push(.FreeTech)
+        tasks.push(.UpdateRelations)
+    }
+    tasks.push(.Research)
+    tasks.push(.Bombard)
+    if t.change_state {
+        tasks.push(.UseGold)
+        if !t.city_state {
+            tasks.push(.Protect)
+            tasks.push(.Bully)
+        }
+    }
+    tasks.push(.SnapshotUnits)
+    tasks.push(.Promote)
+    tasks.push(.MovePartsAndSettlers)
+    tasks.push(.EscortIfCities)
+    tasks.push(.Conquer)
+    tasks.push(.MoveRemaining)
+    if t.change_state && t.major {
+        if t.religion { tasks.push(.Beliefs) }
+        if t.espionage { tasks.push(.Spies) }
+    }
+    tasks.push(.Cities)
+    if t.change_state { tasks.push(.TrainSettler) }
+    tasks.push(.Vote)
+    tasks
+}
+
+pub struct UnitInfo {
+    pub part: bool, pub civilian: bool, pub settler: bool, pub general: bool,
+    pub air: bool, pub intercept: bool, pub nuclear: bool, pub expendable: bool,
+    pub ranged: bool, pub melee: bool, pub health: i32, pub promotions: i32,
+    pub enemy_distance: i32
+}
+pub fn unit_priority(u: UnitInfo, war: bool) -> i32 {
+    if u.part { return 0 }
+    if u.civilian && u.settler { return 1 }
+    if u.civilian && !u.general { return 2 }
+    if u.air {
+        if u.intercept { return 2 }
+        if u.nuclear { return 3 }
+        if !u.expendable { return 4 }
+        return 5
+    }
+    let score = u.health / 10 - u.promotions
+    if war { score += u.enemy_distance }
+    if u.ranged { return score + 10 }
+    if u.melee { return score + 30 }
+    if u.general { return score + 100 }
+    score + 1
+}
+
+pub fn should_annex(puppet: bool, population: i32, resistance: bool, forbidden: bool, live_happiness: i32, projected: f32) -> bool {
+    puppet && population > 9 && !resistance && !forbidden && live_happiness >= 5 && projected > (population * 2 - 8).to_f32()
+}
+
+pub fn train_military(damaged: bool, part: bool, strength: i32, enemies: i32) -> bool {
+    damaged || (!part && strength.to_f32() < enemies.to_f32() * 0.66f32)
+}
+
+pub fn science_fraction(gold: i32, income: f32, buy_cost: i32, starting_gold: i32, cities: i32) -> f32 {
+    let projected = gold.to_f32() + income
+    if gold <= 0 || projected <= buy_cost.to_f32() { return 0.0f32 }
+    let rich = starting_gold * 10 + cities * 2 * buy_cost
+    if rich == 0 { return 0.8f32 }
+    let ratio = (projected - buy_cost.to_f32()) * 0.8f32 / rich.to_f32()
+    if ratio > 0.8f32 { return 0.8f32 }
+    ratio
+}
+
+pub fn main() {
+    let tasks = automate_civ_moves(Turn { barbarian: false, spectator: false, major: true, city_state: false,
+        change_state: true, fixed_relations: false, religion: true, espionage: true })
+}

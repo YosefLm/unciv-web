@@ -1,0 +1,13 @@
+// Original: core/src/com/unciv/models/translations/TranslationCache.kt
+namespace translation_cache
+
+pub fn reuse_mods(present: bool, cached_hash: i32, current_hash: i32) -> bool {
+    present && cached_hash == current_hash
+}
+pub fn reuse_language(present: bool, language: str, setting: str) -> bool {
+    present && language == setting
+}
+
+pub fn main() {
+    let _ = reuse_language(true, "English", "English")
+}

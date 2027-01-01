@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/models/ruleset/TestComplexRulesetMerging.kt
+Package { name: "test_complex_ruleset_merging", entry: "test_complex_ruleset_merging.main", caps: [] }

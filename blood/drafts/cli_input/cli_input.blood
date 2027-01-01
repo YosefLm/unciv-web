@@ -1,0 +1,176 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/CliInput.kt
+namespace cli_input
+
+@derive(Copy, Eq)
+pub enum Method { Dashed, Quoted }
+
+pub struct Input {
+    pub original: str
+    pub method: Method
+    pub content: str
+    pub dashed: str
+}
+
+priv fn space(c: u32) -> bool { c == 32 || (c >= 9 && c <= 13) }
+
+priv fn points(text: str) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for c: u32 in text.chars() { out.push(c) }
+    out
+}
+
+priv fn section(chars: [u32], start: u64, end: u64) -> str {
+    let out: str = ""
+    for i in start..end { out.push_char(std.text.Char(chars[i])) }
+    out
+}
+
+pub fn unquoted(raw: str) -> str {
+    let chars = points(raw)
+    let start: u64 = 0
+    let end = chars.len()
+    if end > 0 && chars[0] == 34 { start = 1 }
+    if end > start && chars[end - 1] == 34 { end -= 1 }
+    section(chars, start, end)
+}
+
+priv fn quoted(raw: str) -> str {
+    let chars = points(raw)
+    let start: u64 = 0
+    let end = chars.len()
+    while start < end && chars[start] == 34 { start += 1 }
+    while start < end && chars[end - 1] == 34 { end -= 1 }
+    if start == end { return "" }
+    let out = std.text.upper(section(chars, start, start + 1))
+    let whitespace = false
+    for i in (start + 1)..end {
+        if !space(chars[i]) || !whitespace { out.push_char(std.text.Char(chars[i])) }
+        whitespace = space(chars[i])
+    }
+    out
+}
+
+pub fn input(raw: str, forced: Option<Method>) -> Input {
+    let method: Method = .Dashed
+    if raw.starts_with("\"") { method = .Quoted }
+    if forced is .Some(m) { method = m }
+    let dashed = std.text.lower(unquoted(raw)).replace(" ", "-")
+    let content = if method == .Quoted { quoted(raw) } else { dashed.clone() }
+    Input { original: raw.clone(), method: method, content: content, dashed: dashed }
+}
+
+pub fn display(p: Input) -> str {
+    if p.method == .Dashed { return p.content.clone() }
+    "\"${p.content}\""
+}
+
+pub fn placeholder(p: Input) -> str {
+    if p.method == .Dashed { return "[${p.content}]" }
+    let text = unquoted(p.original)
+    "\"[$text]\""
+}
+
+pub fn matches(a: Input, b: Input, prefix: bool) -> bool {
+    if a.method == .Quoted && b.method == .Quoted {
+        let left = std.text.lower(a.content)
+        let right = std.text.lower(b.content)
+        if prefix { return left.starts_with(right) }
+        return left == right
+    }
+    if prefix { return a.dashed.starts_with(b.dashed) }
+    a.dashed == b.dashed
+}
+
+pub fn find(p: Input, names: [str]) -> Option<u64> {
+    for i in 0..names.len() {
+        let clean = names[i].replace("[", "").replace("]", "")
+        if matches(p, input(clean, .Some(p.method)), false) { return .Some(i) }
+    }
+    .None
+}
+
+pub fn boolean(p: Input) -> Option<bool> {
+    if p.content == "true" { return .Some(true) }
+    if p.content == "false" { return .Some(false) }
+    .None
+}
+
+// Preserve incomplete quoted arguments and a terminal empty token for completion.
+pub fn split(line: str) -> Vec<Input> {
+    let chars = points(line)
+    let out: Vec<Input> = []
+    let i: u64 = 0
+    let n = chars.len()
+    while i < n {
+        if space(chars[i]) { i += 1; continue }
+        let start = i
+        if chars[i] == 34 && i + 1 < n && chars[i + 1] != 34 {
+            i += 1
+            while i < n && chars[i] != 34 { i += 1 }
+            if i < n { i += 1 }
+        } else {
+            while i < n && !space(chars[i]) { i += 1 }
+        }
+        out.push(input(section(chars, start, i), .None))
+    }
+    if n > 0 && space(chars[n - 1]) { out.push(input("", .None)) }
+    out
+}
+
+pub struct Completion {
+    pub replacement: str
+    pub suggestions: Vec<str>
+    pub omitted: u64
+}
+
+pub fn complete(word: Input, options: [Input]) -> Option<Completion> {
+    let hits: Vec<u64> = []
+    for i in 0..options.len() {
+        if matches(options[i], word, true) { hits.push(i) }
+    }
+    if hits.len() == 0 { return .None }
+    let first = options[hits[0]]
+    let method = if word.method == .Quoted { word.method } else { first.method }
+    let common = points(first.dashed)
+    let limit = points(first.content).len()
+    let sorted: Vec<Input> = []
+    if hits.len() > 1 {
+        limit = common.len()
+        for index in hits {
+            let candidate = options[index]
+            let chars = points(candidate.dashed)
+            let i: u64 = 0
+            while i < limit && i < chars.len() && common[i] == chars[i] { i += 1 }
+            limit = i
+            let shown = input(candidate.original, .Some(method))
+            let j = sorted.len()
+            sorted.push(shown.clone())
+            while j > 0 && sorted[j - 1].content > shown.content {
+                sorted[j] = sorted[j - 1].clone()
+                j -= 1
+            }
+            sorted[j] = shown
+        }
+    }
+    let suggestions: Vec<str> = []
+    for s in sorted {
+        if suggestions.len() == 42 { break }
+        suggestions.push(display(s))
+    }
+    let source = points(input(first.original, .Some(method)).content)
+    if limit > source.len() { limit = source.len() }
+    let result: str = ""
+    if method == .Quoted { result.push("\"") }
+    result.push(section(source, 0, limit))
+    if hits.len() == 1 {
+        if method == .Quoted { result.push("\"") }
+        result.push(" ")
+    }
+    .Some(Completion { replacement: result, suggestions: suggestions, omitted: sorted.len() - suggestions.len() })
+}
+
+pub fn main() {
+    let args = split("unit add \"Mechanized Infantry\" ")
+    let options = split("worker warrior")
+    let completion = complete(args[3], options)
+}

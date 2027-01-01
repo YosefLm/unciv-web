@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/city/managers/CityTurnManager.kt
+Package { name: "city_turn_manager", caps: [], entry: "city_turn_manager.main" }

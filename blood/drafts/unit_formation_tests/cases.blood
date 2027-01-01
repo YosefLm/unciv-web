@@ -1,0 +1,18 @@
+// Original: tests/src/com/unciv/logic/map/UnitFormationTests.kt
+namespace unit_formation_tests
+
+pub fn available(other_present: bool, escorting: bool) -> bool {
+    other_present == true && escorting == false
+}
+
+pub fn joined(civilian: bool, military: bool) -> bool {
+    civilian == true && military == true
+}
+
+pub fn disbanded(civilian: bool, military: bool) -> bool {
+    civilian == false && military == false
+}
+
+pub fn main() {
+    let _ = disbanded(false, false)
+}

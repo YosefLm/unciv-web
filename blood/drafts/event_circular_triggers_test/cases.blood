@@ -1,0 +1,16 @@
+// Original: tests/src/com/unciv/uniques/EventCircularTriggersTest.kt
+namespace event_circular_triggers_test
+
+pub fn choices(name: str, human: str, ai: str) -> Vec<str> {
+    if name == "HumanLoop" { return ["Only available <for [${human}] Civilizations>", "Triggers a [HumanLoop] event"] }
+    if name == "AiLoop" { return ["Unavailable <for [${ai}] Civilizations>", "Triggers a [AiLoop] event"] }
+    if name == "HumanTrigger" { return ["Triggers a [HumanTrigger] event <for [${human}] Civilizations>"] }
+    if name == "PingEvent" { return ["Triggers a [PongEvent] event"] }
+    if name == "PongEvent" { return ["Triggers a [PingEvent] event"] }
+    ["Triggers a [Loop] event"]
+}
+pub fn expected_warning(name: str) -> bool { name == "Loop" || name == "PingEvent" || name == "PongEvent" }
+
+pub fn main() {
+    let _ = choices("HumanTrigger", "Human", "AI")
+}

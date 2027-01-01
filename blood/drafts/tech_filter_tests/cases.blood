@@ -1,0 +1,29 @@
+// Original: tests/src/com/unciv/logic/filter/TechFilterTests.kt
+namespace tech_filter_tests
+
+pub fn scenario(matches: fn(str, str) -> bool) -> bool {
+    matches("Ancient era", "any era") == true &&
+    matches("Ancient era", "Ancient era") == true &&
+    matches("Ancient era", "Industrial era") == false &&
+    matches("Ancient era", "Starting Era") == true &&
+    matches("Ancient era", "pre-[Industrial era]") == true &&
+    matches("Ancient era", "pre-[Ancient era]") == false &&
+    matches("Ancient era", "post-[Ancient era]") == false &&
+    matches("Ancient era", "Invalid Filter") == false &&
+    matches("Industrial era", "any era") == true &&
+    matches("Industrial era", "Ancient era") == false &&
+    matches("Industrial era", "Industrial era") == true &&
+    matches("Industrial era", "Starting Era") == false &&
+    matches("Industrial era", "post-[Ancient era]") == true &&
+    matches("Industrial era", "post-[Classical era]") == true &&
+    matches("Industrial era", "post-[Industrial era]") == false &&
+    matches("Industrial era", "pre-[Industrial era]") == false &&
+    matches("Industrial era", "pre-[Modern era]") == true &&
+    matches("Industrial era", "pre-[Classical era]") == false &&
+    matches("Industrial era", "pre-[Invalid era]") == false &&
+    matches("Industrial era", "post-[Invalid era]") == false
+}
+
+pub fn main() {
+    let run: fn(fn(str, str) -> bool) -> bool = scenario
+}

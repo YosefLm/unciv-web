@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/EditorMapHolder.kt
+namespace editor_map_holder
+
+pub fn scroll_x(x: f32, width: f32) -> f32 { x + width / 2.0 }
+pub fn scroll_y(y: f32, width: f32, max_y: f32) -> f32 { max_y - (y + width / 2.0) }
+pub fn start_paint(dragging: bool, panning: bool, elapsed: i32) -> bool {
+    !dragging && !panning && elapsed > 400
+}
+
+pub fn main() {
+    let _ = start_paint(false, false, 401)
+}

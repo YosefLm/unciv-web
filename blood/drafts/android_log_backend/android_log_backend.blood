@@ -1,0 +1,16 @@
+// Original: android/src/com/unciv/app/AndroidLogBackend.kt
+namespace android_log_backend
+
+pub fn release(has_override: bool, logging: bool, debuggable: bool) -> bool {
+    if has_override { return !logging }
+    !debuggable
+}
+pub fn prefix(name: str, has_unciv: bool) -> str {
+    if has_unciv { return name.clone() }
+    "Unciv ${name}"
+}
+pub fn truncate(api: i32, original_length: i32) -> bool { api < 24 && original_length > 23 }
+
+pub fn main() {
+    let _ = prefix("Game", false)
+}

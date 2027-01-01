@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/logic/battle/CityCombatant.kt
+namespace city_combatant
+
+pub fn health_after(health: i32, damage: i32) -> i32 {
+    if health - damage < 1 { return 1 }
+    health - damage
+}
+pub fn defeated(health: i32) -> bool { health == 1 }
+pub fn attack(strength: i32) -> i32 { (strength * 3 + 2) / 4 }
+pub fn buildings(base: f32, modifiers: Vec<f32>) -> f32 {
+    let total = base
+    for percent in modifiers { total *= 1.0 + percent / 100.0 }
+    total
+}
+
+pub fn main() {
+    let _ = attack(15)
+}

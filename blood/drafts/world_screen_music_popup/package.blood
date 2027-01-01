@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/mainmenu/WorldScreenMusicPopup.kt
+Package { name: "world_screen_music_popup", caps: [], entry: "world_screen_music_popup.main" }

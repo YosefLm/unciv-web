@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/logic/battle/BattleDamage.kt
+namespace battle_damage
+
+pub fn modifier(ratio: f32, to_attacker: bool, randomness: f32) -> f32 {
+    let stronger = ratio
+    if ratio < 1.0 { stronger = 1.0 / ratio }
+    let base = (stronger + 3.0) / 4.0
+    let factor = (base * base * base * base + 1.0) / 2.0
+    if (to_attacker && ratio > 1.0) || (!to_attacker && ratio < 1.0) { factor = 1.0 / factor }
+    (24.0 + 12.0 * randomness) * factor
+}
+pub fn health_ratio(unit: bool, exempt: bool, health: i32) -> f32 {
+    if !unit || exempt { return 1.0 }
+    1.0 - (100 - health).to_f32() / 300.0
+}
+
+pub fn main() {
+    let _ = modifier(1.5, false, 0.5)
+}

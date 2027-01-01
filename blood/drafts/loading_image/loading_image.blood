@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/components/widgets/LoadingImage.kt
+namespace loading_image
+
+pub fn size_factor(custom: f32, specified: bool, clear: bool) -> f32 {
+    if specified { return custom }
+    if clear { 1.0 } else { 0.785 }
+}
+pub fn delay(elapsed: f32, minimum: f32) -> f32 {
+    if elapsed >= minimum { return 0.0 }
+    (minimum - elapsed) * 0.001
+}
+pub fn idle_alpha(start: f32, end: f32, percent: f32, hidden: f32) -> f32 {
+    let alpha = start + percent * (end - start)
+    (1.0 - alpha) * (1.0 - hidden) + hidden
+}
+
+pub fn main() {
+    let _ = delay(30.0, 200.0)
+}

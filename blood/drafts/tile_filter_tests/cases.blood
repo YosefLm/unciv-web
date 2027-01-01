@@ -1,0 +1,29 @@
+// Original: tests/src/com/unciv/logic/filter/TileFilterTests.kt
+namespace tile_filter_tests
+
+pub struct Host {
+    pub setup: fn(i32, i32, i32)
+    pub coast: fn(i32, i32)
+    pub city: fn(i32, i32, i32)
+    pub count: fn(str) -> i32
+}
+pub fn scenario(host: Host) -> bool {
+    let setup: fn(i32, i32, i32) = host.setup
+    let coast: fn(i32, i32) = host.coast
+    let city: fn(i32, i32, i32) = host.city
+    let count: fn(str) -> i32 = host.count
+    setup(3, 2, 0)
+    coast(-3, 0)
+    coast(3, 0)
+    city(-2, 0, 9)
+    count("All") == 37 && count("worked") == 8 && count("Coastal") == 6 &&
+    count("Coast") == 2 && count("Land") == 35 && count("Farm") == 0
+}
+
+pub fn main() {
+    let run: fn(Host) -> bool = scenario
+}
+
+
+
+

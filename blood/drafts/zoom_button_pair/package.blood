@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/ZoomButtonPair.kt
+Package { name: "zoom_button_pair", caps: [], entry: "zoom_button_pair.main" }

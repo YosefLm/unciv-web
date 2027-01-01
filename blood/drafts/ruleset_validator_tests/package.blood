@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/uniques/RulesetValidatorTests.kt
+Package { name: "ruleset_validator_tests", caps: [], entry: "ruleset_validator_tests.main" }

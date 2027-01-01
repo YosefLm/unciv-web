@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/basescreen/UncivStage.kt
+Package { name: "unciv_stage", caps: [], entry: "unciv_stage.main" }

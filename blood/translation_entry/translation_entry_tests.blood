@@ -15,3 +15,31 @@ test "Kotlin TranslationEntry behavior" {
     assert t.entry == "Buy [unit]"
     assert TranslationEntry.new("").translations.is_empty()
 }
+
+test "empty translations are present and writes return the prior value" {
+    let t = TranslationEntry.new("Buy [unit] for {Gold}")
+    let other = TranslationEntry.new("Buy [unit] for {Gold}")
+    assert t.get("Français") is .None
+    assert t.put("Français", "") is .None
+    let .Some(empty) = t.get("Français") else { assert false; return }
+    assert empty == ""
+    let .Some(old) = t.put("Français", "Acheter [unit]") else { assert false; return }
+    assert old == ""
+    assert t.keys().len() == 1 && t.keys()[0] == "Français"
+    assert t.values().len() == 1 && t.values()[0] == "Acheter [unit]"
+    assert other.get("Français") is .None
+    assert t.entry == "Buy [unit] for {Gold}"
+}
+
+test "removal and clearing preserve the original text" {
+    let t = TranslationEntry.new("English")
+    assert t.put("English", "First") is .None
+    assert t.put("Deutsch", "Zweite") is .None
+    let .Some(removed) = t.remove("English") else { assert false; return }
+    assert removed == "First"
+    assert t.remove("English") is .None
+    assert t.keys().len() == 1 && t.keys()[0] == "Deutsch"
+    t.clear()
+    assert t.keys().len() == 0 && t.values().len() == 0
+    assert t.entry == "English"
+}

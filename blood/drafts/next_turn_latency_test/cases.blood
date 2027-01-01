@@ -1,0 +1,17 @@
+// Original: tests/src/com/unciv/logic/NextTurnLatencyTest.kt
+namespace next_turn_latency_test
+
+// Three warmups, five timed reloads, then a separate timer breakdown.
+pub fn phase(run: i32) -> str {
+    if run < 3 { return "warmup" }
+    if run < 8 { return "measure" }
+    "breakdown"
+}
+pub fn summary(sorted_ms: Vec<i32>) -> Vec<i32> {
+    if sorted_ms.len() != 5 { return [] }
+    [sorted_ms[0], sorted_ms[2], sorted_ms[4]]
+}
+
+pub fn main() {
+    let _ = phase(3)
+}

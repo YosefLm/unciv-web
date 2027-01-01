@@ -1,0 +1,76 @@
+// Original: core/src/com/unciv/logic/map/CarrierSlotMatcher.kt
+namespace carrier_slot_matcher
+
+pub struct SlotRule { pub filter: str, pub capacity: i32 }
+
+// Handles resolve to MapUnit instances in the host.
+pub trait UnitFilters {
+    fn matches_filter(host: Self, unit: u64, filter: str) -> bool
+}
+
+// Slot owners are indexes into units, not handles. Reassign the occupant
+// before claiming a used slot, preserving the original DFS traversal order.
+priv fn augment<H: UnitFilters>(host: H, index: u64, units: [u64], slots: [str],
+    mut owners: [Option<u64>], mut visited: [bool]) -> bool {
+    for i in 0..slots.len() {
+        if visited[i] || !host.matches_filter(units[index], slots[i]) { continue }
+        visited[i] = true
+        let occupant = owners[i]
+        if occupant is .Some(other) {
+            if !augment(host, other, units, slots, mut owners, mut visited) { continue }
+        }
+        owners[i] = .Some(index)
+        return true
+    }
+    false
+}
+
+pub fn available_capacity<H: UnitFilters>(host: H, rules: [SlotRule], carried: [u64], new_unit: u64) -> i32 {
+    if rules.is_empty() { return 0 }
+    let slots: Vec<str> = []
+    let owners: Vec<Option<u64>> = []
+    for rule in rules {
+        if rule.capacity <= 0 { continue }
+        for n in 0..rule.capacity.to_u64() {
+            slots.push(rule.filter.clone())
+            owners.push(.None)
+        }
+    }
+    let units: Vec<u64> = [new_unit]
+    for unit in carried { units.push(unit) }
+    let visited: Vec<bool> = []
+    for i in 0..slots.len() { visited.push(false) }
+    for index in 0..units.len() {
+        for i in 0..slots.len() { visited[i] = false }
+        if augment(host, index, units, slots, mut owners, mut visited) { continue }
+        if index == 0 { return 0 }
+        // Kotlin stops at the first failure. Only the unassigned suffix
+        // matching the new unit's current slot contributes to over-allocation.
+        for i in 0..slots.len() {
+            if owners[i] != .Some(0) { continue }
+            let capacity = 1i32
+            for j in index..units.len() {
+                if host.matches_filter(units[j], slots[i]) { capacity -= 1 }
+            }
+            return capacity
+        }
+        return 0
+    }
+    let capacity = 1i32
+    for i in 0..slots.len() {
+        if owners[i].is_none() && host.matches_filter(new_unit, slots[i]) { capacity += 1 }
+    }
+    capacity
+}
+
+priv struct DraftFilters {}
+impl UnitFilters for DraftFilters {
+    fn matches_filter(host: Self, unit: u64, filter: str) -> bool {
+        filter == "all" || (unit == 1 && filter == "Fighter")
+    }
+}
+
+pub fn main() {
+    let rules = [SlotRule { filter: "all", capacity: 1 }, SlotRule { filter: "Fighter", capacity: 1 }]
+    let _ = available_capacity(DraftFilters {}, rules, [2u64], 1)
+}

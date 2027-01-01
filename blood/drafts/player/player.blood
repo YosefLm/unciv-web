@@ -1,0 +1,43 @@
+// Original: core/src/com/unciv/models/metadata/Player.kt
+namespace player
+
+@derive(Copy, Eq)
+pub enum PlayerType { AI, Human }
+
+// The draft needs only the name from a ruleset nation.
+pub struct Nation { pub name: str }
+
+pub struct Player {
+    pub chosen_civ: str,
+    pub player_type: PlayerType,
+    pub player_id: str,
+    // Transient state is populated after loading the serialized fields.
+    pub chosen_nation: Option<Nation>
+}
+
+pub fn Player.new(chosen_civ: str, player_type: PlayerType, player_id: str) -> Player {
+    Player { chosen_civ: chosen_civ.clone(), player_type, player_id: player_id.clone(), chosen_nation: .None }
+}
+
+pub fn Player.default() -> Player { Player.new("Random", .AI, "") }
+
+pub fn Player.from_nation(nation: Nation, player_type: PlayerType, player_id: str) -> Player {
+    let player = Player.new(nation.name, player_type, player_id)
+    player.chosen_nation = .Some(nation.clone())
+    player
+}
+
+pub struct MissingNation { pub name: str }
+
+pub fn Player.set_nation_transient(mut player: Player, nations: Map<str, Nation>) fails { MissingNation } {
+    let nation = nations.lookup_str(player.chosen_civ) ?? fail MissingNation { name: player.chosen_civ.clone() }
+    player.chosen_nation = .Some(nation)
+}
+
+pub fn main() {
+    let player = Player.default()
+    let nations: Map<str, Nation> = Map.new()
+    nations.insert(player.chosen_civ.clone(), Nation { name: player.chosen_civ.clone() })
+    try { player.set_nation_transient(nations)? } catch { MissingNation { name } => return }
+}
+

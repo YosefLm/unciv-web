@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/GameInfoCloneTests.kt
+Package { name: "game_info_clone_tests", caps: [], entry: "game_info_clone_tests.main" }

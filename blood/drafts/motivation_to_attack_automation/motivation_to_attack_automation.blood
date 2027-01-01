@@ -1,0 +1,202 @@
+// Original: core/src/com/unciv/logic/automation/civilization/MotivationToAttackAutomation.kt
+namespace motivation_to_attack_automation
+
+pub struct Ranking {
+    pub force: i32, pub capital_strength: i32, pub major_wars: i32,
+    pub score: i32, pub production: i32, pub supply_deficit: i32
+}
+
+pub struct Focus {
+    pub inverse_declare: f32, pub aggressive: f32, pub inverse_aggressive: f32,
+    pub diplomacy: f32, pub inverse_diplomacy: f32, pub loyal: f32,
+    pub commerce: f32, pub science: f32
+}
+
+pub enum Relationship { Unforgivable, Enemy, Competitor, Favorable, Friend, Ally, Other }
+pub struct Friend { pub denounced: bool, pub at_war: bool, pub pact: bool, pub friendship: bool }
+
+pub struct Diplomacy {
+    pub level: Relationship, pub research: bool, pub friendship: bool, pub pact: bool,
+    pub denunciation: bool, pub wary_of: i32, pub other_plans: i32, pub receiving_resources: bool,
+    pub influence: f32, pub our_ally: bool, pub friends: Vec<Friend>, pub hostile_pact_forces: Vec<i32>
+}
+
+pub struct CityPair {
+    pub source: u64, pub target: u64, pub distance: i32, pub minimum_military_damage_taken: i32
+}
+
+// Host excludes the target from our major war count and us from protector force.
+// Difficulty scale is aiUnitCostModifier^1.5 for AI vs human, otherwise one.
+pub struct Situation {
+    pub ours: Ranking, pub theirs: Ranking, pub focus: Focus, pub diplomacy: Diplomacy,
+    pub pairs: Vec<CityPair>, pub enemy_force: i32, pub difficulty_scale: f32,
+    pub no_other_threats: bool, pub major: bool, pub city_state: bool, pub isolated: bool,
+    pub protector_count: i32, pub protector_force: i32, pub victory_projects: i32, pub wonders: i32
+}
+
+// Short searches use the game's 17-turn limit or radius <16. Path sizes include endpoints.
+pub trait Routes {
+    fn length(routes: Self, source: u64, target: u64, amphibious: bool) -> Option<i32>
+    fn shortest_from_capital(routes: Self) -> Option<i32>
+}
+
+pub fn attack_paths_modifier<R: Routes>(pairs: [CityPair], routes: R) -> f32 {
+    let seen: Set<u64> = Set.new()
+    let total = -3.0f32
+    let found = false
+    for pair in pairs {
+        if !seen.insert(pair.source) { continue }
+        let value = 0.0f32
+        for other in pairs {
+            if pair.source != other.source { continue }
+            if (routes.length(pair.source, other.target, false) ?? 16) < 16 {
+                value = 3.0
+                break
+            }
+            if value == 0.0 && (routes.length(pair.source, other.target, true) ?? 16) < 16 { value = 1.0 }
+        }
+        if value > 0.0 { found = true }
+        total += value
+    }
+    if !found {
+        let distance = routes.shortest_from_capital() ?? return -50.0
+        total -= std.num.clamp(distance - 10, 0, 30).to_f32()
+    }
+    total
+}
+
+priv fn relationship(level: Relationship) -> f32 {
+    match level {
+        .Unforgivable => 10.0
+        .Enemy => 5.0
+        .Competitor => 2.0
+        .Favorable => -2.0
+        .Friend => -5.0
+        .Ally => -10.0
+        .Other => 0.0
+    }
+}
+
+priv fn combat(r: f32) -> f32 {
+    if r > 5.0 { return 20.0 }
+    if r > 4.0 { return 15.0 }
+    if r > 3.0 { return 12.0 }
+    if r > 2.0 { return 10.0 }
+    if r > 1.8 { return 8.0 }
+    if r > 1.6 { return 6.0 }
+    if r > 1.4 { return 4.0 }
+    if r > 1.2 { return 2.0 }
+    if r > 0.8 { return -5.0 }
+    if r > 0.6 { return -10.0 }
+    if r > 0.4 { return -20.0 }
+    -40.0
+}
+
+priv fn relative_score(r: f32) -> f32 {
+    if r > 2.0 { return 15.0 }
+    if r > 1.5 { return 10.0 }
+    if r > 1.25 { return 5.0 }
+    if r > 1.0 { return 2.0 }
+    if r > 0.8 { return 0.0 }
+    if r > 0.5 { return -2.0 }
+    if r > 0.25 { return -5.0 }
+    -10.0
+}
+
+priv fn production(r: f32) -> f32 {
+    if r > 2.0 { return 10.0 }
+    if r > 1.5 { return 5.0 }
+    if r.to_f64() > 1.2 { return 3.0 }
+    if r > 0.8 { return 0.0 }
+    if r > 0.5 { return -5.0 }
+    if r > 0.25 { return -10.0 }
+    -15.0
+}
+
+priv fn deterrence(r: f32) -> f32 {
+    if r > 5.0 { return -15.0 }
+    if r > 2.5 { return -10.0 }
+    if r > 2.0 { return -8.0 }
+    if r > 1.5 { return -5.0 }
+    if r.to_f64() > 0.8 { return -2.0 }
+    0.0
+}
+
+pub fn has_at_least_motivation_to_attack<R: Routes>(s: Situation, threshold: f32, routes: R) -> f32 {
+    let viable = false
+    let distance = 2147483647i32
+    for pair in s.pairs {
+        if pair.minimum_military_damage_taken < 100 { viable = true }
+        distance = std.num.min(distance, pair.distance)
+    }
+    if !viable { return 0.0 }
+    let p = s.focus
+    let d = s.diplomacy
+    let ours = s.ours.force.to_f32() + 100.0f32 + s.ours.capital_strength.to_f32()
+    let theirs = s.theirs.force.to_f32() + 100.0f32 + s.theirs.capital_strength.to_f32()
+    if s.city_state { theirs += s.protector_force.to_f32() }
+    theirs += 0.8f32 * s.enemy_force.to_f32()
+    let m = -15.0f32 * p.inverse_declare
+    m += combat(ours / theirs * s.difficulty_scale)
+    m -= s.ours.major_wars.to_f32() * 20.0
+    m += s.theirs.major_wars.to_f32() * 3.0
+    let allies = 0.0f32
+    for force in d.hostile_pact_forces { allies += deterrence((force.to_f32() + 100.0) / ours) }
+    m += allies
+    if s.no_other_threats { m += 10.0 }
+    if s.major {
+        m += relative_score(s.theirs.score.to_f32() / s.ours.score.to_f32())
+        if s.ours.supply_deficit != 0 {
+            m += std.num.min(s.ours.supply_deficit.to_f32() * 2.0, 20.0)
+        } else if s.theirs.supply_deficit == 0 && !s.city_state {
+            m += production(s.ours.production.to_f32() / s.theirs.production.to_f32())
+        }
+    }
+    let proximity: f32 = if distance > 20 { -10.0 } else if distance > 14 { -8.0 }
+        else if distance > 10 { -3.0 } else if distance < 6 { 5.0 } else { 0.0 }
+    m += proximity * p.inverse_aggressive
+    if d.research { m -= 5.0 * p.science * p.commerce }
+    if d.friendship { m -= 10.0 * p.loyal }
+    if d.pact { m -= 15.0 * p.loyal }
+    m += relationship(d.level) * p.loyal
+    if d.denunciation { m += 5.0 * p.inverse_diplomacy }
+    if d.wary_of < 0 { m -= d.wary_of.to_f32() * p.aggressive / 2.0 }
+    else { m -= d.other_plans.to_f32() * 5.0 * p.inverse_aggressive }
+    if d.receiving_resources { m -= 8.0 * p.commerce }
+    if s.isolated { m += 10.0 * p.aggressive }
+    if s.city_state {
+        m -= s.protector_count.to_f32() * 3.0 * p.diplomacy
+        m -= d.influence / 10.0 * p.diplomacy
+        if d.our_ally { m -= 20.0 * p.diplomacy }
+    }
+    m += s.victory_projects.to_f32() * 15.0
+    m += s.wonders.to_f32()
+    let allied = 0.0f32
+    for friend in d.friends {
+        if friend.denounced { allied += 2.0 }
+        if friend.at_war { allied += if friend.pact { 15.0 } else if friend.friendship { 5.0 } else { 2.0 } }
+    }
+    m += allied * p.loyal
+    if m < threshold { return m }
+    m + attack_paths_modifier(s.pairs, routes)
+}
+
+priv struct DraftRoutes {}
+impl Routes for DraftRoutes {
+    fn length(routes: Self, source: u64, target: u64, amphibious: bool) -> Option<i32> { .Some(5) }
+    fn shortest_from_capital(routes: Self) -> Option<i32> { .None }
+}
+
+pub fn main() {
+    let rank = Ranking { force: 100, capital_strength: 20, major_wars: 0, score: 100, production: 30, supply_deficit: 0 }
+    let focus = Focus { inverse_declare: 1.0, aggressive: 1.0, inverse_aggressive: 1.0,
+        diplomacy: 1.0, inverse_diplomacy: 1.0, loyal: 1.0, commerce: 1.0, science: 1.0 }
+    let diplomacy = Diplomacy { level: .Other, research: false, friendship: false, pact: false, denunciation: false,
+        wary_of: 0, other_plans: 0, receiving_resources: false, influence: 0.0, our_ally: false,
+        friends: [], hostile_pact_forces: [] }
+    let situation = Situation { ours: rank.clone(), theirs: rank, focus, diplomacy,
+        pairs: [CityPair { source: 1, target: 2, distance: 5, minimum_military_damage_taken: 20 }],
+        enemy_force: 0, difficulty_scale: 1.0, no_other_threats: true, major: true, city_state: false,
+        isolated: false, protector_count: 0, protector_force: 0, victory_projects: 0, wonders: 0 }
+    let _ = has_at_least_motivation_to_attack(situation, 0.0, DraftRoutes {})
+}

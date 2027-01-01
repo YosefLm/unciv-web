@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/managers/quests/IQuestImplementation.kt
+Package { name: "i_quest_implementation", caps: [], entry: "i_quest_implementation.main" }

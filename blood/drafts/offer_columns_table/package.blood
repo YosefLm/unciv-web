@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/diplomacyscreen/OfferColumnsTable.kt
+Package { name: "offer_columns_table", caps: [], entry: "offer_columns_table.main" }

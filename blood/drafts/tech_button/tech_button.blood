@@ -1,0 +1,11 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/TechButton.kt
+namespace tech_button
+
+pub struct Progress { pub current: f32, pub projected: f32 }
+pub fn progress(cost: f32, remaining: f32, science: f32) -> Progress {
+    .{ current: (cost - remaining) / cost, projected: (cost - (remaining - science)) / cost }
+}
+
+pub fn main() {
+    let _ = progress(50.0, 20.0, 5.0)
+}

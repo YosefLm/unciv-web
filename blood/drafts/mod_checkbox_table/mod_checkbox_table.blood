@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/ModCheckboxTable.kt
+namespace mod_checkbox_table
+
+pub fn checked_compatible(names: Vec<str>, checked: Vec<bool>, compatible: Vec<bool>) -> Vec<str> {
+    let result: Vec<str> = []
+    for i in 0..names.len() {
+        if checked[i] && compatible[i] { result.push(names[i].clone()) }
+    }
+    result
+}
+pub fn search_visible(count: i32) -> bool { count > 10 }
+pub fn top_padding(portrait: bool) -> f32 { if portrait { 0.0 } else { 16.0 } }
+
+pub fn main() {
+    let _ = checked_compatible(["A"], [true], [true])
+}

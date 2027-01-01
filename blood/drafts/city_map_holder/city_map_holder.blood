@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/CityMapHolder.kt
+namespace city_map_holder
+
+pub struct CityMapHolder {
+    pub zooming: bool, pub panning: bool, pub pointer_events: bool,
+    pub should_act: bool, pub should_hit: bool
+}
+pub fn on_gesture(zooming: bool, panning: bool) -> CityMapHolder {
+    let enabled = !zooming && !panning
+    .{ zooming, panning, pointer_events: enabled, should_act: enabled, should_hit: enabled }
+}
+
+pub fn main() {
+    let _ = on_gesture(false, true)
+}

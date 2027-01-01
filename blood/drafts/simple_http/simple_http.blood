@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/logic/multiplayer/storage/SimpleHttp.kt
+namespace simple_http
+
+pub struct Request { pub url: str, pub connect_timeout: i32, pub write_body: bool }
+pub fn plan(url: str, has_host: bool, timeout: i32, content: str) -> Request {
+    let resolved = if has_host { url.clone() } else { "http://${url}" }
+    .{ url: resolved, connect_timeout: timeout, write_body: content != "" }
+}
+
+pub fn main() {
+    let _ = plan("localhost", false, 5000, "")
+}

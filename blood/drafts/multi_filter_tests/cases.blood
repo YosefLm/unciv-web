@@ -1,0 +1,11 @@
+// Original: tests/src/com/unciv/logic/MultiFilterTests.kt
+namespace multi_filter_tests
+
+pub fn conjunction(both: bool, only_a: bool, only_b: bool) -> bool { both && !only_a && !only_b }
+pub fn negation(non_b_on_a: bool, non_a_on_a: bool, neither_on_c: bool, neither_on_a: bool) -> bool {
+    non_b_on_a && !non_a_on_a && neither_on_c && !neither_on_a
+}
+
+pub fn main() {
+    let _ = conjunction(true, false, false)
+}

@@ -1,0 +1,143 @@
+// Original: core/src/com/unciv/logic/automation/unit/CityLocationTileRanker.kt
+namespace city_location_tile_ranker
+
+@derive(Copy, Eq)
+pub enum Resource { None, Bonus, Strategic, Luxury }
+
+// Each explored tile appears once. Stats value comes from Automation.rankStatsValue.
+pub struct Tile {
+    pub distance: i32, pub land: bool, pub water: bool, pub impassable: bool,
+    pub foreign_owner: bool, pub has_city: bool, pub stats_value: f32,
+    pub resource: Resource, pub resource_id: u64, pub already_owned: bool,
+    pub fresh_water: bool, pub chop_bonus: bool, pub natural_wonder: bool,
+    pub coast: bool, pub hill: bool, pub mountain_neighbor: bool,
+    pub river: bool, pub roads_only: bool, pub vegetation: bool
+}
+
+pub struct NearbyCity {
+    pub distance: i32, pub same_continent: bool, pub own: bool, pub capital: bool,
+    pub known: bool, pub at_war: bool, pub promised_no_settlement: bool
+}
+
+pub struct Ring { pub explored: Vec<u64>, pub unexplored: i32 }
+pub struct Site {
+    pub index: u64, pub can_move_to: bool, pub reachable: bool,
+    pub nearby_cities: Vec<NearbyCity>, pub rings: [Ring; 2]
+}
+
+pub struct Search {
+    pub tiles: Vec<Tile>, pub sites: Vec<Site>, pub can_found: bool, pub distance_from_home: i32,
+    pub min_distance: i32, pub min_across_continents: i32
+}
+
+pub struct BestTilesToFoundCity {
+    pub ranks: Map<u64, f32>, pub best_tile: Option<u64>, pub best_rank: f32
+}
+
+priv fn can_settle(search: Search, site: Site) -> bool {
+    let tile = search.tiles[site.index]
+    if !tile.land || tile.impassable || tile.foreign_owner { return false }
+    if tile.distance != 0 && !site.can_move_to { return false }
+    for city in site.nearby_cities {
+        if city.distance <= 6 && city.known && !city.at_war && city.promised_no_settlement { return false }
+        let minimum = if city.same_continent { search.min_distance } else { search.min_across_continents }
+        if city.distance <= minimum { return false }
+    }
+    true
+}
+
+priv fn base_value(tile: Tile) -> f32 {
+    let value = tile.stats_value
+    value += match tile.resource {
+        .None => 0.0f32
+        .Bonus => 1.0f32
+        .Strategic => 2.0f32
+        .Luxury => 10.0f32
+    }
+    if tile.fresh_water { value += 0.5 }
+    if tile.chop_bonus { value += 0.7 }
+    if tile.natural_wonder { value += 4.0 }
+    value
+}
+
+priv fn tile_value(tile: Tile, base: f32, coast: bool, mut luxuries: Set<u64>) -> f32 {
+    if tile.has_city { return -1.0 }
+    let extra = 0.0f32
+    if tile.water && !coast { extra -= 1.0 }
+    if tile.resource == .Luxury && !tile.already_owned && luxuries.insert(tile.resource_id) { extra += 10.0 }
+    if tile.foreign_owner { return 0.0 }
+    base + extra
+}
+
+priv fn city_modifier(city: NearbyCity) -> f32 {
+    if !city.own { return 0.0 }
+    let d = city.distance
+    let score: f32 = if d < 3 { -30.0 } else if d == 3 { -25.0 }
+        else if d == 4 { 6.0 } else if d == 5 { 8.0 } else if d == 6 { 4.0 }
+        else if d == 7 { 2.0 } else { 0.0 }
+    if city.capital { score * 2.0 } else { score }
+}
+
+priv fn rank_site(search: Search, site: Site, base: [f32], prior: f32) -> f32 {
+    let center = search.tiles[site.index]
+    let score = 0.0f32
+    for city in site.nearby_cities { score += city_modifier(city) }
+    if center.coast { score += 3.0 }
+    if center.hill { score += 14.0 }
+    if center.mountain_neighbor { score += 5.0 }
+    if center.river { score += 20.0 }
+    if center.roads_only { score += 3.0 }
+    if center.resource != .None { score -= 4.0 }
+    if center.resource == .Bonus { score -= 8.0 }
+    if center.resource == .Luxury && center.vegetation && !center.chop_bonus { score += 10.0 }
+    let luxuries: Set<u64> = Set.new()
+    score += tile_value(center, base[site.index], center.coast, mut luxuries) * 3.0
+    let count = 1i32
+    for i in 0..2 {
+        let ring = site.rings[i]
+        let weight = 3.0f32 / (i + 2).to_f32()
+        for index in ring.explored {
+            score += tile_value(search.tiles[index], base[index], center.coast, mut luxuries) * weight
+            count += 1
+        }
+        count += ring.unexplored
+        score += prior * ring.unexplored.to_f32() * weight
+    }
+    score -= (19 - count).to_f32() * 2.4
+    let penalty = std.num.clamp(center.distance.to_f32() * 3.0, 0.0, 99.0)
+    score * ((100.0 - penalty) / 100.0)
+}
+
+pub fn get_best_tiles_to_found_city(search: Search, distance: Option<i32>, minimum: f32) -> BestTilesToFoundCity {
+    let result = BestTilesToFoundCity { ranks: Map.new(), best_tile: .None, best_rank: 0.0 }
+    if !search.can_found { return result }
+    let radius = distance ?? std.num.clamp(8 - search.distance_from_home, 1, 5)
+    let base: Vec<f32> = []
+    let sum = 0.0f64
+    let count = 0u64
+    for tile in search.tiles {
+        if tile.has_city || tile.foreign_owner || tile.distance > radius + 2 { base.push(0.0); continue }
+        let value = base_value(tile)
+        base.push(value)
+        sum += value.to_f64()
+        count += 1
+    }
+    let prior = if count == 0 { 0.0f32 } else { (sum / count.to_f64()).to_f32() }
+    for site in search.sites {
+        if search.tiles[site.index].distance > radius || !can_settle(search, site) { continue }
+        let score = rank_site(search, site, base, prior)
+        if !(score >= minimum) { continue }
+        result.ranks.insert(site.index, score)
+        if site.reachable && (result.best_tile.is_none() || score > result.best_rank) {
+            result.best_tile = .Some(site.index)
+            result.best_rank = score
+        }
+    }
+    result
+}
+
+pub fn main() {
+    let search = Search { tiles: [], sites: [], can_found: true, distance_from_home: 0,
+        min_distance: 3, min_across_continents: 2 }
+    let _ = get_best_tiles_to_found_city(search, .None, 0.0)
+}

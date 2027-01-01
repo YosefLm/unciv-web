@@ -1,0 +1,43 @@
+// Original: core/src/com/unciv/ui/crashhandling/CrashHandlingExtensions.kt
+namespace crash_handling_extensions
+
+// The host catches Throwable and passes its handle as Err. A native trap
+// cannot be recovered by this wrapper. Construction never calls the action.
+pub struct Wrapped<R> {
+    priv action: fn() -> Result<R, i32>,
+    priv handle: fn(i32) -> ()
+}
+
+pub fn wrap_crash_handling<R>(action: fn() -> Result<R, i32>, handle: fn(i32) -> ()) -> Wrapped<R> {
+    Wrapped { action, handle }
+}
+
+pub fn Wrapped.invoke<R>(wrapped: Wrapped<R>) -> Option<R> {
+    let action = wrapped.action
+    let handle = wrapped.handle
+    match action() {
+        .Ok(value) => .Some(value),
+        .Err(error) => { handle(error); .None }
+    }
+}
+
+pub struct WrappedUnit { priv inner: Wrapped<()> }
+
+pub fn wrap_crash_handling_unit(action: fn() -> Result<(), i32>, handle: fn(i32) -> ()) -> WrappedUnit {
+    WrappedUnit { inner: wrap_crash_handling(action, handle) }
+}
+
+pub fn WrappedUnit.invoke(wrapped: WrappedUnit) {
+    let _ = wrapped.inner.invoke()
+}
+
+priv fn read_value() -> Result<i32, i32> { .Ok(1) }
+priv fn render() -> Result<(), i32> { .Ok(()) }
+priv fn report(error: i32) {}
+
+pub fn main() {
+    let read = wrap_crash_handling(read_value, report)
+    let _ = read.invoke()
+    let draw = wrap_crash_handling_unit(render, report)
+    draw.invoke()
+}

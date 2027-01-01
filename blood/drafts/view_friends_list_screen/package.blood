@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/multiplayerscreens/ViewFriendsListScreen.kt
+Package { name: "view_friends_list_screen", entry: "view_friends_list_screen.main", caps: [] }

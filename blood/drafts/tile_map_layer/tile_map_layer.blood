@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/layers/TileMapLayer.kt
+namespace tile_map_layer
+
+pub struct Layer { pub actors: Vec<i32>, pub actable: bool, pub children_only: bool }
+pub fn create(actable: bool, touchable: bool) -> Layer {
+    .{ actors: [], actable: actable, children_only: touchable }
+}
+pub fn add(mut layer: Layer, actor: i32) { layer.actors.push(actor) }
+pub fn act_targets(layer: Layer) -> Vec<i32> {
+    if !layer.actable { return [] }
+    layer.actors.clone()
+}
+
+pub fn main() {
+    let layer = create(true, false)
+    add(mut layer, 1)
+}
+

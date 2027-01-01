@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/view/GameView.kt
+namespace game_view
+
+// Return visible attack indices in live-unit then retained-civilization order.
+pub fn visible_attacks(live: Vec<bool>, retained: Vec<bool>) -> Vec<i32> {
+    let result: Vec<i32> = []
+    let i: i32 = 0
+    for visible in live { if visible { result.push(i) }
+        i += 1
+    }
+    for visible in retained { if visible { result.push(i) }
+        i += 1
+    }
+    result
+}
+
+pub fn main() {
+    let _ = visible_attacks([false, true], [true])
+}

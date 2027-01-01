@@ -1,0 +1,20 @@
+// Original: core/src/com/unciv/models/ruleset/unique/expressions/Operator.kt
+namespace operator
+
+pub fn precedence(symbol: str) -> i32 {
+    if symbol == "+" || symbol == "-" { return 2 }
+    if symbol == "*" || symbol == "/" || symbol == "%" { return 3 }
+    if symbol == "^" { return 4 }
+    -1
+}
+pub fn reduce_first(stack: str, next: str) -> bool {
+    precedence(stack) > precedence(next) || (precedence(stack) == precedence(next) && next != "^")
+}
+pub fn divide(left: f64, right: f64) -> f64 {
+    if right == 0.0 { return 0.0 }
+    left / right
+}
+
+pub fn main() {
+    let _ = reduce_first("*", "+")
+}

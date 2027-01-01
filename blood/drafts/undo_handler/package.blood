@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/UndoHandler.kt
+Package { name: "undo_handler", entry: "undo_handler.main", caps: [] }

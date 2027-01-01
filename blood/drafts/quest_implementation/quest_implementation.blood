@@ -1,0 +1,127 @@
+// Original: core/src/com/unciv/logic/civilization/managers/quests/QuestImplementation.kt
+namespace quest_implementation
+
+@derive(Copy, Eq)
+pub enum Quest {
+    None, Route, ClearBarbarianCamp, ConstructWonder, ConnectResource, GreatPerson,
+    ConquerCityState, FindPlayer, FindNaturalWonder, GiveGold, PledgeToProtect,
+    ContestCulture, ContestFaith, ContestTech, Invest, BullyCityState, DenounceCiv, SpreadReligion
+}
+pub struct Data { pub first: str, pub second: str }
+pub struct Camp { pub x: i32, pub y: i32 }
+pub struct City { pub same_continent: bool, pub distance: i32 }
+pub struct Offer {
+    pub cities: Vec<City>, pub connected: bool, pub capital: bool,
+    pub camp: Option<Camp>, pub wonder: Option<str>, pub resource: Option<str>,
+    pub person: Option<str>, pub city_state: Option<str>, pub friendly: bool,
+    pub player: Option<str>, pub natural_wonder: Option<str>, pub bully: Option<str>,
+    pub protector: bool, pub diplomacy: bool, pub denounced: bool, pub war: bool,
+    pub challenger_human: bool, pub bully_human: bool, pub religion_enabled: bool,
+    pub major_religion: Option<Data>, pub majority: Option<str>,
+    pub culture: i32, pub faith: i32, pub techs: i32, pub investment_placeholder: str
+}
+pub fn single(value: str) -> Data { Data { first: value.clone(), second: "" } }
+
+// Target helpers supply one candidate per kind. A missing result means the
+// quest cannot be assigned. Religion stores display name first and key second.
+pub fn assign(q: Quest, o: Offer) -> Option<Data> {
+    match q {
+        .None => return .None
+        .Route => {
+            if !o.capital || o.connected { return .None }
+            for city in o.cities {
+                if city.same_continent && city.distance <= 7 { return .Some(single("")) }
+            }
+            return .None
+        }
+        .ClearBarbarianCamp => {
+            let camp = o.camp ?? return .None
+            let x = camp.x
+            let y = camp.y
+            return .Some(Data { first: "${x}", second: "${y}" })
+        }
+        .ConstructWonder => return .Some(single(o.wonder ?? return .None))
+        .ConnectResource => return .Some(single(o.resource ?? return .None))
+        .GreatPerson => return .Some(single(o.person ?? return .None))
+        .ConquerCityState => {
+            if o.friendly { return .None }
+            return .Some(single(o.city_state ?? return .None))
+        }
+        .FindPlayer => return .Some(single(o.player ?? return .None))
+        .FindNaturalWonder => return .Some(single(o.natural_wonder ?? return .None))
+        .GiveGold => return .Some(single(o.bully ?? return .None))
+        .PledgeToProtect => {
+            if o.protector { return .None }
+            return .Some(single(o.bully ?? return .None))
+        }
+        .ContestCulture => {
+            let value = o.culture
+            return .Some(single("${value}"))
+        }
+        .ContestFaith => {
+            if !o.religion_enabled { return .None }
+            let value = o.faith
+            return .Some(single("${value}"))
+        }
+        .ContestTech => {
+            let value = o.techs
+            return .Some(single("${value}"))
+        }
+        .Invest => return .Some(single(o.investment_placeholder))
+        .BullyCityState => return .Some(single(o.city_state ?? return .None))
+        .DenounceCiv => {
+            if !o.diplomacy || o.denounced || o.war || (o.challenger_human && o.bully_human) { return .None }
+            return .Some(single(o.bully ?? return .None))
+        }
+        .SpreadReligion => {
+            let religion = o.major_religion ?? return .None
+            if o.majority == .Some(religion.second.clone()) { return .None }
+            return .Some(religion.clone())
+        }
+    }
+}
+
+// Host resolves civilization and camp facts against the original assignment.
+// Great person names are normalized to the base unit before calling.
+pub struct Progress {
+    pub connected: bool, pub camp_exists: bool, pub own_wonders: Vec<str>,
+    pub other_wonders: Vec<str>, pub resources: Vec<str>, pub people: Vec<str>,
+    pub target_exists: bool, pub defeated: bool, pub met_territory: bool,
+    pub natural_wonders: Vec<str>, pub protector: bool, pub denounced: bool,
+    pub majority: Option<str>, pub religion_exists: bool
+}
+pub fn complete(q: Quest, data: Data, p: Progress) -> bool {
+    if q == .Route { return p.connected }
+    if q == .ConstructWonder { return p.own_wonders.contains(data.first) }
+    if q == .ConnectResource { return p.resources.contains(data.first) }
+    if q == .GreatPerson { return p.people.contains(data.first) }
+    if q == .FindPlayer { return p.target_exists && p.met_territory }
+    if q == .FindNaturalWonder { return p.natural_wonders.contains(data.first) }
+    if q == .PledgeToProtect { return p.protector }
+    if q == .DenounceCiv { return p.denounced }
+    if q == .SpreadReligion {
+        if !p.religion_exists { return p.majority.is_none() }
+        return p.majority == .Some(data.second.clone())
+    }
+    // QuestManager handles clearing, conquest, gifts, bullying and contests
+    // through events or expiry. Invest only modifies gifts until expiry.
+    false
+}
+pub fn obsolete(q: Quest, data: Data, p: Progress) -> bool {
+    if q == .ClearBarbarianCamp { return !p.camp_exists }
+    if q == .ConstructWonder { return p.other_wonders.contains(data.first) }
+    if q == .ConquerCityState || q == .FindPlayer || q == .BullyCityState || q == .DenounceCiv {
+        return !p.target_exists || p.defeated
+    }
+    false
+}
+pub enum Notification { Location(Data), Diplomacy }
+pub fn notifications(q: Quest, data: Data) -> Vec<Notification> {
+    let actions: Vec<Notification> = []
+    if q == .ClearBarbarianCamp { actions.push(.Location(data.clone())) }
+    actions.push(.Diplomacy)
+    actions
+}
+pub fn main() {
+    let actions = notifications(.ClearBarbarianCamp, Data { first: "4", second: "9" })
+}

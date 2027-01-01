@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/battle/BattleDamageTest.kt
+Package { name: "battle_damage_test", caps: [], entry: "battle_damage_test.main" }

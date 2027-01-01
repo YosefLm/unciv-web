@@ -1,0 +1,22 @@
+// Original: core/src/com/unciv/models/skins/SkinConfig.kt
+namespace skin_config
+
+// Skin element handles are shared, as in the Kotlin map copy.
+pub struct Variant { pub key: str, pub element: i32 }
+pub fn defaults() -> Vec<u32> { [0x004085bf, 0x000033ff] }
+pub fn apply(old: Vec<Variant>, updates: Vec<Variant>) -> Vec<Variant> {
+    let merged: Vec<Variant> = []
+    for item in old {
+        let replaced = false
+        for update in updates { if update.key == item.key { replaced = true } }
+        if !replaced { merged.push(item.clone()) }
+    }
+    for item in updates { merged.push(item.clone()) }
+    merged
+}
+
+pub fn main() {
+    let _ = defaults()
+    let run: fn(Vec<Variant>, Vec<Variant>) -> Vec<Variant> = apply
+}
+

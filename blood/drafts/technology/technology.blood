@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/models/ruleset/tech/Technology.kt
+namespace technology
+
+pub fn matches(filter: str, name: str, era: str, all: bool, tag: bool, era_filter: bool) -> bool {
+    all || filter == name || filter == era || tag || era_filter
+}
+pub fn group(column: bool, era_found: bool, number: i32) -> i32 {
+    if column && era_found { return number }
+    -1
+}
+pub fn link(name: str) -> str { "Technology/${name}" }
+
+pub fn main() {
+    let _ = group(false, false, 0)
+}

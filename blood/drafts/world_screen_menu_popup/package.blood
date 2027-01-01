@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/mainmenu/WorldScreenMenuPopup.kt
+Package { name: "world_screen_menu_popup", caps: [], entry: "world_screen_menu_popup.main" }

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/view/ForeignMapUnitView.kt
+Package { name: "foreign_map_unit_view", entry: "foreign_map_unit_view.main", caps: [] }

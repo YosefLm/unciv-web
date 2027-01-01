@@ -1,0 +1,200 @@
+// Original: core/src/com/unciv/logic/city/managers/CityReligionManager.kt
+namespace city_religion_manager
+
+pub const ATHEISM: str = "The religion of TheLegend27"
+pub struct CityReligionManager {
+    pub population: i32, pub enabled: bool = true
+    pub holy: Option<str> = .None
+    pub blocked: bool = false
+    priv pressures: Map<str, i32>, priv followers: Map<str, i32>, priv adopted: Map<str, bool>
+}
+
+// Host handles translation, visibility and game-speed-adjusted founder rewards.
+pub enum Effect { Converted(str), FirstAdoption(str), UpdateResources, UpdateStats }
+pub struct Source {
+    pub religion: str, pub major: bool, pub distance: i32, pub range_bonus: i32,
+    pub matching_percentages: Vec<f32>
+}
+
+pub fn CityReligionManager.new(population: i32) -> CityReligionManager {
+    let pressures: Map<str, i32> = Map.new()
+    pressures.insert(ATHEISM.clone(), 100)
+    CityReligionManager { population, pressures, followers: Map.new(), adopted: Map.new() }
+}
+
+@overflow(wrap)
+priv fn add(mut counts: Map<str, i32>, name: str, amount: i32) {
+    let n = (counts.lookup_str(name) ?? 0) + amount
+    if n == 0 { let _ = counts.shift_remove(name) }
+    else { counts.insert(name.clone(), n) }
+}
+
+pub fn CityReligionManager.get_pressures(c: CityReligionManager) -> Map<str, i32> { c.pressures.clone() }
+pub fn CityReligionManager.get_followers(c: CityReligionManager) -> Map<str, i32> { c.followers.clone() }
+pub fn CityReligionManager.followers_of(c: CityReligionManager, name: str) -> i32 { c.followers.lookup_str(name) ?? 0 }
+pub fn CityReligionManager.other_followers(c: CityReligionManager, name: str) -> i32 {
+    let total = 0i32
+    for n in c.followers.values_view() { total += n }
+    total - c.followers_of(name)
+}
+
+pub fn CityReligionManager.majority(c: CityReligionManager) -> Option<str> {
+    if c.followers.is_empty() { return .None }
+    let most = 0i32
+    let atheists = c.population
+    for n in c.followers.values_view() {
+        atheists -= n
+        if n > most { most = n }
+    }
+    if most * 2 < c.population || atheists > most { return .None }
+    let winner: Option<str> = .None
+    let best = -1i32
+    let tied = false
+    for i in 0..c.followers.len() {
+        if c.followers.values_view()[i] != most { continue }
+        let name = c.followers.keys_view()[i].clone()
+        let pressure = c.pressures.lookup_str(name) ?? 0
+        if winner is .None || pressure > best {
+            winner = .Some(name)
+            best = pressure
+            tied = false
+        } else if pressure == best { tied = true }
+    }
+    if tied || (atheists == most && (c.pressures.lookup_str(ATHEISM) ?? 0) >= best) { return .None }
+    winner
+}
+pub fn CityReligionManager.majority_followers(c: CityReligionManager) -> i32 {
+    let .Some(name) = c.majority() else { return 0 }
+    c.followers_of(name)
+}
+pub fn CityReligionManager.deficit(c: CityReligionManager, other: Option<str>) -> i32 {
+    let current = if c.majority() is .Some(a) { c.pressures.lookup_str(a) ?? 0 } else { 0i32 }
+    let target = if other is .Some(b) { c.pressures.lookup_str(b) ?? 0 } else { 0i32 }
+    current - target
+}
+
+priv fn changed(old: Map<str, i32>, current: Map<str, i32>) -> bool {
+    if old.len() != current.len() { return true }
+    for key in old.keys_view() {
+        if old.lookup_str(key) != current.lookup_str(key) { return true }
+    }
+    false
+}
+
+pub fn CityReligionManager.update_followers(mut c: CityReligionManager, emit: fn(Effect) -> (), check: bool = true) {
+    let before = c.majority()
+    let old = c.followers.clone()
+    c.followers.clear()
+    if c.population <= 0 { return }
+    let total = 0i32
+    for n in c.pressures.values_view() { total += n }
+    let divisor = total / c.population
+    // Reject inconsistent input rather than converting infinity to an integer.
+    if divisor <= 0 { return }
+    let remaining = c.population
+    let remainders: Vec<f32> = []
+    for i in 0..c.pressures.len() {
+        let pressure = c.pressures.values_view()[i].to_f32()
+        let n = (pressure / divisor.to_f32()).to_i32()
+        add(mut c.followers, c.pressures.keys_view()[i], n)
+        remainders.push(pressure - (n * divisor).to_f32())
+        remaining -= n
+    }
+    while remaining > 0 && !remainders.is_empty() {
+        let best = 0u64
+        for i in 0..remainders.len() {
+            if remainders[i] > remainders[best] { best = i }
+        }
+        add(mut c.followers, c.pressures.keys_view()[best], 1)
+        remainders[best] = 0.0
+        remaining -= 1
+    }
+    let _ = c.followers.shift_remove(ATHEISM)
+    if !check { return }
+    let after = c.majority()
+    if before != after {
+        if after is .Some(name) {
+            emit(.Converted(name.clone()))
+            if !c.adopted.contains(name) {
+                emit(.FirstAdoption(name.clone()))
+                c.adopted.insert(name.clone(), true)
+            }
+        }
+        emit(.UpdateResources)
+    }
+    if changed(old, c.followers) { emit(.UpdateStats) }
+}
+
+pub fn CityReligionManager.add_pressure(mut c: CityReligionManager, name: str, amount: i32,
+        emit: fn(Effect) -> (), update: bool = true) {
+    if !c.enabled { return }
+    add(mut c.pressures, name, amount)
+    if update { c.update_followers(emit) }
+}
+
+pub fn CityReligionManager.keep_only(mut c: CityReligionManager, name: str, emit: fn(Effect) -> ()) {
+    let keep = c.pressures.lookup_str(name) ?? 0
+    let atheist = c.pressures.lookup_str(ATHEISM) ?? 100
+    c.pressures.clear()
+    add(mut c.pressures, name, keep)
+    c.pressures.insert(ATHEISM.clone(), atheist)
+    c.update_followers(emit)
+}
+
+pub fn CityReligionManager.population_changed(mut c: CityReligionManager, delta: i32, emit: fn(Effect) -> ()) {
+    c.population += delta
+    if delta > 0 {
+        let name = c.majority() ?? ATHEISM.clone()
+        c.add_pressure(name, 100 * delta, emit)
+    } else { c.update_followers(emit) }
+}
+
+pub fn CityReligionManager.remove_unknown_pantheons(mut c: CityReligionManager, foreign_pantheon: fn(str) -> bool,
+        emit: fn(Effect) -> ()) {
+    let snapshot = c.pressures.clone()
+    for key in snapshot.keys_view() {
+        if key != ATHEISM && foreign_pantheon(key) { let _ = c.pressures.shift_remove(key) }
+    }
+    c.update_followers(emit)
+}
+
+// Exclude the receiving city. Order modifiers by follower then founder.
+pub fn CityReligionManager.surrounding(c: CityReligionManager, base: i32, sources: [Source]) -> Map<str, i32> {
+    let result: Map<str, i32> = Map.new()
+    if !c.blocked {
+        if c.holy is .Some(name) { add(mut result, name, 5 * base) }
+    }
+    for source in sources {
+        if !source.major || source.distance > 10 + source.range_bonus { continue }
+        let pressure = base.to_f32()
+        for percent in source.matching_percentages { pressure *= 1.0 + percent / 100.0 }
+        add(mut result, source.religion, pressure.to_i32())
+    }
+    result
+}
+pub fn CityReligionManager.end_turn(mut c: CityReligionManager, base: i32, sources: [Source], emit: fn(Effect) -> ()) {
+    if !c.enabled { return }
+    let incoming = c.surrounding(base, sources)
+    for i in 0..incoming.len() {
+        add(mut c.pressures, incoming.keys_view()[i], incoming.values_view()[i])
+    }
+    c.update_followers(emit)
+}
+
+// Supply religions of adjacent or resident units with PreventSpreadingReligion.
+pub fn protected_by_inquisitor(protectors: [str], from_religion: Option<str> = .None) -> bool {
+    for name in protectors {
+        if from_religion is .Some(other) { if name == other { continue } }
+        return true
+    }
+    false
+}
+
+priv fn demo_emit(effect: Effect) {}
+pub fn main() {
+    let c = CityReligionManager.new(4)
+    c.add_pressure("Example", 300, demo_emit)
+    let cities: Vec<Source> = []
+    c.end_turn(6, cities, demo_emit)
+    let _ = c.majority_followers()
+}

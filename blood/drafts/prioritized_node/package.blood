@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/pathingmap/PrioritizedNode.kt
+Package { name: "prioritized_node", caps: [], entry: "prioritized_node.main" }

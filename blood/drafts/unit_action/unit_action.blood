@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/models/UnitAction.kt
+namespace unit_action
+
+// Callback identity is assigned by the host. Display titles do not affect equality.
+pub struct Action { pub kind: str, pub title: str, pub current: bool, pub callback_id: i32 }
+pub fn equal(a: Action, b: Action) -> bool {
+    a.kind == b.kind && a.current == b.current && a.callback_id == b.callback_id
+}
+pub fn describe(kind: str, title: str, current: bool) -> str {
+    "UnitAction(type=${kind}, title='${title}', isCurrentAction=${current})"
+}
+
+pub fn main() {
+    let _ = describe("Move", "Move", false)
+}

@@ -1,0 +1,107 @@
+// Original: core/src/com/unciv/ui/components/input/ActivationExtensions.kt
+// Original: core/src/com/unciv/ui/components/input/ActivationTypes.kt
+// Original: core/src/com/unciv/Constants.kt
+namespace activation_extensions
+
+@derive(Copy, Eq)
+pub enum Kind { Keystroke, Tap, Doubletap, Tripletap, RightClick, DoubleRightClick, Longpress }
+
+@derive(Copy, Eq)
+pub enum Sound { Click, Silent, Named(u64) }
+
+pub struct Registration {
+    pub kind: Kind = .Tap
+    pub sound: Sound = .Click
+    pub no_equivalence: bool = false
+    pub propagate: bool = true
+    pub half_tap_square_size: f32 = 20.0
+    pub callback: u64
+}
+
+// The host maps handles to live actors, their attachments, and listener callbacks.
+// Lookup for activate must not allocate an attachment. Other accessors create it.
+pub trait Host {
+    fn visible(h: Self, actor: u64) -> bool
+    fn disabled(h: Self, actor: u64) -> Option<bool>
+    fn attachments(h: Self, actor: u64) -> Option<u64>
+    fn ensure(mut h: Self, actor: u64) -> u64
+    fn dispatch(mut h: Self, attachments: u64, kind: Kind) -> bool
+    fn register(mut h: Self, attachments: u64, registration: Registration)
+    fn shortcuts(h: Self, attachments: u64) -> u64
+    fn bind(mut h: Self, shortcuts: u64, binding: u64)
+    fn tooltip(mut h: Self, actor: u64, binding: u64)
+    fn clear(mut h: Self, attachments: u64, kind: Kind, no_equivalence: bool)
+    fn add_key_listener(mut h: Self, stage: u64, extra: Option<u64>, vetoer_factory: u64)
+    fn add_change_listener(mut h: Self, actor: u64, callback: u64)
+    fn invoke_change(mut h: Self, callback: u64, event: Option<u64>)
+}
+
+pub fn is_active(visible: bool, disabled: Option<bool>) -> bool {
+    visible && disabled != .Some(true)
+}
+
+pub fn activate<H: Host>(mut h: H, actor: u64, kind: Option<Kind>) -> bool {
+    if !is_active(h.visible(actor), h.disabled(actor)) { return false }
+    let attachments = h.attachments(actor) ?? return false
+    h.dispatch(attachments, kind ?? .Tap)
+}
+
+pub fn key_shortcuts<H: Host>(mut h: H, actor: u64) -> u64 {
+    let attachments = h.ensure(actor)
+    h.shortcuts(attachments)
+}
+
+pub fn on_activation<H: Host>(mut h: H, actor: u64, registration: Registration) -> u64 {
+    let attachments = h.ensure(actor)
+    h.register(attachments, registration)
+    actor
+}
+
+pub fn on_binding<H: Host>(mut h: H, actor: u64, binding: u64, callback: u64, sound: Option<Sound>) -> u64 {
+    on_activation(mut h, actor, Registration { callback: callback, sound: sound ?? .Click })
+    let dispatcher = key_shortcuts(mut h, actor)
+    h.bind(dispatcher, binding)
+    h.tooltip(actor, binding)
+    actor
+}
+
+pub fn click(callback: u64, sound: Option<Sound>, suppressive: bool) -> Registration {
+    Registration { callback: callback, sound: sound ?? .Click,
+        no_equivalence: true, propagate: !suppressive }
+}
+
+pub fn double_click(callback: u64, sound: Option<Sound>) -> Registration {
+    Registration { kind: .Doubletap, callback: callback, sound: sound ?? .Click }
+}
+
+pub fn right_click(callback: u64, sound: Option<Sound>) -> Registration {
+    Registration { kind: .RightClick, callback: callback, sound: sound ?? .Click }
+}
+
+pub fn long_press(callback: u64, sound: Option<Sound>) -> Registration {
+    Registration { kind: .Longpress, callback: callback, sound: sound ?? .Click, no_equivalence: true }
+}
+
+pub fn clear_activation_actions<H: Host>(mut h: H, actor: u64, kind: Kind, no_equivalence: Option<bool>) {
+    let attachments = h.ensure(actor)
+    h.clear(attachments, kind, no_equivalence ?? true)
+}
+
+// Pass the factory through for evaluation per input event against live stage actors.
+pub fn install_shortcut_dispatcher<H: Host>(mut h: H, stage: u64, extra: Option<u64>, vetoer_factory: u64) {
+    h.add_key_listener(stage, extra, vetoer_factory)
+}
+
+pub fn on_change<H: Host>(mut h: H, actor: u64, callback: u64) -> u64 {
+    h.add_change_listener(actor, callback)
+    actor
+}
+
+pub fn changed<H: Host>(mut h: H, callback: u64, event: Option<u64>) {
+    h.invoke_change(callback, event)
+}
+
+pub fn main() {
+    let registration = click(1, .None, true)
+    let active = is_active(true, .None)
+}

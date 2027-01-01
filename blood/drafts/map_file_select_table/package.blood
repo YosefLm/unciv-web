@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/MapFileSelectTable.kt
+Package { name: "map_file_select_table", caps: [], entry: "map_file_select_table.main" }

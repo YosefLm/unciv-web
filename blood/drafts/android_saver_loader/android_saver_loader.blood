@@ -1,0 +1,17 @@
+// Original: android/src/com/unciv/app/AndroidSaverLoader.kt
+namespace android_saver_loader
+
+pub fn result(known: bool, has_data: bool) -> str {
+    if !known { return "Ignore" }
+    if !has_data { return "Cancel" }
+    "FileChosen"
+}
+pub fn initial_uri(content: bool, api: i32) -> bool { content && api >= 26 }
+pub fn display_name(content: bool, queried: str, suggested: str) -> str {
+    if content && queried != "" { return queried.clone() }
+    suggested.clone()
+}
+
+pub fn main() {
+    let _ = result(true, false)
+}

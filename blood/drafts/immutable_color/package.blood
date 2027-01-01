@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ImmutableColor.kt
+Package { name: "immutable_color", caps: [], entry: "immutable_color.main" }

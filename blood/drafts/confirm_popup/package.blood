@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/popups/ConfirmPopup.kt
+Package { name: "confirm_popup", caps: [], entry: "confirm_popup.main" }

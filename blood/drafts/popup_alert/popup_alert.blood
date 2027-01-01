@@ -1,0 +1,50 @@
+// Original: core/src/com/unciv/logic/civilization/PopupAlert.kt
+namespace popup_alert
+
+pub enum AlertType {
+    Defeated,
+    WonderBuilt,
+    TechResearched,
+    WarDeclaration,
+    FirstContact,
+    CityConquered,
+    CityTraded,
+    BorderConflict,
+    TilesStolen,
+
+    DemandToStopSettlingCitiesNear,
+    CitySettledNearOtherCivDespiteOurPromise,
+
+    DemandToStopSpreadingReligion,
+    ReligionSpreadDespiteOurPromise,
+    
+    DemandToStopSpyingOnUs,
+    SpyingOnUsDespiteOurPromise,
+    
+    DemandToNotAttackUs,
+    AttackedUsDespitePromise,
+    
+    AcceptingDemand,
+    RejectingDemand,
+
+    GoldenAge,
+    DeclarationOfFriendship,
+    StartIntro,
+    DiplomaticMarriage,
+    BulliedProtectedMinor,
+    AttackedProtectedMinor,
+    AttackedAllyMinor,
+    RecapturedCivilian,
+    GameHasBeenWon,
+    Event,
+    
+    Denounced
+}
+pub struct PopupAlert { pub kind: AlertType, pub value: str }
+pub fn alert(move kind: AlertType, value: str) -> PopupAlert {
+    .{ kind: move kind, value: value.clone() }
+}
+
+pub fn main() {
+    let _ = alert(.FirstContact, "Rome")
+}

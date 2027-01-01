@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/presenter/SummaryPresenter.kt
+Package { name: "summary_presenter", caps: [], entry: "summary_presenter.main" }

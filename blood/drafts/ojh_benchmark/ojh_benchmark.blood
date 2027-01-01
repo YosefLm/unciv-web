@@ -1,0 +1,17 @@
+// Original: tests/src/com/unciv/dev/OjhBenchmark.kt
+namespace ojh_benchmark
+
+pub fn validate(mode: str, turns: i32, players: i32) -> str {
+    if mode != "turns" && mode != "fps" { return "unknown mode ${mode}" }
+    if turns <= 0 { return "--turns must be at least 1" }
+    if players < 2 { return "--players must be at least 2" }
+    ""
+}
+pub fn view(spectators: Vec<bool>) -> str {
+    for i in 0..spectators.len() { if spectators[i] { return "spectator" } }
+    "civ"
+}
+
+pub fn main() {
+    let _ = validate("fps", 100, 8)
+}

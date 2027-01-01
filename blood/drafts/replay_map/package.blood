@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/victoryscreen/ReplayMap.kt
+Package { name: "replay_map", caps: [], entry: "replay_map.main" }

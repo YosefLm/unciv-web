@@ -1,0 +1,48 @@
+// Original: core/src/com/unciv/models/ModConstants.kt
+namespace mod_constants
+
+pub fn numeric_default(key: str, fallback: f32) -> f32 {
+    if key == "maxXPfromBarbarians" { return 30.0 }
+    if key == "cityStrengthBase" { return 8.0 }
+    if key == "cityStrengthPerPop" { return 0.4 }
+    if key == "cityStrengthFromTechsMultiplier" { return 5.5 }
+    if key == "cityStrengthFromTechsExponent" { return 2.8 }
+    if key == "cityStrengthFromTechsFullMultiplier" { return 1.0 }
+    if key == "cityStrengthFromGarrison" { return 0.2 }
+    if key == "unitSupplyPerPopulation" { return 0.5 }
+    if key == "minimalCityDistance" { return 3.0 }
+    if key == "minimalCityDistanceOnDifferentContinents" { return 2.0 }
+    if key == "baseCityBombardRange" { return 2.0 }
+    if key == "cityWorkRange" { return 3.0 }
+    if key == "cityExpandRange" { return 5.0 }
+    if key == "cityAirUnitCapacity" { return 6.0 }
+    if key == "goldGiftMultiplier" { return 1.0 }
+    if key == "goldGiftTradeMultiplier" { return 0.8 }
+    if key == "goldGiftDegradationMultiplier" { return 1.0 }
+    if key == "naturalWonderCountMultiplier" { return 0.124 }
+    if key == "naturalWonderCountAddedConstant" { return 0.1 }
+    if key == "ancientRuinCountMultiplier" { return 0.025 }
+    if key == "maxLakeSize" { return 10.0 }
+    if key == "riverCountMultiplier" { return 0.01 }
+    if key == "minRiverLength" { return 5.0 }
+    if key == "religionLimitBase" { return 1.0 }
+    if key == "religionLimitMultiplier" { return 0.5 }
+    if key == "pantheonBase" { return 10.0 }
+    if key == "pantheonGrowth" { return 5.0 }
+    if key == "workboatAutomationSearchMaxTiles" { return 37.0 }
+    if key == "minimumCityLocationTileValue" { return 53.0 }
+    if key == "minimumWarDuration" { return 10.0 }
+    if key == "baseTurnsUntilRevolt" { return 4.0 }
+    if key == "cityStateElectionTurns" { return 15.0 }
+    if key == "maxGoldTradeOffer" { return 10000.0 }
+    if key == "maxSpyRank" { return 3.0 }
+    if key == "spyRankSkillPercentBonus" { return 30.0 }
+    if key == "spyRankStealPercentBonus" { return 25.0 }
+    if key == "spyTechStealCostModifier" { return 1.25 }
+    if key == "maxImprovementTechErasForward" { return -1.0 }
+    fallback
+}
+
+pub fn main() {
+    let _ = numeric_default("cityWorkRange", 0.0)
+}

@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/FriendList.kt
+Package { name: "friend_list", caps: [], entry: "friend_list.main" }

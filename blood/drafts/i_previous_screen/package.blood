@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/newgamescreen/IPreviousScreen.kt
+Package { name: "i_previous_screen", caps: [], entry: "i_previous_screen.main" }

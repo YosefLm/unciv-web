@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/multiplayerscreens/GameList.kt
+Package { name: "game_list", caps: [], entry: "game_list.main" }

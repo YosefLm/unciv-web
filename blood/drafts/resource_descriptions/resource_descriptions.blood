@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/ResourceDescriptions.kt
+namespace resource_descriptions
+
+pub fn lines(terrains: Vec<str>, improvements: Vec<str>) -> Vec<str> {
+    let result: Vec<str> = []
+    if terrains.len() > 1 { result.push("{Can be found on}:") }
+    for i in 0..terrains.len() {
+        let name = terrains[i].clone()
+        if terrains.len() == 1 { result.push("{Can be found on} {${name}}") }
+        else { result.push(name.clone()) }
+    }
+    for i in 0..improvements.len() {
+        let item = improvements[i].clone()
+        result.push("Improved by [${item}]")
+    }
+    result
+}
+
+pub fn main() {
+    let _ = lines(["Hill"], ["Mine"])
+}

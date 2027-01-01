@@ -1,0 +1,29 @@
+// Original: core/src/com/unciv/ui/components/input/VirtualMouseButtonKeys.kt
+namespace virtual_mouse_button_keys
+
+pub struct Key { pub button: i32, pub code: i32, pub label: str }
+pub fn from_button(button: i32) -> Option<Key> {
+    let label = match button {
+        2 => "Mouse middle button", 3 => "Mouse back button", 4 => "Mouse forward button",
+        _ => return .None,
+    }
+    .Some(Key { button, code: 198 + button, label: label.clone() })
+}
+pub fn from_key(code: i32) -> Option<Key> {
+    if code < 200 || code > 202 { return .None }
+    from_button(code - 198)
+}
+pub fn from_label(label: str) -> Option<Key> {
+    for button in [2i32, 3, 4] {
+        if from_button(button) is .Some(key) {
+            if key.label == label { return from_button(button) }
+        }
+    }
+    .None
+}
+pub fn dispatch(key: Key, down: bool, send: fn(i32, bool) -> bool) -> bool { send(key.code, down) }
+
+pub fn main() {
+    let _ = from_key(200)
+    let _ = from_label("Mouse back button")
+}

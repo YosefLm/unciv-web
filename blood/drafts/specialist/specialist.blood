@@ -1,0 +1,46 @@
+// Original: core/src/com/unciv/models/ruleset/Specialist.kt
+namespace specialist
+
+@derive(Copy)
+pub struct Color { pub r: f32, pub g: f32, pub b: f32, pub a: f32 }
+
+pub struct Specialist {
+    pub name: Option<str>,
+    // Production, food, gold, science, culture, happiness, faith.
+    pub stats: [f32; 7],
+    pub color: Vec<i32>,
+    priv cached_color: Option<Color>,
+    pub great_person_points: Map<str, i32>
+}
+
+pub fn Specialist.new() -> Specialist {
+    Specialist {
+        name: .None, stats: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        color: [], cached_color: .None, great_person_points: Map.new()
+    }
+}
+
+pub fn Specialist.points(s: Specialist, person: str) -> i32 {
+    s.great_person_points.lookup_str(person) ?? 0
+}
+
+priv fn channel(value: i32) -> f32 {
+    std.num.clamp(value, 0, 255).to_f32() / 255.0
+}
+
+// Kotlin lazy captures the first successful conversion, even if color changes later.
+pub fn Specialist.color_object(mut s: Specialist) -> Color {
+    if s.cached_color is .Some(c) { return c }
+    let c = Color {
+        r: channel(s.color[0]), g: channel(s.color[1]), b: channel(s.color[2]), a: 1.0
+    }
+    s.cached_color = .Some(c)
+    c
+}
+
+pub fn main() {
+    let s = Specialist.new()
+    s.color = [255, 192, 64]
+    let _ = s.color_object()
+    let _ = s.points("Great Scientist")
+}

@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/logic/civilization/NotificationActions.kt
+namespace notification_actions
+
+pub fn diplomacy(trade: bool, same: bool, other_minor: bool, current_minor: bool, war: bool) -> str {
+    if trade && same { return "skip" }
+    if trade && !other_minor && !current_minor && !war { return "trade" }
+    "diplomacy"
+}
+pub fn city(owned: bool) -> str {
+    if owned { return "city" }
+    "foreign"
+}
+
+pub fn main() {
+    let _ = diplomacy(true, false, false, true, false)
+}

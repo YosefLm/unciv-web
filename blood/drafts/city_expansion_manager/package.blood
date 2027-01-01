@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/city/managers/CityExpansionManager.kt
+Package { name: "city_expansion_manager", caps: [], entry: "city_expansion_manager.main" }

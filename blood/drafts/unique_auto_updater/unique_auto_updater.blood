@@ -1,0 +1,70 @@
+// Original: core/src/com/unciv/models/ruleset/validation/UniqueAutoUpdater.kt
+namespace unique_auto_updater
+
+pub struct Unique { pub text: str, pub modifiers: Vec<str> }
+pub struct Replacement { pub original: str, pub replacement: str }
+// Host resolves deprecation annotations against the mod, parses modifier
+// uniques, and checks the final text using the validation ruleset.
+pub struct Context {
+    pub next_text: fn(str) -> Option<str>
+    pub parse: fn(str) -> Unique
+    pub valid: fn(str, bool) -> bool
+    pub base_ruleset: bool
+}
+
+fn resolve(item: Unique, ctx: Context) -> Option<str> {
+    let next_text = ctx.next_text
+    let .Some(first) = next_text(item.text) else { return .None }
+    let visited: Vec<str> = [item.text.clone()]
+    let text = first.clone()
+    while true {
+        // Reject circular annotation chains instead of looping forever.
+        if visited.contains(text) { return .None }
+        visited.push(text.clone())
+        let .Some(next) = next_text(text) else { break }
+        text = next.clone()
+    }
+    for modifier in item.modifiers { text.push(" <${modifier}>") }
+    let valid = ctx.valid
+    if !valid(text, ctx.base_ruleset) { return .None }
+    return .Some(text)
+}
+
+pub fn replacements(items: Vec<Unique>, ctx: Context) -> Vec<Replacement> {
+    let parse = ctx.parse
+    let candidates = items.clone()
+    for item in items {
+        for modifier in item.modifiers { candidates.push(parse(modifier).clone()) }
+    }
+    let seen: Vec<str> = []
+    let result: Vec<Replacement> = []
+    for item in candidates {
+        if seen.contains(item.text) { continue }
+        seen.push(item.text.clone())
+        if resolve(item, ctx) is .Some(value) {
+            result.push(Replacement { original: item.text.clone(), replacement: value.clone() })
+        }
+    }
+    return result
+}
+
+// Apply literal substitutions to each existing ruleset JSON file in host order.
+pub fn rewrite(source: str, changes: Vec<Replacement>) -> str {
+    let text = source.clone()
+    for change in changes {
+        text = text.replace("\"${change.original}\"", "\"${change.replacement}\"")
+        text = text.replace("<${change.original}>", "<${change.replacement}>")
+    }
+    return text
+}
+pub fn autoupdate(files: Vec<str>, changes: Vec<Replacement>, read_file: fn(str) -> Option<str>, write_file: fn(str, str)) {
+    for name in files {
+        if read_file(name) is .Some(source) {
+            write_file(name, rewrite(source, changes))
+        }
+    }
+}
+pub fn main() {
+    let changes: Vec<Replacement> = [Replacement { original: "Old", replacement: "New" }]
+    let output = rewrite("[\"Old\", \"Bonus <Old>\"]", changes)
+}

@@ -1,0 +1,67 @@
+// Original: core/src/com/unciv/models/ruleset/validation/ModCompatibility.kt
+namespace mod_compatibility
+
+pub struct Mod {
+    pub name: str, pub base: bool, pub av_only: bool, pub av: bool, pub not_av: bool,
+    pub requirements: Vec<str>, pub conflicts: Vec<str>
+}
+// Host reports nonempty audio directories and names of immediate jsons children.
+pub struct Files {
+    pub folder: bool, pub music: bool, pub sounds: bool, pub voices: bool,
+    pub atlas: bool, pub jsons: Vec<str>
+}
+pub fn audiovisual(m: Mod, files: Files) -> bool {
+    if m.av_only || m.av { return true }
+    if m.not_av { return false }
+    return files.folder && (files.music || files.sounds || files.voices || files.atlas)
+}
+pub fn extension(m: Mod) -> bool { return !m.base && m.name.trim() != "" && !m.av_only }
+pub fn constants_only(files: Files) -> bool {
+    return files.folder && !files.atlas && files.jsons.len() == 1 && files.jsons[0] == "ModOptions.json"
+}
+pub fn name_filter(name: str, pattern: str) -> bool {
+    if name == pattern { return true }
+    if pattern.len() < 3 || !pattern.starts_with("*") || !pattern.ends_with("*") { return false }
+    let partial = pattern[1..pattern.len() - 1]
+    return std.text.lower(name).contains(std.text.lower(partial))
+}
+fn excludes(m: Mod, name: str) -> bool {
+    for pattern in m.conflicts {
+        if name_filter(name, pattern) { return true }
+    }
+    return false
+}
+pub fn incompatible(a: Mod, b: Mod) -> bool {
+    return excludes(a, b.name) || excludes(b, a.name)
+}
+
+// Names are stable keys in the ruleset cache. The base check searches all
+// installed extensions. The selection check searches only active extensions.
+fn satisfied(m: Mod, base: Mod, others: Vec<Mod>, cached: bool) -> bool {
+    for pattern in m.requirements {
+        if name_filter(base.name, pattern) { continue }
+        let found = false
+        for other in others {
+            if other.name == m.name { continue }
+            if cached && (other.base || other.name == "") { continue }
+            if name_filter(other.name, pattern) {
+                found = true
+                break
+            }
+        }
+        if !found { return false }
+    }
+    return true
+}
+pub fn meets_base_requirements(m: Mod, base: Mod, cache: Vec<Mod>) -> bool {
+    return !incompatible(m, base) && satisfied(m, base, cache, true)
+}
+pub fn meets_all_requirements(m: Mod, base: Mod, selected: Vec<Mod>) -> bool {
+    for other in selected {
+        if other.name != m.name && incompatible(m, other) { return false }
+    }
+    return satisfied(m, base, selected, false)
+}
+pub fn main() {
+    let matched = name_filter("New World", "*world*")
+}

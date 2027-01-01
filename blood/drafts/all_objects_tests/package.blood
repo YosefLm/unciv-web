@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/uniques/AllObjectsTests.kt
+Package { name: "all_objects_tests", caps: [], entry: "all_objects_tests.main" }

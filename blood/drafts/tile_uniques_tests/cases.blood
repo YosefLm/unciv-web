@@ -1,0 +1,11 @@
+// Original: tests/src/com/unciv/uniques/TileUniquesTests.kt
+namespace tile_uniques_tests
+
+pub fn pillage_effect() -> str { "Pillaging this improvement yields [+20 Gold, +11 Food]" }
+pub fn pillage(gold: i32, stored_food: i32) -> bool { gold == 20 && stored_food == 11 }
+pub fn reveal_effect() -> str { "Reveal up to [all] [resource] within a [3] tile radius" }
+pub fn reveal(wheat: bool, empty: bool) -> bool { wheat && !empty }
+
+pub fn main() {
+    let _ = reveal_effect()
+}

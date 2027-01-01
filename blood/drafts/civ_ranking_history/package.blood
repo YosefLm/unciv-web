@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/CivRankingHistory.kt
+Package { name: "civ_ranking_history", caps: [], entry: "civ_ranking_history.main" }

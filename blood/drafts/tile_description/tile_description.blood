@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/objectdescriptions/TileDescription.kt
+namespace tile_description
+
+pub fn road(name: str, center: bool, pillaged: bool) -> str {
+    if center || name == "None" { return "" }
+    let suffix = if pillaged { " (Pillaged!)" } else { "" }
+    "[${name}]${suffix}"
+}
+pub fn city(name: str, visible: bool, health: i32) -> str {
+    if visible { return "${name} (${health})" }
+    name.clone()
+}
+pub fn strategic(resource: str, amount: i32) -> str { "{${resource}} (${amount})" }
+
+pub fn main() {
+    let _ = road("Road", false, true)
+}

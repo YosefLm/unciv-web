@@ -1,0 +1,15 @@
+// Original: tests/src/com/unciv/logic/city/managers/CityTurnManagerWltkTest.kt
+namespace city_turn_manager_wltk_test
+
+pub struct City { pub resource: str, pub celebration: i32, pub demand: i32 }
+pub fn expiry_fixture() -> City { .{ resource: "Salt", celebration: 5, demand: 1 } }
+pub fn after_start(city: City) -> bool {
+    city.resource == "Salt" && city.celebration > 0 && city.demand == 0
+}
+pub fn newly_started(before: City, after: City) -> bool {
+    before.celebration == 0 && after_start(after)
+}
+
+pub fn main() {
+    let _ = expiry_fixture()
+}

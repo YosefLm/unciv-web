@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/transients/CivInfoStatsForNextTurn.kt
+Package { name: "civ_info_stats_for_next_turn", entry: "civ_info_stats_for_next_turn.main", caps: [] }

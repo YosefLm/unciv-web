@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/civilization/FreeBuildingTests.kt
+Package { name: "free_building_tests", entry: "free_building_tests.main", caps: [] }

@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/map/pathingmap/RouteNodeTest.kt
+Package { name: "route_node_test", caps: [], entry: "route_node_test.main" }

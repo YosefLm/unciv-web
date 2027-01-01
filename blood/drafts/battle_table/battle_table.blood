@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/bottombar/BattleTable.kt
+namespace battle_table
+
+pub fn preview(unit: bool, city: bool, nuclear: bool, sweep: bool, target: bool, same_tile: bool, defender: bool, defender_city: bool) -> str {
+    if !unit && !city { return "Hide" }
+    if unit && nuclear {
+        if !target || same_tile { return "Hide" }
+        return "Nuclear"
+    }
+    if unit && sweep { return if target { "AirSweep" } else { "Hide" } }
+    if !defender || (!unit && defender_city) { return "Hide" }
+    "Battle"
+}
+
+pub fn main() {
+    let _ = preview(false, true, false, false, true, false, true, true)
+}

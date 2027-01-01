@@ -1,0 +1,135 @@
+// Original: core/src/com/unciv/ui/components/input/KeyShortcutDispatcher.kt
+namespace key_shortcut_dispatcher
+
+@derive(Copy, Eq)
+pub struct KeyCharAndCode { pub character: u16 = 0, pub code: i32 = 0 }
+
+// Binding IDs refer to the host keyboard settings. None is a hardcoded key.
+pub trait Keyboard {
+    fn current_key(host: Self, id: i32) -> KeyCharAndCode
+    fn default_key(host: Self, id: i32) -> KeyCharAndCode
+    fn map_char(host: Self, character: u16) -> KeyCharAndCode
+    fn binding_hidden(host: Self, id: i32) -> bool
+    fn binding_name(host: Self, id: i32) -> str
+    fn key_name(host: Self, key: KeyCharAndCode) -> str
+}
+
+@derive(Copy, Eq)
+pub struct KeyShortcut {
+    pub binding: Option<i32>
+    pub key: KeyCharAndCode
+    pub priority: i32 = 0
+}
+
+pub fn KeyShortcut.to_string<H: Keyboard>(s: KeyShortcut, host: H) -> str {
+    if s.binding is .Some(id) {
+        if !host.binding_hidden(id) { return "${host.binding_name(id)}@${s.priority}" }
+    }
+    "${host.key_name(s.key)}@${s.priority}"
+}
+
+pub fn KeyShortcut.get_real_key<H: Keyboard>(s: KeyShortcut, host: H) -> KeyCharAndCode {
+    if s.binding is .Some(id) { return host.current_key(id) }
+    s.key
+}
+
+pub fn KeyShortcut.get_real_priority<H: Keyboard>(s: KeyShortcut, host: H) -> i32 {
+    if s.binding is .Some(id) {
+        if host.current_key(id) == host.default_key(id) {
+            if s.priority == -2147483648 { return 2147483647 }
+            return s.priority - 1
+        }
+    }
+    s.priority
+}
+
+// Action handles are executed by the listener after all dispatchers resolve.
+@derive(Copy)
+priv struct ShortcutAction { shortcut: KeyShortcut, action: i32 }
+
+pub struct KeyShortcutDispatcher {
+    priv shortcuts: Vec<ShortcutAction>
+    pub active: bool = true
+}
+
+pub fn KeyShortcutDispatcher.new() -> KeyShortcutDispatcher {
+    KeyShortcutDispatcher { shortcuts: [] }
+}
+
+pub fn KeyShortcutDispatcher.is_active(d: KeyShortcutDispatcher) -> bool { d.active }
+pub fn KeyShortcutDispatcher.clear(mut d: KeyShortcutDispatcher) { d.shortcuts.clear() }
+
+pub fn KeyShortcutDispatcher.add(mut d: KeyShortcutDispatcher, shortcut: Option<KeyShortcut>, action: Option<i32>) {
+    let s = shortcut ?? return
+    let a = action ?? return
+    let updated: Vec<ShortcutAction> = []
+    for entry in d.shortcuts {
+        if entry.shortcut != s { updated.push(entry) }
+    }
+    updated.push(ShortcutAction { shortcut: s, action: a })
+    d.shortcuts = move updated
+}
+
+pub fn KeyShortcutDispatcher.add_binding(mut d: KeyShortcutDispatcher, binding: i32, action: Option<i32>, priority: i32 = 1) {
+    d.add(.Some(KeyShortcut { binding: .Some(binding), key: KeyCharAndCode {}, priority }), action)
+}
+
+pub fn KeyShortcutDispatcher.add_key(mut d: KeyShortcutDispatcher, key: Option<KeyCharAndCode>, action: Option<i32>) {
+    if key is .Some(k) { d.add(.Some(KeyShortcut { binding: .None, key: k }), action) }
+}
+
+pub fn KeyShortcutDispatcher.add_char<H: Keyboard>(mut d: KeyShortcutDispatcher, host: H, character: Option<u16>, action: Option<i32>) {
+    if character is .Some(c) { d.add_key(.Some(host.map_char(c)), action) }
+}
+
+pub fn KeyShortcutDispatcher.add_key_code(mut d: KeyShortcutDispatcher, code: Option<i32>, action: Option<i32>) {
+    if code is .Some(k) { d.add_key(.Some(KeyCharAndCode { code: k }), action) }
+}
+
+pub fn KeyShortcutDispatcher.contains<H: Keyboard>(d: KeyShortcutDispatcher, host: H, key: KeyCharAndCode) -> bool {
+    for entry in d.shortcuts {
+        if entry.shortcut.get_real_key(host) == key { return true }
+    }
+    false
+}
+
+pub struct Resolver {
+    pub key: KeyCharAndCode
+    priv priority: i32 = -2147483648
+    pub triggered_actions: Vec<i32>
+}
+
+pub fn Resolver.new(key: KeyCharAndCode) -> Resolver { Resolver { key, triggered_actions: [] } }
+
+pub fn Resolver.update_for<H: Keyboard>(mut r: Resolver, d: KeyShortcutDispatcher, host: H) {
+    if !d.is_active() { return }
+    for entry in d.shortcuts {
+        if entry.shortcut.get_real_key(host) != r.key { continue }
+        let priority = entry.shortcut.get_real_priority(host)
+        if priority < r.priority { continue }
+        if priority > r.priority {
+            r.priority = priority
+            r.triggered_actions.clear()
+        }
+        r.triggered_actions.push(entry.action)
+    }
+}
+
+priv struct LocalKeyboard { key: KeyCharAndCode }
+impl Keyboard for LocalKeyboard {
+    fn current_key(host: LocalKeyboard, id: i32) -> KeyCharAndCode { host.key }
+    fn default_key(host: LocalKeyboard, id: i32) -> KeyCharAndCode { host.key }
+    fn map_char(host: LocalKeyboard, character: u16) -> KeyCharAndCode { KeyCharAndCode { character } }
+    fn binding_hidden(host: LocalKeyboard, id: i32) -> bool { false }
+    fn binding_name(host: LocalKeyboard, id: i32) -> str { "Binding $id" }
+    fn key_name(host: LocalKeyboard, key: KeyCharAndCode) -> str { "Key ${key.code}" }
+}
+
+pub fn main() {
+    let host = LocalKeyboard { key: KeyCharAndCode { code: 66 } }
+    let dispatcher = KeyShortcutDispatcher.new()
+    dispatcher.add_key_code(.Some(66), .Some(1))
+    dispatcher.add_binding(1, .Some(2))
+    let resolver = Resolver.new(host.key)
+    resolver.update_for(dispatcher, host)
+}

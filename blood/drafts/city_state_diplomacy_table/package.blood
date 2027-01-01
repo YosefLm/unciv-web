@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/diplomacyscreen/CityStateDiplomacyTable.kt
+Package { name: "city_state_diplomacy_table", caps: [], entry: "city_state_diplomacy_table.main" }

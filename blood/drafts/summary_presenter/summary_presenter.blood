@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/presenter/SummaryPresenter.kt
+namespace summary_presenter
+
+pub struct Summary { pub title: str, pub close_visible: bool, pub separator: bool, pub description: str }
+pub fn update(idle: i32, waiting: i32, translate: fn(str) -> str) -> Summary {
+    let text: str = ""
+    if idle > 0 { text = translate("[${idle}] idle") }
+    if waiting > 0 {
+        let skip = translate("[${waiting}] skipping")
+        text = if idle > 0 { "${text}, ${skip}" } else { skip.clone() }
+    }
+    let separator = text != ""
+    .{ title: translate("Units"), close_visible: false, separator, description: move text }
+}
+priv fn identity(s: str) -> str { s.clone() }
+
+pub fn main() {
+    let _ = update(3, 1, identity)
+}

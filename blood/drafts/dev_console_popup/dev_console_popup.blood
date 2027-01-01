@@ -1,0 +1,142 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/DevConsolePopup.kt
+namespace dev_console_popup
+
+pub struct Popup {
+    pub text: str = ""
+    pub history: Vec<str>
+    pub index: u64
+    pub keep_open: bool
+    pub builder_visible: bool = false
+}
+
+pub struct Token { pub display: str, pub content: str, pub original_length: u64 }
+pub enum Completion { Replace(str), Error(str), Unchanged }
+pub enum Response { Ok, Message(str, u64) }
+pub enum Selection { Found(u64), Error(str) }
+pub enum Edit { Left, Right, Delete }
+pub enum Operation { Move(u64), Remove(u64, u64) }
+
+// Host owns the 1000-character text field and applies replacements with cursor at end.
+pub trait Host {
+    fn tokenize(h: Self, text: str) -> Vec<Token>
+    fn root_command(h: Self, name: str) -> bool
+    fn complete(mut h: Self, tokens: [Token]) -> Completion
+    fn dispatch(mut h: Self, mut popup: Popup, tokens: [Token]) -> Response
+    fn persist(mut h: Self, entries: [str], keep_open: bool)
+    fn refresh_world(mut h: Self)
+    fn close(mut h: Self)
+    fn response(mut h: Self, message: str, color: Option<u64>)
+    fn fade_builder(mut h: Self, visible: bool, seconds: f32)
+    fn replace_tail_and_pack(mut h: Self, length: u64, suffix: str) -> str
+}
+
+pub fn open(history: Vec<str>, keep_open: bool) -> Popup {
+    Popup { history: history.clone(), index: history.len(), keep_open: keep_open }
+}
+
+// Word edits are evaluated on the GL thread against UTF-16 field positions.
+pub fn edit(chars: [u16], cursor: u64, key: Edit, alt: bool) -> Option<Operation> {
+    if !alt || cursor > chars.len() { return .None }
+    let i = cursor
+    if key is .Right {
+        while i < chars.len() && chars[i] != 32 { i += 1 }
+        return .Some(.Move(i))
+    }
+    while i > 0 && chars[i - 1] != 32 { i -= 1 }
+    if key is .Delete { return .Some(.Remove(i, cursor)) }
+    if i > 0 { i -= 1 }
+    .Some(.Move(i))
+}
+
+pub fn navigate(mut p: Popup, delta: i32) {
+    if p.history.len() == 0 { return }
+    let i = p.index.to_i32() + delta
+    if i < 0 { i = 0 }
+    if i >= p.history.len().to_i32() { i = p.history.len().to_i32() - 1 }
+    p.index = i.to_u64()
+    p.text = p.history[p.index].clone()
+}
+
+pub fn remember(mut p: Popup) {
+    if p.text.trim() == "" { return }
+    let key = std.text.lower(p.text)
+    let n = p.history.len()
+    if n > 0 && std.text.lower(p.history[n - 1]) == key { return }
+    if n >= 42 {
+        let retained: Vec<str> = []
+        for entry in p.history {
+            if std.text.lower(entry) != key { retained.push(entry.clone()) }
+        }
+        if retained.len() >= 42 { let discarded = retained.remove(0) ?? "" }
+        p.history = retained
+    }
+    p.history.push(p.text.clone())
+    p.index = p.history.len()
+}
+
+pub fn builder<H: Host>(mut p: Popup, mut h: H, visible: bool) {
+    if p.builder_visible == visible { return }
+    p.builder_visible = visible
+    h.fade_builder(visible, 0.33)
+}
+
+pub struct Builder { pub unit_target: bool, pub initial: str, pub prefix: str }
+
+pub fn builder_request(tokens: [Token]) -> Builder {
+    let prefix: str = ""
+    let initial: str = ""
+    if tokens.len() > 0 { prefix.push(tokens[0].display) }
+    if tokens.len() > 1 { prefix.push(" "); prefix.push(tokens[1].display) }
+    if tokens.len() > 2 { initial = tokens[2].content.clone() }
+    Builder { unit_target: tokens.len() > 0 && tokens[0].content == "unit", initial: initial, prefix: prefix }
+}
+
+pub fn built(mut p: Popup, request: Builder, unique: str) {
+    p.text = "${request.prefix} \"$unique\""
+}
+
+pub fn enter<H: Host>(mut p: Popup, mut h: H) {
+    let params = h.tokenize(p.text.trim())
+    let result = h.dispatch(mut p, params)
+    if result is .Message(message, color) { h.response(message, .Some(color)); return }
+    h.refresh_world()
+    remember(mut p)
+    h.persist(p.history, p.keep_open)
+    builder(mut p, mut h, false)
+    if p.keep_open { p.text = "" } else { h.close() }
+}
+
+pub fn autocomplete<H: Host>(mut p: Popup, mut h: H) {
+    let params = h.tokenize(p.text)
+    if params.len() == 1 && h.root_command(params[0].display) {
+        params.push(Token { display: "", content: "", original_length: 0 })
+    }
+    let result = h.complete(params)
+    if result is .Error(message) { h.response(message, .None); return }
+    if result is .Replace(suffix) {
+        let remove: u64 = 0
+        if params.len() > 0 { remove = params[params.len() - 1].original_length }
+        p.text = h.replace_tail_and_pack(remove, suffix)
+    }
+}
+
+pub fn selected_unit(tile: Option<u64>, units: [u64], selected: Option<u64>) -> Selection {
+    if tile is .None { return .Error("Select tile") }
+    if units.len() == 0 { return .Error("Select tile with units") }
+    for id in units { if selected == .Some(id) { return .Found(id) } }
+    .Found(units[0])
+}
+
+pub fn selected_city(tile: Option<u64>, city: Option<u64>) -> Selection {
+    if tile is .None { return .Error("Select tile") }
+    if city is .Some(id) { return .Found(id) }
+    .Error("Select tile belonging to city")
+}
+
+pub fn main() {
+    let entries: Vec<str> = []
+    let popup = open(entries, false)
+    popup.text = "history"
+    remember(mut popup)
+}
+

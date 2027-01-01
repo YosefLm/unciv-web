@@ -1,0 +1,30 @@
+// Original: core/src/com/unciv/ui/screens/LoadingScreen.kt
+namespace loading_screen
+
+pub struct Screenshot { pub width: i32, pub source_y: i32, pub source_height: i32, pub stage_w: f32, pub stage_h: f32 }
+pub fn capture(w: i32, h: i32, stage_w: f32, stage_h: f32) -> Screenshot {
+    .{ width: w, source_y: h, source_height: -h, stage_w, stage_h }
+}
+pub enum Action { HidePopups, RenderPrevious, Capture, DisposePixmap, ShowPopups, DisableBlend, Draw, EnableBlend, DisposeTexture, ClearActions, ClosePopup, DisposeScreen }
+pub fn prepare(previous: bool) -> Vec<Action> {
+    let a: Vec<Action> = Vec.new()
+    if previous { a.push(.HidePopups); a.push(.RenderPrevious) }
+    a.push(.Capture)
+    a.push(.DisposePixmap)
+    if previous { a.push(.ShowPopups) }
+    a
+}
+pub fn dispose(popup: bool) -> Vec<Action> {
+    let a: Vec<Action> = Vec.new()
+    a.push(.DisposeTexture)
+    a.push(.ClearActions)
+    if popup { a.push(.ClosePopup) }
+    a.push(.DisposeScreen)
+    a
+}
+
+pub fn main() {
+    let _ = capture(1280,720,1280.0,720.0)
+    let _ = prepare(true)
+    let _ = dispose(true)
+}

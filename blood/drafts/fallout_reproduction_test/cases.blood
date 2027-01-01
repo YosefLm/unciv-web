@@ -1,0 +1,75 @@
+// Original: tests/src/com/unciv/audit/FalloutReproductionTest.kt
+namespace fallout_reproduction_test
+
+pub struct Scenario {
+    pub improvement: Option<str>, pub resource: Option<str>, pub replace_allowed: bool,
+    pub mining: bool, pub limited_worker: bool
+}
+pub fn mine(resource: str, replace_allowed: bool, mining: bool, limited: bool) -> Scenario {
+    Scenario { improvement: .Some("Mine"), resource: .Some(resource.clone()),
+        replace_allowed: replace_allowed, mining: mining, limited_worker: limited }
+}
+pub fn scenarios() -> Vec<Scenario> {
+    let cases: Vec<Scenario> = []
+    cases.push(Scenario { improvement: .Some("Farm"), resource: .None, replace_allowed: false, mining: false, limited_worker: false })
+    cases.push(Scenario { improvement: .None, resource: .None, replace_allowed: false, mining: false, limited_worker: false })
+    cases.push(Scenario { improvement: .Some("Farm"), resource: .None, replace_allowed: true, mining: false, limited_worker: false })
+    cases.push(mine("Gems", false, true, false))
+    cases.push(mine("Gems", true, true, false))
+    cases.push(mine("Iron", false, true, false))
+    cases.push(mine("Gems", false, false, false))
+    cases.push(mine("Gems", false, true, true))
+    cases
+}
+
+pub trait Host {
+    fn reset_player_game(mut h: Self, radius: i32, terrain: str)
+    fn add_city(mut h: Self, x: i32, y: i32)
+    fn select_tile(mut h: Self, x: i32, y: i32)
+    fn add_feature(mut h: Self, feature: str)
+    fn set_resource(mut h: Self, resource: str)
+    fn set_improvement(mut h: Self, improvement: str)
+    fn set_required_tech(mut h: Self, improvement: str, researched: bool)
+    fn research_reveal_tech_if_any(mut h: Self, resource: str)
+    fn add_worker(mut h: Self, name: str)
+    fn add_custom_worker(mut h: Self, kind: str, ability: str, movement: i32)
+    fn can_build(h: Self, improvement: str) -> bool
+    // Scope the mock world and replacement setting to this call, restoring
+    // both even on failure. Use an empty danger set and a fresh automation cache.
+    fn automate_scoped(mut h: Self, turn: i32, replace_allowed: bool)
+    fn in_progress(h: Self) -> Option<str> from {}
+    fn improvement(h: Self) -> Option<str> from {}
+    fn turns_left(h: Self) -> i32
+    fn set_movement(mut h: Self, movement: f32)
+    fn end_worker_turn(mut h: Self)
+    fn has_feature(h: Self, feature: str) -> bool
+}
+pub fn check_fallout<H: Host>(mut h: H, scenario: Scenario) -> bool {
+    h.reset_player_game(5, "Grassland")
+    h.add_city(0, 0)
+    h.select_tile(1, 0)
+    if !scenario.resource.is_none() { h.add_feature("Hill") }
+    h.add_feature("Fallout")
+    if scenario.resource is .Some(resource) { h.set_resource(resource) }
+    if scenario.improvement is .Some(name) { h.set_improvement(name) }
+    if scenario.resource is .Some(resource) {
+        h.set_required_tech("Mine", scenario.mining)
+        h.research_reveal_tech_if_any(resource)
+    }
+    if scenario.limited_worker {
+        h.add_custom_worker("Civilian", "Can build [Remove Fallout] improvements on tiles", 2)
+        if h.can_build("Mine") || !h.can_build("Remove Fallout") { return false }
+    } else { h.add_worker("Worker") }
+    h.automate_scoped(3, scenario.replace_allowed)
+    if h.in_progress() != .Some("Remove Fallout") || h.improvement() != scenario.improvement { return false }
+    let turns = h.turns_left()
+    while turns > 0 {
+        h.set_movement(2.0f32)
+        h.end_worker_turn()
+        turns -= 1
+    }
+    !h.has_feature("Fallout") && h.improvement() == scenario.improvement
+}
+pub fn main() {
+    let cases = scenarios()
+}

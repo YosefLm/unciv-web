@@ -1,0 +1,278 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/ResponseStructs.kt
+namespace response_structs
+
+@derive(Copy, Eq)
+pub enum ApiStatusCode {
+    Unauthenticated,
+    NotFound,
+    InvalidContentType,
+    InvalidJson,
+    PayloadOverflow,
+    LoginFailed,
+    UsernameAlreadyOccupied,
+    InvalidPassword,
+    EmptyJson,
+    InvalidUsername,
+    InvalidDisplayName,
+    FriendshipAlreadyRequested,
+    AlreadyFriends,
+    MissingPrivileges,
+    InvalidMaxPlayersCount,
+    AlreadyInALobby,
+    InvalidUuid,
+    InvalidLobbyUuid,
+    InvalidFriendUuid,
+    GameNotFound,
+    InvalidMessage,
+    WsNotConnected,
+    LobbyFull,
+    InvalidPlayerUUID,
+    InternalServerError,
+    DatabaseError,
+    SessionError
+}
+pub fn get_by_value(code: i32) -> Option<ApiStatusCode> {
+    if code == 1000 { return .Some(.Unauthenticated) }
+    if code == 1001 { return .Some(.NotFound) }
+    if code == 1002 { return .Some(.InvalidContentType) }
+    if code == 1003 { return .Some(.InvalidJson) }
+    if code == 1004 { return .Some(.PayloadOverflow) }
+    if code == 1005 { return .Some(.LoginFailed) }
+    if code == 1006 { return .Some(.UsernameAlreadyOccupied) }
+    if code == 1007 { return .Some(.InvalidPassword) }
+    if code == 1008 { return .Some(.EmptyJson) }
+    if code == 1009 { return .Some(.InvalidUsername) }
+    if code == 1010 { return .Some(.InvalidDisplayName) }
+    if code == 1011 { return .Some(.FriendshipAlreadyRequested) }
+    if code == 1012 { return .Some(.AlreadyFriends) }
+    if code == 1013 { return .Some(.MissingPrivileges) }
+    if code == 1014 { return .Some(.InvalidMaxPlayersCount) }
+    if code == 1015 { return .Some(.AlreadyInALobby) }
+    if code == 1016 { return .Some(.InvalidUuid) }
+    if code == 1017 { return .Some(.InvalidLobbyUuid) }
+    if code == 1018 { return .Some(.InvalidFriendUuid) }
+    if code == 1019 { return .Some(.GameNotFound) }
+    if code == 1020 { return .Some(.InvalidMessage) }
+    if code == 1021 { return .Some(.WsNotConnected) }
+    if code == 1022 { return .Some(.LobbyFull) }
+    if code == 1023 { return .Some(.InvalidPlayerUUID) }
+    if code == 2000 { return .Some(.InternalServerError) }
+    if code == 2001 { return .Some(.DatabaseError) }
+    if code == 2002 { return .Some(.SessionError) }
+    return .None
+}
+pub fn value(code: ApiStatusCode) -> i32 {
+    match code {
+        .Unauthenticated => 1000
+        .NotFound => 1001
+        .InvalidContentType => 1002
+        .InvalidJson => 1003
+        .PayloadOverflow => 1004
+        .LoginFailed => 1005
+        .UsernameAlreadyOccupied => 1006
+        .InvalidPassword => 1007
+        .EmptyJson => 1008
+        .InvalidUsername => 1009
+        .InvalidDisplayName => 1010
+        .FriendshipAlreadyRequested => 1011
+        .AlreadyFriends => 1012
+        .MissingPrivileges => 1013
+        .InvalidMaxPlayersCount => 1014
+        .AlreadyInALobby => 1015
+        .InvalidUuid => 1016
+        .InvalidLobbyUuid => 1017
+        .InvalidFriendUuid => 1018
+        .GameNotFound => 1019
+        .InvalidMessage => 1020
+        .WsNotConnected => 1021
+        .LobbyFull => 1022
+        .InvalidPlayerUUID => 1023
+        .InternalServerError => 2000
+        .DatabaseError => 2001
+        .SessionError => 2002
+    }
+}
+pub fn message(code: ApiStatusCode) -> str {
+    match code {
+        .Unauthenticated => "You are not logged in. Please login first."
+        .NotFound => "The operation couldn't be completed, since the resource was not found."
+        .InvalidContentType => "The media content type was invalid. Please report this as a bug."
+        .InvalidJson => "The server didn't understand the sent data. Please report this as a bug."
+        .PayloadOverflow => "The amount of data sent to the server was too large. Please report this as a bug."
+        .LoginFailed => "The login failed. Is the username and password correct?"
+        .UsernameAlreadyOccupied => "The selected username is already taken. Please choose another name."
+        .InvalidPassword => "This password is not valid. Please choose another password."
+        .EmptyJson => "The server encountered an empty JSON problem. Please report this as a bug."
+        .InvalidUsername => "The username is not valid. Please choose another one."
+        .InvalidDisplayName => "The display name is not valid. Please choose another one."
+        .FriendshipAlreadyRequested => "You have already requested friendship with this player. Please wait until the request is accepted."
+        .AlreadyFriends => "You are already friends, you can't request it again."
+        .MissingPrivileges => "You don't have the required privileges to perform this operation."
+        .InvalidMaxPlayersCount => "The maximum number of players for this lobby is out of the supported range for this server. Please adjust the number. Two players should always work."
+        .AlreadyInALobby => "You are already in another lobby. You need to close or leave the other lobby before."
+        .InvalidUuid => "The operation could not be completed, since an invalid UUID was given. Please retry later or restart the game. If the problem persists, please report this as a bug."
+        .InvalidLobbyUuid => "The lobby was not found. Maybe it has already been closed?"
+        .InvalidFriendUuid => "You must be friends with the other player before this action can be completed. Try again later."
+        .GameNotFound => "The game was not found on the server. Try again later. If the problem persists, the game was probably already removed from the server, sorry."
+        .InvalidMessage => "This message could not be sent, since it was invalid. Remove any invalid characters and try again."
+        .WsNotConnected => "The WebSocket is not available. Please restart the game and try again. If the problem persists, please report this as a bug."
+        .LobbyFull => "The lobby is currently full. You can't join right now."
+        .InvalidPlayerUUID => "The ID of the player was invalid. Does the player exist? Please try again. If the problem persists, please report this as a bug."
+        .InternalServerError => "Internal server error. Please report this as a bug."
+        .DatabaseError => "Internal server database error. Please report this as a bug."
+        .SessionError => "Internal session error. Please report this as a bug."
+    }
+}
+
+// Fields follow serial names. The host validates UUID and ISO instant strings.
+pub struct AccountResponse {
+    pub username: str
+    pub display_name: str
+    pub uuid: str
+}
+
+pub struct ApiErrorResponse {
+    pub message: str
+    pub status_code: ApiStatusCode
+}
+
+pub struct ChatMember {
+    pub uuid: str
+    pub username: str
+    pub display_name: str
+    pub joined_at: str
+}
+
+pub struct ChatMessage {
+    pub uuid: str
+    pub sender: AccountResponse
+    pub message: str
+    pub created_at: str
+}
+
+pub struct ChatSmall {
+    pub uuid: str
+    pub last_message_uuid: Option<str> = .None
+}
+
+pub struct CreateLobbyResponse {
+    pub lobby_uuid: str
+    pub lobby_chat_room_uuid: str
+}
+
+pub struct FriendResponse {
+    pub uuid: str
+    pub chat_uuid: str
+    pub friend: OnlineAccountResponse
+}
+
+pub struct FriendRequestResponse {
+    pub uuid: str
+    pub from: AccountResponse
+    pub to: AccountResponse
+}
+
+pub struct GameOverviewResponse {
+    pub chat_room_uuid: str
+    pub game_data_id: i64
+    pub game_uuid: str
+    pub last_activity: str
+    pub last_player: AccountResponse
+    pub max_players: i32
+    pub name: str
+}
+
+pub struct GameStateResponse {
+    pub chat_room_uuid: str
+    pub game_data: str
+    pub game_data_id: i64
+    pub last_activity: str
+    pub last_player: AccountResponse
+    pub max_players: i32
+    pub name: str
+}
+
+pub struct GameUploadResponse {
+    pub game_data_id: i64
+}
+
+pub struct GetAllChatsResponse {
+    pub friend_chat_rooms: Vec<ChatSmall>
+    pub game_chat_rooms: Vec<ChatSmall>
+    pub lobby_chat_rooms: Vec<ChatSmall>
+}
+
+pub struct GetChatResponse {
+    pub members: Vec<ChatMember>
+    pub messages: Vec<ChatMessage>
+}
+
+pub struct GetFriendResponse {
+    pub friends: Vec<FriendResponse>
+    pub friend_requests: Vec<FriendRequestResponse>
+}
+
+pub struct GetGameOverviewResponse {
+    pub games: Vec<GameOverviewResponse>
+}
+
+pub struct GetInvite {
+    pub created_at: str
+    pub from: AccountResponse
+    pub uuid: str
+    pub lobby_uuid: str
+}
+
+pub struct GetInvitesResponse {
+    pub invites: Vec<GetInvite>
+}
+
+pub struct GetLobbiesResponse {
+    pub lobbies: Vec<LobbyResponse>
+}
+
+pub struct GetLobbyResponse {
+    pub uuid: str
+    pub name: str
+    pub max_players: i32
+    pub current_players: Vec<AccountResponse>
+    pub chat_room_uuid: str
+    pub created_at: str
+    pub password: bool
+    pub owner: AccountResponse
+}
+
+pub struct LobbyResponse {
+    pub uuid: str
+    pub name: str
+    pub max_players: i32
+    pub current_players: i32
+    pub chat_room_uuid: str
+    pub created_at: str
+    pub password: bool
+    pub owner: AccountResponse
+}
+
+pub struct OnlineAccountResponse {
+    pub online: bool
+    pub uuid: str
+    pub username: str
+    pub display_name: str
+}
+
+pub struct StartGameResponse {
+    pub game_chat_uuid: str
+    pub game_uuid: str
+}
+
+pub struct VersionResponse {
+    pub version: i32
+}
+
+pub fn account(source: OnlineAccountResponse) -> AccountResponse {
+    return AccountResponse { username: source.username.clone(), display_name: source.display_name.clone(), uuid: source.uuid.clone() }
+}
+pub fn main() {
+    let status = get_by_value(1001)
+    let info = message(.NotFound)
+}

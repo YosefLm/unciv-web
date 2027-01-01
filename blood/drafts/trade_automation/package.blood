@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/automation/civilization/TradeAutomation.kt
+Package { name: "trade_automation", caps: [], entry: "trade_automation.main" }

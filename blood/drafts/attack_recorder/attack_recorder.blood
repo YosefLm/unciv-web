@@ -1,0 +1,81 @@
+// Original: core/src/com/unciv/logic/battle/AttackRecorder.kt
+namespace attack_recorder
+
+@derive(Copy, Eq)
+pub enum Outcome { Survived, Destroyed, Captured, Withdrew }
+pub enum Resolution { Completed, Withdrawn }
+pub enum Status { Recorded, WrongGame, Finished, InvalidOutcome }
+pub struct Snapshot {
+    pub id: i32, pub owner: str, pub name: str, pub instance_name: Option<str>,
+    pub tile: i32, pub health: i32, pub visible_to: Vec<str>
+}
+pub struct Unit { pub game: u64, pub handle: u64, pub snapshot: Snapshot }
+pub struct Participant {
+    pub before: Snapshot, pub damage: i32 = 0
+    pub health_after: i32 = 0
+    pub outcome: Option<Outcome> = .None
+}
+pub struct Target { pub tile: i32, pub turn: i32, pub tile_seen_by: Vec<str>, pub unit_seen_by: Vec<str> }
+pub struct Event { pub target: Target, pub attacker: Participant, pub targets: Vec<Participant>, pub resolution: Option<Resolution> }
+struct State { pub handle: u64, pub record: Participant }
+pub struct Recorder { priv game: Option<u64>, priv target: Option<Target>, priv states: Vec<State> }
+pub fn start(unit: Unit, target_game: u64, target: Target) -> Option<Recorder> {
+    if unit.game != target_game { return .None }
+    let first = State { handle: unit.handle, record: Participant { before: unit.snapshot.clone() } }
+    return .Some(Recorder { game: .Some(unit.game), target: .Some(target.clone()), states: [first] })
+}
+pub enum Effect { SnapshotTarget, MarkAffected, Destruction, Damage(i32), Explicit(Option<Outcome>) }
+pub fn report(mut r: Recorder, unit: Unit, effect: Effect) -> Status {
+    let .Some(game) = r.game else { return .Finished }
+    if game != unit.game { return .WrongGame }
+    let damage: i32 = 0
+    let explicit: Option<Outcome> = .None
+    if effect is .Damage(amount) {
+        if amount <= 0 { return .Recorded }
+        damage = amount
+    }
+    if effect is .Explicit(value) {
+        let .Some(outcome) = value else { return .InvalidOutcome }
+        if outcome != .Captured && outcome != .Withdrew { return .InvalidOutcome }
+        explicit = .Some(outcome)
+    }
+    let i = 0u64
+    while i < r.states.len() && r.states[i].record.before.id != unit.snapshot.id { i += 1 }
+    if i == r.states.len() {
+        r.states.push(State { handle: unit.handle, record: Participant { before: unit.snapshot.clone() } })
+    }
+    r.states[i].handle = unit.handle
+    r.states[i].record.damage += damage
+    if explicit.is_some() { r.states[i].record.outcome = explicit }
+    return .Recorded
+}
+
+// Resolve the latest object handle's current civ, then look up its live unit by stable id.
+pub struct Final { pub owner: str, pub health: i32, pub survivor_health: Option<i32> }
+pub enum Finish { Complete(Resolution), Incomplete }
+pub fn finish(mut r: Recorder, mode: Finish, resolve: fn(u64, i32) -> Final) -> Option<Event> {
+    let .Some(target) = r.target.take() else { return .None }
+    r.game = .None
+    let states = std.mem.take(mut r.states)
+    let records: Vec<Participant> = []
+    for state in states {
+        let record = state.record.clone()
+        let unit = resolve(state.handle, record.before.id)
+        record.health_after = unit.survivor_health ?? unit.health
+        if record.outcome.is_none() {
+            if unit.survivor_health.is_none() { record.outcome = .Some(.Destroyed) }
+            else if unit.owner != record.before.owner { record.outcome = .Some(.Captured) }
+            else { record.outcome = .Some(.Survived) }
+        }
+        records.push(record)
+    }
+    let attacker = records.remove(0) ?? return .None
+    let resolution: Option<Resolution> = match mode {
+        .Complete(value) => .Some(value)
+        .Incomplete => .None
+    }
+    return .Some(Event { target, attacker, targets: records, resolution })
+}
+pub fn main() {
+    let effect: Effect = .Explicit(.Some(.Captured))
+}

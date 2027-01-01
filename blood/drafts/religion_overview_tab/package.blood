@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/ReligionOverviewTab.kt
+Package { name: "religion_overview_tab", caps: [], entry: "religion_overview_tab.main" }

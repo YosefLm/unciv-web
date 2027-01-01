@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/ResponseStructs.kt
+Package { name: "response_structs", entry: "response_structs.main", caps: [] }

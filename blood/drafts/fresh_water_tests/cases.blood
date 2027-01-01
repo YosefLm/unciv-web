@@ -1,0 +1,13 @@
+// Original: tests/src/com/unciv/logic/map/FreshWaterTests.kt
+namespace fresh_water_tests
+
+pub fn fixture() -> str { "H4sIAAAAAAAA/52SwU7DMAyGX6UPkB5WxMVHBhOHSqCBdpl6CKqh1tKmit3REvXdSdVb17GIS6Qkn//f+WNf6/ZVO12joGPwMrQIT3Urgwo3b/SD4J0uqWPI1DeVUsG9qpC+KoE71YQ62HYsth7Vh2bcdwYZBbZ0Tg5Jmhx0Q8boUQkZzIkFjn7i3tE5TQ08BtrJqHxrmYRsA76HdKOGsMyKf5ITeJuLEosR6qOYqM7TbHpjtkYqmbc71NI5ZDi+aCYuFgqTwKI+1yfk1TAjjZ7DZy19Npc+8eXXrBfQbWbuIy7auKnoo1yvJFdpfrASxj7HT9nTGR2I63Dli1YbuYxuZ6wtk9aEQy4i5ecZ+o/BWIy/FE5uFvkDAAA=" }
+pub fn expected(x: i32, y: i32) -> bool {
+    (x == -1 && (y == -1 || y == -2)) || (x == 1 && (y == 1 || y == 2)) ||
+    (x == 2 && (y == 0 || y == 1)) || (x == -2 && (y == 0 || y == -1))
+}
+pub fn matches(x: i32, y: i32, fresh: bool) -> bool { expected(x, y) == fresh }
+
+pub fn main() {
+    let _ = matches(2, 1, true)
+}

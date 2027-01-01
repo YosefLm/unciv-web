@@ -1,0 +1,10 @@
+// Original: tests/src/com/unciv/ui/screens/worldscreen/TradePopupTest.kt
+namespace trade_popup_test
+
+pub fn back(handled: bool, actors: i32, requests: i32, same_request: bool, declined_embassy: bool, update: bool) -> bool {
+    handled == true && actors == 0 && requests == 1 && same_request == true && declined_embassy == false && update == true
+}
+
+pub fn main() {
+    let _ = back(true, 0, 1, true, false, true)
+}

@@ -1,0 +1,62 @@
+// Original: core/src/com/unciv/logic/multiplayer/storage/ApiV2FileStorageEmulator.kt
+namespace api_v2_file_storage_emulator
+
+// Synchronous host boundary. The host owns UUID parsing, API calls and save codecs.
+pub struct Api {
+    pub parse_uuid: fn(str) -> Option<str>
+    pub upload: fn(str, str) -> bool
+    pub get: fn(str, bool) -> Option<str>
+    pub preview: fn(str) -> Option<str>
+    pub login_only: fn(str, str) -> bool
+    pub set_password: fn(str, bool) -> bool
+}
+pub struct Wrapper {
+    pub api: Option<Api> = .None
+    pub storage: Option<Api> = .None
+}
+pub struct Target { pub id: str, pub preview: bool }
+pub fn target(name: str) -> Target {
+    if name.ends_with("_Preview") {
+        return Target { id: std.text.lower(name[0..name.len() - 8]), preview: true }
+    }
+    return Target { id: std.text.lower(name), preview: false }
+}
+pub enum Status { Saved, IgnoredPreview, InvalidId, Failed, Unsupported }
+pub enum Load { Data(str), InvalidId, Missing, InvalidPreview }
+pub fn save_file_data(api: Api, name: str, data: str) -> Status {
+    let file = target(name)
+    if file.preview { return .IgnoredPreview }
+    let parse = api.parse_uuid
+    let .Some(id) = parse(file.id).clone() else { return .InvalidId }
+    let upload = api.upload
+    if upload(id, data) { return .Saved }
+    return .Failed
+}
+// Return UTF-8 text for the host stream adapter. Preview reads bypass cache too.
+pub fn load_file_data(api: Api, name: str) -> Load {
+    let file = target(name)
+    let parse = api.parse_uuid
+    let .Some(id) = parse(file.id).clone() else { return .InvalidId }
+    let get = api.get
+    let .Some(data) = get(id, false).clone() else { return .Missing }
+    if !file.preview { return .Data(data) }
+    let preview = api.preview
+    let .Some(text) = preview(data).clone() else { return .InvalidPreview }
+    return .Data(text)
+}
+pub fn authenticate(api: Api, user: str, password: str) -> bool {
+    let login = api.login_only
+    return login(user, password)
+}
+pub fn set_password(api: Api, password: str) -> bool {
+    let update = api.set_password
+    return update(password, true)
+}
+// Explicit results for the original Kotlin TODO methods.
+pub fn get_file_metadata(name: str) -> Status { return .Unsupported }
+pub fn delete_file(name: str) -> Status { return .Unsupported }
+pub fn check_auth_status(user: str, password: str) -> Status { return .Unsupported }
+
+pub fn main() {
+    let file = target("AAAAAAAA-0000-0000-0000-000000000000_Preview")
+}

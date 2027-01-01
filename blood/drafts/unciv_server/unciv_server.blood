@@ -1,0 +1,118 @@
+// Original: server/src/com/unciv/app/server/UncivServer.kt
+namespace unciv_server
+
+// Offline decisions only. Host owns routing, authentication, serialized
+// access to sessions and replacement of temporary files after a complete copy.
+pub struct Config { pub port: i32, pub folder: str, pub auth: bool, pub chat: bool, pub identify: bool }
+pub fn defaults() -> Config {
+    Config { port: 8080, folder: "MultiplayerFiles", auth: true, chat: true, identify: false }
+}
+@derive(std.Json)
+pub struct IsAliveInfo { pub authVersion: i32, pub chatVersion: i32 }
+pub fn features(c: Config) -> IsAliveInfo {
+    IsAliveInfo { authVersion: if c.auth { 1 } else { 0 }, chatVersion: if c.chat { 1 } else { 0 } }
+}
+@derive(Copy, Eq)
+pub enum Principal { Missing, Unregistered, Verified, Rejected }
+pub fn auth_status(enabled: bool, user: Principal, new_password_length: Option<i32>) -> i32 {
+    if !enabled { return 404 }
+    if user == .Missing { return 400 }
+    if user == .Rejected { return 401 }
+    if new_password_length is .Some(n) {
+        if n < 6 { return 400 }
+        return 200
+    }
+    if user == .Unregistered { return 204 }
+    200
+}
+pub fn valid_filename(name: str) -> bool {
+    if name.len() != 36 && !(name.len() == 44 && name.ends_with("_Preview")) { return false }
+    let i = 0i32
+    for c: u32 in name.chars() {
+        if i == 36 { break }
+        if i == 8 || i == 13 || i == 18 || i == 23 {
+            if c != 45 { return false }
+        } else if !(c >= 48 && c <= 57) && !(c >= 97 && c <= 102) { return false }
+        i += 1
+    }
+    i == 36
+}
+pub fn read_status(name: str, exists: bool) -> i32 {
+    if !valid_filename(name) { return 400 }
+    if !exists { return 404 }
+    200
+}
+pub fn write_status(name: str, exists: bool, auth: bool, user: Principal, declared: Option<i64>, chunks: Vec<i64>) -> i32 {
+    if !valid_filename(name) { return 400 }
+    let remaining = 33554432i64
+    if (declared ?? 0) > remaining { return 413 }
+    if user == .Missing { return 400 }
+    if exists && auth && user == .Rejected { return 401 }
+    for count in chunks {
+        if count < 0 { return 400 }
+        if count > remaining { return 413 }
+        remaining -= count
+    }
+    200
+}
+
+pub struct Membership { pub session: u64, pub game: str }
+pub struct Rooms { pub members: Vec<Membership> }
+pub enum Response { Chat(str, str, Option<str>), JoinSuccess(Vec<str>), Error(str) }
+pub fn chat_allowed(enabled: bool, user: Principal, frame_bytes: u64) -> bool {
+    enabled && user == .Verified && frame_bytes <= 65536
+}
+pub fn Rooms.subscribed(r: Rooms, session: u64, game: str) -> bool {
+    for m in r.members {
+        if m.session == session && m.game == game { return true }
+    }
+    false
+}
+// Host normalizes UUID strings as Kotlin Uuid.parse does before dispatch.
+pub fn Rooms.join(mut r: Rooms, session: u64, ids: Vec<str>) -> Response {
+    let accepted: Vec<str> = []
+    for id in ids {
+        if id.len() != 36 || !valid_filename(id) { continue }
+        accepted.push(id.clone())
+        if !r.subscribed(session, id) {
+            r.members.push(Membership { session: session, game: id.clone() })
+        }
+    }
+    .JoinSuccess(accepted)
+}
+pub fn Rooms.leave(mut r: Rooms, session: u64, ids: Option<Vec<str>>) {
+    let kept: Vec<Membership> = []
+    for m in r.members {
+        if m.session == session {
+            if ids is .Some(games) {
+                if games.contains(m.game) { continue }
+            } else { continue }
+        }
+        kept.push(m.clone())
+    }
+    r.members = kept
+}
+pub struct Delivery { pub recipients: Vec<u64>, pub response: Response }
+pub fn Rooms.publish(mut r: Rooms, sender: u64, game: str, civ: str, message: str, active: Vec<u64>) -> Delivery {
+    let recipients: Vec<u64> = [sender]
+    if game.len() != 36 || !valid_filename(game) {
+        return Delivery { recipients: recipients, response: .Chat("Server", "Invalid gameId: '${game}'. Cannot relay the message!", .None) }
+    }
+    if !r.subscribed(sender, game) {
+        return Delivery { recipients: recipients, response: .Error("You are not subscribed to this channel!") }
+    }
+    let targets: Vec<u64> = []
+    let kept: Vec<Membership> = []
+    for m in r.members {
+        if m.game == game {
+            if !active.contains(m.session) { continue }
+            targets.push(m.session)
+        }
+        kept.push(m.clone())
+    }
+    r.members = kept
+    Delivery { recipients: targets, response: .Chat(civ.clone(), message.clone(), .Some(game.clone())) }
+}
+pub fn main() {
+    let info = std.json.encode(features(defaults()))
+}

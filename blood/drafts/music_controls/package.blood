@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/extensions/MusicControls.kt
+Package { name: "music_controls", caps: [], entry: "music_controls.main" }

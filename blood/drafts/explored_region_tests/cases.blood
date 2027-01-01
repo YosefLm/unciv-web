@@ -1,0 +1,10 @@
+// Original: tests/src/com/unciv/logic/civilization/ExploredRegionTests.kt
+namespace explored_region_tests
+
+pub fn extent(low: i32, high: i32, size: i32) -> bool { size == high - low + 1 }
+pub fn wrapped(initial: i32, expanded: i32, height: i32) -> bool { initial == 3 && expanded == 5 && height == 1 }
+pub fn independent_copy(width: i32, height: i32) -> bool { width == 1 && height == 1 }
+
+pub fn main() {
+    let _ = wrapped(3, 5, 1)
+}

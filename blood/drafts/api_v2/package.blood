@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/ApiV2.kt
+Package { name: "api_v2", entry: "api_v2.main", caps: [] }

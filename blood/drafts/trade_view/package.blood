@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/view/TradeView.kt
+Package { name: "trade_view", entry: "trade_view.main", caps: [] }

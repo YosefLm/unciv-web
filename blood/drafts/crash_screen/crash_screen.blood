@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/crashhandling/CrashScreen.kt
+namespace crash_screen
+
+pub struct Bounds { pub width: f32, pub minimum: f32, pub maximum: f32 }
+pub fn error_scroll(width: f32, height: f32) -> Bounds {
+    .{ width: width * 0.7, minimum: height * 0.2, maximum: height * 0.5 }
+}
+pub fn mod_sections(has_game: bool, visual_count: i32) -> Vec<str> {
+    let sections: Vec<str> = []
+    if has_game { sections.push("Save Mods") }
+    if visual_count > 0 { sections.push("Permanent audiovisual Mods") }
+    sections
+}
+
+pub fn main() {
+    let _ = error_scroll(900.0, 640.0)
+}

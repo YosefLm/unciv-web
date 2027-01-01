@@ -1,0 +1,27 @@
+// Original: core/src/com/unciv/models/ruleset/tech/Era.kt
+namespace era
+
+pub fn resolve(configured: str, exists: bool, fallback: str, unused_worker: bool) -> str {
+    if exists || unused_worker { return configured.clone() }
+    fallback.clone()
+}
+pub fn starting_units(settler: str, settlers: i32, worker: str, workers: i32, military: str, troops: i32) -> Vec<str> {
+    let result: Vec<str> = []
+    let i: i32 = 0
+    while i < settlers { result.push(settler.clone())
+        i += 1
+    }
+    i = 0
+    while i < workers { result.push(worker.clone())
+        i += 1
+    }
+    i = 0
+    while i < troops { result.push(military.clone())
+        i += 1
+    }
+    result
+}
+
+pub fn main() {
+    let _ = starting_units("Settler", 1, "Worker", 0, "Warrior", 1)
+}

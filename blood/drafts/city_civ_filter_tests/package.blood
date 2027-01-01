@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/filter/CityCivFilterTests.kt
+Package { name: "city_civ_filter_tests", caps: [], entry: "city_civ_filter_tests.main" }

@@ -1,0 +1,14 @@
+// Original: core/src/com/unciv/logic/map/MapVisualization.kt
+namespace map_visualization
+
+pub fn unit_history(own: bool, current_visible: bool, memories: Vec<bool>) -> bool {
+    if own { return true }
+    if !current_visible { return false }
+    for visible in memories { if !visible { return false } }
+    true
+}
+pub fn attack(own: bool, source: bool, target: bool) -> bool { own || source || target }
+
+pub fn main() {
+    let _ = unit_history(false, true, [true, false])
+}

@@ -1,0 +1,30 @@
+// Original: core/src/com/unciv/ui/screens/basescreen/TutorialController.kt
+namespace tutorial_controller
+
+pub struct Queue { pub pending: Vec<i32>, pub shown: Map<i32,bool>, pub active: bool }
+pub fn enqueue(mut q: Queue, id: i32) {
+    for item in q.pending { if item == id { return } }
+    q.pending.push(id)
+}
+pub fn next(mut q: Queue, enabled: bool) -> Option<i32> {
+    if !enabled || q.active || q.pending.len() == 0 { return .None }
+    q.active = true
+    .Some(q.pending[0])
+}
+// Return whether the host needs to save settings.
+pub fn finish(mut q: Queue, id: i32) -> bool {
+    q.active = false
+    let rest: Vec<i32> = Vec.new()
+    for item in q.pending { if item != id { rest.push(item) } }
+    q.pending = move rest
+    if q.shown.lookup(id) is .Some { return false }
+    q.shown.insert(id, true)
+    true
+}
+
+pub fn main() {
+    let q = Queue { pending: Vec.new<i32>(), shown: Map.new<i32,bool>(), active: false }
+    enqueue(mut q, 1)
+    let _ = next(mut q, true)
+    let _ = finish(mut q, 1)
+}

@@ -1,0 +1,174 @@
+// Original: core/src/com/unciv/ui/audio/MusicController.kt
+namespace music_controller
+
+@derive(Copy, Eq)
+pub enum State { Idle, Cleanup, Playing, PlaySingle, Silence, Pause, PauseOnShutdown, Shutdown }
+@derive(Copy, Eq)
+pub enum Slot { Current, Next, Overlay }
+pub struct Controller {
+    pub state: State = .Idle
+    pub history: Vec<str> = []
+    pub silence: i32 = 0
+    pub silence_length: i32
+    pub volume: f32
+    pub rate: f32 = 20.0
+    pub overlay_pausing: bool = false
+}
+pub struct File { pub path: str, pub stem: str }
+pub struct Flags {
+    pub require_prefix: bool = false
+    pub require_suffix: bool = false
+    pub use_default: bool = false
+    pub single: bool = false
+    pub slow: bool = false
+}
+
+// Host supplies shuffled local files. Stable tie resolution preserves that order.
+pub fn choose(c: Controller, files: [File], prefix: str, suffix: str, flags: Flags, local_default: Option<str>) -> Option<str> {
+    if c.volume == 0.0 { return .None }
+    if flags.use_default && local_default is .Some(_) { return local_default.clone() }
+    let best: Option<str> = .None
+    let minimum: i32 = 8
+    for file in files {
+        let score: i32 = 0
+        if !file.stem.starts_with(prefix) {
+            if flags.require_prefix { continue }
+            score += 4
+        }
+        if !file.stem.ends_with(suffix) {
+            if flags.require_suffix { continue }
+            score += 2
+        }
+        for previous in c.history { if previous == file.path { score += 1; break } }
+        if score < minimum { minimum = score; best = .Some(file.path.clone()) }
+    }
+    best
+}
+
+// Slot operations tolerate missing tracks. tick returns whether the track is idle.
+// shutdown_tick returns true for an absent or fully faded track.
+pub trait Host {
+    fn exists(h: Self, slot: Slot) -> bool
+    fn ready(h: Self, slot: Slot) -> bool
+    fn playing(h: Self, slot: Slot) -> bool
+    fn fading_in(h: Self, slot: Slot) -> bool
+    fn idle(h: Self, slot: Slot) -> bool
+    fn play(mut h: Self, slot: Slot) -> bool
+    fn fade(mut h: Self, slot: Slot, inward: bool, step: f32)
+    fn tick(mut h: Self, slot: Slot) -> bool
+    fn shutdown_tick(mut h: Self, slot: Slot) -> bool
+    fn promote_next(mut h: Self)
+    fn clear(mut h: Self, slot: Slot)
+    fn choose_track(mut h: Self)
+    fn notify(mut h: Self)
+    fn timer(mut h: Self, running: bool)
+    fn gain(mut h: Self, slot: Slot, level: f32)
+}
+
+priv fn running(s: State) -> bool { s == .Playing || s == .PlaySingle }
+
+pub fn step(rate: f32, speed: f32) -> f32 {
+    let factor = speed
+    if factor < 0.001 { factor = 0.001 }
+    if factor > 1000.0 { factor = 1000.0 }
+    1.0 / (0.9 * rate) * factor
+}
+
+// Called after the host has loaded a local track into Next at zero fade volume.
+pub fn loaded<H: Host>(mut c: Controller, mut h: H, path: str, flags: Flags) {
+    let recent: Vec<str> = []
+    let start: u64 = 0
+    if c.history.len() >= 8 { start = c.history.len() - 7 }
+    for i in start..c.history.len() { recent.push(c.history[i].clone()) }
+    recent.push(path.clone())
+    c.history = recent
+    h.play(.Next)
+    let amount = step(c.rate, 1.0)
+    if flags.slow { amount /= 5.0 }
+    h.fade(.Next, true, amount)
+    if running(c.state) { h.fade(.Current, false, amount) }
+    else if c.state == .Pause && h.idle(.Current) { h.clear(.Current) }
+    c.state = if flags.single { .PlaySingle } else { .Playing }
+    h.timer(true)
+}
+
+pub fn shutdown<H: Host>(mut c: Controller, mut h: H) {
+    c.state = .Idle
+    h.notify()
+    h.timer(false)
+    h.clear(.Next)
+    h.clear(.Current)
+    h.clear(.Overlay)
+    c.history.clear()
+}
+
+pub fn tick<H: Host>(mut c: Controller, mut h: H) {
+    if h.exists(.Overlay) {
+        h.tick(.Overlay)
+        if h.ready(.Overlay) && !c.overlay_pausing && !h.playing(.Overlay) { h.clear(.Overlay) }
+    }
+    if running(c.state) {
+        if !h.exists(.Current) {
+            if !h.exists(.Next) {
+                c.silence = 0
+                c.state = if c.state == .PlaySingle { .Shutdown } else { .Silence }
+                h.notify()
+            } else if h.ready(.Next) {
+                h.promote_next()
+                if h.play(.Current) { h.notify() }
+                else { c.silence = -c.silence_length - 1000; c.state = .Silence }
+            }
+        } else if !h.playing(.Current) { h.clear(.Current) }
+        else {
+            if h.tick(.Current) { h.clear(.Current) }
+            let _ = h.tick(.Next)
+        }
+    } else if c.state == .Silence {
+        c.silence += 1
+        if c.silence > c.silence_length { c.silence = 0; h.choose_track() }
+    } else if c.state == .Shutdown {
+        if h.shutdown_tick(.Current) && h.shutdown_tick(.Next) { c.state = .Cleanup }
+    } else if c.state == .Cleanup { shutdown(mut c, mut h) }
+    else if c.state == .Pause || c.state == .PauseOnShutdown { let _ = h.tick(.Current) }
+}
+
+pub fn pause<H: Host>(mut c: Controller, mut h: H, speed: f32, closing: bool) {
+    if !running(c.state) && c.state != .Silence { return }
+    c.state = if closing { .PauseOnShutdown } else { .Pause }
+    h.fade(.Current, false, step(c.rate, speed))
+    if h.fading_in(.Next) { h.fade(.Next, false, 0.0) }
+    c.overlay_pausing = true
+    h.fade(.Overlay, false, 0.0)
+}
+
+pub fn resume<H: Host>(mut c: Controller, mut h: H, speed: f32) {
+    if (c.state == .Pause || c.state == .PauseOnShutdown) && h.ready(.Current) {
+        h.fade(.Current, true, step(c.rate, speed))
+        c.state = .Playing
+        let _ = h.play(.Current)
+    } else if c.state == .Cleanup || c.state == .Pause { h.choose_track() }
+    if h.ready(.Overlay) && !h.playing(.Overlay) {
+        h.fade(.Overlay, true, 0.0)
+        let _ = h.play(.Overlay)
+    }
+}
+
+pub fn fadeout<H: Host>(mut c: Controller, mut h: H, duration: f32) {
+    let amount = 1.0 / c.rate / duration
+    h.fade(.Current, false, amount)
+    h.fade(.Next, false, amount)
+    h.fade(.Overlay, false, amount)
+    c.state = .Shutdown
+}
+
+pub fn set_volume<H: Host>(mut c: Controller, mut h: H, volume: f32) {
+    c.volume = volume
+    if volume.to_f64() < 0.01 { shutdown(mut c, mut h) }
+    else if h.playing(.Current) { h.gain(.Current, volume * 0.6) }
+}
+
+pub fn main() {
+    let controller = Controller { silence_length: 40, volume: 0.5 }
+    let files: Vec<File> = []
+    let selected = choose(controller, files, "", "Ambient", Flags {}, .None)
+}

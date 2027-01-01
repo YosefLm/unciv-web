@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/layers/TileMapLayer.kt
+Package { name: "tile_map_layer", caps: [], entry: "tile_map_layer.main" }

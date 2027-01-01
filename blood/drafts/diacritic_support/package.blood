@@ -1,0 +1,6 @@
+// Original: core/src/com/unciv/ui/components/fonts/DiacriticSupport.kt
+Package {
+    name: "diacritic_support"
+    entry: "diacritic_support.main"
+    caps: []
+}

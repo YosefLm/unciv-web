@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/EmpireOverviewTab.kt
+Package { name: "empire_overview_tab", caps: [], entry: "empire_overview_tab.main" }

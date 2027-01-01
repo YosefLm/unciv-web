@@ -1,0 +1,18 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/CitizenManagementTable.kt
+namespace citizen_management_table
+
+pub fn show_focus(enabled: bool, faith: bool, religion: bool) -> bool {
+    enabled && (!faith || religion)
+}
+pub fn binding(can_change: bool, selected: bool, shortcut: str) -> str {
+    if can_change && selected { return shortcut.clone() }
+    "None"
+}
+pub fn placement(focus: str, index: i32) -> i32 {
+    if focus == "NoFocus" || focus == "Manual" { return -1 }
+    index % 4
+}
+
+pub fn main() {
+    let _ = show_focus(true, true, false)
+}

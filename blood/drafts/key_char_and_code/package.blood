@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/input/KeyCharAndCode.kt
+Package { name: "key_char_and_code", caps: [], entry: "key_char_and_code.main" }

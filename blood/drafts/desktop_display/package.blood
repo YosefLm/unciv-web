@@ -1,0 +1,2 @@
+// Original: desktop/src/com/unciv/app/desktop/DesktopDisplay.kt
+Package { name: "desktop_display", caps: [], entry: "desktop_display.main" }

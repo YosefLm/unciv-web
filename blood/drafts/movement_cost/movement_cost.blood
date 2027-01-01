@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/logic/map/mapunit/movement/MovementCost.kt
+namespace movement_cost
+
+pub fn adjacent(immobile: bool, crossing: bool, from_water: bool, embark: f32, disembark: f32, controlled: bool, flat: bool, terrain: f32) -> f32 {
+    if immobile { return 100.0 }
+    if crossing {
+        if from_water { return disembark }
+        return embark
+    }
+    if controlled { return 100.0 }
+    if flat { return 1.0 }
+    terrain
+}
+pub fn escorted(own: f32, escort: f32, together: bool) -> f32 {
+    if together && escort > own { return escort }
+    own
+}
+
+pub fn main() {
+    let _ = escorted(1.0, 2.0, true)
+}

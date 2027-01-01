@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/unit/BaseUnitCost.kt
+Package { name: "base_unit_cost", entry: "base_unit_cost.main", caps: [] }

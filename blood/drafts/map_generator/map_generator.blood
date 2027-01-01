@@ -1,0 +1,21 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/MapGenerator.kt
+namespace map_generator
+
+pub struct Climate { pub min_temp: f64, pub max_temp: f64, pub min_humidity: f64, pub max_humidity: f64 }
+pub fn matches(bounds: Climate, temperature: f64, humidity: f64) -> bool {
+    bounds.min_temp < temperature && temperature <= bounds.max_temp &&
+    bounds.min_humidity < humidity && humidity <= bounds.max_humidity
+}
+pub fn snow(bounds: Climate, land: bool, rare: bool) -> bool {
+    land && bounds.min_temp <= -1.0 && bounds.max_temp <= -0.5 &&
+    bounds.min_humidity >= -0.1 && bounds.max_humidity >= 1.0 && !rare
+}
+pub fn base(kind: str, tile_kind: str, same_freshwater: bool, same_coast: bool, same_chains: bool, occurs_on_last: bool) -> bool {
+    if kind == "Water" { return tile_kind == kind && same_freshwater && same_coast }
+    if kind == "Land" { return tile_kind == kind && same_chains }
+    occurs_on_last
+}
+
+pub fn main() {
+    let _ = base("Land", "Water", false, false, true, false)
+}

@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/basescreen/SceneDebugMode.kt
+namespace scene_debug_mode
+
+pub enum Mode { Off, Tables, All }
+pub struct Flags { pub label: str, pub basic: bool, pub parent: bool, pub tables: bool, pub all: bool, pub overlay: bool }
+pub fn next(mode: Mode) -> Mode { match mode { .Off => .Tables, .Tables => .All, .All => .Off } }
+pub fn flags(mode: Mode) -> Flags {
+    let tables = mode is .Tables
+    let all = mode is .All
+    let label = if tables { "Tables" } else if all { "All actors" } else { "Off" }
+    .{ label: label.clone(), basic: tables || all, parent: false, tables, all, overlay: tables || all }
+}
+
+pub fn main() {
+    let _ = flags(next(.Off))
+}

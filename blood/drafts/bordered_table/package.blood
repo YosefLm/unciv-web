@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/widgets/BorderedTable.kt
+Package { name: "bordered_table", caps: [], entry: "bordered_table.main" }

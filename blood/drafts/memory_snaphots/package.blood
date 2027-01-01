@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/testing/MemorySnaphots.kt
+Package { name: "memory_snaphots", caps: [], entry: "memory_snaphots.main" }

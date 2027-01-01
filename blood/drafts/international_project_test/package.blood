@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/civilization/InternationalProjectTest.kt
+Package { name: "international_project_test", caps: [], entry: "international_project_test.main" }

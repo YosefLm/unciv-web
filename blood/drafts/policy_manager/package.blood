@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/managers/PolicyManager.kt
+Package { name: "policy_manager", caps: [], entry: "policy_manager.main" }

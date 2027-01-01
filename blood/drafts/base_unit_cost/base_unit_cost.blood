@@ -1,0 +1,106 @@
+// Original: core/src/com/unciv/models/ruleset/unit/BaseUnitCost.kt
+// Original: core/src/com/unciv/models/ruleset/unit/BaseUnit.kt
+// Original: core/src/com/unciv/models/ruleset/IConstruction.kt
+// Original: core/src/com/unciv/ui/components/extensions/FormattingExtensions.kt
+namespace base_unit_cost
+
+// Host selects matching uniques in city state, or civilization state without a city.
+pub struct BaseUnitCost {
+    pub cost: i32
+    pub cities: i32
+    pub previously_built: i32
+    pub per_city: Vec<i32>
+    pub when_built: Vec<i32>
+    pub percentage_changes: Vec<f32>
+    pub city_state: bool
+    pub human: bool
+    pub human_modifier: f32
+    pub ai_modifier: f32
+    pub production_speed: f32
+}
+
+pub struct IncreasingPrice { pub base: i32, pub increment: i32 }
+
+// One city, unit and stat. Each group contains only matching stat and unit
+// filters. Apply the city filter to all except production-based offers.
+pub struct PurchaseOptions {
+    pub increasing: Vec<IncreasingPrice>
+    pub production_factors: Vec<i32>
+    pub with_stat: bool
+    pub fixed_amounts: Vec<i32>
+    pub previously_bought: i32
+    pub era_cost: i32
+    pub stat_speed: f32
+    pub unit_discounts: Vec<f32>
+    pub item_discounts: Vec<f32>
+    pub generic_base_cost: Option<f32>
+}
+
+priv fn percent(change: f32) -> f32 { 1.0 + change / 100.0 }
+
+priv fn kotlin_int(value: f64) -> i32 {
+    if value != value { return 0 }
+    if value >= 2147483647.0 { return 2147483647 }
+    if value <= -2147483648.0 { return -2147483648 }
+    value.to_i32()
+}
+
+@overflow(wrap)
+pub fn BaseUnitCost.get_production_cost(unit: BaseUnitCost) -> i32 {
+    let cost = unit.cost.to_f32()
+    for amount in unit.per_city { cost += (unit.cities * amount).to_f32() }
+    for amount in unit.when_built { cost += (unit.previously_built * amount).to_f32() }
+    for change in unit.percentage_changes { cost *= percent(change) }
+    let modifier = if unit.city_state { 1.5 } else if unit.human { unit.human_modifier } else { unit.ai_modifier }
+    cost *= modifier
+    cost *= unit.production_speed
+    kotlin_int(cost.to_f64())
+}
+
+pub fn PurchaseOptions.can_be_purchased_with_stat(p: PurchaseOptions) -> bool {
+    !p.increasing.is_empty() || !p.production_factors.is_empty() || p.with_stat || !p.fixed_amounts.is_empty()
+}
+
+@overflow(wrap)
+pub fn BaseUnitCost.get_base_buy_costs(unit: BaseUnitCost, p: PurchaseOptions) -> Vec<f32> {
+    let costs: Vec<f32> = []
+    for offer in p.increasing {
+        let n = p.previously_bought
+        let amount = offer.base.to_f32() + offer.increment.to_f32() / 2.0 * (n * n + n).to_f32()
+        costs.push(kotlin_int(amount.to_f64()).to_f32() * p.stat_speed)
+    }
+    if !p.production_factors.is_empty() {
+        let production = unit.get_production_cost()
+        for factor in p.production_factors { costs.push((production * factor).to_f32()) }
+    }
+    if p.with_stat { costs.push(p.era_cost.to_f32() * p.stat_speed) }
+    for amount in p.fixed_amounts { costs.push(amount.to_f32() * p.stat_speed) }
+    costs
+}
+
+@overflow(wrap)
+pub fn BaseUnitCost.get_stat_buy_cost(unit: BaseUnitCost, p: PurchaseOptions) -> Option<i32> {
+    let costs = unit.get_base_buy_costs(p)
+    let base = p.generic_base_cost
+    if !costs.is_empty() {
+        let lowest = costs[0]
+        for amount in costs { lowest = std.num.min(lowest, amount) }
+        base = .Some(lowest)
+    }
+    let value = base ?? return .None
+    let cost = value.to_f64()
+    for change in p.unit_discounts { cost *= percent(change).to_f64() }
+    for change in p.item_discounts { cost *= percent(change).to_f64() }
+    .Some(kotlin_int(cost / 10.0) * 10)
+}
+
+pub fn main() {
+    let unit = BaseUnitCost { cost: 60, cities: 2, previously_built: 1, per_city: [5],
+        when_built: [10], percentage_changes: [20.0], city_state: false, human: true,
+        human_modifier: 1.0, ai_modifier: 0.8, production_speed: 1.0 }
+    let options = PurchaseOptions { increasing: [IncreasingPrice { base: 100, increment: 10 }],
+        production_factors: [2], with_stat: true, fixed_amounts: [250], previously_bought: 2,
+        era_cost: 200, stat_speed: 1.0, unit_discounts: [-20.0], item_discounts: [], generic_base_cost: .None }
+    let _ = options.can_be_purchased_with_stat()
+    let _ = unit.get_stat_buy_cost(options)
+}

@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/tabs/MapEditorSaveTab.kt
+namespace map_editor_save_tab
+
+pub fn file_height(stage: f32, header: f32, field: f32, buttons: f32) -> f32 {
+    stage - header - field - buttons - 22.0
+}
+pub fn name_or_default(blank: bool, name: str) -> str {
+    if blank { return "My new map" }
+    name.clone()
+}
+pub fn delete_color(chosen: bool) -> str { if chosen { "SCARLET" } else { "BROWN" } }
+
+pub fn main() {
+    let _ = name_or_default(true, "")
+}

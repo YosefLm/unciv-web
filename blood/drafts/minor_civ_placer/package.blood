@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/mapregions/MinorCivPlacer.kt
+Package { name: "minor_civ_placer", caps: [], entry: "minor_civ_placer.main" }

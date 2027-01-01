@@ -304,6 +304,11 @@ async function capture(url, dir, last) {
             }
             if (name === '03-world' && process.env.BLOOD_WORLD === '1') {
                 await require('./world.cjs').capture(page, dir);
+                // Keep actual screen traffic separate from the synthetic route probes.
+                if (process.env.BLOOD_EXPECT_CALLS === '1') {
+                    const observed = await page.evaluate(() => window.bloodUsage);
+                    fs.writeFileSync(path.join(dir, 'screen-usage.json'), JSON.stringify(observed, null, 2));
+                }
                 await checkUnitRoute(page, dir);
                 if (errors.length) throw Error(errors.join('\n'));
             }

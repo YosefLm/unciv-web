@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/pickerscreens/PromotionScreenColors.kt
+namespace promotion_screen_colors
+
+pub struct Palette {
+    pub default_color: [f32; 4], pub selected: [f32; 4], pub path_to_selection: [f32; 4],
+    pub promoted: [f32; 4], pub promoted_text: [f32; 4], pub pickable: [f32; 4],
+    pub prerequisite: [f32; 4], pub group_lines: [f32; 4], pub other_lines: [f32; 4]
+}
+pub fn palette() -> Palette {
+    let c = 17.0f32 / 255.0
+    .{ default_color: [c,c,c,1.0], selected: [0.2824,0.5765,0.6863,1.0],
+       path_to_selection: [0.1882,0.3843,0.4575,1.0], promoted: [0.8,0.6745,0.0,1.0],
+       promoted_text: [0.16,0.1349,0.0,1.0], pickable: [0.1098,0.3137,0.0,1.0],
+       prerequisite: [0.4,0.5,0.8,1.0], group_lines: [1.0,1.0,1.0,1.0], other_lines: [0.0,0.0,0.0,0.0] }
+}
+
+pub fn main() {
+    let _ = palette()
+}

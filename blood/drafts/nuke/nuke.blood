@@ -1,0 +1,25 @@
+// Original: core/src/com/unciv/logic/battle/Nuke.kt
+namespace nuke
+
+// City and terrain rules. The game host supplies seeded rolls and applies effects.
+pub fn destroy_city(strength: i32, population: i32, destroyable: bool) -> bool {
+    destroyable && (strength > 2 || (strength > 1 && population < 5))
+}
+pub fn population_percent(strength: i32, roll_a: i32, roll_b: i32) -> i32 {
+    if strength == 0 { return 0 }
+    if strength == 1 { return 30 + roll_a + roll_b }
+    if strength == 2 { return 60 + roll_a + roll_b }
+    100
+}
+pub fn fallout(water: bool, impassable: bool, existing: bool) -> bool {
+    !water && !impassable && !existing
+}
+pub fn improvement(present: bool, fixed: bool, unpillagable: bool) -> str {
+    if !present || fixed { return "keep" }
+    if unpillagable { return "remove" }
+    "pillage"
+}
+
+pub fn main() {
+    let _ = destroy_city(2, 4, true)
+}

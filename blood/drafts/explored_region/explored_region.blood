@@ -1,0 +1,12 @@
+// Original: core/src/com/unciv/logic/civilization/ExploredRegion.kt
+namespace explored_region
+
+pub fn contains(empty: bool, left: i32, right: i32, top: i32, bottom: i32, longitude: i32, latitude: i32) -> bool {
+    if empty || latitude > top || latitude < bottom { return false }
+    if left >= right { return longitude <= left && longitude >= right }
+    longitude <= left || longitude >= right
+}
+
+pub fn main() {
+    let _ = contains(false, -8, 8, 3, -3, 9, 0)
+}

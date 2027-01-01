@@ -1,0 +1,269 @@
+// Original: core/src/com/unciv/logic/civilization/transients/CivInfoStatsForNextTurn.kt
+namespace civ_info_stats_for_next_turn
+
+// Stat order: production, food, gold, science, culture, happiness, faith.
+// Host resolves matching uniques, city filters and resource visibility.
+pub struct CivInfoStatsForNextTurn {
+    pub happiness: i32 = 0
+    pub stats_for_next_turn: [f32; 7] = [0.0; 7]
+}
+pub struct UnitCost { pub garrisoned: bool, pub discounts: Vec<f32> }
+pub struct Maintenance {
+    pub free_extra: i32
+    pub free_garrisons: bool
+    pub units: Vec<UnitCost>
+    pub turns: i32
+    pub turn_limit: i32
+    pub human: bool
+    pub ai_modifier: f32
+}
+
+priv fn factor(percent: f32) -> f32 { 1.0 + percent / 100.0 }
+
+pub fn unit_maintenance(m: Maintenance) -> i32 {
+    let total: f32 = 0.0
+    let free: Vec<f32> = []
+    let count = std.num.max(0, 3 + m.free_extra).to_u64()
+    for unit in m.units {
+        if m.free_garrisons && unit.garrisoned { continue }
+        let cost: f32 = 1.0
+        for discount in unit.discounts { cost *= factor(discount) }
+        total += cost
+        // Keep a min-heap of the most expensive units, which are free.
+        if count == 0 { continue }
+        let index = free.len()
+        free.push(cost)
+        while index > 0 {
+            let parent = (index - 1) / 2
+            if free[parent] <= cost { break }
+            free[index] = free[parent]
+            index = parent
+        }
+        free[index] = cost
+        if free.len() > count {
+            let tail = free.pop() ?? return 0
+            let i = 0u64
+            while i * 2 + 1 < free.len() {
+                let child = i * 2 + 1
+                if child + 1 < free.len() && free[child + 1] < free[child] { child += 1 }
+                if tail <= free[child] { break }
+                free[i] = free[child]
+                i = child
+            }
+            free[i] = tail
+        }
+    }
+    let exempt: f32 = 0.0
+    for item in free { exempt += item }
+    let progress = std.num.min(m.turns.to_f32() / m.turn_limit.to_f32(), 1.0)
+    let base = 0.5f32 * std.num.max(0.0f32, total - exempt) * (1.0 + progress)
+    let exponent: f32 = 1.0 + progress / 3.0
+    let cost = std.f64.pow(base.to_f64(), exponent.to_f64()).to_f32()
+    if !m.human { cost *= m.ai_modifier }
+    cost.to_i32()
+}
+
+pub struct Charge { pub stat: u64, pub amount: f32, pub all_maintenance: bool }
+pub struct TileCost {
+    pub neutral: bool
+    pub city_center: bool
+    pub ignored: bool
+    pub unpillaged_road: Vec<Charge>
+    pub unpillaged_improvement: Vec<Charge>
+}
+
+pub fn transportation_upkeep(tiles: [TileCost], changes: [f32]) -> [f32; 7] {
+    let costs: [f32; 7] = [0.0; 7]
+    for t in tiles {
+        if !t.neutral && (t.city_center || t.ignored) { continue }
+        for charge in t.unpillaged_road {
+            if !t.neutral || charge.all_maintenance { costs[charge.stat] += charge.amount }
+        }
+        if !t.neutral {
+            for charge in t.unpillaged_improvement { costs[charge.stat] += charge.amount }
+        }
+    }
+    for change in changes { for i in 0..7 { costs[i] *= factor(change) } }
+    costs
+}
+
+pub struct PopBonus { pub amount: f64, pub divisor: i32, pub matching_populations: Vec<i32> }
+pub struct Supply {
+    pub base_with_bonuses: i32
+    pub per_city_with_bonuses: i32
+    pub populations: Vec<i32>
+    pub per_population: f64 = 0.5
+    pub bonuses: Vec<PopBonus>
+    pub major_ai: bool
+    pub ai_modifier: f32
+}
+
+pub fn supply_from_population(s: Supply) -> i32 {
+    let population: i32 = 0
+    for n in s.populations { population += n }
+    let supply = population.to_f64() * s.per_population
+    for bonus in s.bonuses {
+        let applicable: i32 = 0
+        for n in bonus.matching_populations { applicable += n / bonus.divisor }
+        supply += bonus.amount * applicable.to_f64()
+    }
+    supply.to_i32()
+}
+
+pub fn unit_supply(s: Supply) -> i32 {
+    let supply = s.base_with_bonuses + s.populations.len().to_i32() * s.per_city_with_bonuses + supply_from_population(s)
+    if s.major_ai { (supply.to_f32() * (1.0 + s.ai_modifier)).to_i32() } else { supply }
+}
+
+pub fn supply_deficit(s: Supply, units: i32) -> i32 { std.num.max(0, units - unit_supply(s)) }
+pub fn production_penalty(deficit: i32) -> f32 { -std.num.min(deficit.to_f32() * 10.0, 70.0) }
+
+pub struct Entry { pub key: str, pub stats: [f32; 7] }
+pub struct Percent { pub stat: u64, pub percent: f32 }
+pub struct Ledger { pub rows: Map<str, [f32; 7]> }
+
+priv fn Ledger.add(mut ledger: Ledger, key: str, values: [f32; 7]) {
+    let row = ledger.rows.lookup_str(key) ?? [0.0f32; 7]
+    for i in 0..7 { row[i] += values[i] }
+    ledger.rows.insert(key.clone(), row)
+}
+
+pub enum Source {
+    FollowingCities(i32), Followers(i32, f32), Policies(i32, i32),
+    Direct(str, bool), Reserve(i32, i32), NaturalWonder
+}
+pub struct Bonus { pub source: Source, pub stats: [f32; 7] }
+
+// Direct's boolean excludes building and wonder sources. Policy counts exclude branch completions.
+pub fn global_stats(bonuses: [Bonus], wonders: i32, city_state_changes: [Percent]) -> Ledger {
+    let result = Ledger { rows: Map.new() }
+    let natural: [f32; 7] = [0.0; 7]
+    natural[5] = 1.0
+    for b in bonuses {
+        let row = b.stats.clone()
+        match b.source {
+            .FollowingCities(n) => {
+                for i in 0..7 { row[i] *= n.to_f32() }
+                result.add("Religion", row)
+            }
+            .Followers(n, divisor) => {
+                for i in 0..7 { row[i] = row[i] * n.to_f32() / divisor }
+                result.add("Religion", row)
+            }
+            .Policies(n, divisor) => {
+                for i in 0..7 { row[i] *= (n / divisor).to_f32() }
+                result.add("Policies", row)
+            }
+            .Direct(key, excluded) => { if !excluded { result.add(key, row) } }
+            .Reserve(n, divisor) => {
+                for i in 0..7 { row[i] *= (n / divisor).to_f32() }
+                result.add("Stats", row)
+            }
+            .NaturalWonder => { for i in 0..7 { natural[i] += row[i] } }
+        }
+    }
+    for i in 0..7 { natural[i] *= wonders.to_f32() }
+    result.add("Natural Wonders", natural)
+    if result.rows.lookup_str("City-States") is .Some(values) {
+        let row = values.clone()
+        for change in city_state_changes { row[change.stat] *= factor(change.percent) }
+        result.rows.insert("City-States", row)
+    }
+    result
+}
+
+pub struct Turn {
+    pub city_rows: Vec<Entry>
+    pub allied_city_states: Vec<[f32; 7]>
+    pub allied_percent: Vec<Percent>
+    pub transport: [f32; 7]
+    pub unit_upkeep: i32
+    pub happiness: i32
+    pub excess_conversion: Vec<Percent>
+    pub gold: i32
+    pub trade: i32
+}
+
+pub fn next_turn(t: Turn, globals: Ledger) -> Ledger {
+    let result = Ledger { rows: Map.new() }
+    for row in t.city_rows { result.add(row.key, row.stats) }
+    for ally in t.allied_city_states {
+        for change in t.allied_percent {
+            let row: [f32; 7] = [0.0; 7]
+            row[change.stat] = ally[change.stat] * change.percent / 100.0
+            result.add("City-States", row)
+        }
+    }
+    let transport: [f32; 7] = [0.0; 7]
+    for i in 0..7 { transport[i] = -t.transport[i] }
+    result.rows.insert("Transportation upkeep", transport)
+    let upkeep: [f32; 7] = [0.0; 7]
+    upkeep[2] = -t.unit_upkeep.to_f32()
+    result.rows.insert("Unit upkeep", upkeep)
+    if t.happiness > 0 {
+        let converted: [f32; 7] = [0.0; 7]
+        for c in t.excess_conversion { converted[c.stat] += c.percent / 100.0 * t.happiness.to_f32() }
+        result.add("Policies", converted)
+    }
+    let gold: f32 = 0.0
+    let science: f32 = 0.0
+    for row in result.rows.values_view() { gold += row[2]; science += row[3] }
+    if gold < 0.0 && t.gold < 0 {
+        let deficit: [f32; 7] = [0.0; 7]
+        deficit[3] = std.num.max(gold, 1.0 - science)
+        result.rows.insert("Treasury deficit", deficit)
+    }
+    if t.trade != 0 {
+        let trade: [f32; 7] = [0.0; 7]
+        trade[2] = t.trade.to_f32()
+        result.rows.insert("Trade", trade)
+    }
+    for key in globals.rows.keys_view() {
+        if globals.rows.lookup_str(key) is .Some(row) { result.add(key, row) }
+    }
+    result
+}
+
+pub struct Happiness {
+    pub base: i32
+    pub extra_per_luxury: i32
+    pub bonus_per_luxury: i32
+    pub non_obsolete_count: i32
+    pub distinct_allied_owned_count: i32
+    pub allied_bonus_percent: i32
+    pub traded_away_count: i32
+    pub retained_percent: i32
+    pub city_rows: Vec<Entry>
+    pub transport: f32
+}
+
+pub fn happiness_breakdown(h: Happiness, globals: Ledger) -> Map<str, f32> {
+    let result: Map<str, f32> = Map.new()
+    let per = 4.0f32 + h.extra_per_luxury.to_f32() + h.bonus_per_luxury.to_f32()
+    result.insert("Base happiness", h.base.to_f32())
+    result.insert("Luxury resources", h.non_obsolete_count.to_f32() * per)
+    result.insert("City-State Luxuries", per * h.distinct_allied_owned_count.to_f32() * (h.allied_bonus_percent.to_f32() / 100.0))
+    result.insert("Traded Luxuries", h.traded_away_count.to_f32() * per * h.retained_percent.to_f32() / 100.0)
+    for row in h.city_rows {
+        let old = result.lookup_str(row.key) ?? 0.0f32
+        result.insert(row.key.clone(), old + row.stats[5])
+    }
+    if h.transport != 0.0 { result.insert("Transportation Upkeep", -h.transport) }
+    for key in globals.rows.keys_view() {
+        if globals.rows.lookup_str(key) is .Some(row) {
+            let old = result.lookup_str(key) ?? 0.0f32
+            result.insert(key.clone(), old + row[5])
+        }
+    }
+    result
+}
+
+pub fn main() {
+    let global = global_stats([], 2, [])
+    let upkeep = unit_maintenance(Maintenance { free_extra: 0, free_garrisons: false, units: [],
+        turns: 50, turn_limit: 500, human: true, ai_modifier: 1.0 })
+    let turn = Turn { city_rows: [], allied_city_states: [], allied_percent: [],
+        transport: transportation_upkeep([], []), unit_upkeep: upkeep, happiness: 0,
+        excess_conversion: [], gold: 0, trade: 0 }
+    let _ = next_turn(turn, global)
+}

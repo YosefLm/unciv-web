@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/PolicyBranch.kt
+Package { name: "policy_branch", caps: [], entry: "policy_branch.main" }

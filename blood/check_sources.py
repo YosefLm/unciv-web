@@ -74,6 +74,22 @@ def classify(original, targets):
         return "dependency"
     # Candidate packages alone do not establish coverage of the production API.
     reviewed = {
+        "core/src/com/unciv/ui/images/ImageWithCustomSize.kt": {"blood/scene/image_with_custom_size.blood", "blood/scene/image_with_custom_size_tests.blood"},
+        "core/src/com/unciv/ui/images/ClippingImage.kt": {"blood/scene/clipping_image.blood", "blood/scene/clipping_image_tests.blood"},
+        "core/src/com/unciv/ui/components/NonTransformGroup.kt": {"blood/scene/non_transform_group.blood", "blood/scene/non_transform_group_tests.blood"},
+        "core/src/com/unciv/logic/map/tile/TileInterface.kt": {"blood/terrain/tile_interface.blood"},
+        "core/src/com/unciv/logic/multiplayer/apiv2/Conf.kt": {"blood/multiplayer_config/multiplayer_config.blood"},
+        "core/src/com/unciv/utils/StringExtensions.kt": {"blood/rules/string_extensions.blood"},
+        "core/src/com/unciv/utils/EnumLookup.kt": {"blood/rules/enum_lookup.blood"},
+        "core/src/com/unciv/models/translations/CompletionPercentage.kt": {"blood/language/completion.blood"},
+        "core/src/com/unciv/ui/audio/MusicTrackChooserFlags.kt": {"blood/rules/music_track_chooser_flags.blood"},
+        "core/src/com/unciv/ui/screens/devconsole/DevConsoleResponse.kt": {"blood/console_response/console_response.blood", "blood/console_response/console_response_tests.blood"},
+        "core/src/com/unciv/logic/event/Event.kt": {"blood/rules/event.blood"},
+        "core/src/com/unciv/ui/components/input/ActivationTypes.kt": {"blood/rules/activation_types.blood"},
+        "core/src/com/unciv/ui/audio/MusicMood.kt": {"blood/rules/music_mood.blood"},
+        "core/src/com/unciv/ui/components/fonts/FontMetricsCommon.kt": {"blood/glyph/font_metrics_common.blood"},
+        "core/src/com/unciv/ui/components/tilegroups/UpdateKey.kt": {"blood/update_key/update_key.blood"},
+        "core/src/com/unciv/models/TutorialTrigger.kt": {"blood/tutorial_trigger/tutorial_trigger.blood", "blood/tutorial_trigger/tutorial_trigger_tests.blood"},
         "core/src/com/unciv/logic/map/tile/RoadStatus.kt": {"blood/terrain/terrain.blood", "blood/terrain/terrain_tests.blood"},
         "core/src/com/unciv/logic/multiplayer/ServerFeatureSet.kt": {"blood/multiplayer_config/server_features.blood"},
         "core/src/com/unciv/ui/components/extensions/TimeExtensions.kt": {"blood/saves/time_extensions.blood"},

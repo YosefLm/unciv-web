@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/GlobalUniques.kt
+Package { name: "global_uniques", caps: [], entry: "global_uniques.main" }

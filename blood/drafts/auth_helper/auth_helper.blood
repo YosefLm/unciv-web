@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/logic/multiplayer/apiv2/AuthHelper.kt
+namespace auth_helper
+
+// Host owns atomic session storage, clock, credentials and request headers.
+pub fn expired(now_seconds: i64, login_seconds: i64, max_age_or_zero: i64) -> bool {
+    login_seconds + max_age_or_zero < now_seconds
+}
+pub fn raw_cookie(present: bool, name: str, value: str) -> str {
+    if !present { return "" }
+    "${name}=${value}"
+}
+
+pub fn main() {
+    let _ = raw_cookie(true, "session", "a+/=")
+}

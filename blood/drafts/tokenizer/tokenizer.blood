@@ -1,0 +1,26 @@
+// Original: core/src/com/unciv/models/ruleset/unique/expressions/Tokenizer.kt
+namespace tokenizer
+
+// Scan from an opening bracket. Nonnegative results include the closing bracket.
+// -1 denotes missing closure, -2 empty braces and -3 an unexpected closing bracket.
+pub fn countable_end(chars: Vec<str>) -> i32 {
+    let depth: i32 = 0
+    let pos: i32 = 0
+    for ch in chars {
+        if ch == "[" { depth += 1 }
+        if ch == "]" {
+            depth -= 1
+            if depth < 0 { return -3 }
+            if depth == 0 {
+                if pos <= 1 { return -2 }
+                return pos
+            }
+        }
+        pos += 1
+    }
+    -1
+}
+
+pub fn main() {
+    let _ = countable_end(["[", "x", "]"])
+}

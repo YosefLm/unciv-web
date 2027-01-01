@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/screens/cityscreen/CityConstructionsTable.kt
+namespace city_constructions_table
+
+pub fn lower_height(stage: f32, upper: f32, edge: f32) -> f32 {
+    let available = stage - upper - 2.0 * edge
+    if available < 20.0 { 20.0 } else { available }
+}
+pub fn queue_label(size: i32) -> str {
+    if size <= 1 { return "Queue empty" }
+    if size <= 4 { return "Queue" }
+    ""
+}
+pub fn can_edit(change: bool, puppet: bool, may_buy: bool) -> bool {
+    change && (!puppet || may_buy)
+}
+
+pub fn main() {
+    let _ = queue_label(3)
+}

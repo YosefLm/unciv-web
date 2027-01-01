@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/Specialist.kt
+Package { name: "specialist", caps: [], entry: "specialist.main" }

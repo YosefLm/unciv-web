@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/logic/battle/AttackParticipant.kt
+namespace attack_participant
+
+pub struct Participant {
+    pub unit_id: Option<i32>, pub civ: str, pub name: str, pub instance: Option<str>,
+    pub x: i32, pub y: i32, pub before: i32, pub after: Option<i32>,
+    pub damage: i32, pub outcome: Option<str>, pub known_by: Vec<str>
+}
+pub fn snapshot(id: i32, civ: str, name: str, x: i32, y: i32, health: i32, visible_to: Vec<str>) -> Participant {
+    Participant { unit_id: .Some(id), civ: civ.clone(), name: name.clone(), instance: .None,
+        x: x, y: y, before: health, after: .None, damage: 0, outcome: .None, known_by: visible_to.clone() }
+}
+
+pub fn main() {
+    let _ = snapshot(1, "Rome", "Warrior", 0, 0, 100, [])
+}

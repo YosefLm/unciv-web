@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/logic/civilization/diplomacy/CityStateTributeTests.kt
+Package { name: "city_state_tribute_tests", caps: [], entry: "city_state_tribute_tests.main" }

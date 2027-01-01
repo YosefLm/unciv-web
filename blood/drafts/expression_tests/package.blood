@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/uniques/ExpressionTests.kt
+Package { name: "expression_tests", caps: [], entry: "expression_tests.main" }

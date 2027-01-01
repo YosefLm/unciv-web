@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/images/Portrait.kt
+namespace portrait
+
+pub fn image(directory: str, name: str, portrait: bool, fallback_portrait: bool, icon: bool, fallback_icon: bool) -> str {
+    if portrait { return "${directory}Portraits/${name}" }
+    if fallback_portrait { return "${directory}Portraits/Fallback" }
+    if icon { return "${directory}Icons/${name}" }
+    if fallback_icon { return "${directory}Icons/Fallback" }
+    "Circle"
+}
+pub fn background(portrait: bool, exists: bool) -> bool { portrait && exists }
+
+pub fn main() {
+    let _ = image("Unit", "Scout", false, false, true, false)
+}

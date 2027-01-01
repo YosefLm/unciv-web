@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/civilization/managers/TurnManager.kt
+Package { name: "turn_manager", caps: [], entry: "turn_manager.main" }

@@ -1,0 +1,115 @@
+// Original: core/src/com/unciv/logic/map/mapunit/actions/UnitActionsGreatPerson.kt
+namespace unit_actions_great_person
+
+@derive(Copy, Eq)
+pub enum Kind { HurryResearch, HurryPolicy, HurryWonder, HurryBuilding, ConductTradeMission }
+pub struct Unique { pub id: i32, pub influence: f32 = 0.0 }
+pub struct Action {
+    pub kind: Kind, pub unique: i32, pub enabled: bool,
+    pub production: i32 = 0
+    pub influence: f32 = 0.0
+    pub title: Option<str> = .None
+}
+
+// Supply construction fields from a single read of the city's current queue.
+pub struct Context {
+    pub movement: bool,
+    pub researching: bool = false
+    pub cannot_hurry_tech: bool = false
+    pub city_center: bool = false
+    pub wonder: bool = false
+    pub building: bool = false
+    pub can_hurry: bool = false
+    pub population: i32 = 0
+    pub production_modifier: f32 = 1.0
+    pub remaining_work: i32 = 0
+    pub city_state: bool = false
+    pub own_civ: bool = false
+    pub at_war: bool = false
+}
+
+priv fn truncate(value: f32) -> i32 {
+    if value != value { return 0 }
+    if value >= 2147483648.0 { return 2147483647 }
+    if value <= -2147483648.0 { return -2147483647 - 1 }
+    value.to_i32()
+}
+@overflow(wrap)
+priv fn production(c: Context) -> f32 {
+    (300 + 30 * c.population).to_f32() * c.production_modifier
+}
+
+// The caller supplies matching uniques for this action in ruleset order.
+// None means hidden. Disabled entries remain visible to the player.
+pub fn get_action(kind: Kind, matches: [Unique], c: Context) -> Option<Action> {
+    if matches.len() == 0 { return .None }
+    let a = Action { kind, unique: matches[0].id, enabled: c.movement }
+    if kind == .HurryResearch {
+        a.enabled = c.movement && c.researching && !c.cannot_hurry_tech
+    } else if kind == .HurryWonder {
+        a.enabled = c.movement && c.city_center && c.wonder && c.can_hurry
+    } else if kind == .HurryBuilding {
+        a.enabled = c.movement && c.city_center && c.building && c.can_hurry
+        if !c.city_center { return .Some(a) }
+        let limit = c.remaining_work.to_f32() - 1.0
+        let points = production(c)
+        let amount = truncate(if points > limit { limit } else { points })
+        if amount <= 0 { return .None }
+        a.production = amount
+        a.title = .Some("Hurry Construction (+[${amount}]⚙)")
+    } else if kind == .ConductTradeMission {
+        a.enabled = c.movement && c.city_state && !c.own_civ && !c.at_war
+        a.influence = matches[0].influence
+        for candidate in matches {
+            if candidate.influence > a.influence {
+                a.unique = candidate.id
+                a.influence = candidate.influence
+            }
+        }
+    }
+    .Some(a)
+}
+
+// Host resolves live yields and translates the General notification with
+// the owning civ, Gold and Culture icons. Consume follows all other effects.
+pub enum Effect {
+    AddScientistScience, AddWriterCulture, AddProduction(i32), ConstructIfEnough,
+    AddGold(i32), AddInfluence(f32), NotifyTradeMission(i32, f32), Consume
+}
+
+@overflow(wrap)
+pub fn execute(a: Action, current: Context, era: i32, gold_modifier: f32,
+        trade_percentages: [f32], emit: fn(Effect) -> ()) -> bool {
+    if !a.enabled { return false }
+    match a.kind {
+        .HurryResearch => emit(.AddScientistScience),
+        .HurryPolicy => emit(.AddWriterCulture),
+        .HurryWonder => {
+            emit(.AddProduction(truncate(production(current))))
+            emit(.ConstructIfEnough)
+        },
+        .HurryBuilding => {
+            emit(.AddProduction(a.production))
+            emit(.ConstructIfEnough)
+        },
+        .ConductTradeMission => {
+            let gold = (350 + 50 * era).to_f32() * gold_modifier
+            for percent in trade_percentages { gold *= 1.0 + percent / 100.0 }
+            let total = truncate(gold)
+            emit(.AddGold(total))
+            emit(.AddInfluence(a.influence))
+            emit(.NotifyTradeMission(total, a.influence))
+        }
+    }
+    emit(.Consume)
+    true
+}
+
+priv fn demo_emit(effect: Effect) {}
+pub fn main() {
+    let c = Context { movement: true, city_state: true }
+    let matches = [Unique { id: 1, influence: 30.0 }]
+    if get_action(.ConductTradeMission, matches, c) is .Some(action) {
+        let _ = execute(action, c, 2, 1.0, [10.0f32], demo_emit)
+    }
+}

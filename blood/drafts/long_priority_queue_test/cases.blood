@@ -1,0 +1,159 @@
+// Original: tests/src/com/unciv/utils/LongPriorityQueueTest.kt
+// Original: core/src/com/unciv/utils/LongPriorityQueue.kt
+namespace long_priority_queue_test
+
+// Default ascending long comparator. The backing buffer persists across clear().
+pub struct LongPriorityQueue {
+    priv data: Vec<i64>
+    priv comparator: Option<fn(i64, i64) -> i32> = .None
+    priv count: u64 = 0
+    priv revision: u64 = 0
+}
+
+pub fn LongPriorityQueue.new(capacity: u64 = 100) -> LongPriorityQueue {
+    let data: Vec<i64> = []
+    while data.len() < capacity { data.push(0) }
+    LongPriorityQueue { data }
+}
+
+pub fn LongPriorityQueue.with_comparator(capacity: u64, compare: fn(i64, i64) -> i32) -> LongPriorityQueue {
+    let q = LongPriorityQueue.new(capacity)
+    q.comparator = .Some(compare)
+    q
+}
+
+pub fn LongPriorityQueue.clear(mut q: LongPriorityQueue) { q.count = 0; q.revision += 1 }
+pub fn LongPriorityQueue.size(q: LongPriorityQueue) -> u64 { q.count }
+pub fn LongPriorityQueue.peek(q: LongPriorityQueue) -> Option<i64> {
+    if q.count == 0 { .None } else { .Some(q.data[0]) }
+}
+
+priv fn bubble_up(mut q: LongPriorityQueue, start: u64) {
+    let i = start
+    while i > 0 {
+        let parent = (i - 1) / 2
+        if q.comparator is .Some(compare) {
+            if compare(q.data[parent], q.data[i]) < 0 { break }
+        } else if q.data[parent] < q.data[i] { break }
+        let tmp = q.data[i]
+        q.data[i] = q.data[parent]
+        q.data[parent] = tmp
+        i = parent
+    }
+}
+
+priv fn append_value(mut q: LongPriorityQueue, value: i64) {
+    if q.count == q.data.len() { let capacity = q.count * 3 / 2 + 1; q.data.push(value); while q.data.len() < capacity { q.data.push(0) } }
+    else { q.data[q.count] = value }
+    q.count += 1; q.revision += 1
+}
+
+pub fn LongPriorityQueue.add(mut q: LongPriorityQueue, value: i64) {
+    append_value(mut q, value)
+    bubble_up(mut q, q.count - 1)
+}
+
+pub fn LongPriorityQueue.add_all(mut q: LongPriorityQueue, values: [i64]) -> bool {
+    q.revision += 1
+    let i = q.count
+    for v in values { append_value(mut q, v) }
+    while i < q.count {
+        bubble_up(mut q, i)
+        i += 1
+    }
+    false
+}
+
+pub fn LongPriorityQueue.poll(mut q: LongPriorityQueue) -> i64 {
+    assert q.count > 0
+    let top = q.data[0]
+    fill_hole(mut q, 0)
+    top
+}
+
+priv fn fill_hole(mut q: LongPriorityQueue, start: u64) {
+    let i = start
+    while true {
+        let left = i * 2 + 1
+        let right = left + 1
+        if left >= q.count { break }
+        if right >= q.count {
+            q.data[i] = q.data[left]
+            break
+        }
+        let first = if q.comparator is .Some(compare) {
+            compare(q.data[left], q.data[right]) <= 0
+        } else { q.data[left] <= q.data[right] }
+        let next = if first { left } else { right }
+        q.data[i] = q.data[next]
+        i = next
+    }
+    q.count -= 1; q.revision += 1
+    if i != q.count {
+        q.data[i] = q.data[q.count]
+        bubble_up(mut q, i)
+    }
+}
+
+// Snapshot the occupied prefix in heap order, without sorting or polling.
+pub fn LongPriorityQueue.iterator(q: LongPriorityQueue) -> Vec<i64> {
+    let out: Vec<i64> = []
+    let i = 0u64
+    while i < q.count {
+        out.push(q.data[i])
+        i += 1
+    }
+    out
+}
+
+pub fn LongPriorityQueue.stream(q: LongPriorityQueue) -> Vec<i64> {
+    q.iterator()
+}
+priv fn permutations(bulk: bool) {
+    let q = LongPriorityQueue.new(8)
+    let values: Vec<i64> = [0,1,2,3,4,5,6,7]
+    let counters: Vec<u64> = [0,0,0,0,0,0,0,0]
+    let total = 0i32
+    while true {
+        q.clear()
+        if bulk { let _ = q.add_all(values) }
+        else { for value in values { q.add(value) } }
+        assert q.size() == 8
+        for expected in 0i32..8i32 { assert q.poll() == expected.to_i64() }
+        total += 1
+        let i = 0u64
+        while i < 8 && counters[i] == i {
+            counters[i] = 0
+            i += 1
+        }
+        if i == 8 { break }
+        let j = if i % 2 == 0 { 0u64 } else { counters[i] }
+        let tmp = values[j]
+        values[j] = values[i]
+        values[i] = tmp
+        counters[i] += 1
+    }
+    assert total == 40320
+}
+
+pub fn add_all_then_pop_all_is_ordered() { permutations(true) }
+pub fn add_one_at_a_time_then_pop_all_is_ordered() { permutations(false) }
+
+priv fn traversal(stream: bool) {
+    let q = LongPriorityQueue.new(16)
+    let _ = q.add_all([0,1,2,3,4,5,6,7])
+    let items = if stream { q.stream() } else { q.iterator() }
+    assert items.len() == 8
+    for i in 0..items.len() { assert items[i] == i.to_i64() }
+}
+
+pub fn iterator_iterates_all_elements() { traversal(false) }
+pub fn stream_iterates_all_elements() { traversal(true) }
+
+pub fn main() {
+    let bulk: fn() -> () = add_all_then_pop_all_is_ordered
+    let single: fn() -> () = add_one_at_a_time_then_pop_all_is_ordered
+    let iterator: fn() -> () = iterator_iterates_all_elements
+    let stream: fn() -> () = stream_iterates_all_elements
+}
+

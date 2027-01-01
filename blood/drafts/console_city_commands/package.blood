@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleCityCommands.kt
+Package { name: "console_city_commands", entry: "console_city_commands.main", caps: [] }

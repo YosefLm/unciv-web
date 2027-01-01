@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/input/ActivationListener.kt
+Package { name: "activation_listener", caps: [], entry: "activation_listener.main" }

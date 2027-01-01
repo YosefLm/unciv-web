@@ -1,0 +1,188 @@
+// Original: core/src/com/unciv/logic/map/mapgenerator/RiverGenerator.kt
+namespace river_generator
+
+pub const DIRECTIONS: [str; 6] = ["North", "NorthEast", "SouthEast", "South", "SouthWest", "NorthWest"]
+
+@derive(Copy)
+pub struct Tile {
+    pub land: bool, pub water: bool, pub mountain: bool, pub hill: bool,
+    // Clockwise from 12 o'clock in two-hour increments.
+    pub neighbors: [Option<u64>; 6]
+}
+
+pub struct MapData {
+    pub tiles: Vec<Tile>, pub radius: i32, pub multiplier: f32, pub min_length: i32, pub max_length: i32
+}
+
+pub trait Host {
+    fn ring(host: Self, tile: u64, distance: i32) -> Vec<u64> from {}
+    fn distance(host: Self, a: u64, b: u64) -> i32
+    fn spread(mut host: Self, count: i32, candidates: [u64], radius: i32) -> Vec<u64> from {}
+    fn random(mut host: Self, bound: u64) -> u64
+    fn state_random(host: Self, tile: u64, stream: str, bound: u64) -> u64
+    fn paint(mut host: Self, anchor: u64, direction: u64)
+    fn connected(host: Self, a: u64, b: u64) -> bool
+    fn connect_and_convert(mut host: Self, a: u64, b: u64) -> bool
+}
+
+@derive(Copy)
+pub struct Vertex { pub anchor: u64, pub right: bool }
+
+priv fn adjacent(map: MapData, v: Vertex) -> Vec<u64> {
+    let tiles: Vec<u64> = [v.anchor]
+    let side = if v.right { 2u64 } else { 4u64 }
+    for direction in [3u64, side] {
+        if map.tiles[v.anchor].neighbors[direction] is .Some(id) { tiles.push(id) }
+    }
+    tiles
+}
+
+priv fn next_vertices(map: MapData, v: Vertex) -> Vec<Vertex> {
+    let vertices: Vec<Vertex> = [Vertex { anchor: v.anchor, right: !v.right }]
+    let upper = if v.right { 1u64 } else { 5u64 }
+    let lower = if v.right { 2u64 } else { 4u64 }
+    for direction in [upper, lower] {
+        if map.tiles[v.anchor].neighbors[direction] is .Some(id) {
+            vertices.push(Vertex { anchor: id, right: !v.right })
+        }
+    }
+    vertices
+}
+
+priv fn paint<H: Host>(map: MapData, mut host: H, v: Vertex, next: Vertex, mut changed: Set<u64>) {
+    let anchor = v.anchor
+    let direction = 3u64
+    if v.anchor != next.anchor {
+        let shares = false
+        for tile in adjacent(map, next) { if tile == v.anchor { shares = true } }
+        if !shares { anchor = next.anchor }
+        direction = if v.right == shares { 2 } else { 4 }
+    }
+    host.paint(anchor, direction)
+    changed.insert(anchor)
+    if map.tiles[anchor].neighbors[direction] is .Some(id) { let _ = changed.insert(id) }
+}
+
+pub fn spawn_river<H: Host>(map: MapData, mut host: H, start: u64, end: u64, mut changed: Set<u64>) {
+    let v = Vertex { anchor: start, right: host.random(2) == 1 }
+    let steps = 0i32
+    while steps < map.max_length {
+        steps += 1
+        for tile in adjacent(map, v) { if map.tiles[tile].water { return } }
+        let best = 2147483647i32
+        let choices: Vec<Vertex> = []
+        for candidate in next_vertices(map, v) {
+            let distance = 2147483647i32
+            for tile in adjacent(map, candidate) { distance = std.num.min(distance, host.distance(tile, end)) }
+            if distance < best { best = distance; choices.clear() }
+            if distance == best { choices.push(candidate) }
+        }
+        if choices.is_empty() { return }
+        let next = choices[host.random(choices.len())]
+        paint(map, mut host, v, next, mut changed)
+        v = next
+    }
+}
+
+priv fn water_at<H: Host>(map: MapData, host: H, tile: u64, distance: i32) -> Vec<u64> {
+    let water: Vec<u64> = []
+    for id in host.ring(tile, distance) { if map.tiles[id].water { water.push(id) } }
+    water
+}
+
+pub fn closest_water<H: Host>(map: MapData, mut host: H, tile: u64) -> Option<u64> {
+    let d = 0i32
+    while d < map.max_length {
+        d += 1
+        let water = water_at(map, host, tile, d)
+        if !water.is_empty() { return .Some(water[host.random(water.len())]) }
+    }
+    .None
+}
+
+pub struct NoWater { pub start: u64 }
+
+pub fn spawn_rivers<H: Host>(map: MapData, mut host: H, mut changed: Set<u64>) fails { NoWater } {
+    if map.max_length <= 0 { return }
+    let water = false
+    let land = 0i32
+    for tile in map.tiles {
+        if tile.water { water = true }
+        if tile.land { land += 1 }
+    }
+    if !water { return }
+    let count = (land.to_f32() * map.multiplier + 0.5).to_i32()
+    let candidates: Vec<u64> = []
+    for phase in 0..3 {
+        if phase == 2 { candidates.clear() }
+        for i in 0..map.tiles.len() {
+            let tile = map.tiles[i]
+            if phase == 0 && !tile.mountain { continue }
+            if phase == 1 && !tile.hill { continue }
+            if phase == 2 && !tile.land { continue }
+            let d = 1i32
+            while d < map.min_length && water_at(map, host, i, d).is_empty() { d += 1 }
+            if d >= map.min_length { candidates.push(i) }
+        }
+        if candidates.len().to_i32() >= count { break }
+    }
+    let starts = host.spread(count, candidates, map.radius)
+    for start in starts {
+        let end = closest_water(map, mut host, start) ?? fail NoWater { start }
+        spawn_river(map, mut host, start, end, mut changed)
+    }
+}
+
+@derive(Copy)
+priv struct Edge { other: u64, existing: bool, sea: bool, connected: i32, forks: i32 }
+
+priv fn priority(edge: Edge, sea_bonus: i32) -> i32 {
+    if edge.existing { return -9 }
+    if edge.sea { return sea_bonus + edge.connected - 3 * edge.forks }
+    if edge.forks == 2 { return -2 }
+    if edge.forks == 1 { return edge.connected * 2 - 5 }
+    edge.connected * 2
+}
+
+pub fn continue_river_on<H: Host>(map: MapData, mut host: H, tile: u64) -> bool {
+    if !map.tiles[tile].land { return false }
+    let edges: Vec<Edge> = []
+    let sea_bonus = 9i32
+    let available = false
+    for i in 0..6 {
+        let other = map.tiles[tile].neighbors[i] ?? continue
+        if !map.tiles[other].land { continue }
+        let edge = Edge { other, existing: host.connected(tile, other), sea: false, connected: 0, forks: 0 }
+        for j in [(i+5)%6, (i+1)%6] {
+            let shared = map.tiles[tile].neighbors[j] ?? continue
+            if map.tiles[shared].water { edge.sea = true }
+            let a = host.connected(shared, tile)
+            let b = host.connected(shared, other)
+            if a { edge.connected += 1 }
+            if b { edge.connected += 1 }
+            if a && b { edge.forks += 1 }
+        }
+        if edge.existing && edge.sea { sea_bonus = -1 }
+        if !edge.existing { available = true }
+        edges.push(edge)
+    }
+    if !available { return false }
+    let best = -10i32
+    let choices: Vec<u64> = []
+    for edge in edges {
+        let score = priority(edge, sea_bonus)
+        if score > best { best = score; choices.clear() }
+        if score == best { choices.push(edge.other) }
+    }
+    let i = host.state_random(tile, "RiverGenerator.continueRiverOn", choices.len())
+    host.connect_and_convert(tile, choices[i])
+}
+
+pub fn main() {
+    let tile = Tile { land: true, water: false, mountain: false, hill: false,
+        neighbors: [.None, .None, .None, .None, .None, .None] }
+    let map = MapData { tiles: [tile], radius: 1, multiplier: 0.1, min_length: 1, max_length: 8 }
+    let _ = next_vertices(map, Vertex { anchor: 0, right: false })
+    let _ = priority(Edge { other: 0, existing: false, sea: true, connected: 1, forks: 0 }, 9)
+}
+

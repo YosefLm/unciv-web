@@ -1,0 +1,11 @@
+// Original: tests/src/com/unciv/logic/civilization/diplomacy/GoldGiftingTests.kt
+namespace gold_gifting_tests
+
+pub fn gift(before_a: i32, before_b: i32, after_a: i32, after_b: i32) -> bool {
+    before_a == 0 && before_b == 0 && after_a > 0 && after_b == 0
+}
+pub fn decay(before: i32, after: i32) -> bool { before > 0 && before > after && after >= 0 }
+
+pub fn main() {
+    let _ = decay(10, 9)
+}

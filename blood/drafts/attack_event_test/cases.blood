@@ -1,0 +1,15 @@
+// Original: tests/src/com/unciv/logic/battle/AttackEventTest.kt
+namespace attack_event_test
+
+pub fn scenario(record: fn(i32), move_and_rename: fn(), turn: fn() -> i32, unchanged_endpoints: fn() -> bool, name: fn(bool) -> str, knows_source: fn(str) -> bool, knows_target: fn(str) -> bool) -> bool {
+    record(12)
+    move_and_rename()
+    if turn() != 12 || !unchanged_endpoints() { return false }
+    if name(true) != "Original archers" || name(false) != "Original defenders" { return false }
+    knows_source("attacker") && knows_source("observer") && !knows_source("defender") &&
+    knows_target("attacker") && knows_target("observer") && knows_target("defender")
+}
+
+pub fn main() {
+    let run: fn(fn(i32), fn(), fn() -> i32, fn() -> bool, fn(bool) -> str, fn(str) -> bool, fn(str) -> bool) -> bool = scenario
+}

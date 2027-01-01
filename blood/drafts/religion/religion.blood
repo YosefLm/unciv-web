@@ -1,0 +1,112 @@
+// Original: core/src/com/unciv/models/Religion.kt
+namespace religion
+
+@derive(Copy, Eq)
+pub enum Kind { None, Pantheon, Founder, Follower, Enhancer, Any }
+// Host resolves tags against GameContext and lists the three purchase unique
+// categories in Kotlin order. Supply the current ruleset on each query.
+pub struct Belief { pub name: str, pub kind: Kind, pub buildings: Vec<str> }
+pub struct Religion {
+    pub name: str, pub founding_civ: str, pub founding_turn: i32,
+    pub display_name: Option<str> = .None
+    priv founders: Map<str, bool>, priv followers: Map<str, bool>
+}
+pub struct Context {
+    pub civ: Option<str> = .None
+    pub knows_founder: bool = false
+    pub at_war: bool = false
+    pub state: Option<i32> = .None
+    pub tag: fn(str, str, Option<i32>) -> bool
+}
+
+pub fn Religion.new(name: str, civ: str, turn: i32) -> Religion {
+    Religion { name: name.clone(), founding_civ: civ.clone(), founding_turn: turn,
+        founders: Map.new(), followers: Map.new() }
+}
+pub fn Religion.add_belief(mut r: Religion, b: Belief) {
+    if b.kind == .Founder || b.kind == .Enhancer { r.founders.insert(b.name.clone(), true) }
+    if b.kind == .Pantheon || b.kind == .Follower { r.followers.insert(b.name.clone(), true) }
+}
+pub fn Religion.add_beliefs(mut r: Religion, beliefs: [Belief]) {
+    for b in beliefs { r.add_belief(b) }
+}
+pub fn Religion.add_by_name(mut r: Religion, name: str, rules: [Belief]) {
+    for b in rules { if b.name == name { r.add_belief(b); return } }
+}
+pub fn Religion.has_belief(r: Religion, name: str) -> bool {
+    r.founders.contains(name) || r.followers.contains(name)
+}
+priv fn selected(r: Religion, b: Belief, kind: Kind) -> bool {
+    if kind == .Any { return r.has_belief(b.name) }
+    if kind != b.kind { return false }
+    if kind == .Founder || kind == .Enhancer { return r.founders.contains(b.name) }
+    r.followers.contains(b.name)
+}
+pub fn Religion.get_beliefs(r: Religion, kind: Kind, rules: [Belief]) -> Vec<Belief> {
+    assert kind != .None
+    let out: Vec<Belief> = []
+    for b in rules { if selected(r, b, kind) { out.push(b.clone()) } }
+    out
+}
+pub fn Religion.ordered(r: Religion, rules: [Belief]) -> Vec<Belief> {
+    let out: Vec<Belief> = []
+    for kind in [Kind.Pantheon, Kind.Founder, Kind.Follower, Kind.Enhancer] {
+        for b in rules { if selected(r, b, kind) { out.push(b.clone()) } }
+    }
+    out
+}
+pub fn Religion.is_major(r: Religion, rules: [Belief]) -> bool { !r.get_beliefs(.Founder, rules).is_empty() }
+pub fn Religion.is_enhanced(r: Religion, rules: [Belief]) -> bool { !r.get_beliefs(.Enhancer, rules).is_empty() }
+pub fn Religion.is_pantheon(r: Religion, rules: [Belief]) -> bool {
+    !r.get_beliefs(.Pantheon, rules).is_empty() && !r.is_major(rules)
+}
+pub fn Religion.icon_name(r: Religion, rules: [Belief]) -> str {
+    if r.is_pantheon(rules) { return "Pantheon" }
+    r.name.clone()
+}
+pub fn Religion.display(r: Religion) -> str { r.display_name.clone() ?? r.name.clone() }
+
+pub fn Religion.matches_filter(r: Religion, term: str, rules: [Belief], context: Context) -> bool {
+    if term.starts_with("{") && term.ends_with("}") && term.contains("} {") {
+        for part in term[1..term.len() - 1].clone().split("} {") {
+            if !r.matches_filter(part, rules, context) { return false }
+        }
+        return true
+    }
+    if term.starts_with("non-[") && term.ends_with("]") {
+        return !r.matches_filter(term[5..term.len() - 1].clone(), rules, context)
+    }
+    if term == "any" { return true }
+    if term == "major" { return r.is_major(rules) }
+    if term == "enhanced" { return r.is_enhanced(rules) }
+    if term == "your" || term == "foreign" || term == "enemy" {
+        let .Some(civ) = context.civ else { return false }
+        if term == "your" { return civ == r.founding_civ }
+        if term == "foreign" { return civ != r.founding_civ }
+        return context.knows_founder && context.at_war
+    }
+    if term == r.name { return true }
+    let tag = context.tag
+    for b in r.get_beliefs(.Any, rules) {
+        if term == b.name || tag(b.name, term, context.state) { return true }
+    }
+    false
+}
+
+pub fn Religion.purchasable(r: Religion, rules: [Belief], exists: fn(str) -> bool) -> Vec<str> {
+    let out: Vec<str> = []
+    for b in r.ordered(rules) {
+        for name in b.buildings { if exists(name) { out.push(name.clone()) } }
+    }
+    out
+}
+
+priv fn demo_tag(name: str, term: str, state: Option<i32>) -> bool { false }
+priv fn demo_exists(name: str) -> bool { true }
+pub fn main() {
+    let r = Religion.new("Example", "Rome", 20)
+    let rules = [Belief { name: "Tithe", kind: .Founder, buildings: [] }]
+    r.add_beliefs(rules)
+    let _ = r.matches_filter("{major} {non-[enhanced]}", rules, Context { tag: demo_tag })
+    let _ = r.purchasable(rules, demo_exists)
+}

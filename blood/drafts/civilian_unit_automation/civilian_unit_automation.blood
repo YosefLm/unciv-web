@@ -1,0 +1,162 @@
+// Original: core/src/com/unciv/logic/automation/unit/CivilianUnitAutomation.kt
+namespace civilian_unit_automation
+
+pub enum Check {
+    CityState, Military, BaseMilitary, Protected, CityCenter, Capital, AddInCapital,
+    CivHasCapitalUnit, ConnectingRoad, Worker, WaterWorker, MayFound, CivMayFound,
+    MayEnhance, CivMayEnhance, AuraIgnoringConditions, InstantImprovement,
+    Spread, PreventSpread, RemoveHeresy, Trade, SpeedConstruction, SpeedWonder, FreeBuilding
+}
+pub enum Action {
+    Settle, Move(i32), ConnectRoad, Worker, WorkBoat, Explore, FoundReligion, Disband,
+    Enhance, AddInCapital, General, Citadel, Missionary, Inquisitor, HurryResearch,
+    HurryPolicy, TradeMission, SpeedWonder, GainBuilding, HeadTowards(i32),
+    PlaceImprovement, GoldenAge, GoldenAgeTurns
+}
+pub struct Tile {
+    pub id: i32, pub cost: f32, pub can_move: bool, pub city: bool, pub own_guard: bool,
+    pub civilian: bool, pub military_enemy: bool, pub damage: i32, pub friendly: bool
+}
+pub struct Danger { pub id: i32, pub enemy: bool }
+pub struct City { pub center: i32, pub already_built: bool, pub can_move: bool, pub path_size: i32 }
+pub struct SettlerAction { pub extra_limited: bool, pub usable: bool }
+
+// Host supplies FoundCity and FoundPuppetCity uniques ignoring conditionals.
+// Queries after leaving the capital use the new position. City candidates
+// use the first matching free-building unique and one path lookup per city.
+pub struct Host {
+    pub check: fn(Check) -> bool,
+    pub attempt: fn(Action) -> bool,
+    pub position: fn() -> i32,
+    pub distance: fn(i32, i32) -> i32,
+    pub cities: fn() -> Vec<City>,
+    pub reachable: Vec<Tile>, pub danger: Vec<Danger>, pub settlers: Vec<SettlerAction>,
+    pub health: i32, pub researched: i32, pub technologies: i32
+}
+
+pub fn is_late_game(researched: i32, technologies: i32) -> bool {
+    technologies > 0 && researched.to_f32() / technologies.to_f32() >= 0.55
+}
+pub fn should_clear_capital(h: Host) -> bool {
+    let check = h.check
+    check(.CityCenter) && check(.Capital) && !check(.AddInCapital) && check(.CivHasCapitalUnit)
+}
+
+priv fn run_away(h: Host) {
+    let attempt = h.attempt
+    for t in h.reachable {
+        if t.city && t.can_move { let _ = attempt(.Move(t.id)); return }
+    }
+    for t in h.reachable {
+        if t.own_guard && !t.civilian { let _ = attempt(.Move(t.id)); return }
+    }
+    let position = h.position
+    let distance = h.distance
+    let here = position()
+    let nearest = here
+    let closest = 2147483647i32
+    let capture = false
+    let unsafe_ids: Map<i32, bool> = Map.new()
+    for d in h.danger {
+        unsafe_ids.insert(d.id, true)
+        let dist = distance(d.id, here)
+        if dist < closest || (dist == closest && d.enemy && !capture) {
+            closest = dist
+            nearest = d.id
+            capture = d.enemy
+        }
+    }
+    let best: Option<i32> = .None
+    let farthest = -1i32
+    let friendly = false
+    for t in h.reachable {
+        if !t.can_move || t.damage >= h.health || unsafe_ids.contains(t.id) { continue }
+        let dist = distance(t.id, nearest)
+        if dist > farthest || (dist == farthest && t.friendly && !friendly) {
+            farthest = dist
+            best = .Some(t.id)
+            friendly = t.friendly
+        }
+    }
+    if best is .Some(tile) { let _ = attempt(.Move(tile)) }
+}
+
+pub fn try_run_away(h: Host) -> bool {
+    let check = h.check
+    if check(.BaseMilitary) || check(.Protected) || check(.CityCenter) { return false }
+    for t in h.reachable {
+        if t.military_enemy { run_away(h); return true }
+    }
+    false
+}
+
+priv fn gain_building(h: Host) {
+    let cities = h.cities
+    let position = h.position
+    let attempt = h.attempt
+    let best: Option<i32> = .None
+    let shortest = 2147483647i32
+    for city in cities() {
+        if city.already_built || (!city.can_move && city.center != position()) { continue }
+        if city.path_size <= 0 || city.path_size >= shortest { continue }
+        shortest = city.path_size
+        best = .Some(city.center)
+    }
+    if best is .Some(id) {
+        if id == position() { let _ = attempt(.GainBuilding) }
+        else { let _ = attempt(.HeadTowards(id)) }
+    }
+}
+
+pub fn automate(h: Host) {
+    let check = h.check
+    let attempt = h.attempt
+    for settler in h.settlers {
+        if !settler.extra_limited && settler.usable && !(check(.CityState) && check(.Military)) {
+            let _ = attempt(.Settle)
+            return
+        }
+    }
+    if try_run_away(h) { return }
+    if should_clear_capital(h) {
+        let best: Option<i32> = .None
+        let cost = 0.0f32
+        for t in h.reachable {
+            if t.can_move && (best is .None || t.cost < cost) { cost = t.cost; best = .Some(t.id) }
+        }
+        if best is .Some(id) { let _ = attempt(.Move(id)) }
+    }
+    if check(.ConnectingRoad) { let _ = attempt(.ConnectRoad); return }
+    if check(.Worker) { let _ = attempt(.Worker); return }
+    if check(.WaterWorker) {
+        if !attempt(.WorkBoat) { let _ = attempt(.Explore) }
+        return
+    }
+    if check(.MayFound) && check(.CivMayFound) { let _ = attempt(.FoundReligion); return }
+    if check(.MayFound) && check(.CityState) { let _ = attempt(.Disband); return }
+    if check(.MayEnhance) && check(.CivMayEnhance) { let _ = attempt(.Enhance); return }
+    if check(.AddInCapital) { let _ = attempt(.AddInCapital); return }
+    if check(.AuraIgnoringConditions) && attempt(.General) { return }
+    if check(.InstantImprovement) && attempt(.Citadel) { return }
+    if check(.Spread) { let _ = attempt(.Missionary); return }
+    if check(.PreventSpread) || check(.RemoveHeresy) { let _ = attempt(.Inquisitor); return }
+    if is_late_game(h.researched, h.technologies) {
+        if attempt(.HurryResearch) || attempt(.HurryPolicy) { return }
+        if check(.Trade) && attempt(.TradeMission) { return }
+    }
+    if (check(.SpeedConstruction) || check(.SpeedWonder)) && attempt(.SpeedWonder) { return }
+    if check(.FreeBuilding) { gain_building(h); return }
+    if attempt(.PlaceImprovement) || attempt(.GoldenAge) { return }
+    let _ = attempt(.GoldenAgeTurns)
+}
+
+priv fn check(key: Check) -> bool { false }
+priv fn attempt(action: Action) -> bool { false }
+priv fn position() -> i32 { 0 }
+priv fn distance(a: i32, b: i32) -> i32 { 0 }
+priv fn cities() -> Vec<City> { [] }
+pub fn main() {
+    let h = Host { check, attempt, position, distance, cities, reachable: [], danger: [],
+        settlers: [], health: 100, researched: 60, technologies: 100 }
+    automate(h)
+}

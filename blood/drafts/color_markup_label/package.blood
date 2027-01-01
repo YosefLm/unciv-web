@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/widgets/ColorMarkupLabel.kt
+Package { name: "color_markup_label", caps: [], entry: "color_markup_label.main" }

@@ -1,0 +1,14 @@
+// Original: tests/src/com/unciv/uniques/RulesetValidatorTests.kt
+namespace ruleset_validator_tests
+
+pub fn scenario(self_replacement_error: fn(str, str, str) -> bool) -> bool {
+    for kind in ["Building", "Unit", "TileImprovement"] {
+        if !self_replacement_error(kind, "Original", "Original") { return false }
+        if self_replacement_error(kind, "Replacement", "Original") { return false }
+    }
+    true
+}
+
+pub fn main() {
+    let run: fn(fn(str, str, str) -> bool) -> bool = scenario
+}

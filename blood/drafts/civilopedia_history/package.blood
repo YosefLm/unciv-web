@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/civilopediascreen/CivilopediaHistory.kt
+Package { name: "civilopedia_history", caps: [], entry: "civilopedia_history.main" }

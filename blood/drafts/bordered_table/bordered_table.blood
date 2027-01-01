@@ -1,0 +1,17 @@
+// Original: core/src/com/unciv/ui/components/widgets/BorderedTable.kt
+namespace bordered_table
+
+@derive(Copy)
+pub struct Layer { pub border: bool, pub x: f32, pub y: f32, pub w: f32, pub h: f32, pub tint: [f32;4] }
+pub fn tint(a: [f32;4], b: [f32;4], parent: f32) -> [f32;4] {
+    [a[0]*b[0], a[1]*b[1], a[2]*b[2], a[3]*b[3]*parent]
+}
+pub fn draw(inner: Layer, size: f32, color: [f32;4], on_top: bool) -> [Layer;2] {
+    let border = Layer { border: true, x: inner.x - size/2.0, y: inner.y - size/2.0, w: inner.w + size, h: inner.h + size, tint: color }
+    if on_top { [inner,border] } else { [border,inner] }
+}
+
+pub fn main() {
+    let c = [1.0f32,1.0,1.0,1.0]
+    let _ = draw(Layer { border: false, x: 0.0, y: 0.0, w: 60.0, h: 30.0, tint: c }, 5.0, tint(c,c,0.5), false)
+}

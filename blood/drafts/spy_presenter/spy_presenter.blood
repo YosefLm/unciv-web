@@ -1,0 +1,15 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/presenter/SpyPresenter.kt
+namespace spy_presenter
+
+pub enum StarColor { Brown, LightGray, Gold, Charcoal }
+pub struct Spy { pub name: str, pub location: Option<i32>, pub rank: i32 }
+pub struct Presentation { pub title: str, pub icon: str, pub stars: i32, pub color: StarColor }
+pub fn present(selected: Option<Spy>) -> Option<Presentation> {
+    let .Some(s) = selected else { return .None }
+    let color: StarColor = match s.rank { 1 => .Brown, 2 => .LightGray, 3 => .Gold, _ => .Charcoal }
+    .Some(Presentation { title: s.name.clone(), icon: "OtherIcons/Spy_White", stars: s.rank, color: move color })
+}
+
+pub fn main() {
+    let _ = present(.Some(Spy { name: "A", location: .None, rank: 2 }))
+}

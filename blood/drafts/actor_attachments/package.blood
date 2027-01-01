@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/input/ActorAttachments.kt
+Package { name: "actor_attachments", entry: "actor_attachments.main", caps: [] }

@@ -1,0 +1,108 @@
+// Original: core/src/com/unciv/ui/components/tilegroups/layers/TileLayerFeatures.kt
+// Original: core/src/com/unciv/ui/components/tilegroups/UpdateKey.kt
+namespace tile_layer_features
+
+@derive(Copy, Eq)
+pub enum RoadStatus { None, Road, Railroad }
+
+pub struct Neighbor {
+    pub id: i32
+    pub position_hash: i32
+    pub road: RoadStatus
+    pub visible: bool
+    pub dx: f32
+    pub dy: f32
+}
+
+pub struct TileSnapshot {
+    pub editor_icon: bool = false
+    pub viewer_name_hash: Option<i32> = .None
+    pub visible: bool
+    pub road: RoadStatus
+    pub x: f32
+    pub y: f32
+    pub neighbors: Vec<Neighbor>
+}
+
+pub struct RoadImage {
+    pub neighbor: i32
+    pub road: RoadStatus
+    pub x: f32
+    pub y: f32
+    pub width: f32 = 10.0
+    pub height: f32 = 6.0
+    pub origin_x: f32 = 0.0
+    pub origin_y: f32 = 3.0
+    pub rotation: f32
+}
+
+// Host resolves the road sprite through the active tileset and its fallback.
+// Image ownership is keyed by neighbor within this layer.
+pub enum LayerCommand { Remove(i32), Add(RoadImage), Invalidate, SetOwnedAlpha(f32) }
+pub struct TileLayerFeatures { priv roads: Map<i32, RoadStatus> }
+
+pub fn TileLayerFeatures.new() -> TileLayerFeatures {
+    TileLayerFeatures { roads: Map.new() }
+}
+
+priv fn ordinal(road: RoadStatus) -> i32 {
+    match road { .None => 0, .Road => 1, .Railroad => 2 }
+}
+
+@overflow(wrap)
+priv fn mix(key: i64, value: i32) -> i64 { key * 31 + value.to_i64() }
+
+pub fn get_update_key(tile: TileSnapshot) -> i64 {
+    let unrestricted = tile.viewer_name_hash is .None
+    let key = mix(1, if tile.editor_icon { 1 } else { 0 })
+    key = mix(key, tile.viewer_name_hash ?? 0)
+    key = mix(key, if unrestricted || tile.visible { 1 } else { 0 })
+    key = mix(key, ordinal(tile.road))
+    for n in tile.neighbors {
+        key = mix(key, n.position_hash)
+        key = mix(key, ordinal(n.road))
+        key = mix(key, if unrestricted || n.visible { 1 } else { 0 })
+    }
+    key
+}
+
+priv fn connection(tile: TileSnapshot, n: Neighbor) -> RoadStatus {
+    if tile.viewer_name_hash is .Some(_) && !tile.visible && !n.visible { return .None }
+    if tile.road == .None || n.road == .None { return .None }
+    if tile.road == .Road || n.road == .Road { return .Road }
+    .Railroad
+}
+
+pub fn TileLayerFeatures.do_update(mut layer: TileLayerFeatures, tile: TileSnapshot) -> Vec<LayerCommand> {
+    let commands: Vec<LayerCommand> = []
+    if tile.editor_icon { return commands }
+    for n in tile.neighbors {
+        let current = layer.roads.lookup(n.id) ?? RoadStatus.None
+        let road = connection(tile, n)
+        if current == road { continue }
+        layer.roads.insert(n.id, road)
+        if current != .None { commands.push(.Remove(n.id)) }
+        if road == .None { continue }
+        let angle = n.dy.to_f64().atan2(n.dx.to_f64())
+        commands.push(.Add(RoadImage {
+            neighbor: n.id, road,
+            x: tile.x + 25.0 - n.dx * 0.8 * 25.0,
+            y: tile.y + 25.0 - n.dy * 0.8 * 25.0,
+            rotation: (57.29577951308232 * angle).to_f32()
+        }))
+    }
+    commands
+}
+
+pub fn TileLayerFeatures.dim(layer: TileLayerFeatures) -> Vec<LayerCommand> {
+    [.Invalidate, .SetOwnedAlpha(0.5)]
+}
+
+pub fn main() {
+    let layer = TileLayerFeatures.new()
+    let tile = TileSnapshot { visible: true, road: .Road, x: 0.0, y: 0.0,
+        neighbors: [Neighbor { id: 1, position_hash: 31, road: .Railroad, visible: true, dx: 1.0, dy: 0.0 }] }
+    let _ = get_update_key(tile)
+    let _ = layer.do_update(tile)
+    let _ = layer.dim()
+}

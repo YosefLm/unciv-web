@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/ui/components/MayaCalendar.kt
+namespace maya_calendar
+
+pub fn total_tuns(year: i32) -> i32 {
+    let elapsed = year + 3000
+    let days = elapsed * 365 + elapsed / 4 + 41291
+    if days < 0 { return 5200 + days / 360 }
+    days / 360
+}
+pub fn digits(year: i32) -> Vec<i32> {
+    let total = total_tuns(year)
+    let katuns = total / 20
+    [katuns / 20, katuns % 20, total % 20]
+}
+pub fn new_cycle(year: i32, previous: i32) -> bool { total_tuns(year) / 400 != total_tuns(previous) / 400 }
+
+pub fn main() {
+    let _ = digits(-3000)
+}

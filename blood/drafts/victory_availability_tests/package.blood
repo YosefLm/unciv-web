@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/models/ruleset/VictoryAvailabilityTests.kt
+Package { name: "victory_availability_tests", caps: [], entry: "victory_availability_tests.main" }

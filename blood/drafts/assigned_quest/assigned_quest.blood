@@ -1,0 +1,81 @@
+// Original: core/src/com/unciv/logic/civilization/managers/quests/AssignedQuest.kt
+namespace assigned_quest
+
+// Only these six fields are cloned or serialized.
+pub struct AssignedQuest {
+    pub quest_name: str, pub assigner: str, pub assignee: str,
+    pub assigned_on_turn: i32, pub data1: str, pub data2: str
+}
+pub struct Definition {
+    pub name: str, pub global: bool, pub duration: i32, pub influence: f32, pub description: str
+}
+pub struct Transients {
+    pub game: u64, pub quest: Option<Definition>, pub assigner: Option<u64>, pub assignee: Option<u64>
+}
+pub struct Position { pub x: i32, pub y: i32 }
+pub trait Host {
+    fn definition(h: Self, game: u64, name: str) -> Definition from {}
+    fn civ(h: Self, game: u64, name: str) -> u64
+    fn fill(h: Self, description: str, value: str) -> str from {}
+    fn coordinates(h: Self, x: str, y: str) -> Position
+    fn capital(h: Self, civ: u64) -> Position
+    fn alive_city_state_capital(h: Self, game: u64, id: str) -> Option<Position>
+    fn reset_world(mut h: Self)
+    fn center(mut h: Self, position: Position, select_unit: bool)
+}
+pub fn AssignedQuest.empty() -> AssignedQuest {
+    AssignedQuest { quest_name: "", assigner: "", assignee: "", assigned_on_turn: 0, data1: "", data2: "" }
+}
+pub fn Transients.bind<H: Host>(mut t: Transients, h: H, game: u64, a: AssignedQuest, override_quest: Option<Definition>) {
+    t.game = game
+    if override_quest is .Some(q) { t.quest = .Some(q.clone()) }
+    else if t.quest.is_none() { t.quest = .Some(h.definition(game, a.quest_name)) }
+    if t.assigner.is_none() { t.assigner = .Some(h.civ(game, a.assigner)) }
+    if t.assignee.is_none() { t.assignee = .Some(h.civ(game, a.assignee)) }
+}
+pub fn Definition.individual(q: Definition) -> bool { !q.global }
+pub fn Definition.does_expire(q: Definition) -> bool { q.duration > 0 }
+pub fn Definition.scaled_duration(q: Definition, speed: f32) -> i32 { (speed * q.duration.to_f32()).to_i32() }
+pub fn AssignedQuest.remaining(a: AssignedQuest, q: Definition, speed: f32, turn: i32) -> i32 {
+    let left = a.assigned_on_turn + q.scaled_duration(speed) - turn
+    if left < 0 { return 0 }
+    left
+}
+pub fn AssignedQuest.expired(a: AssignedQuest, q: Definition, speed: f32, turn: i32) -> bool {
+    q.does_expire() && a.remaining(q, speed, turn) == 0
+}
+pub fn AssignedQuest.description<H: Host>(a: AssignedQuest, q: Definition, h: H) -> str {
+    h.fill(q.description, a.data1)
+}
+pub fn AssignedQuest.click<H: Host>(a: AssignedQuest, t: Transients, mut h: H) {
+    let q = t.quest ?? return
+    let destination: Option<Position> = .None
+    if q.name == "Clear Barbarian Camp" {
+        destination = .Some(h.coordinates(a.data1, a.data2))
+    } else if q.name == "Route" {
+        let owner = t.assigner ?? return
+        destination = .Some(h.capital(owner))
+    } else if q.name == "Bully City State" || q.name == "Conquer City State" {
+        destination = h.alive_city_state_capital(t.game, a.data1)
+    }
+    if destination is .Some(pos) {
+        h.reset_world()
+        h.center(pos, false)
+    }
+}
+pub fn AssignedQuest.debug_text(a: AssignedQuest, t: Transients, glyph: str) -> str {
+    let q = t.quest ?? return "(uninitialized)"
+    let kind = if q.global { "Global" } else { "Individual" }
+    let name = a.quest_name
+    let giver = a.assigner
+    let recipient = a.assignee
+    let first = a.data1
+    let second = a.data2
+    let turn = a.assigned_on_turn
+    "${name}(${kind}, assigner=${giver}, assignee=${recipient}, d1=${first}, d2=${second}, ${glyph}${turn})"
+}
+pub fn main() {
+    let a = AssignedQuest.empty()
+    let q = Definition { name: "Route", global: false, duration: 20, influence: 40.0f32, description: "" }
+    let expired = a.expired(q, 1.5f32, 30)
+}

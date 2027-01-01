@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/components/widgets/IconCircleButton.kt
+Package { name: "icon_circle_button", caps: [], entry: "icon_circle_button.main" }

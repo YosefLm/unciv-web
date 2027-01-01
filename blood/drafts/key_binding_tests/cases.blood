@@ -1,0 +1,16 @@
+// Original: tests/src/com/unciv/ui/KeyBindingTests.kt
+namespace key_binding_tests
+
+pub fn contains(keys: Vec<str>, target: str) -> bool {
+    for key in keys { if key == target { return true } }
+    false
+}
+pub fn bindings(actions: Vec<str>, category: Vec<str>) -> bool {
+    for action in actions { if action != "None" && !contains(category, action) { return false } }
+    for key in category { if key == "None" || !contains(actions, key) { return false } }
+    true
+}
+
+pub fn main() {
+    let _ = bindings(["None","Move"], ["Move"])
+}

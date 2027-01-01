@@ -1,0 +1,27 @@
+// Original: core/src/com/unciv/ui/popups/options/GameplayTab.kt
+namespace gameplay_tab
+
+pub struct Checkbox { pub label: str, pub setting: str, pub update_world: bool }
+pub fn controls() -> [Checkbox; 9] {
+    [
+        Checkbox { label: "Check for idle units", setting: "checkForDueUnits", update_world: true },
+        Checkbox { label: "'Next unit' button cycles idle units", setting: "checkForDueUnitsCycles", update_world: true },
+        Checkbox { label: "Show Small Skip/Cycle Unit Button", setting: "smallUnitButton", update_world: true },
+        Checkbox { label: "Auto Unit Cycle", setting: "autoUnitCycle", update_world: true },
+        Checkbox { label: "Cycle idle units by distance", setting: "alternateUnitCycleOrder", update_world: true },
+        Checkbox { label: "Move units with a single tap", setting: "singleTapMove", update_world: false },
+        Checkbox { label: "Move units with a long tap", setting: "longTapMove", update_world: false },
+        Checkbox { label: "Order trade offers by amount", setting: "orderTradeOffersByAmount", update_world: false },
+        Checkbox { label: "Ask for confirmation when pressing next turn", setting: "confirmNextTurn", update_world: false }
+    ]
+}
+pub fn log_turns(value: f32) -> i32 {
+    if value < 3.0 { return 3 }
+    if value > 15.0 { return 15 }
+    value.to_i32()
+}
+
+pub fn main() {
+    let _ = controls()
+    let _ = log_turns(10.0)
+}

@@ -1,0 +1,177 @@
+// Original: core/src/com/unciv/logic/automation/unit/HeadTowardsEnemyCityAutomation.kt
+namespace head_towards_enemy_city_automation
+
+@derive(Copy)
+pub struct Unit {
+    pub tile: u64, pub naval: bool, pub melee: bool, pub ranged: bool, pub attack_range: i32,
+    pub cannot_attack: bool, pub water_only: bool
+}
+
+@derive(Copy)
+pub struct City { pub tile: u64, pub owner: u64, pub health: i32, pub bombard: i32 }
+
+pub struct Situation {
+    pub unit: Unit, pub has_cities: bool, pub capital: Option<u64>,
+    pub enemy_cities: Vec<City>, pub enemy_military_tiles: Vec<u64>
+}
+
+@derive(Copy)
+pub struct Station {
+    pub tile: u64, pub water: bool, pub land: bool, pub damage: i32,
+    pub can_move: bool, pub reachable: bool, pub movement_cost: f32, pub in_bombard_ring: bool
+}
+
+pub enum Search { Adjacent, Explored(i32), LandingRings, CurrentTurn }
+
+// Host supplies ordered candidates, movement and visible friendly damage within six tiles.
+pub trait World {
+    fn distance(world: Self, a: u64, b: u64) -> i32
+    fn can_reach(world: Self, tile: u64) -> bool
+    fn shortest_path(world: Self, tile: u64) -> Vec<u64> from {}
+    fn stations(world: Self, target: u64, search: Search) -> Vec<Station> from {}
+    fn friendly_damage(world: Self, tile: u64) -> i32
+    fn head_towards(mut world: Self, tile: u64)
+}
+
+@derive(Copy)
+priv struct Choice { index: u64, distance: i32 }
+
+priv fn insert(mut ordered: Vec<Choice>, index: u64, distance: i32) {
+    let entry = Choice { index, distance }
+    let i = ordered.len()
+    ordered.push(entry)
+    while i > 0 && ordered[i-1].distance > distance {
+        ordered[i] = ordered[i-1]
+        i -= 1
+    }
+    ordered[i] = entry
+}
+
+pub fn enemy_cities_by_priority<W: World>(world: W, s: Situation) -> Vec<City> {
+    let result: Vec<City> = []
+    let capital = s.capital ?? return result
+    if s.enemy_cities.is_empty() { return result }
+    let closest = s.enemy_cities[0]
+    for city in s.enemy_cities {
+        if world.distance(city.tile, capital) < world.distance(closest.tile, capital) { closest = city }
+    }
+    let ordered: Vec<Choice> = []
+    for i in 0..s.enemy_cities.len() {
+        let city = s.enemy_cities[i]
+        if city.owner != closest.owner || (s.unit.ranged && city.health == 1) { continue }
+        let distance = world.distance(city.tile, closest.tile)
+        if distance <= 10 { insert(mut ordered, i, distance) }
+    }
+    for item in ordered { result.push(s.enemy_cities[item.index]) }
+    result
+}
+
+priv fn naval<W: World>(mut world: W, s: Situation) -> bool {
+    let unit = s.unit
+    if unit.cannot_attack { return false }
+    let radius = if unit.melee { 1 } else { std.num.max(unit.attack_range, 1) }
+    let targets: Vec<u64> = []
+    if !unit.water_only {
+        for city in enemy_cities_by_priority(world, s) {
+            if targets.len() == 8 { break }
+            targets.push(city.tile)
+        }
+    }
+    let ordered: Vec<Choice> = []
+    for tile in s.enemy_military_tiles { insert(mut ordered, tile, world.distance(tile, unit.tile)) }
+    for i in 0..std.num.min(15u64, ordered.len()) { targets.push(ordered[i].index) }
+    let best = 2147483647i32
+    let destination: Option<u64> = .None
+    for target in targets {
+        if world.distance(target, unit.tile) - radius >= best { continue }
+        let search: Search = if unit.melee { .Adjacent } else { .Explored(radius) }
+        let farthest = -1i32
+        let nearest = 2147483647i32
+        let station = unit.tile
+        for candidate in world.stations(target, search) {
+            if !candidate.water || !candidate.reachable || (!candidate.can_move && candidate.tile != unit.tile) { continue }
+            let range_to_target = world.distance(candidate.tile, target)
+            let d = world.distance(candidate.tile, unit.tile)
+            if range_to_target > farthest || (range_to_target == farthest && d < nearest) {
+                farthest = range_to_target
+                nearest = d
+                station = candidate.tile
+            }
+        }
+        if nearest < best { best = nearest; destination = .Some(station) }
+    }
+    let tile = destination ?? return false
+    if tile != unit.tile { world.head_towards(tile) }
+    true
+}
+
+pub fn cannot_take_city_soon(damage: i32, health: i32) -> bool {
+    damage < health && (damage <= 20 || health / (damage - 20) > 5)
+}
+
+pub fn head_towards_enemy_city<W: World>(mut world: W, unit: Unit, city: City, path: [u64]) -> bool {
+    let distance = world.distance(city.tile, unit.tile)
+    if unit.attack_range > city.bombard {
+        if distance <= unit.attack_range { return true }
+        let best = 2147483647i32
+        let cost = 0.0f32
+        let destination: Option<u64> = .None
+        for station in world.stations(city.tile, .CurrentTurn) {
+            let d = world.distance(station.tile, city.tile)
+            if d < unit.attack_range || station.in_bombard_ring || station.damage > 0 || !station.can_move { continue }
+            if d < best || (d == best && station.movement_cost < cost) {
+                best = d
+                cost = station.movement_cost
+                destination = .Some(station.tile)
+            }
+        }
+        let tile = destination ?? return false
+        world.head_towards(tile)
+        return true
+    }
+    if path.is_empty() { return false }
+    if (distance > 5 && path.len() > 3) || !cannot_take_city_soon(world.friendly_damage(city.tile), city.health) {
+        world.head_towards(path[0])
+        return true
+    }
+    // LandingRings supplies explored rings 3 through 5, nearest ring first.
+    let nearest = 2147483647i32
+    let landing: Option<u64> = .None
+    for station in world.stations(city.tile, .LandingRings) {
+        if !station.land || station.damage > 0 || !station.reachable { continue }
+        if !station.can_move && station.tile != unit.tile { continue }
+        let d = world.distance(station.tile, unit.tile)
+        if d < nearest { nearest = d; landing = .Some(station.tile) }
+    }
+    if landing is .Some(tile) { world.head_towards(tile) }
+    true
+}
+
+pub fn try_head_towards_enemy_city<W: World>(mut world: W, s: Situation) -> bool {
+    if !s.has_cities { return false }
+    if s.unit.naval { return naval(mut world, s) }
+    for city in enemy_cities_by_priority(world, s) {
+        if !world.can_reach(city.tile) { continue }
+        let path = world.shortest_path(city.tile)
+        return head_towards_enemy_city(mut world, s.unit, city, path)
+    }
+    false
+}
+
+priv struct DraftWorld { destination: u64 }
+impl World for DraftWorld {
+    fn distance(world: Self, a: u64, b: u64) -> i32 { if a == b { 0 } else { 1 } }
+    fn can_reach(world: Self, tile: u64) -> bool { true }
+    fn shortest_path(world: Self, tile: u64) -> Vec<u64> { [tile] }
+    fn stations(world: Self, target: u64, search: Search) -> Vec<Station> { [] }
+    fn friendly_damage(world: Self, tile: u64) -> i32 { 50 }
+    fn head_towards(mut world: Self, tile: u64) { world.destination = tile }
+}
+
+pub fn main() {
+    let world = DraftWorld { destination: 0 }
+    let unit = Unit { tile: 0, naval: false, melee: true, ranged: false, attack_range: 1, cannot_attack: false, water_only: false }
+    let city = City { tile: 1, owner: 2, health: 80, bombard: 2 }
+    let situation = Situation { unit, has_cities: true, capital: .Some(0), enemy_cities: [city], enemy_military_tiles: [] }
+    let _ = try_head_towards_enemy_city(mut world, situation)
+}

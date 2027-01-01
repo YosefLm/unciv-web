@@ -1,0 +1,25 @@
+// Original: core/src/com/unciv/logic/map/tile/TileHistory.kt
+namespace tile_history
+
+pub fn center(is_city: bool, capital: bool) -> str {
+    if !is_city { return "N" }
+    if capital { return "C" }
+    "R"
+}
+pub fn deserialize(code: str) -> str {
+    if code == "C" { return "Capital" }
+    if code == "R" { return "Regular" }
+    "None"
+}
+pub fn floor_index(sorted_turns: Vec<i32>, turn: i32) -> i32 {
+    let index: i32 = -1
+    for recorded in sorted_turns {
+        if recorded > turn { break }
+        index += 1
+    }
+    index
+}
+
+pub fn main() {
+    let _ = floor_index([1, 7], 5)
+}

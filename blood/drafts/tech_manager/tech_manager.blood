@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/logic/civilization/managers/TechManager.kt
+namespace tech_manager
+
+pub fn science_modifier(known_researched: i32, remaining: i32) -> f32 {
+    1.0 + known_researched.to_f32() / remaining.to_f32() * 0.3
+}
+pub fn cost(base: i32, human: bool, difficulty: f32, speed: f32, science: f32, map_factor: f32, non_puppets: i32, per_city: f32, city_reductions: Vec<f32>, modifiers: Vec<f32>) -> i32 {
+    let price = base.to_f32()
+    if human { price *= difficulty }
+    price = price * speed / science * map_factor
+    let cities = (non_puppets - 1).to_f32() * per_city
+    for percent in city_reductions { cities *= 1.0 - percent / 100.0 }
+    for percent in modifiers { price *= 1.0 + percent / 100.0 }
+    (price * (1.0 + cities)).to_i32()
+}
+
+pub fn main() {
+    let _ = science_modifier(2, 5)
+}

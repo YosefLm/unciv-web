@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/unit/UnitTable.kt
+Package { name: "unit_table", caps: [], entry: "unit_table.main" }

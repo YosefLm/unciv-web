@@ -1,0 +1,177 @@
+// Original: core/src/com/unciv/logic/automation/unit/AirUnitAutomation.kt
+namespace air_unit_automation
+
+// The game host supplies visible threats and legal rebasing edges in map order.
+@derive(Copy)
+pub struct AirState {
+    pub health: i32, pub at_war: bool, pub air: bool, pub cannot_move: bool,
+    pub enemy_planes: i32, pub used: i32, pub unused: i32, pub heals_after_action: bool,
+    pub sweep_bonus: i32, pub nearest_sweep_target: Option<u64>
+}
+
+pub struct Base {
+    pub hops: Vec<u64>, pub nearby_enemy_air_tiles: i32,
+    pub attackable: bool, pub visible_attackable: bool, pub enemy_city_in_range: bool
+}
+
+pub struct Network { pub start: u64, pub bases: Vec<Base>, pub immediate: Vec<u64> }
+
+@derive(Copy)
+pub struct Hop { pub base: u64, pub first: u64, pub turns: u64 }
+
+// A breadth-first traversal retains only the first move and path length.
+pub fn aerial_paths(graph: Network) -> Vec<Hop> {
+    let seen: Set<u64> = Set.new()
+    seen.insert(graph.start)
+    let queue: Vec<Hop> = [Hop { base: graph.start, first: graph.start, turns: 0 }]
+    let head = 0u64
+    while head < queue.len() {
+        let current = queue[head]
+        head += 1
+        for id in graph.bases[current.base].hops {
+            if !seen.insert(id) { continue }
+            let first = if current.turns == 0 { id } else { current.first }
+            queue.push(Hop { base: id, first, turns: current.turns + 1 })
+        }
+    }
+    queue[1..queue.len()].to_vec()
+}
+
+pub fn relocation(graph: Network, fighter: bool, missile: bool) -> Option<u64> {
+    for id in graph.immediate {
+        let base = graph.bases[id]
+        if (missile && base.enemy_city_in_range) || (!missile && base.visible_attackable) { return .Some(id) }
+    }
+    let paths = aerial_paths(graph)
+    let best: Option<u64> = .None
+    let need = 0i32
+    for path in paths {
+        let base = graph.bases[path.base]
+        if fighter && base.nearby_enemy_air_tiles > need {
+            need = base.nearby_enemy_air_tiles
+            best = .Some(path.first)
+        } else if best.is_none() && base.attackable { best = .Some(path.first) }
+    }
+    best
+}
+
+@derive(Copy, Eq)
+pub enum Side { Ours, Enemy, Neutral }
+
+@derive(Copy)
+pub struct Piece { pub side: Side, pub military: bool, pub civilian: bool }
+
+pub struct BlastTile {
+    pub owner: Option<Side>, pub units: Vec<Piece>, pub visible: bool, pub center: bool,
+    pub city: Option<Side>, pub city_about_to_fall: bool, pub owning_city: Option<Side>,
+    pub can_take_fallout: bool, pub intact_improvement: bool
+}
+
+pub struct Target { pub id: u64, pub allowed: bool, pub blast: Vec<BlastTile> }
+
+pub fn location_value(target: Target) -> i32 {
+    if !target.allowed { return -2147483647 - 1 }
+    let enemy = false
+    for tile in target.blast {
+        if tile.owner == .Some(.Neutral) { return -100000 }
+        if tile.owner == .Some(.Enemy) { enemy = true }
+        if !tile.units.is_empty() {
+            if tile.units[0].side == .Neutral { return -100000 }
+            if tile.units[0].side == .Enemy { enemy = true }
+        }
+    }
+    if !enemy { return -100000 }
+    let score = -500i32
+    for tile in target.blast {
+        if tile.visible {
+            let hit = if tile.center { 80i32 } else { 50i32 }
+            for unit in tile.units {
+                if unit.military {
+                    if unit.side != .Ours { score += hit }
+                    else if tile.center { score -= 200 } else { score -= 150 }
+                } else if unit.civilian {
+                    if unit.side == .Ours { score -= 100 } else { score += hit / 2 }
+                }
+            }
+        }
+        if tile.city.is_some() && !tile.city_about_to_fall {
+            if tile.city == .Some(.Ours) { score -= 100000 } else { score += 250 }
+        } else if tile.owning_city is .Some(side) {
+            if tile.can_take_fallout { score += if side == .Ours { -40 } else { 10 } }
+            if tile.intact_improvement { score += if side == .Ours { -40 } else { 20 } }
+        }
+        if score < -1000 { return score }
+    }
+    score
+}
+
+pub trait AirHost {
+    fn state(host: Self) -> AirState
+    fn sweep(mut host: Self, tile: u64) -> bool
+    fn attack_nearby(mut host: Self) -> bool
+    fn network(host: Self, missile: bool) -> Network from {}
+    fn move_to(mut host: Self, tile: u64)
+    fn targets(host: Self, air: bool) -> Vec<Target> from {}
+    fn try_nuke(mut host: Self, id: u64)
+    fn prepare_attack(mut host: Self, id: u64) -> bool
+    fn attack_or_nuke(mut host: Self, id: u64)
+    fn head_towards_enemy_city(mut host: Self)
+}
+
+priv fn relocate<H: AirHost>(mut host: H, fighter: bool, missile: bool) {
+    let network = host.network(missile)
+    if relocation(network, fighter, missile) is .Some(id) { host.move_to(id) }
+}
+
+pub fn automate_fighter<H: AirHost>(mut host: H) {
+    let s = host.state()
+    if s.health < 75 { return }
+    let opponents = s.enemy_planes / 2
+    if s.unused < opponents { return }
+    if s.used <= opponents {
+        if s.used + s.unused < opponents && !s.heals_after_action && s.sweep_bonus <= 0 { return }
+        if s.nearest_sweep_target is .Some(tile) {
+            if host.sweep(tile) { return }
+        }
+    }
+    if host.state().health < 80 || host.attack_nearby() || host.state().cannot_move { return }
+    relocate(mut host, true, false)
+}
+
+pub fn automate_bomber<H: AirHost>(mut host: H) {
+    if host.state().health < 75 || host.attack_nearby() { return }
+    let s = host.state()
+    if s.health <= 90 || (s.health < 100 && !s.at_war) || s.cannot_move { return }
+    relocate(mut host, false, false)
+}
+
+pub fn automate_missile<H: AirHost>(mut host: H) {
+    if !host.attack_nearby() { relocate(mut host, false, true) }
+}
+
+pub fn automate_nukes<H: AirHost>(mut host: H) {
+    let s = host.state()
+    if !s.at_war { return }
+    let best: Option<u64> = .None
+    let score = 0i32
+    // Air targets are explored rings 2..range, others are attackable tile handles.
+    for target in host.targets(s.air) {
+        let value = location_value(target)
+        if value > score { best = .Some(target.id); score = value }
+    }
+    if best is .Some(id) {
+        if s.air { host.try_nuke(id) }
+        else if host.prepare_attack(id) { host.attack_or_nuke(id) }
+    }
+    if s.air { relocate(mut host, false, true) }
+    else { host.head_towards_enemy_city() }
+}
+
+pub fn main() {
+    let base = Base { hops: [], nearby_enemy_air_tiles: 0, attackable: true, visible_attackable: true, enemy_city_in_range: false }
+    let origin = base.clone()
+    origin.hops.push(1)
+    let network = Network { start: 0, bases: [origin, base], immediate: [] }
+    let _ = relocation(network, true, false)
+    let _ = location_value(Target { id: 1, allowed: true, blast: [] })
+}

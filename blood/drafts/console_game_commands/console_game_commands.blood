@@ -1,0 +1,97 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleGameCommands.kt
+// Original: core/src/com/unciv/Constants.kt
+namespace console_game_commands
+
+@derive(Copy, Eq)
+pub struct Context { pub app: u64, pub game: u64, pub screen: u64 }
+
+pub struct Civ { pub id: u64, pub name: str, pub spectator: bool }
+pub struct Pending { pub context: Context, pub job: u64, pub popup: u64 }
+pub enum Response { Ok, Error(str) }
+pub enum Completion { Loaded, Stale, Failed(u64) }
+
+// The console parser supplies the validated turn or the CLI input handle.
+pub enum Command { SetDifficulty(u64), SetTurn(i32), AddSpectator, RemoveSpectator }
+
+pub trait Host {
+    fn active(h: Self) -> Option<Context>
+    fn find_difficulty(h: Self, game: u64, input: u64) -> Option<str>
+    fn difficulty(mut h: Self, game: u64, name: str)
+    fn turns(mut h: Self, game: u64, turn: i32)
+    fn set_transients(mut h: Self, game: u64)
+    fn civs(h: Self, game: u64) -> Vec<Civ>
+    fn get_spectator(mut h: Self, game: u64, player_id: str)
+    fn confirm(mut h: Self, ctx: Context, spectator: Civ, question: str, action: str)
+    fn clone_game(mut h: Self, game: u64) -> u64
+    fn current_civ(h: Self, game: u64) -> u64
+    fn set_current_player(mut h: Self, snapshot: u64, name: str)
+    fn remove_all_named(mut h: Self, snapshot: u64, name: str)
+    fn remove_diplomacy(mut h: Self, snapshot: u64, civ: u64, key: str)
+    fn save_and_reload(mut h: Self, snapshot: u64) -> u64
+    fn show_saving(mut h: Self, screen: u64) -> u64
+    fn close_popup(mut h: Self, popup: u64)
+    fn latest_autosave(h: Self, app: u64) -> Option<u64>
+    fn remove_world_screens(mut h: Self, app: u64)
+    fn load_game(mut h: Self, app: u64, game: u64, from_load_screen: bool)
+}
+
+pub fn first_spectator(civs: [Civ]) -> Option<Civ> {
+    for civ in civs { if civ.spectator { return .Some(civ.clone()) } }
+    .None
+}
+
+pub fn execute<H: Host>(mut h: H, ctx: Context, command: Command) -> Response {
+    if command is .SetDifficulty(input) {
+        let name = h.find_difficulty(ctx.game, input) ?? return .Error("Unrecognized difficulty")
+        h.difficulty(ctx.game, name)
+        h.set_transients(ctx.game)
+        return .Ok
+    }
+    if command is .SetTurn(turn) {
+        h.turns(ctx.game, turn)
+        h.set_transients(ctx.game)
+        return .Ok
+    }
+    let existing = first_spectator(h.civs(ctx.game))
+    if command is .AddSpectator {
+        if existing is .Some(_) { return .Error("Spectator already exists") }
+        h.get_spectator(ctx.game, "")
+        return .Ok
+    }
+    let civ = existing ?? return .Error("No Spectator in this game")
+    h.confirm(ctx, civ, "Warning: This needs to save and reload an autosave", "Do it anyway")
+    .Ok
+}
+
+// Called only by the confirmation button. The live game remains unchanged.
+pub fn confirmed<H: Host>(mut h: H, ctx: Context, spectator: Civ) -> Option<Pending> {
+    if h.active() != .Some(ctx) { return .None }
+    let snapshot = h.clone_game(ctx.game)
+    if h.current_civ(ctx.game) == spectator.id { h.set_current_player(snapshot, "") }
+    h.remove_all_named(snapshot, spectator.name)
+    let remaining = h.civs(snapshot)
+    for civ in remaining { h.remove_diplomacy(snapshot, civ.id, "Spectator") }
+    let job = h.save_and_reload(snapshot)
+    let popup = h.show_saving(ctx.screen)
+    .Some(Pending { context: ctx, job: job, popup: popup })
+}
+
+pub enum SaveResult { Game(u64), Error(u64) }
+
+// Resume on the GL thread on either outcome. Propagate errors to the host.
+pub fn finished<H: Host>(mut h: H, pending: Pending, result: SaveResult) -> Completion {
+    h.close_popup(pending.popup)
+    if result is .Error(reason) { return .Failed(reason) }
+    let ctx = pending.context
+    if h.active() != .Some(ctx) || h.latest_autosave(ctx.app) != .Some(pending.job) { return .Stale }
+    if result is .Game(game) {
+        h.remove_world_screens(ctx.app)
+        h.load_game(ctx.app, game, true)
+    }
+    .Loaded
+}
+
+pub fn main() {
+    let civs: Vec<Civ> = [Civ { id: 1, name: "Spectator", spectator: true }]
+    let spectator = first_spectator(civs)
+}

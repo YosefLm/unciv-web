@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/overviewscreen/GlobalPoliticsOverviewTable.kt
+Package { name: "global_politics_overview_table", caps: [], entry: "global_politics_overview_table.main" }

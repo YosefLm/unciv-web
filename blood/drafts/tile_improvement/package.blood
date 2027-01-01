@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/models/ruleset/tile/TileImprovement.kt
+Package { name: "tile_improvement", caps: [], entry: "tile_improvement.main" }

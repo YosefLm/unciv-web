@@ -1,0 +1,10 @@
+// Original: tests/src/com/unciv/view/ViewPurityTest.kt
+namespace view_purity_test
+
+pub fn allowed(excluded: bool, owned: bool, foreign: bool, readonly: bool, returns_bool: bool) -> bool {
+    excluded || readonly || (owned && !foreign && returns_bool)
+}
+
+pub fn main() {
+    let _ = allowed(false, true, false, false, true)
+}

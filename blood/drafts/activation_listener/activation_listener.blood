@@ -1,0 +1,24 @@
+// Original: core/src/com/unciv/ui/components/input/ActivationListener.kt
+namespace activation_listener
+
+pub struct Settings { pub long_press: f32, pub interval: f32, pub half_square: f32 }
+pub fn reload(mut settings: Settings, long_press: f32, interval: f32) {
+    settings.long_press = long_press
+    settings.interval = interval
+}
+pub struct Gesture { pub kind: i32, pub gesture: bool, pub taps: i32, pub button: i32 }
+pub fn tap(actor: Option<i32>, count: i32, button: i32, entries: [Gesture]) -> Option<i32> {
+    if actor is .None { return .None }
+    for g in entries {
+        if g.gesture && g.taps == count && g.button == button { return .Some(g.kind) }
+    }
+    .None
+}
+pub fn long_press(actor: Option<i32>, staged: bool, activate: fn(i32) -> bool) -> bool {
+    if actor is .Some(id) { return staged && activate(id) }
+    false
+}
+
+pub fn main() {
+    let _ = tap(.Some(2), 1, 0, [Gesture { kind: 1, gesture: true, taps: 1, button: 0 }])
+}

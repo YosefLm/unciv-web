@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/MapGeneratorSteps.kt
+Package { name: "map_generator_steps", caps: [], entry: "map_generator_steps.main" }

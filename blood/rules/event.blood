@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/logic/event/Event.kt
+namespace rules
+
+// Marker for event payloads accepted by generic event consumers.
+pub trait Event {}
+
+priv struct EventIdProbe { id: i32 }
+priv struct EventTextProbe { text: str }
+impl Event for EventIdProbe {}
+impl Event for EventTextProbe {}
+
+priv fn pass_event<T: Event>(move payload: T) -> T { move payload }
+
+test "Event admits unrelated payload types without requiring common fields" {
+    let first = pass_event(EventIdProbe { id: 91 })
+    let second = pass_event(EventTextProbe { text: "finished" })
+    assert first.id == 91
+    assert second.text == "finished"
+}

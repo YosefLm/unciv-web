@@ -1,0 +1,2 @@
+// Original: tests/src/com/unciv/ui/screens/worldscreen/WorldScreenTopBarTest.kt
+Package { name: "world_screen_top_bar_test", caps: [], entry: "world_screen_top_bar_test.main" }

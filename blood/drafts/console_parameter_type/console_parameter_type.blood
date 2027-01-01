@@ -1,0 +1,46 @@
+// Original: core/src/com/unciv/ui/screens/devconsole/ConsoleParameterType.kt
+namespace console_parameter_type
+
+pub fn quoted(name: str) -> bool {
+    name == "triggeredCivUniqueTemplate" || name == "triggeredUnitUniqueTemplate" || name == "tileFilter"
+}
+pub fn safe_value(name: str) -> str {
+    if name == "none" { return "none" }
+    if name == "civName" { return "civName" }
+    if name == "unitName" { return "unitName" }
+    if name == "promotionName" { return "promotionName" }
+    if name == "improvementName" { return "improvementName" }
+    if name == "featureName" { return "featureName" }
+    if name == "terrainName" { return "terrainName" }
+    if name == "resourceName" { return "resourceName" }
+    if name == "stat" { return "stat" }
+    if name == "religionName" { return "religionName" }
+    if name == "buildingName" { return "buildingName" }
+    if name == "direction" { return "direction" }
+    if name == "policyName" { return "policyName" }
+    if name == "techName" { return "techName" }
+    if name == "cityName" { return "cityName" }
+    if name == "triggeredCivUniqueTemplate" { return "triggeredCivUniqueTemplate" }
+    if name == "triggeredUnitUniqueTemplate" { return "triggeredUnitUniqueTemplate" }
+    if name == "difficulty" { return "difficulty" }
+    if name == "boolean" { return "boolean" }
+    if name == "diplomacyFlag" { return "diplomacyFlag" }
+    if name == "diplomaticModifier" { return "diplomaticModifier" }
+    if name == "newCivName" { return "newCivName" }
+    if name == "tileFilter" { return "tileFilter" }
+    if name == "gpName" { return "gpName" }
+    if name == "quest" { return "quest" }
+    if name == "cityState" { return "cityState" }
+    if name == "unitAction" { return "unitAction" }
+
+    "none"
+}
+pub fn options(name: str, supplied: Vec<str>) -> Vec<str> {
+    if name == "boolean" { return ["true", "false"] }
+    if safe_value(name) == "none" { return [] }
+    supplied.clone()
+}
+
+pub fn main() {
+    let _ = options("boolean", [])
+}

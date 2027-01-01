@@ -1,0 +1,2 @@
+// Original: core/src/com/unciv/logic/battle/MapUnitCombatant.kt
+Package { name: "map_unit_combatant", caps: [], entry: "map_unit_combatant.main" }

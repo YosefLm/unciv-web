@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/mapeditorscreen/tabs/MapEditorGenerateTab.kt
+namespace map_editor_generate_tab
+
+pub fn generation(step: str, empty: bool) -> Vec<str> {
+    if step == "All" { return ["GenerateMap", "SelectPage0", "RestoreZoom"] }
+    if step == "Landmass" {
+        if empty { return ["RejectEmptyLandmass"] }
+        return ["GenerateEmptyMap", "RestoreMapType", "GenerateSingleStep", "SelectPage1", "RestoreZoom"]
+    }
+    if step == "NaturalWonders" { return ["InvalidateWonders", "GenerateSingleStep"] }
+    ["GenerateSingleStep"]
+}
+
+pub fn main() {
+    let _ = generation("Landmass", false)
+}

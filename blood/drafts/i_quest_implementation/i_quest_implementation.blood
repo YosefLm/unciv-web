@@ -1,0 +1,19 @@
+// Original: core/src/com/unciv/logic/civilization/managers/quests/IQuestImplementation.kt
+namespace i_quest_implementation
+
+pub struct Assignment { pub first: str, pub second: str }
+pub struct DiplomacyAction { pub civ: i32 }
+pub trait QuestImplementation {
+    fn is_complete(implementation: Self, civ: i32, assigned: i32) -> bool
+}
+pub fn default_valid() -> bool { true }
+pub fn default_obsolete() -> bool { false }
+pub fn default_data() -> Assignment { .{ first: "", second: "" } }
+pub fn default_actions(civ: i32) -> Vec<DiplomacyAction> {
+    let action: DiplomacyAction = .{ civ: civ }
+    [action]
+}
+
+pub fn main() {
+    let _ = default_actions(1)
+}

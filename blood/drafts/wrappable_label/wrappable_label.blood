@@ -1,0 +1,27 @@
+// Original: core/src/com/unciv/ui/components/widgets/WrappableLabel.kt
+namespace wrappable_label
+
+pub struct Word { pub width: f32, pub blank: bool }
+pub struct Width { pub stored: f32, pub reported: f32 }
+pub fn preferred(measured: f32, expected: f32, optimized: f32) -> f32 {
+    let w = if measured < expected { measured } else { expected }
+    if w < optimized { w } else { optimized }
+}
+pub fn optimize(measured: f32, expected: f32, words: [Word]) -> Width {
+    let rows = (measured / expected).to_i32() + 1
+    let target = measured / rows.to_f32()
+    let line = 0.0f32
+    for word in words {
+        line = line + word.width
+        if line > target {
+            if !word.blank { target = line }
+            line = 0.0
+        }
+    }
+    .{ stored: if target < expected { target } else { expected }, reported: target }
+}
+
+pub fn main() {
+    let w = optimize(80.0, 60.0, [Word { width: 50.0, blank: false }])
+    let _ = preferred(80.0, 60.0, w.stored)
+}

@@ -1,0 +1,13 @@
+// Original: android/src/com/unciv/app/AndroidGame.kt
+namespace android_game
+
+pub struct Frame { pub x: f32, pub y: f32, pub width: f32, pub height: f32 }
+pub fn visible(stage_w: f32, stage_h: f32, view_w: f32, view_h: f32, left: f32, top: f32, right: f32, bottom: f32) -> Frame {
+    let sx = stage_w / view_w
+    let sy = stage_h / view_h
+    .{ x: left * sx, y: (view_h - bottom) * sy, width: (right - left) * sx, height: (bottom - top) * sy }
+}
+
+pub fn main() {
+    let _ = visible(800.0, 600.0, 400.0, 300.0, 0.0, 10.0, 400.0, 250.0)
+}

@@ -1,0 +1,16 @@
+// Original: core/src/com/unciv/ui/screens/worldscreen/NotificationsScroll.kt
+namespace notifications_scroll
+
+pub fn offset(disabled_x: bool, permanent: bool, children: bool, maximum: f32, current: f32) -> f32 {
+    if disabled_x || permanent { return 0.0 }
+    if children { maximum - current } else { maximum }
+}
+pub fn vertical(visible: bool, previous: f32, stage: f32, top: f32, bottom: f32, height: f32, scale: f32, actor_y: f32, maximum: f32) -> f32 {
+    if visible { return previous }
+    let centered = (stage - top + bottom - height * scale) / 2.0
+    centered / scale - actor_y + maximum
+}
+
+pub fn main() {
+    let _ = offset(false, false, true, 45.0, 15.0)
+}

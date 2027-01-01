@@ -1,0 +1,129 @@
+// Original: core/src/com/unciv/logic/city/CityStats.kt
+namespace city_stats
+
+// Match the field order and precision of the game's Stats value.
+@derive(Copy, Eq)
+pub struct Stats {
+    pub production: f32 = 0.0
+    pub food: f32 = 0.0
+    pub gold: f32 = 0.0
+    pub science: f32 = 0.0
+    pub culture: f32 = 0.0
+    pub happiness: f32 = 0.0
+    pub faith: f32 = 0.0
+}
+@derive(Copy, Eq)
+pub enum Stat { Production, Food, Gold, Science, Culture, Happiness, Faith }
+pub struct Percent { pub stat: Stat, pub amount: f32 }
+
+fn base_gold(capital_pop: i32, pop: i32) -> f32 {
+    return capital_pop.to_f32() * 0.15 + pop.to_f32() * 1.1 - 1.0
+}
+
+// Each flat bonus is the complete Stats payload of one matching trade-route
+// unique. Keep repeated matches and sum percentages before applying them.
+pub fn route_stats(capital: bool, connected: bool, capital_pop: i32, pop: i32,
+    bonuses: Vec<Stats>, percentages: Vec<Percent>) -> Stats {
+    if capital || !connected { return Stats {} }
+    let income = Stats { gold: base_gold(capital_pop, pop) }
+    for bonus in bonuses {
+        income.production += bonus.production
+        income.food += bonus.food
+        income.gold += bonus.gold
+        income.science += bonus.science
+        income.culture += bonus.culture
+        income.happiness += bonus.happiness
+        income.faith += bonus.faith
+    }
+    let pct = Stats {}
+    for p in percentages {
+        match p.stat {
+            .Production => { pct.production += p.amount }
+            .Food => { pct.food += p.amount }
+            .Gold => { pct.gold += p.amount }
+            .Science => { pct.science += p.amount }
+            .Culture => { pct.culture += p.amount }
+            .Happiness => { pct.happiness += p.amount }
+            .Faith => { pct.faith += p.amount }
+        }
+    }
+    income.production *= 1.0 + pct.production / 100.0
+    income.food *= 1.0 + pct.food / 100.0
+    income.gold *= 1.0 + pct.gold / 100.0
+    income.science *= 1.0 + pct.science / 100.0
+    income.culture *= 1.0 + pct.culture / 100.0
+    income.happiness *= 1.0 + pct.happiness / 100.0
+    income.faith *= 1.0 + pct.faith / 100.0
+    return income
+}
+
+// Host resolves stable city IDs and the city's conditional, multiplied uniques.
+// Feed the result into the "Trade routes" entry of the base stat list.
+pub struct CityHost {
+    pub capital_for: fn(i32) -> i32
+    pub connected: fn(i32) -> bool
+    pub population: fn(i32) -> i32
+    pub stats_from_trade_route: fn(i32) -> Vec<Stats>
+    pub stat_percent_from_trade_routes: fn(i32) -> Vec<Percent>
+}
+pub fn trade_route(city: i32, host: CityHost) -> Stats {
+    let capital_for = host.capital_for
+    let connected = host.connected
+    let population = host.population
+    let bonuses = host.stats_from_trade_route
+    let percentages = host.stat_percent_from_trade_routes
+    let capital = capital_for(city)
+    if city == capital || !connected(city) { return Stats {} }
+    return route_stats(false, true, population(capital), population(city), bonuses(city), percentages(city))
+}
+
+// Preserve the original scalar entry point without allocating temporary vectors.
+pub fn route_gold(capital: bool, connected: bool, capital_pop: i32, pop: i32, bonuses: Vec<f32>, percentages: Vec<f32>) -> f32 {
+    if capital || !connected { return 0.0 }
+    let income = base_gold(capital_pop, pop)
+    for bonus in bonuses { income += bonus }
+    let percent: f32 = 0.0
+    for modifier in percentages { percent += modifier }
+    return income * (1.0 + percent / 100.0)
+}
+
+pub fn main() {
+    let compute: fn(i32, CityHost) -> Stats = trade_route
+    let _ = route_gold(false, true, 8, 5, [], [])
+}
+
+test "all seven trade route yields apply independent modifiers" {
+    let result = route_stats(false, true, 10, 5,
+        [Stats { production: 4.0, food: 2.0, gold: 2.0, science: 3.0, culture: 2.0, happiness: 1.0, faith: 4.0 },
+         Stats { science: 1.0, culture: 2.0 }],
+        [Percent { stat: .Production, amount: 25.0 }, Percent { stat: .Food, amount: -50.0 },
+         Percent { stat: .Gold, amount: 50.0 }, Percent { stat: .Science, amount: 50.0 },
+         Percent { stat: .Science, amount: 25.0 }, Percent { stat: .Culture, amount: -100.0 },
+         Percent { stat: .Happiness, amount: 100.0 }, Percent { stat: .Faith, amount: -25.0 }])
+    assert result == Stats { production: 5.0, food: 1.0, gold: 12.0, science: 7.0, happiness: 2.0, faith: 3.0 }
+}
+test "disconnected cities and capitals receive no base income or bonuses" {
+    let bonuses: Vec<Stats> = [Stats { science: 4.0, gold: 3.0 }]
+    let modifiers: Vec<Percent> = [Percent { stat: .Science, amount: 100.0 }]
+    assert route_stats(false, false, 10, 5, bonuses, modifiers) == Stats {}
+    assert route_stats(true, true, 10, 10, bonuses, modifiers) == Stats {}
+}
+test "percentages alone do not create yields and scalar gold matches" {
+    let result = route_stats(false, true, 8, 5, [Stats { gold: 1.0 }],
+        [Percent { stat: .Gold, amount: 20.0 }, Percent { stat: .Faith, amount: 300.0 }])
+    assert result.gold == route_gold(false, true, 8, 5, [1.0], [20.0])
+    assert result.faith == 0.0
+}
+
+test "city adapter resolves the capital and skips inactive route lookups" {
+    let host = CityHost {
+        capital_for: { city => 1 },
+        connected: { city => assert city != 1; city == 2 },
+        population: { city => assert city != 3; if city == 1 { 10 } else { 5 } },
+        stats_from_trade_route: { city => assert city == 2; [Stats { food: 2.0 }] },
+        stat_percent_from_trade_routes: { city => assert city == 2; [Percent { stat: .Food, amount: 50.0 }] }
+    }
+    assert trade_route(2, host) == Stats { gold: 6.0, food: 3.0 }
+    assert trade_route(1, host) == Stats {}
+    assert trade_route(3, host) == Stats {}
+}

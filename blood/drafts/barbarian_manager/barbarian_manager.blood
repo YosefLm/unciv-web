@@ -1,0 +1,157 @@
+// Original: core/src/com/unciv/logic/automation/civilization/BarbarianManager.kt
+namespace barbarian_manager
+
+@derive(Copy)
+pub struct Camp { pub tile: i32, pub destroyed: bool = false, pub countdown: i32 = 0 }
+pub struct BarbarianManager { pub camps: Vec<Camp> }
+pub struct Site {
+    pub tile: i32, pub unseen_land: bool, pub impassable: bool, pub resource: bool,
+    pub restricted: bool, pub land_neighbor: bool, pub near_major_capital: bool, pub coast: bool
+}
+pub struct Neighbor { pub impassable: bool, pub city: bool, pub occupied: bool, pub water: bool, pub fresh: bool }
+pub struct Unit {
+    pub id: i32, pub military: bool, pub cannot_attack: bool, pub forbidden: bool,
+    pub water: bool, pub land: bool, pub buildable: bool, pub force: f32
+}
+pub enum CampEvent { Destroyed, Attacked, Update }
+
+// Host supplies live visibility excluding barbarians and spectators, the
+// four-tile capital exclusion, state-based RNG streams and encampment timers.
+pub struct Host {
+    pub seed: fn(str, [Camp]) -> i32,
+    pub next: fn(i32, u64) -> u64,
+    pub coin: fn(i32) -> bool,
+    pub distance: fn(i32, i32) -> i32,
+    pub improvements: fn(i32) -> Vec<str>,
+    pub set_improvement: fn(i32, str) -> (),
+    pub notify_and_remember: fn(i32) -> (),
+    pub exists: fn(i32) -> bool,
+    pub transition: fn(Camp, CampEvent) -> Camp,
+    pub fog_per_camp: fn(u64) -> i32
+}
+
+pub fn BarbarianManager.set_transients(mut m: BarbarianManager, existing: [i32]) {
+    let seen: Map<i32, bool> = Map.new()
+    for c in m.camps { seen.insert(c.tile, true) }
+    for tile in existing {
+        if !seen.contains(tile) { m.camps.push(Camp { tile }) }
+    }
+}
+
+pub fn BarbarianManager.get_encampment_tiles(m: BarbarianManager) -> Vec<i32> {
+    let out: Vec<i32> = []
+    for camp in m.camps { out.push(camp.tile) }
+    out
+}
+
+pub fn BarbarianManager.camp_attacked(mut m: BarbarianManager, tile: i32, host: Host) {
+    let transition = host.transition
+    for i in 0..m.camps.len() {
+        if m.camps[i].tile == tile {
+            m.camps[i] = transition(m.camps[i], .Attacked)
+            return
+        }
+    }
+}
+
+pub fn BarbarianManager.create_new_camp(mut m: BarbarianManager, tile: i32, rng: i32, host: Host) {
+    let improvements = host.improvements
+    let next = host.next
+    let set = host.set_improvement
+    let candidates = improvements(tile)
+    if candidates.is_empty() { set(tile, "Barbarian encampment") }
+    else { set(tile, candidates[next(rng, candidates.len())]) }
+    m.camps.push(Camp { tile })
+}
+
+// Sites contains the entire map. The host computes floor(size ^ 0.4f).
+pub fn BarbarianManager.place(mut m: BarbarianManager, turn: i32, sites: [Site], h: Host,
+        for_testing: bool = false) {
+    let seed = h.seed
+    let coin = h.coin
+    let rng = seed("BarbarianManager.placeBarbarianEncampent", m.camps)
+    if !for_testing && turn > 1 && coin(rng) { return }
+    if sites.len() == 0 { return }
+    let fog = 0i32
+    for site in sites { if site.unseen_land { fog += 1 } }
+    let per_camp = h.fog_per_camp
+    let amount = fog / per_camp(sites.len())
+    for camp in m.camps { if !camp.destroyed { amount -= 1 } }
+    if turn == 1 {
+        amount = amount / 3
+        if amount < 1 { amount = 1 }
+    } else if amount > 0 { amount = 1 }
+    let distance = h.distance
+    let next = h.next
+    let notify = h.notify_and_remember
+    while amount > 0 {
+        let bias = next(rng, 6) == 0
+        let viable: Vec<i32> = []
+        let coast: Vec<i32> = []
+        for site in sites {
+            if !site.unseen_land || site.impassable || site.resource || site.restricted ||
+                !site.land_neighbor || site.near_major_capital { continue }
+            let close = false
+            for camp in m.camps {
+                let radius = if camp.destroyed { 4i32 } else { 7i32 }
+                if distance(site.tile, camp.tile) <= radius { close = true; break }
+            }
+            if close { continue }
+            viable.push(site.tile)
+            if site.coast { coast.push(site.tile) }
+        }
+        if viable.is_empty() { break }
+        let id = if bias && !coast.is_empty() { coast[next(rng, coast.len())] }
+            else { viable[next(rng, viable.len())] }
+        m.create_new_camp(id, rng, h)
+        // Notify only explored civs with NotifiedOfBarbarianEncampments.
+        notify(id)
+        amount -= 1
+    }
+}
+
+pub fn BarbarianManager.update_encampments(mut m: BarbarianManager, turn: i32, sites: [Site], h: Host) {
+    let exists = h.exists
+    let transition = h.transition
+    let kept: Vec<Camp> = []
+    for old in m.camps {
+        let camp = if exists(old.tile) { old } else { transition(old, .Destroyed) }
+        if !camp.destroyed || camp.countdown != 0 { kept.push(camp) }
+    }
+    m.camps = kept
+    m.place(turn, sites, h)
+    for i in 0..m.camps.len() { m.camps[i] = transition(m.camps[i], .Update) }
+}
+
+// Host refreshes barbarian tech to the intersection across surviving
+// non-barbarian civs before returning live buildable flags and force weights.
+pub fn spawn_barbarian(tile: i32, allegiance: i32, barbarian: bool, defender: bool, turn: i32,
+        nearby: i32, neighbors: [Neighbor], choose: fn(str, u64) -> u64,
+        refresh_and_list: fn() -> Vec<Unit>, weighted: fn(str, [Unit]) -> i32,
+        place_near: fn(i32, i32, i32) -> Option<i32>) -> Option<i32> {
+    let naval = false
+    if !barbarian || defender {
+        if barbarian && (turn < 10 || nearby > 2) { return .None }
+        let valid: Vec<bool> = []
+        for n in neighbors {
+            if n.impassable || n.city || n.occupied || (n.water && (turn <= 30 || n.fresh)) { continue }
+            valid.push(n.water)
+        }
+        if valid.is_empty() { return .None }
+        naval = valid[choose("BarbarianManager.spawnBarbarian", valid.len())]
+    }
+    let options: Vec<Unit> = []
+    for u in refresh_and_list() {
+        if !u.military || u.cannot_attack || u.forbidden || !u.buildable { continue }
+        if (naval && u.water) || (!naval && u.land) { options.push(u.clone()) }
+    }
+    if options.is_empty() { return .None }
+    let id = weighted("BarbarianManager.chooseBarbarianUnit", options)
+    place_near(tile, id, allegiance)
+}
+
+pub fn main() {
+    let manager = BarbarianManager { camps: [] }
+    manager.set_transients([1i32, 7i32])
+    let _ = manager.get_encampment_tiles()
+}
